@@ -16,12 +16,16 @@ export const dynamic="force-dynamic";
 export default async function PinoriaAvatarDirectoryPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
  const query=await searchParams;
  const requested=query.record===avatarWorldReviewMarker||(Array.isArray(query.record)&&query.record.includes(avatarWorldReviewMarker));
- if(!requested)return <AvatarDirectoryDsa />;
- if(!requestedAvatarWorldFixture(query)||typeof query.centerId!=="string")notFound();
- const centerId=query.centerId;
  const incoming=new Headers(await headers()),hostname=incoming.get("host")??"";
+ if(hostname!=="bo.staging.pinohouse.art"){
+  if(requested)notFound();
+  return <AvatarDirectoryDsa />;
+ }
  const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoShellGateEnv&{APP_ENV?:string;BO_UI_ONLY?:string;PAP2153_AVATAR_WORLD_FIXTURE?:string}};
- if(env.APP_ENV!=="staging"||hostname!=="bo.staging.pinohouse.art"||env.PAP2153_AVATAR_WORLD_FIXTURE!=="1"||!boSkeletonEnabled(env,hostname))notFound();
+ const reviewEnabled=env.APP_ENV==="staging"&&env.PAP2153_AVATAR_WORLD_FIXTURE==="1"&&boSkeletonEnabled(env,hostname);
+ if(!requested)return <AvatarDirectoryDsa worldReviewEnabled={reviewEnabled}/>;
+ if(!reviewEnabled||!requestedAvatarWorldFixture(query)||typeof query.centerId!=="string")notFound();
+ const centerId=query.centerId;
  const actor=await authorizeBoShell(incoming,env).catch(()=>forbidden());
  const credential=await teamCredentialFromHeaders(incoming,env,"BO").catch(()=>forbidden());
  const scoped=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"context",resource:{centerId}},credential).catch(()=>forbidden());
