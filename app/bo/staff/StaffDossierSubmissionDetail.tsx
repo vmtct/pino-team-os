@@ -30,13 +30,7 @@ export function StaffDossierSubmissionDetail({ row, submission, centerName }: Pr
     <section className={styles.panel} aria-label="Xác minh CCCD">
       <h2>Xác minh CCCD</h2>
       <BoProperties authority items={[{ key: "governmentId", label: "Số CCCD", value: submission.governmentIdNumber }]} />
-      <div className="dsa-detail-group-container"><div className="dsa-detail-group-grid">
-        {photos.map(({ label, photo }) => <div key={label}>
-          <h3>{label}</h3>
-          {photo ? <><Image unoptimized src={photo.src} alt={label} width={240} height={150} /><p><small>{photo.fileName}</small></p></> : <p>Chưa có ảnh tải lên.</p>}
-        </div></div>)}
-      </div></div>
-    </section>
+      <div className="dsa-detail-group-container">\n        <div className="dsa-detail-group-grid">\n          {photos.map(({ label, photo }) => <div key={label}>\n            <h3>{label}</h3>\n            {photo ? <>\n              <Image unoptimized src={photo.src} alt={label} width={240} height={150} />\n              <p><small>{photo.fileName}</small></p>\n            </> : <p>Chưa có ảnh tải lên.</p>}\n          </div>)}\n        </div>\n      </div>\n    </section>
     <section className={styles.panel} aria-label="Thông tin nhận lương">
       <h2>Thông tin nhận lương</h2>
       <BoProperties authority items={[
