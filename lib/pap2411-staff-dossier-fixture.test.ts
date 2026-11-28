@@ -24,3 +24,15 @@ test("PAP-2411 incomplete documents and rejected dossier never go to HO",async()
 });
 test("PAP-2411 dossier identity is distinct from existing Staff",async()=>{const f=createStaffDossierM1Fixture();const [row]=await f.dossierReview.list!();assert.equal(row.id,id);assert.equal(row.email,"applicant@example.invalid");assert.notEqual(row.id,"STAFF-DIRECTORY-MOCK-001");assert.notEqual(row.displayLabel,"Nhân sự mẫu PINO");await assert.rejects(f.dossierReview.submit!("STAFF-DIRECTORY-MOCK-001",1,f.dossierReview.centerId,"wrong"));});
 test("PAP-2411 dossier audit uses explicit synthetic provenance, not fabricated live metadata",async()=>{const f=createStaffDossierM1Fixture();const [before]=await f.dossierReview.list!();assert.equal(before.createdAt,before.submittedAt);assert.equal(before.createdBy,"M1 Applicant");await f.dossierReview.submit!(id,1,f.dossierReview.centerId,"audit");const [after]=await f.dossierReview.list!();assert.equal(after.createdAt,before.createdAt);assert.equal(after.createdBy,before.createdBy);assert.equal(after.updatedBy,"M1 BO Reviewer");assert.equal(after.updatedAt,"2026-11-26T08:05:00.000Z");});
+
+test("PAP-2423 synthetic review keeps submitted CCCD and bank fields on the dossier",async()=>{
+ const [row]=await createStaffDossierM1Fixture().dossierReview.list!();
+ const submission=row.submission!;
+ assert.equal(submission.governmentIdNumber,"000000000000");
+ assert.equal(submission.bankAccountNumber,"0000000000");
+ assert.equal(submission.confirmAccuracy,true);
+ assert.notEqual(submission.governmentIdFront?.src,submission.governmentIdBack?.src);
+ const [missing]=await createStaffDossierM1Fixture({completeDocuments:false}).dossierReview.list!();
+ assert.equal(missing.submission?.governmentIdFront,null);
+ assert.equal(missing.submission?.governmentIdBack,null);
+});
