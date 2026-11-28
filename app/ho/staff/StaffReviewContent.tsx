@@ -1,4 +1,5 @@
 "use client";
+import "./staff-access-presentation.css";
 /** PAP-2423 synthetic Staff review content; no authentication or live transport. */
 import {useEffect,useMemo,useState} from "react";
 import {BoStaffsViews,type StaffsView} from "@/app/bo/components/registration/BoStaffsViews";

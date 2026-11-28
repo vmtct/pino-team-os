@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { boApi } from "@/lib/bo-api";
+import { staffPasswordResetDescription } from "./StaffPasswordResetPresentation";
 import type { BoAccessSystemUser } from "@/lib/bo-access-model";
 
 type Link =
@@ -41,7 +42,7 @@ export function StaffPasswordReset({ staffId, displayName, active, authorized, p
   }, [staffId, authorized, active, principalId]);
   async function reset() {
     if (!authorized || !active || link.state !== "ready" || inFlight.current) return;
-    if (!window.confirm(`Reset password cho ${displayName} (${link.email ?? "Staff"})?\nMật khẩu hiện tại và các phiên đăng nhập sẽ bị thu hồi. Mật khẩu tạm chỉ hiển thị một lần.`)) return;
+    if (!window.confirm(`Reset password cho ${displayName} (${link.email ?? "Staff"})?\n${staffPasswordResetDescription}\nMật khẩu tạm chỉ hiển thị một lần.`)) return;
     inFlight.current = true;
     setBusy(true); setError(""); setTemporaryPassword(null); setCopied(false);
     const controller = new AbortController();
@@ -77,9 +78,8 @@ export function StaffPasswordReset({ staffId, displayName, active, authorized, p
   }
   return <section className="v24-prop-section" aria-label="Bảo mật tài khoản" data-testid="ho-staff-password-reset">
     <h3>Bảo mật tài khoản</h3>
-    <p>Reset password sẽ thu hồi mật khẩu và phiên đăng nhập hiện tại. Staff phải đổi mật khẩu tạm ở lần đăng nhập tiếp theo.</p>
     {!authorized ? <p role="status">Bạn không có quyền reset mật khẩu Staff.</p> :
-      !active ? <p role="status">Chỉ reset được Staff đang hoạt động.</p> :
+      !active ? <button type="button" className="secondary-btn" disabled>Reset password</button> :
       link.state === "loading" ? <p role="status">Đang kiểm tra tài khoản Access…</p> :
       link.state === "unavailable" ? <p role="status">{link.message}</p> :
       <><p>{link.email ?? "Chưa có email"} · Access đang hoạt động</p>

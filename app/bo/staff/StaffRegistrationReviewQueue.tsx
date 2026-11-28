@@ -17,6 +17,7 @@ import type {
   BoStaffRecord,
 } from "@/lib/bo-model";
 import styles from "../bo.module.css";
+import { StaffDossierSubmissionDetail } from "./StaffDossierSubmissionDetail";
 import { BoDataGrid, BoDataGridBadge, BoDrawer, type BoDataGridColumn } from "@/app/bo/components/data-grid";
 import { BoProperties } from "@/app/bo/components/BoProperties";
 import { DetailFrame } from "@/app/components/workspace-renderer/DetailFrame";
@@ -273,12 +274,12 @@ export function StaffRegistrationReviewQueue({service=boApi,newKey=liveReviewKey
       tabs={[{ id: "overview", label: "T\u1ed5ng quan" }, { id: "history", label: "L\u1ecbch s\u1eed" }]} selected={tab} onSelect={id => { if (!busy) setTab(id); }}
       onBack={() => { if (!busy&&!reviewInFlight.current) { setSurface("table"); selectRecord(""); } }}>
       {tab === "history" ? <p role="status">{"L\u1ecbch s\u1eed chi ti\u1ebft ch\u01b0a c\u00f3 trong d\u1eef li\u1ec7u h\u1ed3 s\u01a1 n\u00e0y."}</p> : <div className={styles.registrationReviewDetail}>
-          <section className={styles.panel}>
+          {dossierReview && selected.submission ? <StaffDossierSubmissionDetail row={selected} submission={selected.submission} centerName={dossierReview.centerName} /> : <section className={styles.panel}>
             <BoProperties authority items={requestProperties(selected)} />
             <p className={styles.registrationPrivacyNote}>{"CCCD v\u00e0 th\u00f4ng tin ng\u00e2n h\u00e0ng ch\u1ec9 hi\u1ec3n th\u1ecb d\u1eef li\u1ec7u \u0111\u00e3 che."}</p>
-          </section>
+          </section>}
 
-          {dossierReview?<section className={styles.panel}><BoProperties authority items={[{key:"center",label:"C\u01a1 s\u1edf",value:dossierReview.centerName}]}/><p className={styles.registrationPrivacyNote}>{"HO qu\u1ea3n l\u00fd danh t\u00ednh v\u00e0 quy\u1ec1n truy c\u1eadp sau khi duy\u1ec7t."}</p>{!dossierReview.submit?<p role="status">{"Ch\u01b0a c\u00f3 k\u1ebft n\u1ed1i duy\u1ec7t h\u1ed3 s\u01a1."}</p>:null}</section>:<>
+          {dossierReview?<section className={styles.panel}>{!selected.submission && <BoProperties authority items={[{key:"center",label:"C\u01a1 s\u1edf",value:dossierReview.centerName}]}/>}<p className={styles.registrationPrivacyNote}>{"HO qu\u1ea3n l\u00fd danh t\u00ednh v\u00e0 quy\u1ec1n truy c\u1eadp sau khi duy\u1ec7t."}</p>{!dossierReview.submit?<p role="status">{"Ch\u01b0a c\u00f3 k\u1ebft n\u1ed1i duy\u1ec7t h\u1ed3 s\u01a1."}</p>:null}</section>:<>
           {existingAccess ? <section className={styles.panel}>
             <div className={styles.panelHeading}><div><h2>Access hiện hữu</h2><p>Email đăng ký đã có tài khoản Access; không tạo tài khoản trùng.</p></div><span className={styles.writePill}>LINK</span></div>
             {existingAccess.staffMemberId ? <p className={styles.ownerError}>Access này đã liên kết với Staff <code>{existingAccess.staffMemberId}</code>. Không thể duyệt vào Staff khác.</p> : <>
