@@ -193,6 +193,10 @@
       ],
       "externalReferences": [
         {
+          "file": "lib/ho-render-auth.server.ts",
+          "owner": "PAP-2438"
+        },
+        {
           "file": "lib/ho-routes.ts",
           "owner": "PAP-990"
         },
