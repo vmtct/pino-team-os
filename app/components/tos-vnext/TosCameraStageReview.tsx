@@ -8,7 +8,7 @@ import {createTosCameraReview,TOS_CAMERA_REVIEW_CENTER,TOS_CAMERA_REVIEW_DATE} f
 /** Synthetic presentation; the server entry owns authenticated admission. */
 export function TosCameraStageReview({proof}:{proof:CameraReviewProof}){
  const query=useSearchParams();
- if(query.size!==2||query.getAll("cameraReview").length!==1||query.get("cameraReview")!=="1"||query.getAll("centerId").length!==1||query.get("centerId")!==proof.centerId)return <p role="alert">Phiên xem mẫu không còn đúng cơ sở.</p>;
+ if(!proof.canonical&&(query.size!==2||query.getAll("cameraReview").length!==1||query.get("cameraReview")!=="1"||query.getAll("centerId").length!==1||query.get("centerId")!==proof.centerId))return <p role="alert">Phiên xem mẫu không còn đúng cơ sở.</p>;
  return <AdmittedTosReview key={proof.actorId+":"+proof.centerId} proof={proof}/>;
 }
 function AdmittedTosReview({proof}:{proof:CameraReviewProof}){
