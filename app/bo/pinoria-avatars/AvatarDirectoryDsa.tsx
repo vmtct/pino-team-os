@@ -6,6 +6,7 @@
 import "@pino/design-system/bo-tokens.css";
 import "@pino/design-system/components.css";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BoActionButton } from "@pino/design-system/react";
 import { BoDataTable } from "@/app/bo/components/registration/BoDataTable";
 import { BoTypedEditor } from "@/app/bo/components/registration/BoTypedEditor";
@@ -25,6 +26,8 @@ import { canEditNickname, nicknameInput, patchAvatarNickname, reloadAvatarAfterN
 import { SelfWardrobeDetail } from "./SelfWardrobeDetail";
 import { SelfLoadoutDetail } from "./SelfLoadoutDetail";
 import { assertAvatarWorldReviewLocation, avatarWorldReviewRecord, avatarWorldReviewScope, avatarWorldReviewMarker } from "./avatar-world-m1-fixture";
+import { WORLD_REVIEW_PERMISSIONS } from "./avatar-world-review-identity";
+
 type AvatarReview = Readonly<{row:AvatarRow;centerId:string;worldContent:React.ReactNode;stageCenterId?:string}>;
 
 const initialTable = (): BoTableState => ({ ...defaultTable(avatarModule.fields), pageSize: 15 });
@@ -118,7 +121,7 @@ function AvatarDetail({record,centerId,grants,onBack,onSaved,onRecordLoaded,onSt
     onSave={value=>{void saveNickname(value);}}/>}</>;
 }
 
-export function AvatarDirectoryDsa({review}:{review?:AvatarReview}={}) {
+export function AvatarDirectoryDsa({review,worldReviewEnabled}:{review?:AvatarReview;worldReviewEnabled?:boolean}={}) {
   const center = useBoCenterSelection();
   const selected = center && !center.loading && !center.error ? center.selected : "";
   const header = useContext(BoApplicationShellContext);
@@ -129,11 +132,12 @@ export function AvatarDirectoryDsa({review}:{review?:AvatarReview}={}) {
     center.loading ? <p role="status">Đang xác thực cơ sở được cấp quyền…</p> :
     center.error ? <p role="alert">{center.error}</p> :
     !selected ? <p role="status">Chọn trung tâm tại góc trên trái để xem Pinoria Avatar.</p> :
-      <ScopedAvatarDirectory key={selected+":"+center.source} centerId={selected} menu={header?.("menu-btn")}/>}
+      <ScopedAvatarDirectory key={selected+":"+center.source} centerId={selected} menu={header?.("menu-btn")} worldReviewEnabled={worldReviewEnabled}/>}
   </section>;
 }
 
-function ScopedAvatarDirectory({centerId,menu,review}:{centerId:string;menu?:React.ReactNode;review?:AvatarReview}) {
+function ScopedAvatarDirectory({centerId,menu,review,worldReviewEnabled}:{centerId:string;menu?:React.ReactNode;review?:AvatarReview;worldReviewEnabled?:boolean}) {
+  const router=useRouter();
   const [table,setTable]=useState<BoTableState>(initialTable);
   const [rows,setRows]=useState<AvatarRow[]>(()=>review?[review.row]:[]);
   const [loadState,setLoadState]=useState(review?"ready":"loading");
@@ -238,6 +242,7 @@ function ScopedAvatarDirectory({centerId,menu,review}:{centerId:string;menu?:Rea
   const failNicknameReadback=useCallback((message:string)=>{
     setDetail(null);setDrawer(null);setError(message);setRefresh(v=>v+1);
   },[]);
+  const canReviewWorld=!review&&worldReviewEnabled&&WORLD_REVIEW_PERMISSIONS.every(key=>grants.has(key));
   const canCreate=!review&&grants.has("pinoria.self.create");
   return <>
     {detail ? <AvatarDetail record={detail} centerId={centerId} grants={grants} review={review} onBack={exitDetail}
@@ -246,6 +251,10 @@ function ScopedAvatarDirectory({centerId,menu,review}:{centerId:string;menu?:Rea
       <div className="page-heading">
         <div className="page-heading-left">{menu}<h1>Pinoria Avatar</h1></div>
         <div className="heading-actions">
+          {canReviewWorld&&<BoActionButton type="button" onClick={()=>{
+            const query=new URLSearchParams({record:avatarWorldReviewMarker,centerId});
+            router.push("/bo/pinoria-avatars?"+query.toString());
+          }}>Xem bản mẫu World</BoActionButton>}
           {canCreate&&<BoActionButton type="button" variant="primary" onClick={()=>{setNotice("");setCreating(true);}}>＋ Tạo Avatar</BoActionButton>}
         </div>
       </div>
