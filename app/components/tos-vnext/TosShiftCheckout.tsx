@@ -14,7 +14,7 @@ export function TosShiftCheckout({session,onLock,onClosed}:{session:TimekeepingS
   catch(cause){const message=cause instanceof Error?cause.message:"";setRetry(attempt.mayHaveSent);onLock(attempt.mayHaveSent);setError(message==="Checkout duties unresolved"?"Còn nhiệm vụ chưa hoàn tất hoặc chưa có ngoại lệ được duyệt.":attempt.mayHaveSent?"Chưa xác minh được kết quả. Thử lại đúng yêu cầu hiện tại.":"Chưa xác minh được điều kiện Check-out. Kiểm tra lại ca và nhiệm vụ.");}
   finally{running.current=false;setBusy(false);}
  }
- return <><p>Xác nhận kết thúc ca {session.workDate}. Core sẽ kiểm tra phiên chấm công và nhiệm vụ trước khi ghi nhận.</p>
+ return <><p>Xác nhận kết thúc ca {session.workDate}. Ứng dụng kiểm tra nhiệm vụ từ Core trước khi gửi yêu cầu kết thúc đúng phiên chấm công.</p>
  <p>Thiếu ảnh Check-in không ngăn kết thúc ca.</p>
  {error&&<p role="alert">{error}</p>}
  {busy&&<p role="status">Đang xác minh Check-out từ Core…</p>}
