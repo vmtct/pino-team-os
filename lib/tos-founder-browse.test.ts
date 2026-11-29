@@ -19,7 +19,8 @@ test("PAP-938 Founder browse never impersonates a StaffMember or fabricates shif
 
 test("PAP-938 staging Staff/Founder login routes to authoritative TOS V4",()=>{
  const login=readFileSync("app/staff-login/page.tsx","utf8");
- assert.match(login,/hostname === "tos.staging.pinohouse.art"\) return "\/tos-v4"/);
+ assert.match(login,/hostname === TOS_STAGING_RETURN_HOST\) return tosStagingReturnFromSearch\(window\.location\.search\) \?\? "\/tos-v4"/);
+ assert.match(login,/hostname === TOS_STAGING_RETURN_HOST\) return tosStagingAuthContinuation\("\/staff-password\/change",window\.location\.search\)/);
  assert.match(login,/body\.data\?\.authenticated/);
 });
 

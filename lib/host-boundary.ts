@@ -16,6 +16,10 @@ import {billMethodAllowed} from "./bo-bills-paths";
 import {billTableCenter,billTableRoot} from "./bo-bill-table-contract";
 import {tosV4StagingHost} from "./tos-v4-staging-host";
 import {resolveTosVNextStaticPath} from "./tos-vnext-pathnames";
+function isScopedTosCanonicalPath(pathname:string):boolean{
+ const route=resolveTosVNextStaticPath(pathname);
+ return route?.app==="home"||route?.app==="shift";
+}
 import {HO_BILLS_API,isHoBillsRequest} from "./ho-bills-contract";
 import { HO_PAGE_PATHS, HO_HOME_PATH } from "./ho-routes";
 import { GLOBAL_TERMS_API, isGlobalTermsRequest } from "./ho-global-terms-contract";
@@ -42,7 +46,7 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   // The existing session gate and server/Core authorization still apply.
   if (isPathWithin(pathname, "/tos")) {
     return tosV4StagingHost(hostname) && (method === "GET" || method === "HEAD") &&
-      resolveTosVNextStaticPath(pathname) !== null ? { action: "next" } : { action: "not_found" };
+      isScopedTosCanonicalPath(pathname) ? { action: "next" } : { action: "not_found" };
   }
   // PAP-2404: exact private Editorial namespace, HO Staging only.
   const editorial = editorialHostDecision(hostname,HO_STAGING_HOSTNAME,pathname,method);
@@ -797,7 +801,7 @@ function isApprovedBoPath(pathname: string): boolean {
 
 export function requiresTosStaffSession(host: string, pathname: string): boolean {
   if (tosV4StagingHost(normalizeHostname(host)) &&
-      (isPathWithin(pathname, "/tos-v4") || resolveTosVNextStaticPath(pathname) !== null)) return true;
+      (isPathWithin(pathname, "/tos-v4") || isScopedTosCanonicalPath(pathname))) return true;
   if (![TOS_HOSTNAME, TOS_STAGING_HOSTNAME].includes(normalizeHostname(host))) return false;
   const normalized = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   if (normalized === "/") return true;

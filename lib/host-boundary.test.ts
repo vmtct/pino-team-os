@@ -593,7 +593,7 @@ test("PAP-2358 exact HO Staging Staff directory GET only",()=>{
 
 test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and session gated", () => {
   const hosts = [TOS_STAGING_HOSTNAME,"pino-team-os-staging.minhtri-van42.workers.dev"];
-  const paths = ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom","/tos/training/certificates"];
+  const paths = ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income"];
   for (const path of paths) {
     for (const host of hosts) {
       for (const method of ["GET","HEAD"]) assert.deepEqual(decideHostBoundary(host,path,method),{action:"next"});
@@ -602,5 +602,5 @@ test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and sess
     }
     for (const host of [TOS_HOSTNAME,BO_HOSTNAME,BO_STAGING_HOSTNAME,HO_STAGING_HOSTNAME,"localhost","unknown.example"]) assert.deepEqual(decideHostBoundary(host,path),{action:"not_found"});
   }
-  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
+  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom","/tos/training/certificates"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
 });
