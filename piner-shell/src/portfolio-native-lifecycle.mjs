@@ -18,8 +18,9 @@ export function bindNativePortfolioLifecycle({chrome,slot,window:win,space,tab,r
  let disposeInteractions=null,closed=false,scheduled=false,current=null,initializing=true,lastReady=false,lastProfile=null;
  let interactions={feeds:[],focus:null},lastTarget=null,binderQueryChange=false;
  function url(){if(!win?.location)return null;return new URL(win.location.href??(win.location.pathname+(win.location.search??"")+(win.location.hash??"")),"https://portfolio.invalid");}
+ const mountedPath=url()?.pathname;
  function cleanLink(){
-  const u=url();if(!u||!win.history)return;
+  const u=url();if(!u||u.pathname!==mountedPath||!win.history)return;
   if(u.searchParams.has("post")||u.searchParams.has("photo")){
    u.searchParams.delete("post");u.searchParams.delete("photo");
    win.history.replaceState(null,"",u.pathname+u.search+u.hash);
@@ -88,7 +89,7 @@ export function bindNativePortfolioLifecycle({chrome,slot,window:win,space,tab,r
  // Only the binder's synchronous history update carries its current focus.
  // Scope/authority transitions still clear snapshots through retained above.
  function interactionQueryChanged(){binderQueryChange=true;try{syncTarget();}finally{binderQueryChange=false;}}
- function popstate(){syncTarget();}
+ function popstate(){if(url()?.pathname===mountedPath)syncTarget();}
  function pageshow(e){if(e.persisted)invalidate();}
  function invalidate(){
   if(closed)return;closed=true;cleanLink();lastReady=false;lifecycle.invalidate();
