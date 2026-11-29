@@ -65,3 +65,13 @@ test("PAP-1035 Worker-first BO Enrollment GETs reach authenticated Next facade; 
   for(const host of ["bo.pinohouse.art",tos,ho]){const result=await route(host,p);assert.equal(result.status,404,host+" "+p);}
  }
 });
+
+test("PAP-2450 Worker preserves registered canonical TOS paths for the protected Next application",async()=>{
+  for(const path of ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom","/tos/training/certificates"]){
+    for(const method of ["GET","HEAD"]) {const r=await route(tos,path,method);assert.equal(r.status,200);assert.deepEqual(r.calls,["application"]);assert.equal(r.location,null);}
+    for(const method of ["POST","PATCH","DELETE"]) {const r=await route(tos,path,method);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+    for(const host of [ho,bo,"tos.pinohouse.art","unknown.example"]){const r=await route(host,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+  }
+  for(const path of ["/tos/shift/no-such-tab","/tos/shift/%74oday","/tos/classroom/PAYROLL-CAMERA-MOCK-001"]){const r=await route(tos,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+  assert.equal((await route(tos,"/")).location,"https://"+tos+"/tos-v4");
+});
