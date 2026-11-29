@@ -215,7 +215,39 @@ function nativeCameraTimekeepingRoute(root,issues){
  const files=[base+"page.tsx",base+"TimekeepingView.tsx",base+"TimekeepingCameraStageReview.tsx",base+"BoCheckInEvidence.tsx","lib/pap1612-camera-stage-admission.server.ts","lib/pap1612-camera-stage-client.ts","lib/pap1612-camera-stage-route.ts","lib/pap1612-camera-routing.test.ts"];
  if(files.some(f=>!fs.existsSync(path.join(root,f)))){issues.push(route+": missing exact native Camera Timekeeping contract");return false;}
  const [page,view,review,evidence,server,client,parser]=files.map(f=>read(root,f));
- const required=[[page,'if(!("cameraReview" in query))return <TimekeepingView/>;'],[page,'if(!parseCameraStageReview("BO",url,env))notFound();'],[page,'await authorizeBoCameraStageReview(url,incoming,env).catch(()=>forbidden())'],[page,'<TimekeepingCameraStageReview'],[view,'if (review) return;'],[view,'if (review || !centerId'],[view,'review && evidenceOpen'],[review,'useBoCenterSelection'],[review,'center.selected===proof.centerId'],[review,'verifyCameraStageClient("BO"'],[review,'if(state!=="ready")return'],[evidence,'<PayrollDsaReadTable'],[evidence,'<BoQuickView'],[evidence,'<DetailFrame'],[server,'await authorizeBoShell(headers,env)'],[server,'staff.timekeeping.view'],[server,'centerIncluded(centers,route.centerId)'],[server,'method:"GET"'],[server,'handleBoOperationalReadRequest'],[client,'credentials:"same-origin"'],[client,'cache:"no-store"'],[client,'actor.userId!==proof.actorId'],[parser,'env.APP_ENV!=="staging"'],[parser,'flag!=="enabled"']];
+ const required=[
+  [page,'if(incoming.get("host")!==CAMERA_STAGE_HOST.BO)'],
+  [page,'if(!explicit){'],
+  [page,'configuredCameraReview("BO",url,env)'],
+  [page,'if(!review)return <TimekeepingView/>;'],
+  [page,'authorizeBoCameraStageReview(review.reviewUrl,incoming,env,review.actorId).catch(()=>null)'],
+  [page,'proof={{...proof,canonical:true}}/>:<TimekeepingView/>;'],
+  [server,'!boAllowed(actor)||(expectedActorId&&actor.userId!==expectedActorId)'],
+  [parser,'if(!reviewUrl||!parseCameraStageReview(surface,reviewUrl,env))return null;'],
+  [page,'if(!parseCameraStageReview("BO",url,env))notFound();'],
+  [page,'await authorizeBoCameraStageReview(url,incoming,env).catch(()=>forbidden())'],
+  [page,'<TimekeepingCameraStageReview'],
+  [view,'if (review) return;'],
+  [view,'if (review || !centerId'],
+  [view,'review && evidenceOpen'],
+  [review,'useBoCenterSelection'],
+  [review,'center.selected===proof.centerId'],
+  [review,'verifyCameraStageClient("BO"'],
+  [review,'if(state!=="ready")return'],
+  [evidence,'<PayrollDsaReadTable'],
+  [evidence,'<BoQuickView'],
+  [evidence,'<DetailFrame'],
+  [server,'await authorizeBoShell(headers,env)'],
+  [server,'staff.timekeeping.view'],
+  [server,'centerIncluded(centers,route.centerId)'],
+  [server,'method:"GET"'],
+  [server,'handleBoOperationalReadRequest'],
+  [client,'credentials:"same-origin"'],
+  [client,'cache:"no-store"'],
+  [client,'actor.userId!==proof.actorId'],
+  [parser,'env.APP_ENV!=="staging"'],
+  [parser,'flag!=="enabled"'],
+ ];
  const valid=required.every(([source,marker])=>source.includes(marker))&&mountsPayrollNativeTable(root,base+"BoCheckInEvidence.tsx",evidence,"PayrollDsaReadTable","../../payroll-periods/PayrollNativeTable")&&mountsExactNamedComponent(base+"BoCheckInEvidence.tsx",evidence,"@/app/bo/components/registration/BoQuickView","BoQuickView")&&![page,review,evidence].some(x=>/BoModuleFactory|BoWorkforceRoute|BoDataGridSidePeek|BoCenterSelectionProvider/.test(x));
  if(!valid)issues.push(route+": invalid exact native Camera Timekeeping contract");
  return valid;

@@ -353,10 +353,19 @@ test("PAP-1612 native Timekeeping is exact and requires actual scope proof",()=>
  const original=read(policy);
  write(policy,original.replace('  "/bo/payroll-periods",','  "/bo/payroll-periods",\n  "/bo/workforce/timekeeping",'));
  assert.deepEqual(verifyBoStagingRoutePolicy(root).issues,[]);
- const proof=files[4],source=read(proof);
- write(proof,source.replace("centerIncluded(centers,route.centerId)","true"));
- assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/invalid exact native Camera Timekeeping contract/);
- write(proof,source);
+ for(const [file,marker] of [
+  [files[0],"configuredCameraReview(\"BO\",url,env)"],
+  [files[0],"authorizeBoCameraStageReview(review.reviewUrl,incoming,env,review.actorId)"],
+  [files[4],"!boAllowed(actor)||(expectedActorId&&actor.userId!==expectedActorId)"],
+  [files[4],"centerIncluded(centers,route.centerId)"],
+  [files[6],"!parseCameraStageReview(surface,reviewUrl,env)"],
+ ]){
+  const source=read(file);
+  assert.ok(source.includes(marker),marker);
+  write(file,source.replace(marker,"BROKEN_CONTRACT"));
+  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/invalid exact native Camera Timekeeping contract/,marker);
+  write(file,source);
+ }
  write(policy,read(policy).replace('"/bo/workforce/timekeeping",','"/bo/workforce/timekeeping/other",'));
  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/literal Set of BO route strings/);
 }));
