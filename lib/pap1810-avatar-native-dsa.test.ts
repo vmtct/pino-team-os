@@ -66,9 +66,20 @@ test("PAP-1810 native controller does not load TDD registry/adapter/navigation",
   assert.match(page,/AvatarDirectoryDsa/);
   assert.doesNotMatch(page+client,/SelfDirectoryTdd|TddRegistry|createBoTddAdapter|SurfaceWorkspace|browserTddNavigation|TddRenderer/);
   assert.doesNotMatch(create,/toLegacyModule|selfSchema|selfDefinition/);
-  assert.match(client,/loadAvatarContext/);assert.match(client,/loadAvatarPage/);
+  assert.match(client,/loadAvatarAuthority/);assert.match(client,/loadAvatarPage/);
   assert.match(client,/SelfWardrobeDetail/);assert.match(client,/SelfLoadoutDetail/);
   assert.match(client,/CreateSelfDrawer/);
+});
+
+test("PAP-2153 canonical Avatar Detail passes verified Center authority to live World in Staging",()=>{
+  const file=(name:string)=>readFileSync(new URL("../app/bo/pinoria-avatars/"+name,import.meta.url),"utf8");
+  const page=file("page.tsx"), client=file("AvatarDirectoryDsa.tsx");
+  assert.match(page,/worldLiveEnabled=env\.APP_ENV==="staging"&&boSkeletonEnabled/);
+  assert.match(page,/worldReviewEnabled=\{reviewEnabled\} worldLiveEnabled=\{worldLiveEnabled\}/);
+  assert.match(client,/authority\?\.centerId === centerId/);
+  assert.match(client,/WORLD_REVIEW_PERMISSIONS\.every\(permission => grants\.has\(permission\)\)/);
+  assert.match(client,/worldScope\(\{\s*pinoriaSelfId: detail\.pinoriaSelfId,[\s\S]*?\}, centerId\)/);
+  assert.match(client,/<SelfWorldNative scope=\{liveScope\} principalId=\{authority\.principalId\}/);
 });
 
 test("PAP-1810 rejects unsupported native Core filters",()=>{

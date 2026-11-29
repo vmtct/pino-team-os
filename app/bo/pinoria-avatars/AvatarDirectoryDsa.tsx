@@ -20,13 +20,15 @@ import { DetailFrame } from "@/app/components/workspace-renderer/DetailFrame";
 import { PropertySections } from "@/app/components/workspace-renderer/Properties";
 import { defaultTable, type BoRecord, type BoTableState } from "@/lib/bo-registration";
 import { avatarModule, avatarSections } from "./avatar-dsa-model";
-import { loadAvatarContext, loadAvatarPage, validAvatarRowId, type AvatarRow, type AvatarPage } from "./avatar-dsa-data";
+import { loadAvatarAuthority, loadAvatarPage, validAvatarRowId, type AvatarAuthority, type AvatarRow, type AvatarPage } from "./avatar-dsa-data";
 import { CreateSelfDrawer } from "./CreateSelfDrawer";
 import { canEditNickname, nicknameInput, patchAvatarNickname, reloadAvatarAfterNickname } from "./avatar-nickname-client";
 import { SelfWardrobeDetail } from "./SelfWardrobeDetail";
 import { SelfLoadoutDetail } from "./SelfLoadoutDetail";
 import { assertAvatarWorldReviewLocation, avatarWorldReviewRecord, avatarWorldReviewScope, avatarWorldReviewMarker } from "./avatar-world-m1-fixture";
 import { WORLD_REVIEW_PERMISSIONS } from "./avatar-world-review-identity";
+import { SelfWorldNative, worldScope } from "./SelfWorldNative";
+import type { WorldOperationJournal } from "./avatar-world-journal";
 
 type AvatarReview = Readonly<{row:AvatarRow;centerId:string;worldContent:React.ReactNode;stageCenterId?:string}>;
 
@@ -52,8 +54,9 @@ function AvatarDrawer({ record, onClose, onDetail }: {record: AvatarRow; onClose
   </DrawerFrame>;
 }
 type AvatarTab = "overview" | "wardrobe" | "loadout" | "history" | "world";
-function AvatarDetail({record,centerId,grants,onBack,onSaved,onRecordLoaded,onStale,review}:{
+function AvatarDetail({record,centerId,grants,world,onBack,onSaved,onRecordLoaded,onStale,review}:{
   record:AvatarRow;centerId:string;grants:ReadonlySet<string>;onBack:()=>void;onSaved:()=>void;
+  world?: React.ReactNode;
   onRecordLoaded:(row:AvatarRow)=>void;onStale:(message:string)=>void;review?:AvatarReview;
 }) {
   const [tab,setTab]=useState<AvatarTab>("overview");
@@ -99,7 +102,7 @@ function AvatarDetail({record,centerId,grants,onBack,onSaved,onRecordLoaded,onSt
     {id:"overview",label:"Tổng quan"}, {id:"wardrobe",label:"Tủ đồ"},
     {id:"loadout",label:"Loadout"}, {id:"history",label:"Lịch sử"}
   ];
-  if(review)tabs.splice(3,0,{id:"world",label:"World"});
+  if(review || world)tabs.splice(3,0,{id:"world",label:"World"});
   return <><DetailFrame title={record.name} subtitle="Pinoria Avatar"
     tabs={tabs} selected={tab} onSelect={v=>setTab(v as AvatarTab)} onBack={onBack}>
     {feedback&&<p role="status" data-avatar-nickname-feedback="">{feedback}</p>}
@@ -107,7 +110,7 @@ function AvatarDetail({record,centerId,grants,onBack,onSaved,onRecordLoaded,onSt
       record={record} sections={avatarSections}
       canEdit={field=>!review && field.key==="nickname" && canEditNickname(record,grants)}
       onEdit={(field,anchor)=>{if(!pending)setEditor({field:{...field,readonly:false},anchor});}}/> :
-    tab==="world"&&review ? review.worldContent :
+    tab==="world" ? (review?.worldContent ?? world ?? null) :
     review ? <p role="status">M1: Ngoài phạm vi World review.</p> :
     tab==="wardrobe" ? <SelfWardrobeDetail row={record} centerId={centerId} activeTab="wardrobe"
       canView={grants.has("pinoria.self.item.view")} canManage={grants.has("pinoria.self.item.manage")} onSaved={onSaved}/> :
@@ -121,7 +124,8 @@ function AvatarDetail({record,centerId,grants,onBack,onSaved,onRecordLoaded,onSt
     onSave={value=>{void saveNickname(value);}}/>}</>;
 }
 
-export function AvatarDirectoryDsa({review,worldReviewEnabled}:{review?:AvatarReview;worldReviewEnabled?:boolean}={}) {
+export function AvatarDirectoryDsa({review,worldReviewEnabled,worldLiveEnabled=false}:{review?:AvatarReview;worldReviewEnabled?:boolean;worldLiveEnabled?:boolean}={}) {
+  const [worldJournals] = useState(() => new Map<string, WorldOperationJournal>());
   const center = useBoCenterSelection();
   const selected = center && !center.loading && !center.error ? center.selected : "";
   const header = useContext(BoApplicationShellContext);
@@ -132,18 +136,21 @@ export function AvatarDirectoryDsa({review,worldReviewEnabled}:{review?:AvatarRe
     center.loading ? <p role="status">Đang xác thực cơ sở được cấp quyền…</p> :
     center.error ? <p role="alert">{center.error}</p> :
     !selected ? <p role="status">Chọn trung tâm tại góc trên trái để xem Pinoria Avatar.</p> :
-      <ScopedAvatarDirectory key={selected+":"+center.source} centerId={selected} menu={header?.("menu-btn")} worldReviewEnabled={worldReviewEnabled}/>}
+      <ScopedAvatarDirectory key={selected+":"+center.source} centerId={selected} menu={header?.("menu-btn")} worldReviewEnabled={worldReviewEnabled} worldLiveEnabled={worldLiveEnabled} worldJournals={worldJournals}/>}
   </section>;
 }
 
-function ScopedAvatarDirectory({centerId,menu,review,worldReviewEnabled}:{centerId:string;menu?:React.ReactNode;review?:AvatarReview;worldReviewEnabled?:boolean}) {
+const EMPTY_GRANTS: ReadonlySet<string> = new Set();
+
+function ScopedAvatarDirectory({centerId,menu,review,worldReviewEnabled,worldLiveEnabled,worldJournals}:{centerId:string;menu?:React.ReactNode;review?:AvatarReview;worldReviewEnabled?:boolean;worldLiveEnabled?:boolean;worldJournals?:Map<string, WorldOperationJournal>}) {
   const router=useRouter();
   const [table,setTable]=useState<BoTableState>(initialTable);
   const [rows,setRows]=useState<AvatarRow[]>(()=>review?[review.row]:[]);
   const [loadState,setLoadState]=useState(review?"ready":"loading");
   const [page,setPage]=useState(1);
   const [serverTotal,setServerTotal]=useState(review?1:0);
-  const [grants,setGrants]=useState<ReadonlySet<string>>(new Set());
+  const [authority, setAuthority] = useState<AvatarAuthority | null>(null);
+  const grants = authority?.grants ?? EMPTY_GRANTS;
   const [ready,setReady]=useState(!!review);
   const [refresh,setRefresh]=useState(0);
   const [drawer,setDrawer]=useState<AvatarRow|null>(()=>review&&!review.stageCenterId&&typeof window!=="undefined"&&new URL(location.href).searchParams.get("record")===avatarWorldReviewMarker?review.row:null);
@@ -177,10 +184,10 @@ function ScopedAvatarDirectory({centerId,menu,review,worldReviewEnabled}:{center
     if(review)return;
     const ctl=new AbortController();
     authorized.current=false;
-    queueMicrotask(()=>{if(!ctl.signal.aborted){setReady(false);setError("");}});
-    void loadAvatarContext(centerId,ctl.signal).then(keys=>{
+    queueMicrotask(()=>{if(!ctl.signal.aborted){setReady(false);setAuthority(null);setError("");}});
+    void loadAvatarAuthority(centerId,ctl.signal).then(verified=>{
       if(ctl.signal.aborted)return;
-      authorized.current=true;setGrants(keys);setReady(true);
+      authorized.current=true;setAuthority(verified);setReady(true);
     }).catch(cause=>{if(!ctl.signal.aborted){setError(dateSafeError(cause));setLoadState("error");}});
     return ()=>{ctl.abort();authorized.current=false;};
   },[centerId,review]);
@@ -242,10 +249,23 @@ function ScopedAvatarDirectory({centerId,menu,review,worldReviewEnabled}:{center
   const failNicknameReadback=useCallback((message:string)=>{
     setDetail(null);setDrawer(null);setError(message);setRefresh(v=>v+1);
   },[]);
+  const liveScope = worldLiveEnabled && detail && authority?.centerId === centerId &&
+    WORLD_REVIEW_PERMISSIONS.every(permission => grants.has(permission))
+    ? worldScope({
+        pinoriaSelfId: detail.pinoriaSelfId,
+        studentProfileId: detail.studentProfileId,
+        personId: detail.personId,
+        selfStatus: detail.selfStatus,
+        subjectStatus: detail.subjectStatus,
+      }, centerId)
+    : null;
+  const liveWorld = liveScope && authority && worldJournals
+    ? <SelfWorldNative scope={liveScope} principalId={authority.principalId} grants={[...grants]} journals={worldJournals}/>
+    : undefined;
   const canReviewWorld=!review&&worldReviewEnabled&&WORLD_REVIEW_PERMISSIONS.every(key=>grants.has(key));
   const canCreate=!review&&grants.has("pinoria.self.create");
   return <>
-    {detail ? <AvatarDetail record={detail} centerId={centerId} grants={grants} review={review} onBack={exitDetail}
+    {detail ? <AvatarDetail record={detail} centerId={centerId} grants={grants} world={liveWorld} review={review} onBack={exitDetail}
       onSaved={refreshAfterWrite} onRecordLoaded={acceptNicknameReadback} onStale={failNicknameReadback}/> :
     <section id="list-screen" data-avatar-native-dsa="PAP-1810">
       <div className="page-heading">
