@@ -69,3 +69,13 @@ test("each subsequent occurrence uses current published requirements",()=>{
  assert.equal(twice.receipts[1].requirements[0].label,"Revised");
  assert.equal(openChecklistFixture(twice,next,{fingerprint:checklistFingerprint(requirements),answers},next),twice);
 });
+
+test("R2 mock media is a pinned isolated derivative of public source",async()=>{
+ const {checklistMockMedia:media}=await import("../app/bo/opening-evidence/checklist-mock-media.ts");
+ const {createHash}=await import("node:crypto");
+ assert.equal(media.sourceUrl,"https://assets.pinohouse.art/site/pianohouse/sheet-music-on-piano.png");
+ assert.equal(media.sourceSha256,"b43c9318a2e4a6f2b581fe634c6fb2bbe0cee40d9cef018a0b4f0b6302c14e42");
+ assert.equal(createHash("sha256").update(Buffer.from(media.src.split(",")[1],"base64")).digest("hex"),media.fixtureSha256);
+ assert.equal(media.fixtureSha256,"c4eefc69275fb759c30eac355866d9c70c51ac6022dc989a6a0463f400d4aeb9");
+ assert.deepEqual([media.width,media.height],[640,480]);
+});

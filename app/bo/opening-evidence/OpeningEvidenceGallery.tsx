@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {openingReviewActorLabel} from "@/lib/opening-review-actor-label";
 import styles from "./OpeningEvidencePresentation.module.css";
-import boStyles from "../bo.module.css";
+import {OpeningEvidencePhotoViewer} from "./OpeningEvidencePhotoViewer";
 import {openingEvidenceApi,type OpeningEvidenceRow,type EvidenceDetail} from "@/lib/bo-opening-evidence-api";
 
 function PhotoPreview({row,assetId}:{row:OpeningEvidenceRow;assetId:string}){
@@ -15,8 +15,7 @@ function PhotoPreview({row,assetId}:{row:OpeningEvidenceRow;assetId:string}){
     return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
   },[row,assetId]);
   // Private object URL from a checked same-origin response, never a public bucket URL.
-  // eslint-disable-next-line @next/next/no-img-element
-  return url?<div className={styles.photoPreview}><img src={url} alt="Ảnh setup" className={boStyles.mediaPreviewFrame}/></div>:<p role="status">{error||"Đang tải ảnh…"}</p>;
+  return url?<div className={styles.photoPreview}><OpeningEvidencePhotoViewer key={url} src={url} label="Ảnh setup"/></div>:<p role="status">{error||"Đang tải ảnh…"}</p>;
 }
 export function EvidenceStatusPill({status}:{status:"PENDING"|"APPROVED"|"REJECTED"}){
   const labels={PENDING:"Chờ duyệt",APPROVED:"Đã duyệt",REJECTED:"Từ chối"};
@@ -34,7 +33,7 @@ export function OpeningEvidenceGallery({data,formatTime,localPhotos}:{data:Evide
       const review=history.filter(r=>r.kind==="REVIEW"&&r.roundId===e.roundId&&r.version>e.version).sort((a,b)=>b.version-a.version)[0];
       return <article className={"v24-prop-section "+styles.round} key={e.eventId}>
         <header className="v24-section-heading"><div><h4>Vòng {index+1}</h4><p>{e.actorLegalFullName??"—"} · {formatTime(e.occurredAt)}</p></div><EvidenceStatusPill status={review?.verdict??"PENDING"}/></header>
-        <div className={styles.photos}>{(e.privateAssetIds??[e.privateAssetId!]).map(assetId=>localPhotos?<div key={assetId} className={styles.photoPreview}>{localPhotos[assetId]?<img src={localPhotos[assetId]} alt="Ảnh setup mẫu" className={boStyles.mediaPreviewFrame}/>:<p role="status">Chưa có ảnh mẫu.</p>}</div>:<PhotoPreview key={JSON.stringify([row.centerId,row.subjectType,row.openingReceiptId,row.version,assetId])} row={row} assetId={assetId}/>)}</div>
+        <div className={styles.photos}>{(e.privateAssetIds??[e.privateAssetId!]).map(assetId=>localPhotos?<div key={assetId} className={styles.photoPreview}>{localPhotos[assetId]?<OpeningEvidencePhotoViewer src={localPhotos[assetId]} label="Ảnh minh chứng mẫu"/>:<p role="status">Chưa có ảnh mẫu.</p>}</div>:<PhotoPreview key={JSON.stringify([row.centerId,row.subjectType,row.openingReceiptId,row.version,assetId])} row={row} assetId={assetId}/>)}</div>
         {e.note?<div className={styles.note}><strong>Ghi chú</strong><p>{e.note}</p></div>:null}
         {review?<div className={styles.decision}><p>{openingReviewActorLabel(review.actorLegalFullName,review.reviewAccountRecorded)} · {formatTime(review.occurredAt)}</p>{review.reason?<div className={styles.note}><strong>Lý do</strong><p>{review.reason}</p></div>:null}</div>:null}
       </article>;

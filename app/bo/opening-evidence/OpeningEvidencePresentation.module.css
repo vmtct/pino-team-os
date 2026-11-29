@@ -15,3 +15,14 @@
 /* PAP-2439: constrain the combined Checklist grid without changing legacy evidence. */
 .checklistReviewTab{grid-template-columns:minmax(0,1fr);width:100%;min-width:0;max-width:100%}
 .checklistReviewTab>*{min-width:0;max-width:100%}
+
+/* PAP-2439 photo viewer: local layout; native DSA button/tokens. */
+.photoTrigger{display:block;width:100%;min-width:0;padding:3px;cursor:zoom-in}
+.photoTriggerCompact{width:102px;max-width:100%}
+.photoTrigger img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain}
+.photoDialog{box-sizing:border-box;width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:12px;background:var(--bo-v23-color-surface,#fff);color:inherit;overflow:auto;margin:auto}
+.photoDialog::backdrop{background:rgba(24,23,38,.65)}
+.photoDialogContent{display:grid;gap:12px;padding:16px;min-width:0}
+.photoDialogContent header{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.photoDialogContent h2{font-size:inherit;margin:0;overflow-wrap:anywhere}
+.photoFullImage{display:block;width:100%;height:auto;max-height:calc(100dvh - 116px);object-fit:contain}
