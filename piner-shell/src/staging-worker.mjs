@@ -3,6 +3,8 @@
 import base from "./worker.mjs";
 import {parseRoute} from "./adapter.mjs";
 import {readMemberChrome} from "./member-session.mjs";
+import {readMemberDestinationsReview} from "./member-destinations-review.mjs";
+import {fixture as memberDestinationsFixture, stylesheet as destinationsCss, script as destinationsJs} from "./member-destinations-staging.generated.mjs";
 import {readStaticReviewPortfolio} from "./static-review-portfolio.mjs";
 import {isPortfolioPrefix,handlePrivatePortfolio,portfolioAdmitted,portfolioReaderPage,readPortfolioSubjects} from "./private-portfolio-gateway.mjs";
 const PIN_ROUTES = new Map([
@@ -32,7 +34,15 @@ async function forwardAfterschoolPin(request, service, allowedMethods) {
 
 export default {
   async fetch(request, env, ctx) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (path === "/piner-member-destinations.css" || path === "/piner-member-destinations.js") {
+      const headers = {"Cache-Control":"no-store, no-transform","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Piner-Environment":"staging"};
+      if (env?.APP_ENV !== "staging" || env?.PINER_MEMBER_DESTINATIONS_REVIEW_ENABLED !== "true" || url.origin !== "https://app.staging.pinohouse.art") return new Response(null,{status:404,headers});
+      if (!["GET","HEAD"].includes(request.method)) return new Response(null,{status:405,headers:{...headers,Allow:"GET, HEAD"}});
+      const css=path.endsWith(".css");
+      return new Response(request.method==="HEAD"?null:css?destinationsCss:destinationsJs,{headers:{...headers,"Content-Type":css?"text/css; charset=utf-8":"application/javascript; charset=utf-8"}});
+    }
     // Entire private namespace is terminal before PIN, assets, auth or storage.
     if(isPortfolioPrefix(path))return handlePrivatePortfolio(request,env);
     const readerPage=portfolioReaderPage(path);
@@ -71,9 +81,11 @@ export default {
         : request;
       // Once admitted, dependency failures and empty subjects never select samples.
       const portfolio = admitted&&memberChrome ? {space:route.space,profileKey:route.space==="house"?memberChrome.selectedId:null,state:memberChrome.studentState==="error"?"error":route.space==="house"&&!memberChrome.selectedId?"no-profile":"loading",posts:[]} : shellRead && memberChrome ? await readStaticReviewPortfolio(request, env, memberChrome) : null;
+      const destinationsReview = shellRead && memberChrome ? await readMemberDestinationsReview(request,env,memberChrome) : null;
+      const destinationsAdmitted = destinationsReview?.allowed === true;
       response = allowedMethods
         ? await forwardAfterschoolPin(forwarded, env?.AFTERSCHOOL_PIN_WORKER, allowedMethods)
-        : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio, privatePortfolio:admitted });
+        : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio, privatePortfolio:admitted, memberDestinationsAdmitted:destinationsAdmitted, memberDestinations:destinationsAdmitted?memberDestinationsFixture:null });
     }
     const headers = new Headers(response.headers);
     headers.set("X-Piner-Environment", "staging");
