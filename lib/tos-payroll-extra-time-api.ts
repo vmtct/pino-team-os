@@ -105,17 +105,30 @@ export function createExtraTimePayload(
 function isClock(value:string){return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);}
 
 /** PAP-2429: fixed existing paths, never a caller-provided redirect. */
-export function caLamExtraTimeHref(centerId:string){
- return "/earnings/extra-time?"+new URLSearchParams({from:"ca-lam",centerId});
+const CANONICAL_CENTER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function caLamExtraTimeHref(centerId:string,canonical=false){
+ if(canonical&&!CANONICAL_CENTER.test(centerId))throw Error("Invalid canonical Center");
+ return "/earnings/extra-time?"+new URLSearchParams({from:"ca-lam",centerId,...(canonical?{navigation:"canonical"}:{})});
 }
-export function caLamIncomeHref(centerId:string){
+export function caLamIncomeHref(centerId:string,canonical=false){
+ if(canonical){
+  if(!CANONICAL_CENTER.test(centerId))throw Error("Invalid canonical Center");
+  return "/tos/shift/income?"+new URLSearchParams({centerId});
+ }
  return "/tos-v4?"+new URLSearchParams({from:"extra-time",centerId});
+}
+export function isCanonicalCaLamExtraTimeSearch(search:string):boolean{
+ const query=new URLSearchParams(search);
+ return query.size===3&&query.getAll("navigation").length===1&&query.get("navigation")==="canonical"&&
+  query.getAll("from").length===1&&query.get("from")==="ca-lam"&&
+  query.getAll("centerId").length===1&&CANONICAL_CENTER.test(query.get("centerId")??"");
 }
 /** null = ordinary entry; empty string = invalid scoped entry (never fall back). */
 export function scopedExtraTimeCenter(search:string,origin:"ca-lam"|"extra-time",context:{
  staffMemberId?:string|null;founderMode?:boolean;centers:readonly {id:string}[];
 }):string|null{
  const query=new URLSearchParams(search);
+ if(query.has("navigation")&&(origin!=="ca-lam"||!isCanonicalCaLamExtraTimeSearch(search)))return "";
  if(!query.getAll("from").includes(origin))return null;
  const ids=query.getAll("centerId");
  if(query.getAll("from").length!==1||ids.length!==1||!context.staffMemberId||context.founderMode||

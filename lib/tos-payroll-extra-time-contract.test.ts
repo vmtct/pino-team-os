@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  availableExtraTimeWindows,createExtraTimePayload,formatVietnamTime,caLamExtraTimeHref,caLamIncomeHref,scopedExtraTimeCenter,
+  availableExtraTimeWindows,createExtraTimePayload,formatVietnamTime,caLamExtraTimeHref,caLamIncomeHref,scopedExtraTimeCenter,isCanonicalCaLamExtraTimeSearch,
   type AttendanceEvidence,type OwnShift,
 } from "./tos-payroll-extra-time-api";
 
@@ -76,4 +76,23 @@ test("PAP-2429 fixed extra-time entry/return routes preserve only an authorized 
  assert.equal(scopedExtraTimeCenter(entry.search,"ca-lam",{...ctx,staffMemberId:null}),"");
  assert.equal(scopedExtraTimeCenter(entry.search,"ca-lam",{...ctx,founderMode:true}),"");
  assert.equal(scopedExtraTimeCenter(entry.search+"&return=https://evil.test","ca-lam",ctx),"center-b");
+});
+test("PAP-2450 canonical income extra-time return is fixed, Center-scoped and fail-closed",()=>{
+ const center="01a208c1-8909-7aee-891b-109558e986f9";
+ const ctx={staffMemberId:"self",centers:[{id:center}]};
+ const url=new URL(caLamExtraTimeHref(center,true),"https://tos.staging.pinohouse.art");
+ assert.equal(url.pathname,"/earnings/extra-time");
+ assert.equal(isCanonicalCaLamExtraTimeSearch(url.search),true);
+ assert.equal(scopedExtraTimeCenter(url.search,"ca-lam",ctx),center);
+ assert.equal(caLamIncomeHref(center,true),"/tos/shift/income?centerId="+center);
+ assert.equal(scopedExtraTimeCenter(url.search,"ca-lam",{...ctx,centers:[]}),"");
+ assert.equal(scopedExtraTimeCenter(url.search,"ca-lam",{...ctx,founderMode:true}),"");
+ assert.equal(scopedExtraTimeCenter(url.search,"ca-lam",{...ctx,staffMemberId:null}),"");
+ for(const query of [url.search+"&navigation=canonical",url.search+"&return=https://evil.test",url.search+"&centerId="+center,"?navigation=canonical","?from=other&navigation=canonical&centerId="+center,"?from=ca-lam&navigation=canonical&centerId=bad"]){
+  assert.equal(isCanonicalCaLamExtraTimeSearch(query),false);
+  assert.equal(scopedExtraTimeCenter(query,"ca-lam",ctx),"");
+ }
+ assert.throws(()=>caLamIncomeHref("bad",true));
+ assert.throws(()=>caLamExtraTimeHref("bad",true));
+ assert.equal(isCanonicalCaLamExtraTimeSearch(new URL(caLamExtraTimeHref(center),"https://example.test").search),false);
 });

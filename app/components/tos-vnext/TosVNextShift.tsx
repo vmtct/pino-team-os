@@ -100,7 +100,7 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
     <section className={styles.hero}><span className={styles.pill}>{latest?.status??"Chưa có kỳ thu nhập"}</span><p>Thu nhập</p><div className={styles.money}>{formatIncome(latest?.amountMinor)}</div><small>{latest?.startDate} {latest?"–":""} {latest?.endDate}</small></section>
     {data.warnings.income&&<p role="alert">{data.warnings.income}</p>}
     <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
-     ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
+     ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId,!!onTabChange)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
      :<div className={styles.moneyRow} key={label}><span>{label}</span><strong>{formatIncome(value)}</strong></div>)}<div className={styles.moneyRow}><span>Trạng thái</span><strong>{latest?.status??"—"}</strong></div>{latest?.warnings.map(w=><p key={w}>{w}</p>)}
      <p>Thu nhập theo ngày · Tháng {localDate.slice(0,7)}</p>
      {data.warnings.dailyIncome&&<p role="alert">{data.warnings.dailyIncome}</p>}
