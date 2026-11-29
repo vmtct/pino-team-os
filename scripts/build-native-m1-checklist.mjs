@@ -9,9 +9,10 @@ const root=process.cwd(),git=(...args)=>execFileSync("git",args,{cwd:root});
 const revision=git("rev-parse","HEAD").toString().trim();
 if(git("status","--porcelain").toString().trim())throw Error("Clean committed source required");
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
+const tosOnly=process.env.PAP2450_TOS_ONLY==="1";
 const helper=process.env.PAP2441_PROVENANCE,helperSha=process.env.PAP2441_PROVENANCE_SHA;
-if(!helper||!helperSha||hash(readFileSync(helper))!==helperSha)throw Error("Exact validated PAP-2441 helper required");
-const {createRegistration,readAssets}=await import(pathToFileURL(resolve(helper)).href);
+if(!tosOnly&&(!helper||!helperSha||hash(readFileSync(helper))!==helperSha))throw Error("Exact validated PAP-2441 helper required");
+const {createRegistration,readAssets,TOS_CANONICAL_PREVIEW_PATHS}=await import(tosOnly?new URL("./m1-preview-provenance.mjs",import.meta.url).href:pathToFileURL(resolve(helper)).href);
 const canonical=process.env.PINO_CANONICAL_ARTIFACTS;
 if(!canonical)throw Error("Canonical asset root required");
 const hoLogo={path:"pino-logo.png",root:join(canonical,"a88a83884cd61eb13f2397ebb7ea41b5dfcc27ed864d57a5e0f1d2227bc11820"),sha:"76da9a2d6beae0d75134979ac0b622d4ab798c28d9d727c3c165819aacd59a4d"};
@@ -24,7 +25,7 @@ const tosAssets=Object.entries({
  "AppIcon/class.png":"EAC8EF527ED7DCCAB0D97DF6C0E716FB4219156BED5D296F4D011FAFA9422987",
  "AppIcon/training.png":"29FD48E1DE95077E4E0AC342CA728F25A39E387E8003891AED8F4477257B6A67",
  "Background.jpg":"D6FC62A79BA92E39E47843F131CAAEBD73D9CC22691D693FB9952C84CC7C6675"
-}).map(([path,sha])=>({path,sha:sha.toLowerCase(),root:resolve("node_modules/.cache/pap2439-tos-assets")}));
+}).map(([path,sha])=>({path,sha:sha.toLowerCase(),root:tosOnly?resolve(process.env.PAP2450_TOS_ASSET_ROOT??""):resolve("node_modules/.cache/pap2439-tos-assets")}));
 const evidence="/bo/opening-evidence",detail=evidence+"/class/00000000-0000-7000-8000-000000000001";
 const plans=[
  {name:"ho",surface:"ho",route:"/ho/checklist",entry:"checklist-entry",fixtureId:"CHECKLIST-MOCK-001",sourceFiles:{route:"app/ho/checklist/page.tsx",renderer:"app/ho/checklist/ChecklistContent.tsx",schema:"app/ho/checklist/schema.ts",fixture:"lib/pap2439-checklist-fixture.ts"},required:["app/ho/checklist/ChecklistContent.tsx","app/components/workspace-renderer/Renderer.tsx","app/components/workspace-renderer/Record.tsx","app/bo/components/registration/BoRegistrationWorkspace.tsx"],assets:[hoLogo]},
@@ -32,15 +33,16 @@ const plans=[
  ...[evidence,detail].map((route,index)=>({name:index?"evidence-detail":"evidence-list",surface:"bo",route,entry:"checklist-evidence-entry",fixtureId:"OPENING-EVIDENCE-MOCK-001",sourceFiles:{route:index?"app/bo/opening-evidence/[subjectType]/[receiptId]/page.tsx":"app/bo/opening-evidence/page.tsx",renderer:index?"app/bo/opening-evidence/[subjectType]/[receiptId]/OpeningEvidenceDetail.tsx":"app/bo/opening-evidence/OpeningEvidenceStageGate.tsx",schema:"lib/bo-opening-evidence-api.ts",fixture:"app/bo/opening-evidence/checklist-local-review.ts"},required:["app/bo/opening-evidence/OpeningEvidenceStageGate.tsx","app/bo/opening-evidence/[subjectType]/[receiptId]/OpeningEvidenceDetail.tsx","app/bo/opening-evidence/OpeningEvidenceChecklistTab.tsx","app/bo/opening-evidence/OpeningEvidenceGallery.tsx"],assets:[boLogo]})),
  {name:"tos",surface:"tos",route:"/tos",entry:"checklist-tos-entry",fixtureId:"PAYROLL-CAMERA-MOCK-001",sourceFiles:{route:"app/tos-v4/page.tsx",renderer:"app/components/tos-vnext/ClassroomV4Presentation.tsx",schema:"lib/tos-classroom-v4-view-model.ts",fixture:"lib/pap2439-checklist-fixture.ts"},required:["app/components/tos-vnext/ClassroomV4Presentation.tsx","app/components/tos-vnext/ClassOpeningChecklistPanel.tsx","app/components/tos-vnext/TosVNextShift.tsx","app/check-in/FrontCameraEvidence.tsx","app/components/tos-ds/TosDesignSystem.tsx","app/components/tos-vnext/TosVNextHome.tsx"],assets:tosAssets},
 ];
-const outputRoot=resolve("node_modules/.cache/pap2439-native/"+revision);
+if(tosOnly&&(!process.env.PAP2450_TOS_OUTPUT_ROOT||!process.env.PAP2450_TOS_ASSET_ROOT))throw Error("Explicit TOS-only artifact roots required");
+const outputRoot=tosOnly?resolve(process.env.PAP2450_TOS_OUTPUT_ROOT,revision):resolve("node_modules/.cache/pap2439-native/"+revision);
 if(existsSync(outputRoot))throw Error("Preserve previous immutable output");
 mkdirSync(outputRoot,{recursive:true});
 const manifest=[];
-for(const plan of plans){
+for(const plan of (tosOnly?plans.filter(p=>p.surface==="tos"):plans)){
  const output=join(outputRoot,plan.name),prefix=plan.route+"/__m1_assets/";
  mkdirSync(output,{recursive:true});
  for(const a of plan.assets){const bytes=readFileSync(join(a.root,a.path));if(hash(bytes)!==a.sha)throw Error("Asset digest mismatch "+a.path);mkdirSync(resolve(join(output,a.path),".."),{recursive:true});writeFileSync(join(output,a.path),bytes);}
- const paths=plan.entry==="checklist-evidence-entry"?[evidence,detail]:[plan.route];
+ const paths=tosOnly?TOS_CANONICAL_PREVIEW_PATHS:plan.entry==="checklist-evidence-entry"?[evidence,detail]:[plan.route];
  const navigation='const paths='+JSON.stringify(paths)+';export function admitted(href){if(typeof href!=="string"||!href.startsWith("/")||href.startsWith("//"))return false;const u=new URL(href,location.href);return u.origin===location.origin&&paths.includes(u.pathname)&&!u.hash;}export function navigate(href,replace=false){if(!admitted(href))throw Error("Local navigation only");history[replace?"replaceState":"pushState"](null,"",href);window.dispatchEvent(new PopStateEvent("popstate"));}';
  const shim={
  "local-nav":navigation,
@@ -65,9 +67,12 @@ for(const plan of plans){
  const attrs=plan.surface==="ho"?'data-surface="ho"':plan.surface==="bo"?'data-bo-ui-authority="v25" data-bo-design-system="v25"':"";
  writeFileSync(join(output,"index.html"),'<!doctype html><html lang="vi" '+attrs+'><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checklist · M1</title><link rel="stylesheet" href="'+prefix+'app.css"></head><body><div id="root"></div><script src="'+prefix+'app.js"></script></body></html>');
  const spec={jiraTask:"PAP-2439",epicCode:"SCH-OPENING-EVIDENCE",surface:plan.surface,reviewUrl:"http://desktop-isrdren:8800"+plan.route,sourceRevision:revision,fixtureId:plan.fixtureId,sourceFiles:plan.sourceFiles};
- const registration=createRegistration(spec,revision,path=>git("show",revision+":"+path),readAssets(output));
- const receipt=output+"-registration.json";writeFileSync(receipt,JSON.stringify(registration,null,2));
- manifest.push({route:plan.route,output,receipt,revision,artifact:registration.artifact.sha256,servingVerified:false});
- console.log(JSON.stringify(manifest.at(-1)));
+ for(const route of (tosOnly?TOS_CANONICAL_PREVIEW_PATHS:[plan.route])){
+  const localSpec=tosOnly?{...spec,jiraTask:"PAP-2450",epicCode:"PLT-TOS",reviewUrl:"http://desktop-isrdren:8800"+route,sourceFiles:{route:"app/tos/[[...segments]]/page.tsx",renderer:route==="/tos"?"app/components/tos-vnext/TosVNextHome.tsx":route==="/tos/classroom"?"app/components/tos-vnext/ClassroomV4Presentation.tsx":"app/components/tos-vnext/TosVNextShift.tsx",schema:"lib/tos-vnext-pathnames.ts",fixture:route==="/tos/classroom"?"lib/pap2439-checklist-fixture.ts":"lib/pap1612-tos-camera-fixture.ts"}}:spec;
+  const registration=createRegistration(localSpec,revision,path=>git("show",revision+":"+path),readAssets(output));
+  const receipt=output+(tosOnly?"-"+route.split("/").filter(Boolean).join("-"):"")+"-registration.json";writeFileSync(receipt,JSON.stringify(registration,null,2));
+  manifest.push({route,output,receipt,revision,artifact:registration.artifact.sha256,servingVerified:false});
+  console.log(JSON.stringify(manifest.at(-1)));
+ }
 }
 writeFileSync(join(outputRoot,"build-receipt.json"),JSON.stringify(manifest,null,2));

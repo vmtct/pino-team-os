@@ -1,4 +1,5 @@
 "use client";
+import {isTosChecklistLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {checklistTosStageLocation,type TosChecklistStageProof} from "@/lib/pap2451-tos-checklist-stage-client";
 
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -46,7 +47,7 @@ const icon=(subject:Domain):IconDefinition=>subject==="art"?faPalette:subject===
 // BO layout NONE; Core session.roster.view + Center/occurrence/CANDIDATE scope;
 // cross-domain links NONE; founder_layout_review APPROVED. PAP-945 owns the mount.
 export default function ClassroomV4Presentation({model,initialView,onDetailChange,onRosterChanged,readOnly=false,localChecklistReview:localReview,stagingChecklistReview,onOpeningNavigate,onLauncherNavigate}:{model:ClassroomV4ViewModel;initialView?:ClassroomV4InitialView;onDetailChange?:(open:boolean)=>void;onRosterChanged?:(classId:string,studentId:string)=>Promise<void>;readOnly?:boolean;onOpeningNavigate?:(classId:string)=>boolean;onLauncherNavigate?:()=>boolean;localChecklistReview?:{fixture:ChecklistFixture;context:OpeningContext;onOpened:(next:ChecklistFixture,photos:Readonly<Record<string,string>>)=>void};stagingChecklistReview?:{proof:TosChecklistStageProof;fixture:ChecklistFixture;context:OpeningContext;onOpened:(next:ChecklistFixture,photos:Readonly<Record<string,string>>)=>void}}){
- if(localReview&&(!readOnly||typeof window==="undefined"||self.origin!=="null"||location.pathname!=="/tos"||location.search||location.hash||!["http://desktop-isrdren:8800","http://desktop-isrdren.tail3ee007.ts.net:8800"].includes(location.origin)))throw Error("Local Checklist review only");
+ if(localReview&&(!readOnly||typeof window==="undefined"||!isTosChecklistLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash)))throw Error("Local Checklist review only");
  if(stagingChecklistReview&&(localReview||!readOnly||typeof window==="undefined"||!checklistTosStageLocation(new URL(location.href),stagingChecklistReview.proof)||model.centerId!=="00000000-0000-7000-8000-000000000002"||stagingChecklistReview.context.centerId!==model.centerId||stagingChecklistReview.context.classId!=="RUNNING-CLASS-MOCK-001"||stagingChecklistReview.context.occurrenceId!=="occurrence-01"||model.classes.length!==1||model.classes[0].runningClassId!==stagingChecklistReview.context.classId||model.classes[0].id!==stagingChecklistReview.context.occurrenceId))throw Error("Protected Checklist review scope denied");
  const localChecklistReview=localReview??stagingChecklistReview;
  const classes=model.classes,catalog=model.missions,staff=model.staffLabel;
