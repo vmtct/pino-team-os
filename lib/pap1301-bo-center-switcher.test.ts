@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parentCenterUrl, restoreParentCenter } from "../app/bo/parents/navigation";
+import { boCenterSwitchHref } from "../app/bo/components/registration/BoGlobalCenterPolicy";
+import { restoreParentCenter } from "../app/bo/parents/navigation";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const centerA = { id: "0199f001-0000-7000-8000-000000000001", displayName: "Center A" };
@@ -54,7 +55,7 @@ test("PAP-1301: selection is restricted to Core-authorized candidate list and cl
   const provider = read("app/bo/components/registration/BoCenterSelection.tsx");
   assert.match(provider, /loadAuthorizedDirectoryCenters\(fetch, ctl.signal\)/);
   assert.match(provider, /if \(!centers.some\(c => c.id === centerId\)\) return/);
-  assert.match(provider, /url.searchParams.delete\("record"\)/);
+  assert.match(provider, /history\.replaceState\(state, "", boCenterSwitchHref\(new URL\(location\.href\), centerId\)\)/);
   assert.match(provider, /delete state\["pino:tdd:BO:parents"\]/);
   assert.match(provider, /window.addEventListener\("popstate", restore\)/);
   assert.match(provider, /localStorage.getItem\(BO_ACTIVE_CENTER_SESSION_KEY\)/);
@@ -64,7 +65,9 @@ test("PAP-1301: selection is restricted to Core-authorized candidate list and cl
   const policy = read("app/bo/components/registration/BoGlobalCenterPolicy.tsx");
   assert.match(policy, /authorizedIds.includes/);
   const initial = new URL("https://bo.staging.pinohouse.art/bo?module=parents&pilot=tdd");
-  const chosen = new URL(parentCenterUrl(initial, centerB.id), initial.origin);
+  const chosen = new URL(boCenterSwitchHref(new URL(initial.href + "&record=previous#detail"), centerB.id), initial.origin);
+  assert.equal(chosen.searchParams.has("record"), false);
+  assert.equal(chosen.hash, "");
   assert.equal(restoreParentCenter([centerA, centerB], chosen), centerB.id);
   assert.equal(restoreParentCenter([centerA], chosen), "");
   chosen.searchParams.set("centerId", "forged");
