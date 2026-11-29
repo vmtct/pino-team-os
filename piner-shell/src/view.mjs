@@ -49,10 +49,10 @@ function member(space,tab,adapter,afterschoolLoginAvailable,chrome,portfolio,pri
  '<nav class="bottom-nav" data-piner-shared="bottom-nav" aria-label="Điều hướng Piner APP">'+nav+'</nav></section>';
 }
 // PAP-2194 presentation only: public worker never supplies memberChrome.
-export function renderHtml(route,adapter,{afterschoolLoginAvailable=false,memberChrome=null,portfolio=null,privatePortfolio=false,memberDestinations=null}={}){
+export function renderHtml(route,adapter,{afterschoolLoginAvailable=false,memberChrome=null,portfolio=null,privatePortfolio=false,memberDestinations=null,memberDestinationsAdmitted=false}={}){
  assertFailClosed(adapter);
  const chrome=memberChrome&&Array.isArray(memberChrome.students)?memberChrome:null;
- const destinations=chrome&&chrome.runtime!==true&&route.kind==="member"?memberDestinations:null;
+ const destinations=chrome&&route.kind==="member"&&(chrome.runtime!==true||memberDestinationsAdmitted===true)?memberDestinations:null;
  const admitted=privatePortfolio===true&&chrome?.runtime===true&&route.kind==="member"&&["house","mytime"].includes(route.space)&&["home","grid"].includes(route.tab);
  const title=route.kind==="launcher"?"Piner APP · PINO Afterschool + MyTime by PINO":PROGRAMS[route.space].label+" · Piner APP";
  return [
@@ -61,7 +61,10 @@ export function renderHtml(route,adapter,{afterschoolLoginAvailable=false,member
  '<meta name="theme-color" content="#faf8f3"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="data:,">',
  '<title>'+h(title)+'</title><meta name="description" content="Piner APP — PINO Afterschool và MyTime by PINO.">',
  '<link rel="stylesheet" href="/piner-shell.css?v=pap2194">',
+ destinations&&memberDestinationsAdmitted?'<link rel="stylesheet" href="/piner-member-destinations.css">':"",
  '</head><body><div class="backdrop"><div class="phone'+(route.kind==="launcher"?" launch-phone":"")+'" data-piner-shell="pap1943" data-runtime="fe-only"'+(chrome?' data-member-chrome="true"':"")+(chrome?.runtime?' data-member-session="true"':"")+(admitted?' data-private-portfolio-admitted="true"':"")+(destinations?' data-member-destinations="true"':"")+'>'+(route.kind==="launcher"?launch(chrome):member(route.space,route.tab,adapter,afterschoolLoginAvailable,chrome,portfolio,admitted,destinations)+(destinations?renderMemberDestinations(destinations,routeFor(route.space,route.tab)):""))+'</div></div>',
- '<script defer src="/piner-shell.js?v=pap2194"></script></body></html>'
+ '<script defer src="/piner-shell.js?v=pap2194"></script>',
+ destinations&&memberDestinationsAdmitted?'<script defer src="/piner-member-destinations.js"></script>':"",
+ '</body></html>'
  ].join("");
 }
