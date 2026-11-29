@@ -129,6 +129,16 @@ test("actual source entry mounts imported renderer/lifecycle after Chrome select
  const mount=mountPrivatePortfolio(f.win);assert.ok(mount);await tick();assert.equal(f.calls.length,1);assert.match(f.calls[0].url,new RegExp("studentId="+other));assert.match(f.slot.innerHTML,/Actual publication/);
  emit(f.chrome,"piner:sign-out");assert.doesNotMatch(f.slot.innerHTML,/Actual publication/);emit(f.chrome,"piner:select-student");await tick();assert.equal(f.calls.length,1);
 });
+test("program tab navigation preserves the next path deep link while disposing the previous reader",async()=>{
+ const f=browser();assert.ok(mountPrivatePortfolio(f.win));await tick();assert.equal(f.calls.length,1);
+ const target="/piner/house/grid?post="+post+"&photo=1";
+ f.win.history.pushState(null,"",target);emit(f.win,"popstate");await tick();
+ assert.equal(f.calls.length,1);
+ f.chrome.querySelector(".member").dataset.unifiedTab="grid";
+ assert.ok(mountPrivatePortfolio(f.win));await tick();
+ assert.equal(f.win.location.pathname+f.win.location.search,target);
+ assert.equal(f.calls.length,2);
+});
 const generatedURL=new URL("../src/private-portfolio-browser-script.generated.mjs",import.meta.url);
 test("generated IIFE executes actual imported lifecycle after Chrome bootstrap; public and markerless do not read",async()=>{
  const {PRIVATE_PORTFOLIO_BROWSER_SCRIPT}=await import(generatedURL.href);

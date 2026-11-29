@@ -16,4 +16,7 @@ export function mountPrivatePortfolio(win=globalThis.window){
  if(mount)win[active]=mount;
  return mount;
 }
-if(typeof window!=="undefined")mountPrivatePortfolio(window);
+if(typeof window!=="undefined"){
+ mountPrivatePortfolio(window);
+ window.addEventListener?.("piner:program-tab-changed",()=>mountPrivatePortfolio(window));
+}
