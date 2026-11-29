@@ -31,7 +31,7 @@ function Review({row,onSaved,provider=openingEvidenceApi,checklist=false}:{row:O
     <form className={styles.reviewForm} onSubmit={e=>{e.preventDefault();if((e.nativeEvent as SubmitEvent).submitter?.getAttribute("data-evidence-approve")==="true")void decide("APPROVED");}}>
     <label className={styles.reason}>Lý do từ chối<textarea className="edit-input" placeholder={checklist?"Nhập lý do từ chối Checklist…":"Nhập lý do cần bổ sung ảnh…"} maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/><small>Ít nhất 8 ký tự khi từ chối.</small></label>
     <div className={styles.actions}><button className="secondary-btn" type="button" disabled={busy||reason.trim().length<8} onClick={()=>void decide("REJECTED")}>Từ chối</button>
-      <button className="primary-btn" type="submit" data-evidence-approve="true" disabled={busy}>{busy?"Đang xử lý…":"Duyệt"}</button></div>
+      <button className="primary-btn" type={checklist?"button":"submit"} onClick={checklist?()=>void decide("APPROVED"):undefined} data-evidence-approve="true" disabled={busy}>{busy?"Đang xử lý…":"Duyệt"}</button></div>
     </form>
     {message?<p role="alert">{message}</p>:null}
   </section>;
