@@ -14,3 +14,18 @@ export function bypassOnlyTableRecord(view:BypassAuditView) {
  if(view.openingState!=="NOT_OPENED")throw Error("OPENED_SUBJECT_REQUIRES_REAL_EVIDENCE");
  return {id:"BYPASS:"+view.subject.subjectId,name:view.subject.subjectLabel,subjectType:"Lớp học",workDate:view.subject.workDate,submittedBy:"—",status:view.openingLabel+" · "+view.auditLabel,openedAt:"—",createdAt:view.history[0]!.occurredAt,createdBy:view.history[0]!.actorLabel,updatedAt:view.latest.occurredAt,updatedBy:view.latest.actorLabel};
 }
+
+/** Local candidate only; never a live receipt ID or an admission decision. */
+export const BYPASS_DETAIL_SUBJECT="00000000-0000-7000-8000-000000000006";
+export function bypassOnlyDetailModel(view:BypassAuditView,centerId:string,subjectId:string){
+ if(view.openingState!=="NOT_OPENED"||centerId!==view.subject.centerId||subjectId!==BYPASS_DETAIL_SUBJECT||subjectId!==view.subject.subjectId)throw Error("BYPASS_DETAIL_SCOPE_DENIED");
+ return {href:"/bo/opening-evidence/class/"+subjectId+"?centerId="+encodeURIComponent(centerId),returnTo:"/bo/opening-evidence?centerId="+encodeURIComponent(centerId),properties:[
+  {key:"center",label:"Cơ sở",value:view.subject.centerLabel},
+  {key:"occurrence",label:"Buổi học",value:view.subject.subjectLabel},
+  {key:"date",label:"Ngày",value:view.subject.workDate},
+  {key:"status",label:"Trạng thái",value:view.openingLabel+" · "+view.auditLabel},
+  {key:"opened",label:"Mở lúc",value:"—"},
+  {key:"actor",label:"Người thực hiện",value:view.latest.actorLabel},
+  {key:"time",label:"Thời gian",value:view.latest.occurredAt}
+ ]};
+}
