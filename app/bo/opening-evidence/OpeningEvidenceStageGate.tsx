@@ -5,7 +5,7 @@ import {useRouter} from "next/navigation";
 import {useContext,useEffect,useState} from "react";
 import {OpeningEvidenceDrawerGallery} from "./OpeningEvidenceGallery";
 import {OpeningEvidenceBypassAudit} from "./OpeningEvidenceBypassAudit";
-import {bypassOnlyTableRecord,type BypassAuditView} from "@/lib/pap2439-opening-bypass-presentation";
+import {bypassOnlyTableRecord,bypassOnlyDetailModel,type BypassAuditView} from "@/lib/pap2439-opening-bypass-presentation";
 import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
 import {BoDataTable} from "@/app/bo/components/registration/BoDataTable";
 import {BoTableSettings} from "@/app/bo/components/registration/BoTableSettings";
@@ -111,7 +111,7 @@ function ScopeView({centerId,allowed,loading,localReview,localBypass}:{centerId:
       record={{...tableRow(row),openedAt:row.openedAt}} onClose={()=>setSelected(null)}
       onDetail={()=>{setSelected(null);router.push(detailHref(row));}}
       extraSection={<OpeningEvidenceDrawerGallery row={row} formatTime={evidenceTime} localReview={localReview}/>}/>:null}
-    {localBypass&&bypassRecord&&selected===bypassRecord.id?<BoQuickView module={{...openingModule,fields:[...openingModule.fields.slice(0,3),{key:"openedAt",label:"Mở lúc",type:"datetime",icon:"▦",w:170,readonly:true},...openingModule.fields.slice(3)]}} moduleKey="opening-evidence" record={bypassRecord} onClose={()=>setSelected(null)} hideDetailAction extraSection={<OpeningEvidenceBypassAudit view={localBypass} formatTime={evidenceTime}/>}/>:null}
+    {localBypass&&bypassRecord&&selected===bypassRecord.id?<BoQuickView module={{...openingModule,fields:[...openingModule.fields.slice(0,3),{key:"openedAt",label:"Mở lúc",type:"datetime",icon:"▦",w:170,readonly:true},...openingModule.fields.slice(3)]}} moduleKey="opening-evidence" record={bypassRecord} onClose={()=>setSelected(null)} onDetail={()=>{setSelected(null);router.push(bypassOnlyDetailModel(localBypass,centerId,localBypass.subject.subjectId).href);}} hideDetailAction={!localReview} extraSection={<OpeningEvidenceBypassAudit view={localBypass} formatTime={evidenceTime}/>}/>:null}
     {settings&&allowed?<BoTableSettings screen={settings} setScreen={screen=>setSettings(screen==="properties"?screen:null)} onClose={()=>setSettings(null)} fields={openingModule.fields}
       rows={rows} value={table} update={update} views={[]} setViews={()=>{}} applyView={()=>{}} policy={policy}/>:null}
   </section>;
