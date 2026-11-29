@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { verifyPinerSyntheticReview, handlePinerPrivatePortfolio } from "./lib/piner-afterschool-pin-bff.mjs";
+import { verifyPinerSyntheticReview, verifyPinerMemberDestinationsReview, handlePinerPrivatePortfolio } from "./lib/piner-afterschool-pin-bff.mjs";
 // PAP-2432 / PAP-1746 PNR-APP-HUB: service-binding fetch only.
 export class PinerPrivatePortfolioControlPlane extends WorkerEntrypoint {
   async fetch(request) { return handlePinerPrivatePortfolio(request, this.env); }
@@ -7,6 +7,7 @@ export class PinerPrivatePortfolioControlPlane extends WorkerEntrypoint {
 // PAP-2342: private RPC only; no route in default fetch.
 export class PinerSyntheticReviewControlPlane extends WorkerEntrypoint {
   async verify(request) { return verifyPinerSyntheticReview(request, this.env); }
+  async verifyMemberDestinations(request) { return verifyPinerMemberDestinationsReview(request, this.env); }
 }
 export { PinerOtpRateGuard } from "./lib/piner-auth-bff.mjs";
 import openNextWorker from "./.open-next/worker.js";
