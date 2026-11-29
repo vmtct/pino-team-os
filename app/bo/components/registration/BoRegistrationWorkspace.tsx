@@ -1,4 +1,5 @@
 "use client";
+import {ChecklistNavContext} from "@/app/ho/checklist/ChecklistNavContext";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoutButton } from "@/app/components/tos-shell/LogoutButton";
 import Image from "next/image";
@@ -49,6 +50,7 @@ function BoApplicationMenuSlot({ onMount, children }: { onMount: () => () => voi
 }
 function BoWorkspace({ moduleKey, options, currentUser, source, content, headerContent, shellOnly }: { shellOnly: boolean; source: BoWorkspaceSource; moduleKey: string; options: Record<string, string>; currentUser: Context; content?: React.ReactNode; headerContent?: React.ReactNode }) {
   const ho = source.surface === "ho";
+  const checklistNav=useContext(ChecklistNavContext);
   const surface = ho ? "ho" : "bo";
   const inheritedLocale = useContext(PinoNavLocaleContext);
   const [localLanguage, setLocalLanguage] = useState<PinoLanguage>("vi");
@@ -190,9 +192,10 @@ function BoWorkspace({ moduleKey, options, currentUser, source, content, headerC
   const selfNav = !ho
     ? boNavigation.find(group => group.label === "Pinoria")?.items.find(item => item.href === "/bo/pinoria-avatars")
     : undefined;
+  const visibleModules=ho&&!checklistNav&&moduleKey!=="checklist"?Object.fromEntries(Object.entries(source.modules).filter(([key])=>key!=="checklist")):source.modules;
   const navModules = selfNav && !Object.hasOwn(source.modules, "pinoria-avatars")
     ? { ...source.modules, "pinoria-avatars": { label: selfNav.label, group: "PINORIA", fields: [] } }
-    : source.modules;
+    : visibleModules;
   const groups = [...new Set(Object.values(navModules).map(m => m.group))];
   const allCollapsed = groups.length > 0 && groups.every(group => collapsed.includes(group));
   function menu(id: string) { if (inApplicationShell) return applicationMenu!(id); return <button type="button" className="mobile-menu lab-menu" id={id} aria-label="Mở menu" aria-expanded={mobileOpen} aria-controls="sidebar" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setMobileOpen(v => !v); }}>☰</button>; }

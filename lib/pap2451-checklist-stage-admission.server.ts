@@ -1,4 +1,4 @@
-/** PAP-2451: read-only staging authority checks. Not mounted by a route yet.
+/** PAP-2451: read-only staging authority checks for native review routes.
  * Do not return any live business records to the isolated fixture.
  */
 import {configuredChecklistStage,checklistStageRoute,checklistBoPermissions,CHECKLIST_STAGE_HOST,type ChecklistStageEnv,type ChecklistBoStageRoute,type ChecklistStageConfig} from "./pap2451-checklist-stage-route";
@@ -6,6 +6,7 @@ import {authorizeHoShell,type HoEnv} from "./ho-auth";
 import {authorizeBoShell} from "./bo-shell-gate";
 import {handleBoOperationalReadRequest,type BoReadEnv} from "./bo-read-handler";
 import {handleBoOpeningEvidence} from "./bo-opening-evidence-handler";
+import {handleBoContextRequest} from "./bo-context-handler";
 import {parseEvidenceRow} from "./bo-opening-evidence-api";
 import {parseRunningClassBootstrap} from "@/app/bo/running-classes/running-class-provider";
 const fail=():never=>{throw Error("Checklist review admission denied");};
@@ -42,7 +43,8 @@ export async function authorizeChecklistBoStage(url:URL,headers:Headers,env:Env)
  const get=async(path:string,params?:URLSearchParams)=>{
   const target=new URL("/api/bo/"+path,url.origin);
   if(params)target.search=params.toString();
-  return checkedData(await handleBoOperationalReadRequest(new Request(target,{method:"GET",headers}),env,path));
+  const request=new Request(target,{method:"GET",headers});
+  return checkedData(await (path==="context"?handleBoContextRequest(request,env):handleBoOperationalReadRequest(request,env,path)));
  };
  return verifyChecklistBoProof(route,config,{
   context:async()=>{

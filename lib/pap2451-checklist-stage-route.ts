@@ -17,7 +17,7 @@ export function configuredChecklistStage(env:ChecklistStageEnv):ChecklistStageCo
 }
 export type ChecklistStageRoute={surface:"HO";record:boolean}|{surface:"BO";module:"class";centerId:string;record:boolean;detail:boolean;tab:"detail"|"enrollment"|"checklist"|"history"}|{surface:"BO";module:"evidence";centerId:string;detail:boolean;tab:"overview"|"checklist"|"history"};
 const only=(q:URLSearchParams,keys:readonly string[])=>[...q.keys()].every(k=>keys.includes(k)&&q.getAll(k).length===1&&!!q.get(k));
-export function checklistStageRoute(url:URL,config:ChecklistStageConfig):ChecklistStageRoute|null{
+export function checklistStageRoute(url:URL,config:Pick<ChecklistStageConfig,"centerId">):ChecklistStageRoute|null{
  if(url.hash||url.username||url.password)return null;
  const q=url.searchParams;
  if(url.origin==="https://"+CHECKLIST_STAGE_HOST.HO&&url.pathname===CHECKLIST_STAGE_PATH.HO){
@@ -44,4 +44,26 @@ export type ChecklistBoStageRoute=Extract<ChecklistStageRoute,{surface:"BO"}>;
 export function checklistBoPermissions(module:ChecklistBoStageRoute["module"],keys:readonly string[]){
  const required=module==="class"?["team.bo.access","delivery.schedule.manage"]:["team.bo.access","delivery.opening_evidence.view","delivery.opening_evidence.review"];
  return required.every(key=>keys.includes(key));
+}
+
+/** Navigation only; real stage config and principal are independently checked on the page. */
+export function checklistStageNavigationUrl(origin:string,path:string,query:Record<string,string|string[]|undefined>){
+ const url=new URL(path,origin);
+ for(const [key,value] of Object.entries(query)){
+  if(["utm_source","utm_medium","utm_campaign","utm_term","utm_content"].includes(key))continue;
+  if(typeof value==="string")url.searchParams.append(key,value);
+  else if(Array.isArray(value))for(const item of value)url.searchParams.append(key,item);
+ }
+ return url;
+}
+
+/** Auth-return URL syntax only. This never proves access or enables a fixture. */
+export function checklistBoReturnTo(path:string,q:URLSearchParams):string|null{
+ const centerId=q.get("centerId")??"";
+ if(centerId&&!uuid.test(centerId))return null;
+ const url=new URL(path,"https://"+CHECKLIST_STAGE_HOST.BO);
+ url.search=q.toString();
+ const route=checklistStageRoute(url,{centerId});
+ if(!route||route.surface!=="BO"||(route.module==="class"&&!route.record)||(route.module==="evidence"&&!route.detail))return null;
+ return path+(url.search||"");
 }

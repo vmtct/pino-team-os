@@ -20,7 +20,7 @@ export default async function BoLayout({ children }: { children: React.ReactNode
   try {
     const incoming = await headers();
     const requestHeaders = new Headers(incoming);
-    if(requestHeaders.get("host")===BO_STAGING_RETURN_HOST)returnTo=safeBoStagingReturnTo(requestHeaders.get(BO_RETURN_HEADER));
+    if(requestHeaders.get("host")===BO_STAGING_RETURN_HOST)returnTo=safeBoStagingReturnTo(requestHeaders.get(BO_RETURN_HEADER),true);
     const { env } = await getCloudflareContext({ async: true }) as unknown as { env: BoShellGateEnv & { APP_ENV?: string; BO_UI_ONLY?: string } };
     currentUser = await authorizeBoShell(requestHeaders, env);
     uiOnly = boSkeletonEnabled(env, requestHeaders.get("host") || "");

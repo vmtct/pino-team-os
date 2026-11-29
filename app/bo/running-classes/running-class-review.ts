@@ -15,8 +15,8 @@ export type RunningClassReview = {
   create: (command:ClassCreate) => BoRecord;
   edit: (command:ClassEditCommand) => BoRecord;
 };
-export function createRunningClassReview(options:{checklist?:boolean}={}):RunningClassReview {
-  const centerId=options.checklist?"00000000-0000-7000-8000-000000000002":"RC-MOCK-CENTER";
+export function createRunningClassReview(options:{checklist?:boolean;centerId?:string}={}):RunningClassReview {
+  const centerId=options.checklist?(options.centerId??"00000000-0000-7000-8000-000000000002"):"RC-MOCK-CENTER";
   const catalog:ClassCatalog={
     centers:[{id:centerId,displayName:"Cần Thơ · Mẫu",status:"ACTIVE"}],
     paths:[{id:"RC-MOCK-PATH",displayName:"Piano Nghệ Thuật",status:"ACTIVE"},{id:"RC-MOCK-PATH-ART",displayName:"Mỹ thuật sáng tạo",status:"ACTIVE"}],

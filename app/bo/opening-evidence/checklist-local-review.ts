@@ -14,14 +14,15 @@ export type OpeningEvidenceLocalReview={
  receipt:ChecklistReceipt;
  photos:Readonly<Record<string,string>>;
 };
-export function createOpeningEvidenceReview():OpeningEvidenceLocalReview{
- const req=requirementsFor(checklistSeed,CHECKLIST_CONTEXT);
- const fixture=openChecklistFixture(checklistSeed,CHECKLIST_CONTEXT,{fingerprint:checklistFingerprint(req),answers:req.map(item=>({itemId:item.id,checked:true,...(item.mode==="CHECK_PHOTO"?{photo:{id:assetId,occurrenceId:CHECKLIST_CONTEXT.occurrenceId,centerId:CHECKLIST_CENTER,actorId:CHECKLIST_CONTEXT.openerId,itemId:item.id}}:{})}))},CHECKLIST_CONTEXT);
+export function createOpeningEvidenceReview(centerId=CHECKLIST_CENTER):OpeningEvidenceLocalReview{
+ const context:OpeningContext={...CHECKLIST_CONTEXT,centerId};
+ const req=requirementsFor(checklistSeed,context);
+ const fixture=openChecklistFixture(checklistSeed,context,{fingerprint:checklistFingerprint(req),answers:req.map(item=>({itemId:item.id,checked:true,...(item.mode==="CHECK_PHOTO"?{photo:{id:assetId,occurrenceId:context.occurrenceId,centerId:centerId,actorId:context.openerId,itemId:item.id}}:{})}))},context);
  // Public R2-origin fixture only; same bytes for thumbnail and viewer.
  const photos=Object.freeze({[assetId]:checklistMockMedia.src});
- let row:OpeningEvidenceRow={subjectType:"CLASS",openingReceiptId:CHECKLIST_EVIDENCE,centerId:CHECKLIST_CENTER,workDate:"2026-11-30",subjectLabel:"Piano · Thứ hai",openedAt:started,submittedByLegalFullName:"Nhân viên mẫu",status:"PENDING",latestRoundId:eventId,version:1,lastModifiedAt:started,lastModifiedByLegalFullName:"Nhân viên mẫu",canReview:true};
+ let row:OpeningEvidenceRow={subjectType:"CLASS",openingReceiptId:CHECKLIST_EVIDENCE,centerId:centerId,workDate:"2026-11-30",subjectLabel:"Piano · Thứ hai",openedAt:started,submittedByLegalFullName:"Nhân viên mẫu",status:"PENDING",latestRoundId:eventId,version:1,lastModifiedAt:started,lastModifiedByLegalFullName:"Nhân viên mẫu",canReview:true};
  let history:EvidenceEvent[]=[{eventId,version:1,kind:"SUBMISSION",roundId:eventId,actorLegalFullName:"Nhân viên mẫu",occurredAt:started,privateAssetId:assetId,privateAssetIds:[assetId],note:"Ảnh minh chứng Checklist mẫu",verdict:null,reason:null}];
- const verify=(center:string,type?:string,id?:string)=>{if(center!==CHECKLIST_CENTER||(type!==undefined&&type!=="CLASS")||(id!==undefined&&id!==CHECKLIST_EVIDENCE))throw Error("Không có quyền xem bản ghi mẫu.");};
+ const verify=(center:string,type?:string,id?:string)=>{if(center!==centerId||(type!==undefined&&type!=="CLASS")||(id!==undefined&&id!==CHECKLIST_EVIDENCE))throw Error("Không có quyền xem bản ghi mẫu.");};
  const provider:OpeningEvidenceProvider={
   async list(scope,signal){signal?.throwIfAborted();verify(scope.centerId);const matches=(!scope.status||scope.status===row.status)&&(!scope.subjectType||scope.subjectType===row.subjectType)&&(!scope.startDate||scope.startDate<=row.workDate)&&(!scope.endDate||scope.endDate>=row.workDate)&&(!scope.search||[row.subjectLabel,row.submittedByLegalFullName].some(s=>s?.toLowerCase().includes(scope.search!.toLowerCase())));return {rows:matches&&scope.offset===0?[{...row}]:[],total:matches?1:0};},
   async detail(center,type,id,signal):Promise<EvidenceDetail>{signal?.throwIfAborted();verify(center,type,id);return structuredClone({row,history});},
