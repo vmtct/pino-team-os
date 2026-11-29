@@ -30,7 +30,7 @@
   for(const panel of pinoria.querySelectorAll("[data-pinoria-view]")){
    panel.hidden=panel.dataset.pinoriaView!==view;
   }
-  for(const link of pinoria.querySelectorAll("nav a")){
+  for(const link of pinoria.querySelectorAll('nav a[href^="#pinoria-"]')){
    if(link.hash===location.hash)link.setAttribute("aria-current","page");
    else link.removeAttribute("aria-current");
   }
@@ -57,7 +57,7 @@
    showLocation(true);
   });
  }
- for(const link of pinoria.querySelectorAll("nav a")){
+ for(const link of pinoria.querySelectorAll('nav a[href^="#pinoria-"]')){
   link.addEventListener("click",event=>{
    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    event.preventDefault();

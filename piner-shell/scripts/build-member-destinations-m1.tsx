@@ -15,7 +15,7 @@ const [workspace, assets, output, revision] = process.argv.slice(2).map(value=>v
 if(!workspace||!assets||!output||!/^[a-f0-9]{40}$/.test(revision))throw Error("Expected workspace, assets, output and full source revision");
 const source = resolve(workspace);
 const fixtureId = "PORTFOLIO-MOCK-001";
-const person = Object.freeze({id:"PERSON-MOCK-001",code:"PERSON-MOCK-001",displayName:"Piner mẫu"});
+const person = Object.freeze({id:"PERSON-MOCK-001",code:"PERSON-MOCK-001",displayName:"Trần Thanh Mai",givenName:"Mai"});
 const assetNames = {
  "https://assets.pinohouse.art/site/core/Pino%20Sigil.png":"pino-sigil.png",
  "/piner_app_logo_no_yellow_transparent.png":"piner-wordmark.png",

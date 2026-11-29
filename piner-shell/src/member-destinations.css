@@ -1,8 +1,14 @@
 
 /* PAP-2457 / PNR-APP-HUB */
-.destination-links{display:grid;margin:5px 0;border-block:1px solid var(--edge)}
-.destination-links a{display:flex;align-items:center;min-height:44px;padding:6px 10px}
-.destination-links a:hover{background:var(--mint)}
+[data-member-chrome] .member-profile.destination-profile-panel{width:min(300px,calc(100% - 24px));right:12px;padding:10px;border-radius:20px;background:#fff;box-shadow:0 12px 34px #33203526}
+.destination-greeting{display:flex;align-items:center;gap:10px;padding:10px 11px;margin-bottom:6px;border-radius:13px;background:#f6eef4}
+.destination-greeting span{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;background:#ead9e8;color:#654c66;font-weight:700}
+.destination-greeting strong{min-width:0;overflow-wrap:anywhere;color:var(--member-ink);font-size:16px}
+.destination-links{display:grid;gap:2px;margin:6px 0}
+.destination-links a{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:7px 11px;border-radius:10px;color:var(--member-ink);font-weight:550}
+.destination-links a::after{content:"";width:7px;height:7px;margin-right:4px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);color:var(--member-muted)}
+.destination-links a:hover,.destination-links a:focus-visible{background:#f6eef4}
+[data-member-chrome] .destination-profile-panel [data-sign-out]{width:100%;min-height:44px;padding-inline:11px;border-top:1px solid var(--member-line);text-align:left}
 .phone[data-member-destinations]:has(.destination-screen:not([hidden])){min-height:0}
 .destination-screen{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;background:var(--canvas)}
 .destination-screen[data-destination="pinoria"]{grid-template-rows:minmax(0,1fr) auto}
@@ -31,7 +37,7 @@
 .destination-card [data-pin-result]{margin:0}
 .destination-support{display:flex;justify-content:space-between;font-weight:650}
 .pinoria-nav{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;
  width:calc(100% - 30px);max-width:388px;margin:8px auto max(11px,env(safe-area-inset-bottom));padding:3px 6px;
  border:1px solid #ffffffdb;border-radius:999px;background:#fbfafdba;
  backdrop-filter:blur(15px) saturate(1.17);box-shadow:0 6px 26px #1b132624,0 1px 4px #21172c1a;

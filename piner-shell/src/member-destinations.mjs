@@ -1,13 +1,19 @@
 // PAP-2457 / PNR-APP-HUB — read-only Piner member destinations.
 export const PINO_ZALO_CHAT_URL = "https://zalo.me/0374686860";
 
-const sections = [
+const sections = [ {id:"home",label:"Trang chủ",href:"/piner",icon:'<path d="M20 12H4m7-7-7 7 7 7"/>'},
  {id:"avatar", label:"Avatar", icon:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>'},
  {id:"ward", label:"Tủ đồ", icon:'<path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/>'},
  {id:"wish", label:"Ước", icon:'<path d="m12 2 2.8 6.3 6.7 1-4.9 4.8 1.2 6.9-5.8-3.2-5.8 3.2 1.2-6.9-4.9-4.8 6.7-1Z"/>'}
 ];
 const escape = value => String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 const pinLabels = ["PIN hiện tại", "PIN mới", "Xác nhận PIN mới"];
+
+export function renderMemberGreeting(person) {
+ const name=typeof person?.givenName==="string"?person.givenName.trim():"";
+ const initial=Array.from(name)[0]?.toLocaleUpperCase("vi")??"";
+ return '<div class="destination-greeting">'+(initial?'<span aria-hidden="true">'+escape(initial)+'</span>':"")+'<strong>Xin chào'+(name?", "+escape(name):"")+'</strong></div>';
+}
 
 export function renderMemberDestinationLinks() {
  return '<div class="destination-links"><a href="#my-profile">Hồ sơ của tôi</a><a href="#pinoria-avatar">Pinoria</a></div>';
@@ -23,7 +29,7 @@ export function renderMemberDestinations({person, worldAvatarHtml, wardrobe, ban
   pinLabels.map(label=>'<label>'+label+'<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required></label>').join("")+
   '<button type="button" data-demo-pin-action>Mô phỏng đổi PIN</button><p role="status" data-pin-result></p></form></section>'+
   '<a class="destination-card destination-support" href="'+PINO_ZALO_CHAT_URL+'" rel="noreferrer">Chat với PINO <span aria-hidden="true">↗</span></a></div></section>';
- const nav = sections.map(({id,label,icon})=>'<a href="#pinoria-'+id+'" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg></a>').join("");
+ const nav = sections.map(({id,label,icon,href})=>'<a href="'+(href??"#pinoria-"+id)+'" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg></a>').join("");
  const owned = wardrobe.map((item,index)=>'<li><button type="button" class="ward-tile" data-ward-item="'+index+'" aria-label="'+escape(item.name)+'"><img src="'+escape(item.image)+'" alt=""></button><dialog class="ward-detail" aria-labelledby="ward-title-'+index+'"><div class="ward-detail-heading"><h2 id="ward-title-'+index+'">'+escape(item.name)+'</h2><button type="button" data-ward-close aria-label="Đóng">×</button></div><img src="'+escape(item.image)+'" alt=""><p>'+escape(item.slot)+'</p></dialog></li>').join("");
  const slides = banners.map(banner=>'<figure class="wish-banner" data-wish-slide><img src="'+escape(banner.image)+'" alt="'+escape(banner.title)+'"></figure>').join("");
  const dots = banners.map((_,index)=>'<span data-wish-dot'+(index===0?' data-active="true"':"")+'></span>').join("");
