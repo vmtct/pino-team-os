@@ -27,6 +27,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
 
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
+  if("view" in entry.route&&(actor.founderMode===true||typeof actor.staffMemberId!=="string"||!actor.staffMemberId||typeof actor.userId!=="string"||!actor.userId))forbidden();
   if(entry.route.app==="shift"&&pathname===entry.route.path&&incoming.get("host")===CAMERA_STAGE_HOST.TOS&&actor.founderMode!==true&&typeof actor.staffMemberId==="string"&&actor.staffMemberId&&typeof actor.userId==="string"){
    const effective=entry.centerId??(Array.isArray(actor.centers)&&typeof actor.centers[0]?.id==="string"?actor.centers[0].id:null);
    if(effective&&isTosVNextCenterAuthorized(effective,actor.centers)){

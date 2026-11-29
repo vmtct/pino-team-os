@@ -15,7 +15,7 @@ test("PAP-2450 exact Home and Ca Lam paths preserve bounded Center through auth"
  assert.equal(safe("/tos/shift"),"/tos/shift/today");
 });
 test("PAP-2450 rejects open redirects, path normalization, unknown routes and fixture queries",()=>{
- for(const bad of ["https://evil.example/tos","//evil.example/tos","/tos\\shift","/tos/../tos","/tos/%73hift","/tos/shift/today/","/tos/shift/unknown","/tos-v4","/tos/classroom","/tos?cameraReview=1","/tos?centerId=bad","/tos?centerId="+center+"&centerId="+center,"/tos#x","/tos?returnTo=/tos","/tos\n"]){
+ for(const bad of ["https://evil.example/tos","//evil.example/tos","/tos\\shift","/tos/../tos","/tos/%73hift","/tos/shift/today/","/tos/shift/unknown","/tos-v4","/tos/classroom/record","/tos?cameraReview=1","/tos?centerId=bad","/tos?centerId="+center+"&centerId="+center,"/tos#x","/tos?returnTo=/tos","/tos\n"]){
   assert.equal(safe(bad),null,bad);
   assert.equal(auth("/staff-login",bad),"/staff-login");
  }
