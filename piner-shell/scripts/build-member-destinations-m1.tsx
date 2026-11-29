@@ -34,6 +34,7 @@ for(const pathname of routes){
  const prefix = pathname+"/__m1_assets/";
  const transparent = prefix+"transparent.png";
  const publicAsset= key=>prefix+assetNames[key];
+ const avatarRules: string[] = [];
  const worldAvatarHtml = renderToStaticMarkup(<div className="destination-world" data-piner-world-renderer="PinoriaInstancePreview">
   <PinoriaInstancePreview accessible unlocked={[]} scene={{
    id:"WORLD-SCENE-MOCK",displayName:"Khung cảnh mẫu",baseAssetKey:"https://piner-m1.invalid"+publicAsset("/piner_mobile_shell_background.png"),
@@ -44,7 +45,14 @@ for(const pathname of routes){
    hair:"https://piner-m1.invalid"+transparent,face:"https://piner-m1.invalid"+transparent,outfit:"https://assets.pinohouse.art/pinoria/char-base.png"
   }}}/>
  </div>)
- .replaceAll("https://piner-m1.invalid"+prefix,prefix);
+ .replaceAll("https://piner-m1.invalid"+prefix,prefix)
+ .replace(/\sstyle="([^"]*)"/g, (_, declarations: string) => {
+  // Only the trusted, static World fixture above reaches this compiler.
+  if (!/^[a-z0-9 :;,%()./#_-]+$/.test(declarations)) throw Error("Unexpected inline World fixture CSS");
+  const slot = avatarRules.length;
+  avatarRules.push(`.destination-world [data-world-style="${slot}"]{${declarations}}`);
+  return ` data-world-style="${slot}"`;
+ });
  const chrome = {students:[{id:person.id,label:person.displayName,program:"PINO Afterschool"}],selectedId:person.id,studentState:"ready"};
  const review = artifacts[pathname]?JSON.parse(artifacts[pathname]):null;
  const portfolio = review?{space:route.space,state:"ready",profileKey:route.space==="house"?person.id:null,posts:review.posts}:null;
@@ -53,7 +61,7 @@ for(const pathname of routes){
   banners:[{title:"Sắc màu sáng tạo",image:publicAsset("/piner_journey_background.png")},
    {title:"Khoảnh khắc MyTime",image:publicAsset("/piner_mytime_background.png")}]};
  let html = renderHtml(route,getShellAdapter(),{memberChrome:chrome,portfolio,memberDestinations:model});
- let css = CSS+"\n"+localSource("member-destinations.css");
+ let css = [CSS, localSource("member-destinations.css"), ...avatarRules].join("\n");
  for(const [url,filename] of Object.entries(assetNames)){
   html=html.replaceAll(url,prefix+filename);
   css=css.replaceAll(url,prefix+filename);
