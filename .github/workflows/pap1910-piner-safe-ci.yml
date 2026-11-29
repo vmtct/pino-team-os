@@ -45,7 +45,7 @@ jobs:
       - name: Piner PIN security unit tests when branch includes PAP-1887
         run: |
           if test -f lib/piner-afterschool-pin-bff.test.mjs; then
-            node --test lib/piner-afterschool-pin-bff.test.mjs lib/piner-afterschool-worker-route.test.mjs
+            node --test lib/piner-afterschool-pin-bff.test.mjs lib/piner-afterschool-worker-route.test.mjs lib/piner-private-portfolio-bff.test.mjs
           else
             echo "PAP-1887 tests not present; PAP-1910 framework-only source"
           fi
