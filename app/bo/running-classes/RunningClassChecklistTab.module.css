@@ -1,0 +1,9 @@
+.assignmentBar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;max-width:640px;margin:12px 0 16px;min-width:0}
+.field{display:grid;gap:6px;min-width:0;position:relative}
+.field input{box-sizing:border-box;min-width:0;width:100%}
+.assignmentBar>button{white-space:nowrap;min-width:0}
+.results{position:absolute;z-index:20;top:100%;left:0;right:0;max-height:240px;overflow:auto;min-width:0;background:var(--bo-v23-color-surface,#fff);border:1px solid var(--bo-v23-color-border,#e6e5eb);border-radius:8px;padding:6px;box-shadow:0 6px 16px #16132216}
+.option{display:flex;gap:8px;justify-content:space-between;align-items:center;min-width:0;text-align:left;width:100%}
+.option>span{overflow-wrap:anywhere;min-width:0}
+.option>small{flex-shrink:0;white-space:nowrap}
+@media(max-width:540px){.assignmentBar{grid-template-columns:minmax(0,1fr)}.assignmentBar>button{justify-self:start}}

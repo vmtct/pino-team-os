@@ -75,7 +75,6 @@ export function openChecklistFixture(fixture: ChecklistFixture, context: Opening
     invariant(!answer.photo, "UNEXPECTED_PHOTO");
     return { itemId: item.id, checked: true };
   });
-  const setup = photos.size === 0 ? validatePhoto(input.setupPhoto, context, null) : undefined;
-  invariant(!photos.size || !input.setupPhoto, "UNEXPECTED_SETUP_PHOTO");
-  return { ...fixture, receipts: [...fixture.receipts, { context: {...context}, requirements: requirements.map(item=>({...item})), answers, ...(setup ? {setupPhoto: {...setup}} : {}), fingerprint: input.fingerprint }] };
+  invariant(!input.setupPhoto, "UNEXPECTED_SETUP_PHOTO");
+  return { ...fixture, receipts: [...fixture.receipts, { context: {...context}, requirements: requirements.map(item=>({...item})), answers, fingerprint: input.fingerprint }] };
 }

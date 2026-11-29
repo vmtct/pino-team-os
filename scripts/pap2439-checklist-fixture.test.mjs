@@ -29,11 +29,19 @@ test("photo-required opening creates snapshot; retry returns same receipt; edits
  assert.equal(opened.receipts[0].requirements[0].label,seed.catalog[0].label);
  assert.throws(()=>openChecklistFixture({...seed,catalog},ctx,input(),ctx),/STALE_REQUIREMENTS/);
 });
-test("no photo item still requires setup photo; no partial receipt",()=>{
+test("checkbox-only and empty requirements open without any photo; generic setup photo rejected",()=>{
  const fixture={...seed,assignment:updateAssignment(seed.catalog,seed.assignment,["checklist-01"],1)};
- assert.throws(()=>openChecklistFixture(fixture,ctx,input(fixture),ctx),/INVALID_PHOTO/);
+ const opened=openChecklistFixture(fixture,ctx,input(fixture),ctx);
+ assert.equal(opened.receipts.length,1);
+ assert.equal(opened.receipts[0].setupPhoto,undefined);
+ assert.equal(opened.receipts[0].answers[0].photo,undefined);
+ assert.throws(()=>openChecklistFixture(fixture,ctx,{...input(fixture),setupPhoto:photo()},ctx),/UNEXPECTED_SETUP_PHOTO/);
  assert.equal(fixture.receipts.length,0);
- assert.equal(openChecklistFixture(fixture,ctx,{...input(fixture),setupPhoto:photo()},ctx).receipts[0].setupPhoto.id,"photo-01");
+ const empty={...seed,assignment:updateAssignment(seed.catalog,seed.assignment,[],1)};
+ const noItems=openChecklistFixture(empty,ctx,input(empty),ctx);
+ assert.equal(noItems.receipts.length,1);
+ assert.deepEqual(noItems.receipts[0].answers,[]);
+ assert.equal(noItems.receipts[0].setupPhoto,undefined);
 });
 test("unchecked, wrong scope, wrong photo and duplicate photo are rejected",()=>{
  const i=input();assert.throws(()=>openChecklistFixture(seed,ctx,{...i,answers:[{...i.answers[0],checked:false},i.answers[1]]},ctx),/UNCHECKED/);

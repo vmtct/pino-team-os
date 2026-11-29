@@ -1,6 +1,7 @@
 "use client";
 // PAP-2439 / PAP-759: native Running Class full-detail tab, local review adapter.
-import {Suspense,useState} from "react";
+import {Suspense,useId,useState} from "react";
+import styles from "./RunningClassChecklistTab.module.css";
 import {BusinessDataGrid} from "@/app/components/workspace-renderer/Slots";
 import type {ChecklistAssignmentReview} from "./checklist-assignment-review";
 import type {ChecklistItem} from "@/lib/pap2439-checklist-fixture";
@@ -11,10 +12,17 @@ const statusLabel=(status:ChecklistItem["status"])=>status==="PUBLISHED"?"Đã x
 export function RunningClassChecklistTab({classId,review}:{classId:string;review:ChecklistAssignmentReview}){
  const [assignment,setAssignment]=useState(()=>review.read(classId));
  const [candidate,setCandidate]=useState(""),[error,setError]=useState("");
+ const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[active,setActive]=useState(0);
+ const listId=useId()+"-checklist-options";
+ const norm=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().trim();
  const available=review.catalog.filter(item=>item.status==="PUBLISHED"&&!assignment.itemIds.includes(item.id));
+ const selected=available.find(item=>item.id===candidate);
+ const results=available.filter(item=>norm(item.label+" "+modeLabel(item.mode)).includes(norm(query)));
+ const visible=open&&!selected;
+ const choose=(item:ChecklistItem)=>{setCandidate(item.id);setQuery("");setOpen(false);setActive(0);};
  const rows:Row[]=assignment.itemIds.flatMap((id,index)=>{const item=review.catalog.find(row=>row.id===id);return item?[{...item,order:index+1}]:[];});
  const save=(ids:readonly string[])=>{
-  try{setAssignment(review.save(classId,ids,assignment.version));setCandidate("");setError("");}
+  try{setAssignment(review.save(classId,ids,assignment.version));setCandidate("");setQuery("");setOpen(false);setActive(0);setError("");}
   catch{setAssignment(review.read(classId));setError("Yêu cầu không còn hợp lệ hoặc dữ liệu đã thay đổi. Kiểm tra lại.");}
  };
  const move=(id:string,delta:number)=>{
@@ -37,12 +45,20 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  return <section className="v24-prop-section" aria-label="Checklist của Running Class">
   <div className="v24-section-heading"><h4>Checklist</h4></div>
   <p role="status">M1 · Dữ liệu mô phỏng. Các yêu cầu áp dụng cho mọi buổi chưa mở của lớp.</p>
-  <div className="heading-actions">
-   <label htmlFor="running-class-checklist-item">Checklist Item</label>
-   <select id="running-class-checklist-item" className="property-control pds-direct-field" data-pino-ds="bo" data-pds-appearance="underline" value={candidate} onChange={event=>setCandidate(event.target.value)}>
-    <option value="">— Chọn yêu cầu —</option>{available.map(item=><option value={item.id} key={item.id}>{item.label} · {modeLabel(item.mode)}</option>)}
-   </select>
-   <button type="button" className="primary-btn" disabled={!available.some(item=>item.id===candidate)} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
+  <div className={styles.assignmentBar}>
+   <div className={styles.field} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
+    <label className="pds-property-label" htmlFor="running-class-checklist-item">Checklist Item</label>
+    <input id="running-class-checklist-item" className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
+     aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible?listId:undefined}
+     aria-activedescendant={visible&&results.length?listId+"-"+Math.min(active,results.length-1):undefined}
+     placeholder="Tìm Checklist Item..." value={selected?.label??query}
+     onFocus={()=>{if(!selected)setOpen(true);}} onChange={event=>{setCandidate("");setQuery(event.target.value);setActive(0);setOpen(true);}}
+     onKeyDown={event=>{if(event.key==="Escape"){setOpen(false);return;}if(event.key==="ArrowDown"&&!visible&&!selected){event.preventDefault();setOpen(true);setActive(0);return;}if(!visible||!results.length)return;if(event.key==="ArrowDown"){event.preventDefault();setActive(i=>(i+1)%results.length);}else if(event.key==="ArrowUp"){event.preventDefault();setActive(i=>(i+results.length-1)%results.length);}else if(event.key==="Enter"){event.preventDefault();choose(results[Math.min(active,results.length-1)]!);}}}/>
+    {visible&&<div id={listId} role="listbox" aria-label="Checklist Item khả dụng" className={"option-list "+styles.results}>
+      {results.length?results.map((item,index)=><button id={listId+"-"+index} type="button" role="option" aria-selected={active===index} aria-pressed={active===index} className={"option-item "+styles.option} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(item)}><span>{item.label}</span><small className="datatag tag-blue">{modeLabel(item.mode)}</small></button>):<p role="status">{available.length?"Không tìm thấy yêu cầu phù hợp.":"Đã gán tất cả Checklist Item đã xuất bản."}</p>}
+    </div>}
+   </div>
+   <button type="button" className="primary-btn" disabled={!selected} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
   </div>
   {error&&<p role="alert">{error}</p>}
   <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><BusinessDataGrid caption="Yêu cầu mở lớp" rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Chưa có yêu cầu" emptyMessage="Thêm Checklist Item đã xuất bản từ danh mục HO."/></Suspense>

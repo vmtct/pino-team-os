@@ -29,6 +29,6 @@ export function OpeningEvidenceChecklistTab({receipt,photoSources={}}:{receipt:C
   <div className="v24-section-heading"><h4>Checklist đã thực hiện</h4></div>
   <p role="status">M1 · Snapshot mẫu tại thời điểm mở lớp. Không thay đổi khi sửa danh mục.</p>
   <Suspense fallback={<p role="status">Đang tải kết quả…</p>}><BusinessDataGrid caption="Kết quả Checklist" rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Không có mục checklist" emptyMessage="Buổi học này không có yêu cầu checklist đã xuất bản."/></Suspense>
-  {receipt.setupPhoto&&<section aria-label="Ảnh setup chung"><h4>Ảnh setup chung</h4>{renderPhoto(receipt.setupPhoto)}</section>}
+  {receipt.setupPhoto&&<section aria-label="Ảnh setup lịch sử"><h4>Ảnh setup lịch sử (trước Checklist)</h4>{renderPhoto(receipt.setupPhoto)}</section>}
  </section>;
 }

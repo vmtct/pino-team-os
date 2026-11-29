@@ -14,9 +14,7 @@ export function ClassOpeningChecklistPanel({fixture,context,onOpened,onCancel}:{
  const [pending,setPending]=useState<Record<string,boolean>>({});
  const [error,setError]=useState("");
  const generations=useRef<Record<string,number>>({}), photoSequence=useRef(0), submitting=useRef(false);
- const photoRequired=requirements.some(item=>item.mode==="CHECK_PHOTO");
- const setupKey="__setup";
- const ready=requirements.every(item=>answers[item.id]&&(item.mode!=="CHECK_PHOTO"||photos[item.id]))&&(photoRequired||Boolean(photos[setupKey]))&&!Object.values(pending).some(Boolean);
+ const ready=requirements.every(item=>answers[item.id]&&(item.mode!=="CHECK_PHOTO"||photos[item.id]))&&!Object.values(pending).some(Boolean);
  const choosePhoto=(key:string,file:File|undefined)=>{
   if(!file)return;
   const generation=(generations.current[key]??0)+1;generations.current[key]=generation;
@@ -28,7 +26,7 @@ export function ClassOpeningChecklistPanel({fixture,context,onOpened,onCancel}:{
    if(generations.current[key]!==generation)return;
    if(typeof reader.result!=="string"){setPending(prev=>({...prev,[key]:false}));setError("Không đọc được ảnh.");return;}
    const src=reader.result,image=new Image();
-   image.onload=()=>{if(generations.current[key]!==generation)return;setPending(prev=>({...prev,[key]:false}));if(!image.naturalWidth||!image.naturalHeight){setError("Không đọc được ảnh.");return;}setPhotos(prev=>({...prev,[key]:{preview:src,photo:{id:"local-photo-"+context.occurrenceId+"-"+(++photoSequence.current),itemId:key===setupKey?null:key,centerId:context.centerId,occurrenceId:context.occurrenceId,actorId:context.openerId}}}));};
+   image.onload=()=>{if(generations.current[key]!==generation)return;setPending(prev=>({...prev,[key]:false}));if(!image.naturalWidth||!image.naturalHeight){setError("Không đọc được ảnh.");return;}setPhotos(prev=>({...prev,[key]:{preview:src,photo:{id:"local-photo-"+context.occurrenceId+"-"+(++photoSequence.current),itemId:key,centerId:context.centerId,occurrenceId:context.occurrenceId,actorId:context.openerId}}}));};
    image.onerror=()=>{if(generations.current[key]===generation){setPending(prev=>({...prev,[key]:false}));setError("Ảnh không hợp lệ.");}};image.src=src;
   };
   reader.onerror=()=>{if(generations.current[key]===generation){setPending(prev=>({...prev,[key]:false}));setError("Không đọc được ảnh.");}};
@@ -46,7 +44,7 @@ export function ClassOpeningChecklistPanel({fixture,context,onOpened,onCancel}:{
   if(!ready||submitting.current)return;
   submitting.current=true;
   try{
-   const next=openChecklistFixture(fixture,context,{fingerprint:checklistFingerprint(requirements),answers:requirements.map(item=>({itemId:item.id,checked:answers[item.id]===true,...(photos[item.id]?{photo:photos[item.id].photo}:{})})),...(!photoRequired&&photos[setupKey]?{setupPhoto:photos[setupKey].photo}:{})},context);
+   const next=openChecklistFixture(fixture,context,{fingerprint:checklistFingerprint(requirements),answers:requirements.map(item=>({itemId:item.id,checked:answers[item.id]===true,...(photos[item.id]?{photo:photos[item.id].photo}:{})}))},context);
    onOpened(next,Object.fromEntries(Object.values(photos).map(entry=>[entry.photo.id,entry.preview])));
   }catch{setError("Checklist hoặc điều kiện mở lớp đã thay đổi. Quay lại để kiểm tra lại.");submitting.current=false;}
  };
@@ -57,7 +55,7 @@ export function ClassOpeningChecklistPanel({fixture,context,onOpened,onCancel}:{
    <label className={styles.step} data-tos-slot={slot(styles.step)}><input type="checkbox" checked={answers[item.id]??false} onChange={event=>setAnswers(prev=>({...prev,[item.id]:event.target.checked}))}/><div><strong>{item.label}</strong><p>{item.mode==="CHECK_PHOTO"?"Bắt buộc có ảnh riêng":"Xác nhận đã kiểm tra"}</p></div></label>
    {item.mode==="CHECK_PHOTO"&&photoControl(item.id,"Ảnh "+item.label)}
   </section>)}
-  {!photoRequired&&<section aria-label="Ảnh setup chung"><strong>Ảnh setup phòng học</strong>{photoControl(setupKey,"Ảnh setup lớp")}</section>}
+  {!requirements.length&&<p role="status">Buổi học này không có yêu cầu Checklist.</p>}
   <div className={styles.step} data-tos-slot={slot(styles.step)}><span>2</span><div><strong>Xác nhận mở lớp</strong><p>{requirements.filter(item=>answers[item.id]&&(item.mode!=="CHECK_PHOTO"||photos[item.id])).length}/{requirements.length} yêu cầu đã hoàn thành.</p></div></div>
   {error&&<p role="alert">{error}</p>}
   <button type="button" className={styles.primaryButtonWide} data-tos-slot={slot(styles.primaryButtonWide)} disabled={!ready} onClick={submit}>Xác nhận mở lớp <FontAwesomeIcon icon={faCheck}/></button>
