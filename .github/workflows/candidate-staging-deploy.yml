@@ -90,6 +90,33 @@ jobs:
           assert.ok(c.services.length>0 && c.services.every(s=>s.service==='pino-core-staging'));
           assert.ok(Object.keys(c.vars).every(k=>!/BYPASS|INGRESS/.test(k)));
           NODE
+      - name: Resolve optional Camera review bindings for guarded Staging
+        env:
+          CAMERA_M1_REVIEW_CENTER_ID: ${{ secrets.CAMERA_M1_REVIEW_CENTER_ID }}
+          BO_CAMERA_M1_REVIEW_ACTOR_ID: ${{ secrets.BO_CAMERA_M1_REVIEW_ACTOR_ID }}
+          TOS_CAMERA_M1_REVIEW_ACTOR_ID: ${{ secrets.TOS_CAMERA_M1_REVIEW_ACTOR_ID }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const config = require('./wrangler.ho-staging.json');
+          const keys = [
+            'CAMERA_M1_REVIEW_CENTER_ID',
+            'BO_CAMERA_M1_REVIEW_ACTOR_ID',
+            'TOS_CAMERA_M1_REVIEW_ACTOR_ID',
+          ];
+          const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          assert.ok(keys.every(key => !Object.hasOwn(config.vars, key)),
+            'Camera review IDs must come from guarded Staging inputs');
+          const bindings = keys.map(key => process.env[key] || '');
+          if (bindings.some(Boolean)) {
+            assert.ok(bindings.every(value => value.length === 36 && uuid.test(value)),
+              'Camera review requires all three inputs to be valid UUIDs');
+            keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
+          }
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(config), { mode: 0o600, flag: 'wx' });
+          NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
         # PAP-1400: the flag is injected ONLY into guarded Staging artifact compilation,
@@ -106,7 +133,7 @@ jobs:
           npx opennextjs-cloudflare build
           test -s .open-next/worker.js
           node scripts/pap659-package-provenance.mjs .next .open-next/assets
-          npx wrangler deploy --dry-run -c wrangler.ho-staging.json
+          npx wrangler deploy --dry-run -c .wrangler.guarded-staging.generated.json
       - name: CAS release, boundary smoke and guarded rollback
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -139,7 +166,7 @@ jobs:
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
           deploy_attempted=1
-          npx wrangler deploy -c wrangler.ho-staging.json --tag "team-cd-${SHA:0:12}" --message "$message"
+          npx wrangler deploy -c .wrangler.guarded-staging.generated.json --tag "team-cd-${SHA:0:12}" --message "$message"
           # PAP-1472: same validated 100%-serving readback is archived in after.json.
           node scripts/pap1472-guarded-staging-cd.mjs wait-target before.json "$PREVIOUS" "$message" "$ACCOUNT" "$WORKER"
           jq -e --arg message "$message" '.success and .result.deployments[0].annotations["workers/message"]==$message' after.json
