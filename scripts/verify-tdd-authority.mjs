@@ -466,7 +466,7 @@ export function isFounderMigratedBoAvatarNativeDsaRoute(root, entry) {
     /\bDrawerFrame\b/.test(client) &&
     /\bDetailFrame\b/.test(client) &&
     /\bPropertySections\b/.test(client) &&
-    /\bloadAvatarContext\b/.test(client) &&
+    /\bloadAvatarAuthority\b/.test(client) &&
     /\bloadAvatarPage\b/.test(client) &&
     /\bCreateSelfDrawer\b/.test(client) &&
     /\bSelfWardrobeDetail\b/.test(client) &&

@@ -14,15 +14,23 @@ function postMetrics(p){const r=p.reactionCount,c=p.commentCount;if(p.synthetic!
 function feedMedia(p){const count=p.media.length;const arrow=(step,label,d)=>'<button type="button" class="portfolio-feed-arrow" data-feed-step="'+step+'" aria-label="'+label+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg></button>';return '<div class="portfolio-cover" data-feed-post="'+esc(p.key)+'" role="group" aria-label="Ảnh bài viết">'+p.media.map((m,i)=>'<div data-feed-slide="'+i+'"'+(i?" hidden":"")+'>'+photo(m,i)+"</div>").join("")+(p.synthetic===true?'<span class="portfolio-illustration">MINH HỌA</span>':"")+(count>1?arrow(-1,"Ảnh trước","m15 5-7 7 7 7")+arrow(1,"Ảnh sau","m9 5 7 7-7 7")+'<span class="portfolio-count" data-feed-counter aria-live="polite">1 / '+count+"</span>":"")+"</div>";}
 function detail(p){return '<dialog class="portfolio-viewer" data-portfolio-viewer="'+esc(p.key)+'" aria-label="Chi tiết bài viết"><div class="portfolio-viewer-top"><strong>'+esc(p.label)+'</strong><button type="button" data-portfolio-close aria-label="Đóng chi tiết">×</button></div><div class="portfolio-slides">'+p.media.map((m,i)=>'<div data-portfolio-slide="'+i+'"'+(i?' hidden':'')+'>'+photo(m,i)+'</div>').join("")+'</div><div class="portfolio-controls"><button type="button" data-portfolio-prev aria-label="Ảnh trước">‹</button><span data-portfolio-counter aria-live="polite">1 / '+p.media.length+'</span><button type="button" data-portfolio-next aria-label="Ảnh sau">›</button></div><div class="portfolio-copy"><time>'+esc(p.date)+'</time><p>'+esc(p.caption)+'</p>'+feedback(p)+'</div></dialog>';}
 function feedback(p){return typeof p.feedback==="string"&&p.feedback.trim()?'<div class="portfolio-feedback"><strong>'+esc(p.feedbackBy||"Nhận xét giáo viên")+'</strong><p>'+esc(p.feedback)+'</p></div>':"";}
+const card=p=>'<article class="portfolio-post">'+postHeader(p)+feedMedia(p)+postMetrics(p)+'<div class="portfolio-copy">'+postTitle(p)+'<p>'+esc(p.caption)+'</p></div></article>';
 export function renderPortfolio(space,tab,model){
  if(!model||!["house","mytime"].includes(space)||!["home","grid"].includes(tab))return null;
  if(model.space!==space||!states.has(model.state))return empty("denied");
- if(model.state!=="ready")return empty(model.state);
- if(!Array.isArray(model.posts)||!model.posts.length)return empty("empty");
+ const target=model.detail;
+ if(model.state!=="ready"&&!(model.state==="empty"&&target))return empty(model.state);
+ if(!Array.isArray(model.posts))return empty("error");
  const keys=new Set();
  for(const p of model.posts){if(!validPost(p,space)||keys.has(p.key))return empty("error");keys.add(p.key);}
- const posts=model.posts;
- const main=tab==="grid"?'<div class="portfolio-grid">'+posts.map(p=>p.media.map((m,i)=>'<button type="button" data-portfolio-open="'+esc(p.key)+'" data-portfolio-index="'+i+'" aria-label="Xem ảnh '+(i+1)+' — '+esc(p.label)+'">'+photo(m,i)+'</button>').join("")).join("")+'</div>':
- posts.map(p=>'<article class="portfolio-post">'+postHeader(p)+feedMedia(p)+postMetrics(p)+'<div class="portfolio-copy">'+postTitle(p)+'<p>'+esc(p.caption)+'</p></div></article>').join("");
- return '<section class="portfolio" data-portfolio-state="ready">'+main+(tab==="grid"?posts.map(detail).join(""):"")+'</section>';
+ const posts=model.posts,offpage=target&&!keys.has(target.postId);
+ if(offpage&&target.state==="ready"&&(!validPost(target.post,space)||target.post.key!==target.postId))return empty("error");
+ let detailStatus=offpage&&target.state!=="ready"?empty(target.state==="error"?"error":"loading").replace('data-portfolio-retry','data-portfolio-detail-retry'):"";
+ if(!target?.retryable)detailStatus=detailStatus.replace(/<button[^>]*>[\s\S]*?<\/button>/,"");
+ const main=tab==="grid"?(posts.length?'<div class="portfolio-grid">'+posts.map(p=>p.media.map((m,i)=>'<button type="button" data-portfolio-open="'+esc(p.key)+'" data-portfolio-index="'+i+'" aria-label="Xem ảnh '+(i+1)+' — '+esc(p.label)+'">'+photo(m,i)+'</button>').join("")).join("")+'</div>':empty("empty"))+detailStatus:
+ offpage?(target.state==="ready"?card(target.post):detailStatus):posts.length?posts.map(card).join(""):empty("empty");
+ const page=model.pagination;
+ const more=page==="hasMore"||page==="loadingMore"||page==="continuationError";
+ const continuation=more?'<div class="portfolio-pagination" role="status">'+(page==="continuationError"?'<p>Chưa tải được nội dung tiếp theo. Vui lòng thử lại.</p>':"")+'<button type="button" data-portfolio-more'+(page==="loadingMore"?' disabled aria-busy="true"':"")+'>'+(page==="loadingMore"?"Đang tải…":page==="continuationError"?"Thử tải tiếp":"Xem thêm")+'</button></div>':"";
+ return '<section class="portfolio" data-portfolio-state="ready">'+main+(tab==="grid"?posts.map(detail).join("")+(offpage&&target.state==="ready"?detail(target.post):""):"")+(tab==="home"&&offpage?"":continuation)+'</section>';
 }

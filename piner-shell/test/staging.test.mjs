@@ -12,6 +12,38 @@ test("PAP-1952 staging HTML is no-store/no-transform and CSP stays strict",async
  assert.match(r.headers.get("X-Robots-Tag"),/noindex/);
  assert.equal(r.headers.get("X-Piner-Environment"),"staging");
 });
+
+test("PAP-2432 the unmounted member Portfolio cannot inherit PIN or synthetic review admission", async () => {
+ const calls = [];
+ const env = {
+  APP_ENV: "staging",
+  PINER_SYNTHETIC_REVIEW_ENABLED: "true",
+  PINER_SYNTHETIC_REVIEW: { verify: async request => {
+   calls.push(new URL(request.url).pathname + ":synthetic-review");
+   return { allowed: true, program: "mytime" };
+  } },
+  AFTERSCHOOL_PIN_WORKER: { fetch: async request => {
+   calls.push(new URL(request.url).pathname);
+   return Response.json({ data: { authenticated: true, expiresAt: "2099-01-01T00:00:00Z" } });
+  } },
+  PINER_BRAND_R2: { get: async () => { throw new Error("private Portfolio must not reach public assets"); } },
+ };
+ const origin = "https://app.staging.pinohouse.art";
+ const headers = { cookie: "__Host-PINO_AFTERSCHOOL=synthetic-member", origin, "sec-fetch-site": "same-origin" };
+ const session = await staging.fetch(new Request(origin + "/api/piner/afterschool/session", { headers }), env);
+ assert.equal((await session.json()).data.authenticated, true);
+ const synthetic = await staging.fetch(new Request(origin + "/piner/mytime", { headers }), env);
+ assert.equal(synthetic.status, 200);
+ assert.match(await synthetic.text(), /PORTFOLIO-MOCK-001/);
+ for (const kind of ["list", "detail", "media"]) {
+  const response = await staging.fetch(new Request(origin + "/api/piner/afterschool/portfolio/" + kind, { headers }), env);
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("Cache-Control"), /no-store/);
+  assert.equal(response.headers.get("set-cookie"), null);
+  assert.equal(await response.text(), "");
+ }
+ assert.deepEqual(calls, ["/api/piner/afterschool/session", "/api/piner/afterschool/session", "/piner/mytime:synthetic-review"]);
+});
 test("PAP-1952 denial and R2 public asset caching preserve original semantics",async()=>{
  for(const [p,expected] of [["/piner/public",404],["/api/piner/context",404]]){
   const r=await staging.fetch(req(p),{PINER_BRAND_R2:{async get(){return null;}}});assert.equal(r.status,expected);

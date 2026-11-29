@@ -11,7 +11,7 @@ import { boSkeletonEnabled } from "@/lib/bo-skeleton";
 import { teamCredentialFromHeaders } from "@/lib/team-auth";
 import { callBoAccessCoreWithCredential } from "@/lib/bo-core";
 // PAP-1810 · Epic PAP-1705 / PNR-AVATAR-CRUD — native BO DSA, TDD retired.
-// PAP-2153: exact authenticated synthetic M1B only; ordinary directory stays live.
+// PAP-2153: scoped live World in Staging, alongside the isolated review fixture.
 export const dynamic="force-dynamic";
 export default async function PinoriaAvatarDirectoryPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
  const query=await searchParams;
@@ -22,8 +22,9 @@ export default async function PinoriaAvatarDirectoryPage({searchParams}:{searchP
   return <AvatarDirectoryDsa />;
  }
  const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoShellGateEnv&{APP_ENV?:string;BO_UI_ONLY?:string;PAP2153_AVATAR_WORLD_FIXTURE?:string}};
- const reviewEnabled=env.APP_ENV==="staging"&&env.PAP2153_AVATAR_WORLD_FIXTURE==="1"&&boSkeletonEnabled(env,hostname);
- if(!requested)return <AvatarDirectoryDsa worldReviewEnabled={reviewEnabled}/>;
+ const worldLiveEnabled=env.APP_ENV==="staging"&&boSkeletonEnabled(env,hostname);
+ const reviewEnabled=worldLiveEnabled&&env.PAP2153_AVATAR_WORLD_FIXTURE==="1";
+ if(!requested)return <AvatarDirectoryDsa worldReviewEnabled={reviewEnabled} worldLiveEnabled={worldLiveEnabled}/>;
  if(!reviewEnabled||!requestedAvatarWorldFixture(query)||typeof query.centerId!=="string")notFound();
  const centerId=query.centerId;
  const actor=await authorizeBoShell(incoming,env).catch(()=>forbidden());

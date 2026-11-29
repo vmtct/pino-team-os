@@ -41,7 +41,7 @@ test("PAP-1810 exact Avatar BO TDD admission retirement requires native DSA rout
     fs.writeFileSync(p,old);
   };
   mutate(files[0],s=>s.replace("<AvatarDirectoryDsa />","<SelfDirectoryTdd />"));
-  mutate(files[1],s=>s.replaceAll("loadAvatarContext","unsafeLocalContext"));
+  mutate(files[1],s=>s.replaceAll("loadAvatarAuthority","unsafeLocalContext"));
   mutate(files[2],s=>s.replace("pinoria.avatar.directory.view","unrestricted.directory.view"));
   mutate(files[4],s=>s.replace('method:"POST"','method:"GET"'));
   fs.rmSync(path.join(temp,files[2]));
