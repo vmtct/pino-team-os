@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createTosChecklistReviewState,tosChecklistReviewModel} from "./pap2451-tos-checklist-review-model";
+import {createTosChecklistReviewState,tosChecklistReviewModel,recordTosChecklistBypass} from "./pap2451-tos-checklist-review-model";
 import {checklistFingerprint,requirementsFor,openChecklistFixture} from "./pap2439-checklist-fixture";
 import {CHECKLIST_CONTEXT} from "@/app/bo/opening-evidence/checklist-local-review";
 test("TOS Checklist review projects only exact approved synthetic class and isolated seed",()=>{
@@ -18,4 +18,19 @@ test("TOS Checklist review projects only in-memory whole-instance receipt, with 
  assert.equal(opening.canAppend,false);assert.equal(opening.version,1);assert.equal(opening.rounds?.length,1);
  assert.equal(opening.rounds?.[0].status,"PENDING");assert.equal(opening.rounds?.[0].photos[0].fileName,"Kiểm tra học cụ");assert.equal(opening.rounds?.[0].photos[0].preview,"data:image/png;base64,AA==");
  assert.deepEqual(tosChecklistReviewModel(state).data.openings,{});
+});
+
+test("confirmed TOS local bypass is immutable audit only, retry and cancel are safe",()=>{
+ const state=createTosChecklistReviewState(),c=CHECKLIST_CONTEXT,input={confirmed:true,eventId:"local-1",occurredAt:"2026-11-30T10:55:00.000Z"};
+ const first=recordTosChecklistBypass(state,[],c.classId,c.occurrenceId,input);
+ assert.equal(first.length,1);assert.equal(first[0]?.actorId,c.openerId);assert.equal(first[0]?.centerId,c.centerId);
+ assert.equal(recordTosChecklistBypass(state,first,c.classId,c.occurrenceId,input),first);
+ assert.equal(recordTosChecklistBypass(state,first,c.classId,c.occurrenceId,{...input,confirmed:false,eventId:"cancel"}),first);
+ assert.throws(()=>recordTosChecklistBypass(state,first,c.classId,"foreign-occurrence",input),/WRONG_CONTEXT/);
+ assert.deepEqual(tosChecklistReviewModel(state).data.openings,{});
+ const req=requirementsFor(state.fixture,c);
+ const fixture=openChecklistFixture(state.fixture,c,{fingerprint:checklistFingerprint(req),answers:req.map(item=>({itemId:item.id,checked:true,...(item.mode==="CHECK_PHOTO"?{photo:{id:"local-photo",occurrenceId:c.occurrenceId,centerId:c.centerId,actorId:c.openerId,itemId:item.id}}:{})}))},c);
+ const opened={fixture,photos:{},openedAt:"2026-11-30T11:00:00.000Z"};
+ assert.equal(recordTosChecklistBypass(opened,first,c.classId,c.occurrenceId,{...input,eventId:"normal-entry"}),first);
+ assert.equal(first.length,1);assert.ok(tosChecklistReviewModel(opened).data.openings[c.occurrenceId]);
 });
