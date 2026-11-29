@@ -8,6 +8,7 @@ import {authorizeTosCameraStageReview} from "@/lib/pap1612-camera-stage-admissio
 import {TosCameraStageReview} from "@/app/components/tos-vnext/TosCameraStageReview";
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
+import {TOS_STAGING_RETURN_HOST,tosStagingAuthPath} from "@/lib/tos-staging-return-to";
 
 export const dynamic="force-dynamic";
 /** PAP-2450 first canonical entry; the existing Core gate remains authoritative. */
@@ -18,10 +19,12 @@ export default async function TosCanonicalPage({params,searchParams}:{
  const pathname="/tos"+(segments?.length?"/"+segments.join("/"):"");
  const entry=resolveTosVNextHomeShiftEntry(pathname,await searchParams);
  if(!entry)notFound();
+ const incoming=new Headers(await headers());
+ const returnTo=incoming.get("host")===TOS_STAGING_RETURN_HOST?tosVNextScopedHref(entry.route.path,entry.centerId):null;
  let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;
  try{
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv};
-  const incoming=new Headers(await headers());
+
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
   if(entry.route.app==="shift"&&pathname===entry.route.path&&incoming.get("host")===CAMERA_STAGE_HOST.TOS&&actor.founderMode!==true&&typeof actor.staffMemberId==="string"&&actor.staffMemberId&&typeof actor.userId==="string"){
@@ -34,8 +37,8 @@ export default async function TosCanonicalPage({params,searchParams}:{
   }
  }catch(error){
   if(error instanceof TosV4GateError&&error.status===404)notFound();
-  if((error instanceof TeamAuthError||error instanceof TosV4GateError)&&error.status===401)redirect("/staff-login");
-  if(error instanceof TosV4GateError&&error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED")redirect("/staff-password/change");
+  if((error instanceof TeamAuthError||error instanceof TosV4GateError)&&error.status===401)redirect(tosStagingAuthPath("/staff-login",returnTo));
+  if(error instanceof TosV4GateError&&error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED")redirect(tosStagingAuthPath("/staff-password/change",returnTo));
   forbidden();
  }
  if(pathname!==entry.route.path)redirect(tosVNextScopedHref(entry.route.path,entry.centerId));
