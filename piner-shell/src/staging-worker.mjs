@@ -4,6 +4,7 @@ import base from "./worker.mjs";
 import {parseRoute} from "./adapter.mjs";
 import {readMemberChrome} from "./member-session.mjs";
 import {readStaticReviewPortfolio} from "./static-review-portfolio.mjs";
+import {isPortfolioPrefix,handlePrivatePortfolio,portfolioAdmitted,portfolioReaderPage,readPortfolioSubjects} from "./private-portfolio-gateway.mjs";
 const PIN_ROUTES = new Map([
   ["/api/piner/afterschool/pin/login", "POST"],
   ["/api/piner/afterschool/pin/change", "POST"],
@@ -32,6 +33,13 @@ async function forwardAfterschoolPin(request, service, allowedMethods) {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    // Entire private namespace is terminal before PIN, assets, auth or storage.
+    if(isPortfolioPrefix(path))return handlePrivatePortfolio(request,env);
+    const readerPage=portfolioReaderPage(path);
+    const admitted=readerPage&&portfolioAdmitted(request,env);
+    // A configured reader cannot downgrade to the separate synthetic review path
+    // when its binding or host/environment admission is unavailable.
+    if(readerPage&&env?.PINER_PRIVATE_PORTFOLIO_ENABLED==="true"&&!admitted)return handlePrivatePortfolio(request,env);
     const isPinRoute = path.startsWith("/api/piner/afterschool/");
     const isCanonicalLogin = path === LOGIN_PATH;
     const isLegacyLogin = path === INTERNAL_LOGIN_PATH;
@@ -44,7 +52,7 @@ export default {
     const shellRead = route && ["GET", "HEAD"].includes(request.method);
     const loginRead = isCanonicalLogin && ["GET", "HEAD"].includes(request.method);
     let memberChrome=null, sessionUnavailable=false;
-    if(shellRead || loginRead){try{memberChrome=await readMemberChrome(request,env?.AFTERSCHOOL_PIN_WORKER,shellRead ? route : {kind:"launcher"});}catch{sessionUnavailable=true;}}
+    if(shellRead || loginRead){try{memberChrome=await readMemberChrome(request,env?.AFTERSCHOOL_PIN_WORKER,shellRead ? route : {kind:"launcher"},Date.now(),admitted?{portfolioSubjects:r=>readPortfolioSubjects(r,env)}:{});}catch{sessionUnavailable=true;}}
     const redirect = (target) => new Response(null, {status: 302, headers:{Location:new URL(target,request.url).href,"Cache-Control":"no-store, no-transform","X-Robots-Tag":"noindex, nofollow, noarchive",Vary:"Cookie"}});
     if (isLegacyLogin && allowedMethods.includes(request.method)) {
       // Canonical public URL; never honor query-supplied redirect destinations.
@@ -61,10 +69,11 @@ export default {
       const forwarded = isCanonicalLogin && allowedMethods.includes(request.method)
         ? new Request(new URL(INTERNAL_LOGIN_PATH, request.url), request)
         : request;
-      const portfolio = shellRead && memberChrome ? await readStaticReviewPortfolio(request, env, memberChrome) : null;
+      // Once admitted, dependency failures and empty subjects never select samples.
+      const portfolio = admitted&&memberChrome ? {space:route.space,profileKey:route.space==="house"?memberChrome.selectedId:null,state:memberChrome.studentState==="error"?"error":route.space==="house"&&!memberChrome.selectedId?"no-profile":"loading",posts:[]} : shellRead && memberChrome ? await readStaticReviewPortfolio(request, env, memberChrome) : null;
       response = allowedMethods
         ? await forwardAfterschoolPin(forwarded, env?.AFTERSCHOOL_PIN_WORKER, allowedMethods)
-        : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio });
+        : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio, privatePortfolio:admitted });
     }
     const headers = new Headers(response.headers);
     headers.set("X-Piner-Environment", "staging");

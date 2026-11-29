@@ -1,4 +1,5 @@
 import {PORTFOLIO_CLIENT} from "./portfolio-client.mjs";
+import {PRIVATE_PORTFOLIO_BROWSER_SCRIPT} from "./private-portfolio-browser-script.generated.mjs";
 export const CLIENT=PORTFOLIO_CLIENT+String.raw`
 (function(){
  "use strict";
@@ -91,4 +92,4 @@ export const CLIENT=PORTFOLIO_CLIENT+String.raw`
  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!panel.hidden){close();trigger.focus();return;}if(!chrome)return;if(panel.hidden&&document.activeElement===trigger&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();trigger.click();return;}if(panel.hidden)return;if(e.key==="Tab"){close();return;}var opts=Array.from(panel.querySelectorAll("[role=option]"));if(!opts.length||!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;var i=opts.indexOf(document.activeElement);e.preventDefault();opts[e.key==="Home"?0:e.key==="End"?opts.length-1:e.key==="ArrowDown"?(i+1)%opts.length:(i<=0?opts.length-1:i-1)].focus();});
  document.addEventListener("pointerdown",function(e){if(!panel.hidden&&!panel.contains(e.target)&&!trigger.contains(e.target))close();});
 })();
-`;
+`+PRIVATE_PORTFOLIO_BROWSER_SCRIPT;
