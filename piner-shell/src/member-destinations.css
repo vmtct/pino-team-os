@@ -10,6 +10,7 @@
 .destination-links a:hover,.destination-links a:focus-visible{background:#f6eef4}
 [data-member-chrome] .destination-profile-panel [data-sign-out]{width:100%;min-height:44px;padding-inline:11px;border-top:1px solid var(--member-line);text-align:left}
 .phone[data-member-destinations]:has(.destination-screen:not([hidden])){min-height:0}
+.phone[data-member-destinations]:has([data-destination="pinoria"]:not([hidden])){max-width:none}
 .destination-screen{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;background:var(--canvas)}
 .destination-screen[data-destination="pinoria"]{grid-template-rows:minmax(0,1fr) auto}
 .destination-screen[data-destination="pinoria"]:focus{outline:none}
@@ -62,7 +63,9 @@
 .ward-detail-heading button{min-width:44px;min-height:44px;font-size:24px}
 .ward-detail img{display:block;height:min(40dvh,210px)}
 .ward-detail p{margin:8px 0 0;color:var(--muted)}
-[data-destination="pinoria"] .destination-content:has([data-pinoria-view="wish"]:not([hidden])){padding:0;overflow:hidden}
+[data-destination="pinoria"]:has([data-pinoria-view="wish"]:not([hidden])){grid-template-rows:minmax(0,1fr)}
+[data-destination="pinoria"] .destination-content:has([data-pinoria-view="wish"]:not([hidden])){grid-area:1/1;padding:0;overflow:hidden}
+[data-destination="pinoria"]:has([data-pinoria-view="wish"]:not([hidden])) .pinoria-nav{grid-area:1/1;align-self:end;position:relative;z-index:1}
 [data-pinoria-view="wish"],[data-wish-carousel],[data-wish-track]{height:100%;min-height:0}
 [data-pinoria-view="wish"]>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 [data-wish-carousel]{position:relative;background:#252323}
@@ -72,7 +75,7 @@
 .wish-controls{position:absolute;inset-inline:8px;top:50%;transform:translateY(-50%);display:flex;justify-content:space-between;pointer-events:none}
 .wish-controls button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:#fff;pointer-events:auto}
 .wish-controls svg{width:27px;height:27px;filter:drop-shadow(0 1px 2px #0009)}
-.wish-dots{position:absolute;inset:auto 0 16px;display:flex;justify-content:center;gap:7px;pointer-events:none}
+.wish-dots{position:absolute;inset:auto 0 calc(70px + max(11px,env(safe-area-inset-bottom)));display:flex;justify-content:center;gap:7px;pointer-events:none}
 .wish-dots span{width:7px;height:7px;border-radius:50%;background:#ffffff80;box-shadow:0 1px 2px #0008}
 .wish-dots [data-active]{background:#fff}
 .wish-status{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
