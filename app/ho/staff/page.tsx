@@ -2,7 +2,8 @@ import { StaffTdd } from "./StaffTdd";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { forbidden,notFound } from "next/navigation";
-import { authorizeHoShell, type HoEnv } from "@/lib/ho-auth";
+import type { HoEnv } from "@/lib/ho-auth";
+import { authorizeHoShellForRender } from "@/lib/ho-render-auth.server";
 import { normalizeHostname } from "@/lib/host-boundary";
 import {staffPhaseOneRoute} from "./staff-phase-one-route";
 import {staffStageReviewEnabled,staffStageReviewUrl,staffStageQuery,STAFF_REVIEW_QUERY,type StaffReviewEnv} from "./staff-stage-review-route";
@@ -26,7 +27,7 @@ export default async function HoStaffPage({ searchParams }: { searchParams: Prom
   const phaseOne=staffPhaseOneRoute(env.APP_ENV,normalizeHostname(incoming.get("host")||""),query);
   if(phaseOne==="invalid")notFound();
   if(phaseOne==="disabled")return <StaffTdd/>;
-  const actor=await authorizeHoShell(incoming,env);
+  const actor=await authorizeHoShellForRender();
   if(!actor.entitled||!actor.userId||!actor.permissionKeys.includes("team.bo.access"))forbidden();
   return <StaffTdd nativePrincipalId={actor.userId} createAdmission="record-only"/>;
 }

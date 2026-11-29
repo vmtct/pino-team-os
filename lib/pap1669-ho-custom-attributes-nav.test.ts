@@ -26,7 +26,9 @@ test("PAP-1669 FSG1 Founder-only HO shell remains canonical for approved FSG2 Cr
  const layout=readFileSync("app/ho/layout.tsx","utf8");
  const auth=readFileSync("lib/ho-auth.ts","utf8");
  const source=readFileSync("app/ho/system/custom-attributes/page.tsx","utf8");
- assert.match(layout,/await authorizeHoShell\(requestHeaders, env\)/);
+ assert.match(layout,/await authorizeHoShellForRender\(\)/);
+ const renderGate=readFileSync("lib/ho-render-auth.server.ts","utf8");
+ assert.match(renderGate,/return authorizeHoShell\(requestHeaders, env\)/);
  assert.match(auth,/HO_PILOT_FOUNDER_USER_IDS/);
  assert.match(auth,/path:"ho\/admission"/);
  assert.match(source,/module="customAttributes"/);
