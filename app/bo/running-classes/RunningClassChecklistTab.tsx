@@ -45,9 +45,9 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  return <section className="v24-prop-section" aria-label="Checklist của Running Class">
   <div className="v24-section-heading"><h4>Checklist</h4></div>
   <p role="status">M1 · Dữ liệu mô phỏng. Các yêu cầu áp dụng cho mọi buổi chưa mở của lớp.</p>
-  <div className={styles.assignmentBar}>
+  <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor="running-class-checklist-item">Checklist Item</label><div className={styles.assignmentBar}>
    <div className={styles.field} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
-    <label className="pds-property-label" htmlFor="running-class-checklist-item">Checklist Item</label>
+
     <input id="running-class-checklist-item" className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
      aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible?listId:undefined}
      aria-activedescendant={visible&&results.length?listId+"-"+Math.min(active,results.length-1):undefined}
@@ -58,7 +58,8 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
       {results.length?results.map((item,index)=><button id={listId+"-"+index} type="button" role="option" aria-selected={active===index} aria-pressed={active===index} className={"option-item "+styles.option} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(item)}><span>{item.label}</span><small className="datatag tag-blue">{modeLabel(item.mode)}</small></button>):<p role="status">{available.length?"Không tìm thấy yêu cầu phù hợp.":"Đã gán tất cả Checklist Item đã xuất bản."}</p>}
     </div>}
    </div>
-   <button type="button" className="primary-btn" disabled={!selected} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
+   <button type="button" className={"primary-btn "+styles.addAction} disabled={!selected} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
+  </div>
   </div>
   {error&&<p role="alert">{error}</p>}
   <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><BusinessDataGrid caption="Yêu cầu mở lớp" rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Chưa có yêu cầu" emptyMessage="Thêm Checklist Item đã xuất bản từ danh mục HO."/></Suspense>
