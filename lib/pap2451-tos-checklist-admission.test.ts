@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {authorizeTosChecklistStage} from "./pap2451-tos-checklist-admission.server";
+import {authorizeTosChecklistStage,handleTosChecklistStageProof} from "./pap2451-tos-checklist-admission.server";
 import type {WorkforceRequest} from "./workforce-core";
 import type {TosLearningRequest} from "./tos-learning-core";
 const center="11111111-1111-7111-8111-111111111111",bo="22222222-2222-7222-8222-222222222222",staff="33333333-3333-7333-8333-333333333333",classId="44444444-4444-7444-8444-444444444444";
@@ -31,4 +31,20 @@ test("TOS server adapter rejects disabled config, wrong host, unsupported creden
  await assert.rejects(authorizeTosChecklistStage(scope,new Headers({host:"example.invalid"}),env,clock));
  await assert.rejects(authorizeTosChecklistStage(scope,new Headers({host:"tos.staging.pinohouse.art",cookie:"pino_support_session=synthetic-support"}),env,clock));
  assert.deepEqual(reads,[]);
+});
+
+test("mounted GET handler fails closed, returns only minimal proof and no-store",async()=>{
+ const url="https://tos.staging.pinohouse.art/api/workforce/checklist-review-admission?"+new URLSearchParams(scope);
+ const {env,reads}=setup();
+ const run=(target:string,init:RequestInit={},input=env)=>handleTosChecklistStageProof(new Request(target,{headers,...init}),async()=>input,clock);
+ const valid=await run(url);assert.equal(valid.status,200);assert.equal(valid.headers.get("cache-control"),"no-store");assert.deepEqual(await valid.json(),{data:{surface:"TOS",actorId:staff,...scope}});
+ reads.length=0;
+ for(const target of [url+"&actorId="+staff,url+"&centerId="+center,url.replace("tos.staging.pinohouse.art","example.invalid")])assert.equal((await run(target)).status,404);
+ assert.equal((await run(url,{method:"POST"})).status,405);
+ assert.equal((await run(url,{headers:new Headers({host:"example.invalid"})})).status,404);
+ assert.equal((await run(url,{headers:new Headers({host:"tos.staging.pinohouse.art"})})).status,403);
+ assert.equal((await run(url,{}, {...env,CHECKLIST_M1_REVIEW:""})).status,403);
+ assert.equal((await run(url,{}, {...env,APP_ENV:"production"})).status,403);
+ assert.deepEqual(reads,[]);
+ const denied=await run(url,{},setup({wrongActor:true}).env);assert.equal(denied.status,403);assert.equal(denied.headers.get("cache-control"),"no-store");assert.deepEqual(await denied.json(),{error:{code:"REVIEW_DENIED"}});
 });

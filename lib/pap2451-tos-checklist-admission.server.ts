@@ -11,6 +11,7 @@ import {resolveTosAppAccess} from "./tos-app-access";
 import type {Assignment} from "./workforce-api";
 import {parseClassOpening,type ClassOpeningScope} from "./tos-class-opening-client";
 import {verifyTosChecklistReviewProof} from "./pap2451-tos-checklist-proof";
+import {checklistTosProofRequest} from "./pap2451-tos-checklist-stage-client";
 type Env=TosV4GateEnv&ChecklistStageEnv&{PINO_TOS_LEARNING_CORE:TosLearningCoreBinding};
 const fail=():never=>{throw Error("Checklist TOS stage admission denied");};
 function object(v:unknown):Record<string,unknown>{if(!v||typeof v!=="object"||Array.isArray(v))return fail();return v as Record<string,unknown>;}
@@ -49,4 +50,16 @@ export async function authorizeTosChecklistStage(scope:ClassOpeningScope,headers
   },
   opening:async s=>parseClassOpening(await workforce("/class-opening",{...s}),s),
  });
+}
+
+/** Same read-only handler used by the route and isolated Core binding tests. */
+export async function handleTosChecklistStageProof(request:Request,loadEnv:()=>Promise<Env>,clock:()=>Date=()=>new Date()){
+ const opts={headers:{"cache-control":"no-store"}};
+ if(request.method!=="GET")return Response.json({error:{code:"METHOD_NOT_ALLOWED"}},{...opts,status:405,headers:{...opts.headers,allow:"GET"}});
+ const scope=checklistTosProofRequest(new URL(request.url));
+ if(!scope||request.headers.get("host")!==CHECKLIST_STAGE_HOST.TOS)return Response.json({error:{code:"NOT_FOUND"}},{...opts,status:404});
+ try{
+  const data=await authorizeTosChecklistStage(scope,request.headers,await loadEnv(),clock);
+  return Response.json({data},opts);
+ }catch{return Response.json({error:{code:"REVIEW_DENIED"}},{...opts,status:403});}
 }
