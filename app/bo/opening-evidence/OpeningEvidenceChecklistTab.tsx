@@ -18,8 +18,8 @@ export function OpeningEvidenceChecklistTab({receipt,photoSources={}}:{receipt:C
   return <img src={src} width={96} height={72} alt="Ảnh minh chứng Checklist" style={{objectFit:"contain",maxWidth:"100%"}}/>;
  };
  const columns=[
+  {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,sticky:true,minWidth:220},
   {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},
-  {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,minWidth:220},
   {key:"mode",header:"Yêu cầu",render:(r:Row)=>r.mode==="CHECK_PHOTO"?"Checkbox + ảnh":"Checkbox",minWidth:150},
   {key:"result",header:"Kết quả",render:(r:Row)=>r.checked?"Đã hoàn thành":"Chưa hoàn thành",minWidth:150},
   {key:"photo",header:"Ảnh minh chứng",render:(r:Row)=>renderPhoto(r.photo),minWidth:140},

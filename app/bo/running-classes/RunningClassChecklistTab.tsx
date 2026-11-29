@@ -23,8 +23,8 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
   [ids[index],ids[next]]=[ids[next]!,ids[index]!];save(ids);
  };
  const columns=[
+  {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,sticky:true,minWidth:210},
   {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},
-  {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,minWidth:210},
   {key:"mode",header:"Yêu cầu",render:(r:Row)=>modeLabel(r.mode),minWidth:145},
   {key:"status",header:"Trạng thái",render:(r:Row)=>statusLabel(r.status),minWidth:135},
   ...["Created Time","Created By","Last Modified Time","Last Modified By"].map((header,index)=>({key:["createdAt","createdBy","updatedAt","updatedBy"][index],header,render:()=>"—",minWidth:145})),
