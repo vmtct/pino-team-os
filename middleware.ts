@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {TOS_STAGING_RETURN_HOST,safeTosStagingReturnTo} from "@/lib/tos-staging-return-to";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
-import {configuredChecklistStage,checklistStageRoute,checklistStageNavigationUrl,CHECKLIST_STAGE_PATH,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
+import {configuredChecklistStage,checklistStageRoute,checklistStageNavigationUrl,CHECKLIST_STAGE_PATH,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
 import { HO_STAGING_HOSTNAME, normalizeHostname, decideHostBoundary, requiresBoStaffPasswordSession, requiresTosStaffSession } from "@/lib/host-boundary";
 import { boSkeletonRoute, isBoStagingHost, requiresBoStagingPageSession } from "@/lib/bo-skeleton-routing";
 import { safeHoReturnTo } from "@/lib/ho-routes";
@@ -23,7 +23,7 @@ export function middleware(request: NextRequest) {
   const checklistPath=request.nextUrl.pathname;
   const checklistTarget=normalizeHostname(host)===BO_STAGING_RETURN_HOST&&
     ((checklistPath===CHECKLIST_STAGE_PATH.class&&request.nextUrl.searchParams.get("record")===CHECKLIST_STAGE_CLASS)||
-     (checklistPath.startsWith("/bo/opening-evidence/")&&checklistPath.endsWith("/"+CHECKLIST_STAGE_RECEIPT)));
+     (checklistPath.startsWith("/bo/opening-evidence/")&&[CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS].some(id=>checklistPath.endsWith("/"+id))));
   let checklistSyntax=false;
   if(checklistTarget){
     try{

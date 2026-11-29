@@ -2,6 +2,8 @@
 import {checklistSeed,checklistFingerprint,requirementsFor,openChecklistFixture,type ChecklistReceipt,type OpeningContext} from "@/lib/pap2439-checklist-fixture";
 import type {openingEvidenceApi,EvidenceDetail,OpeningEvidenceRow,EvidenceEvent} from "@/lib/bo-opening-evidence-api";
 import {checklistMockMedia} from "./checklist-mock-media";
+import {recordFixtureBypass,type BypassClassContext} from "@/lib/pap2439-opening-bypass-fixture";
+import {createBypassAuditView,BYPASS_DETAIL_SUBJECT,type BypassAuditSubject} from "@/lib/pap2439-opening-bypass-presentation";
 export const CHECKLIST_CENTER="00000000-0000-7000-8000-000000000002";
 export const CHECKLIST_EVIDENCE="00000000-0000-7000-8000-000000000001";
 export const CHECKLIST_EVIDENCE_ROUTE="/bo/opening-evidence/class/"+CHECKLIST_EVIDENCE;
@@ -29,4 +31,11 @@ export function createOpeningEvidenceReview(centerId=CHECKLIST_CENTER):OpeningEv
   async review(input,verdict,reason,_requestKey){verify(input.centerId,input.subjectType,input.openingReceiptId);if(!row.canReview||row.version!==input.version||row.latestRoundId!==input.latestRoundId||verdict==="REJECTED"&&reason.trim().length<8)throw Error("Không đủ điều kiện duyệt.");const at=new Date().toISOString();row={...row,status:verdict,canReview:false,version:2,lastModifiedAt:at,lastModifiedByLegalFullName:"Quản lý mẫu"};history=[...history,{eventId:"00000000-0000-7000-8000-000000000005",version:2,kind:"REVIEW",roundId:eventId,actorLegalFullName:"Quản lý mẫu",occurredAt:at,privateAssetId:null,verdict,reason:reason.trim()}];}
  };
  return {provider,receipt:fixture.receipts[0]!,photos};
+}
+
+/** Same isolated bypass subject for local and authenticated Staging review. */
+export function createOpeningBypassReview(centerId=CHECKLIST_CENTER){
+ const context:BypassClassContext={centerId,classId:CHECKLIST_CONTEXT.classId,occurrenceId:"occurrence-02",actorId:"CHECKLIST-STAFF-MOCK",actorLabel:"Nhân viên mẫu"};
+ const subject:BypassAuditSubject={centerId,classId:context.classId,occurrenceId:context.occurrenceId,subjectId:BYPASS_DETAIL_SUBJECT,subjectLabel:"Piano · Thứ hai (buổi chưa mở)",centerLabel:"Cần Thơ · Mẫu",workDate:"2026-11-30"};
+ return createBypassAuditView(recordFixtureBypass([],context,context,{confirmed:true,eventId:"CHECKLIST-BYPASS-EVENT-002",occurredAt:"2026-11-30T12:00:00.000Z"},null),subject,null)??undefined;
 }

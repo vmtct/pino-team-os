@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {configuredChecklistStage,checklistStageRoute,CHECKLIST_STAGE_PATH,checklistBoPermissions,type ChecklistStageEnv} from "./pap2451-checklist-stage-route";
+import {safeBoStagingReturnTo} from "./bo-staging-return-to";
 import {verifyChecklistBoProof} from "./pap2451-checklist-stage-admission.server";
 const center="11111111-1111-7111-8111-111111111111",bo="22222222-2222-7222-8222-222222222222",tos="33333333-3333-7333-8333-333333333333";
 const env:ChecklistStageEnv={APP_ENV:"staging",BO_UI_ONLY:"enabled",CHECKLIST_M1_REVIEW:"enabled",CHECKLIST_M1_REVIEW_CENTER_ID:center,BO_CHECKLIST_M1_REVIEW_ACTOR_ID:bo,TOS_CHECKLIST_M1_REVIEW_ACTOR_ID:tos};
@@ -43,4 +44,13 @@ test("PAP-2451 BO fixture only after exact actor, scoped permission, Center and 
  await assert.rejects(verifyChecklistBoProof(evidence,config,ports));
  const result=await verifyChecklistBoProof(evidence,config,{...ports,context:async()=>({...valid,permissionKeys:["team.bo.access","delivery.opening_evidence.view","delivery.opening_evidence.review"]})});
  assert.equal(result.module,"evidence");
+});
+
+test("exact bypass subject staging route and auth return stay Center-bound",()=>{
+ const p=CHECKLIST_STAGE_PATH.bypass;
+ assert.deepEqual(parse(p+"?centerId="+center),{surface:"BO",module:"evidence",centerId:center,detail:true,tab:"overview"});
+ assert.equal(safeBoStagingReturnTo(p+"?centerId="+center+"&tab=history",true),p+"?centerId="+center+"&tab=history");
+ assert.equal(safeBoStagingReturnTo(p+"?centerId="+center,false),null);
+ for(const bad of [p,p+"?centerId="+tos,p+"?centerId="+center+"&centerId="+center,p+"?centerId="+center+"&tab=evidence",p+"?centerId="+center+"&tab=review",p.replace("000006","000007")+"?centerId="+center,p.replace("/class/","/reception/")+"?centerId="+center])assert.equal(parse(bad),null,bad);
+ assert.equal(parse(p+"?centerId="+center,"bo.pinohouse.art"),null);
 });

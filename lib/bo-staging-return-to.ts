@@ -1,4 +1,4 @@
-import {checklistBoReturnTo,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_PATH} from "./pap2451-checklist-stage-route";
+import {checklistBoReturnTo,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS,CHECKLIST_STAGE_PATH} from "./pap2451-checklist-stage-route";
 import {STAFF_REVIEW_QUERY,staffStageReviewUrl} from "../app/ho/staff/staff-stage-review-route";
 /** PAP-2203 — safe navigation hints, never authority. */
 import {BO_LEGACY_QUERY_MODULES,BO_TARGET_ROUTES} from "./bo-url-contract";
@@ -37,7 +37,7 @@ export function safeBoStagingReturnTo(raw:string|null|undefined,checklistSyntax=
  if(path===STAFF_DIRECTORY_ROUTE&&p.has(STAFF_REVIEW_QUERY)){const review=staffStageReviewUrl("BO",p);return review?review.pathname+review.search:null;}
  if(path===STAFF_DIRECTORY_ROUTE||(path==="/bo"&&moduleKey==="staffs"))return canonicalStaffDirectoryRoute(Object.fromEntries(p),path==="/bo");
  if(path===RC_REVIEW_PATH&&p.get("record")===CHECKLIST_STAGE_CLASS)return checklistSyntax?checklistBoReturnTo(path,p):null;
- if(path.startsWith("/bo/opening-evidence/")&&path.endsWith("/"+CHECKLIST_STAGE_RECEIPT))return checklistSyntax&&path===CHECKLIST_STAGE_PATH.receipt?checklistBoReturnTo(path,p):null;
+ if(path.startsWith("/bo/opening-evidence/")&&[CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS].some(id=>path.endsWith("/"+id)))return checklistSyntax&&(path===CHECKLIST_STAGE_PATH.receipt||path===CHECKLIST_STAGE_PATH.bypass)?checklistBoReturnTo(path,p):null;
  if(path===RC_REVIEW_PATH||(path==="/bo"&&moduleKey==="classes"))return parseRunningClassStageQuery(p,path==="/bo");
  if(path==="/bo/subscriptions"){if(moduleKey!==null&&moduleKey!=="subscriptions")return null;path="/bo";moduleKey="subscriptions";p.set("module",moduleKey);}
  if(path==="/bo/registrations"){if(moduleKey!==null)return null;path="/bo/enrollments";p.delete("record");p.delete("sessionId");}

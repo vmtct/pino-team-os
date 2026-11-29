@@ -6,8 +6,9 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 export const CHECKLIST_STAGE_HOST={HO:"ho.staging.pinohouse.art",BO:"bo.staging.pinohouse.art",TOS:"tos.staging.pinohouse.art"} as const;
 export const CHECKLIST_STAGE_CLASS="RUNNING-CLASS-MOCK-001";
 export const CHECKLIST_STAGE_RECEIPT="00000000-0000-7000-8000-000000000001";
+export const CHECKLIST_STAGE_BYPASS="00000000-0000-7000-8000-000000000006";
 const evidence="/bo/opening-evidence";
-export const CHECKLIST_STAGE_PATH={HO:"/ho/checklist",class:"/bo/running-classes",evidence,receipt:evidence+"/class/"+CHECKLIST_STAGE_RECEIPT} as const;
+export const CHECKLIST_STAGE_PATH={HO:"/ho/checklist",class:"/bo/running-classes",evidence,receipt:evidence+"/class/"+CHECKLIST_STAGE_RECEIPT,bypass:evidence+"/class/"+CHECKLIST_STAGE_BYPASS} as const;
 const mockCenter="00000000-0000-7000-8000-000000000002";
 export type ChecklistStageConfig=Readonly<{centerId:string;boActorId:string;tosActorId:string}>;
 export function configuredChecklistStage(env:ChecklistStageEnv):ChecklistStageConfig|null{
@@ -32,11 +33,11 @@ export function checklistStageRoute(url:URL,config:Pick<ChecklistStageConfig,"ce
   if(tab!=="detail"&&tab!=="enrollment"&&tab!=="checklist"&&tab!=="history")return null;
   return {surface:"BO",module:"class",centerId:config.centerId,record:q.has("record"),detail:q.has("surface"),tab};
  }
- const detail=url.pathname===CHECKLIST_STAGE_PATH.receipt;
+ const bypass=url.pathname===CHECKLIST_STAGE_PATH.bypass,detail=url.pathname===CHECKLIST_STAGE_PATH.receipt||bypass;
  if(!detail&&url.pathname!==CHECKLIST_STAGE_PATH.evidence)return null;
- if(!only(q,detail?["centerId","tab"]:["centerId"]))return null;
- const requested=q.get("tab")??(detail?"checklist":"overview");
- const tab=requested==="evidence"?"checklist":requested;
+ if(!only(q,detail?["centerId","tab"]:["centerId"])||(bypass&&q.get("centerId")!==config.centerId))return null;
+ const requested=q.get("tab")??(detail&&!bypass?"checklist":"overview");
+ const tab=requested==="evidence"&&!bypass?"checklist":requested;
  if(tab!=="overview"&&tab!=="checklist"&&tab!=="history")return null;
  return {surface:"BO",module:"evidence",centerId:config.centerId,detail,tab};
 }
