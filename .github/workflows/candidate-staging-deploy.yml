@@ -90,17 +90,22 @@ jobs:
           assert.ok(c.services.length>0 && c.services.every(s=>s.service==='pino-core-staging'));
           assert.ok(Object.keys(c.vars).every(k=>!/BYPASS|INGRESS/.test(k)));
           NODE
-      - name: Resolve optional Camera review bindings for guarded Staging
+      - name: Resolve optional Camera and Checklist review bindings for guarded Staging
         env:
           CAMERA_M1_REVIEW_CENTER_ID: ${{ secrets.CAMERA_M1_REVIEW_CENTER_ID }}
           BO_CAMERA_M1_REVIEW_ACTOR_ID: ${{ secrets.BO_CAMERA_M1_REVIEW_ACTOR_ID }}
           TOS_CAMERA_M1_REVIEW_ACTOR_ID: ${{ secrets.TOS_CAMERA_M1_REVIEW_ACTOR_ID }}
+          CHECKLIST_M1_REVIEW: ${{ secrets.CHECKLIST_M1_REVIEW }}
+          CHECKLIST_M1_REVIEW_CENTER_ID: ${{ secrets.CHECKLIST_M1_REVIEW_CENTER_ID }}
+          BO_CHECKLIST_M1_REVIEW_ACTOR_ID: ${{ secrets.BO_CHECKLIST_M1_REVIEW_ACTOR_ID }}
+          TOS_CHECKLIST_M1_REVIEW_ACTOR_ID: ${{ secrets.TOS_CHECKLIST_M1_REVIEW_ACTOR_ID }}
         run: |
           set -euo pipefail
-          node - <<'NODE'
-          const assert = require('node:assert/strict');
-          const fs = require('node:fs');
-          const config = require('./wrangler.ho-staging.json');
+          node --input-type=module - <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import { resolveChecklistReviewBindings } from './scripts/pap2451-checklist-guarded-inputs.mjs';
+          const config = JSON.parse(fs.readFileSync('./wrangler.ho-staging.json', 'utf8'));
           const keys = [
             'CAMERA_M1_REVIEW_CENTER_ID',
             'BO_CAMERA_M1_REVIEW_ACTOR_ID',
@@ -115,7 +120,7 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(config), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveChecklistReviewBindings(config, process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
@@ -127,6 +132,7 @@ jobs:
           set -euo pipefail
           npm run bo:contract:check
           node --test scripts/pap1472-guarded-staging-cd.test.mjs
+          node --test scripts/pap2451-checklist-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
           npm run build

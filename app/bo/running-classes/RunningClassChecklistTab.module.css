@@ -1,0 +1,10 @@
+/* PAP-2451: layout only; canonical option-list/option-item own visual styling. */
+.assignmentForm{display:grid;gap:6px;max-width:640px;min-width:0}
+.addAction{height:fit-content}
+.assignmentBar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;max-width:640px;min-width:0}
+.field{display:grid;gap:6px;min-width:0}
+.results{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;width:100%}
+.option{width:100%;min-width:0}
+@media(max-width:540px){.assignmentForm{display:grid;gap:6px;max-width:640px;min-width:0}
+.addAction{height:fit-content}
+.assignmentBar{grid-template-columns:minmax(0,1fr)}}

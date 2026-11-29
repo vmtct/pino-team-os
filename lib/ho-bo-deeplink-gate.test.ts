@@ -20,7 +20,7 @@ const center="01a0b29a-3acd-7a18-a0f2-cf6016548ab5";
 // Adding a registered route requires a deliberate receipt here, with
 // representative functional query examples wherever the page emits them.
 const hoPaths=[
- "/ho/billing/bills","/ho/billing/product-plans","/ho/learning-spaces","/ho/centers","/ho/open-studio/walkin","/ho/mytime-workshops",
+ "/ho/billing/bills","/ho/billing/product-plans","/ho/learning-spaces","/ho/checklist","/ho/centers","/ho/open-studio/walkin","/ho/mytime-workshops",
  "/ho/workforce/term-weeks","/ho/operating-cycle/global-terms","/ho/workforce/shift-templates",
  "/ho/staff","/ho/workforce/staff-links","/ho/learning/paths","/ho/learning/syllabi",
  "/ho/learning/missions","/ho/learning/specialties","/ho/learning/diaries","/ho/content/post-approval",

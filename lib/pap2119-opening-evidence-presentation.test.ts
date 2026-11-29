@@ -5,7 +5,14 @@ const root="app/bo/opening-evidence/";
 void test("PAP-2119 gallery reuses bounded canonical private media preview",()=>{
  const gallery=readFileSync(root+"OpeningEvidenceGallery.tsx","utf8"),css=readFileSync(root+"OpeningEvidencePresentation.module.css","utf8"),shared=readFileSync("app/bo/bo.module.css","utf8");
  assert.match(gallery,/className=\{styles\.photoPreview\}/);
- assert.match(gallery,/className=\{boStyles\.mediaPreviewFrame\}/);
+ const viewer=readFileSync(root+"OpeningEvidencePhotoViewer.tsx","utf8");
+ assert.match(gallery,/<OpeningEvidencePhotoViewer key=\{url\} src=\{url\}/);
+ assert.match(viewer,/className=\{boStyles\.mediaPreviewFrame\}/);
+ assert.match(viewer,/aria-haspopup="dialog"/);
+ assert.match(viewer,/node\.showModal\(\)/);
+ assert.match(viewer,/<dialog ref=\{dialog\}/);
+ assert.equal((viewer.match(/<img src=\{src\}/g)??[]).length,2);
+ assert.match(viewer,/trigger\.current\?\.focus\(\)/);
  assert.match(gallery,/openingEvidenceApi\.photo\(row,assetId,controller\.signal\)/);
  assert.match(gallery,/URL\.revokeObjectURL/);
  assert.match(css,/max-width:\s*320px/);
@@ -18,12 +25,17 @@ void test("PAP-2119 Full Detail selects existing business-v25 profile without sh
  // Every content selector stays scoped to a local module class, including nested variants.
  const selectors=[...css.replace(/\/\*[\s\S]*?\*\//g,"").matchAll(/(?:^|[{}])\s*([^{}]+)\{/g)].map(m=>m[1].trim()).filter(s=>!s.startsWith("@"));
  assert.ok(selectors.length>8);
- for(const selector of selectors)assert.match(selector,/^\.(?:evidenceTab|gallery|round|photos|photoPreview|note|decision|review|reviewForm|reason|actions)$/);
- assert.match(detail,/openingEvidenceApi\.review\(row,verdict,note,key\)/);
+ for(const selector of selectors)assert.match(selector,/^\.(?:evidenceTab|gallery|round|photos|photoPreview|note|decision|review|reviewForm|reason|actions|checklistReviewTab|photoTrigger|photoTriggerCompact|photoDialog|photoDialogContent|photoFullImage)$/);
+ assert.match(detail,/provider=openingEvidenceApi/);
+ assert.match(detail,/await provider\.review\(row,verdict,note,key\)/);
+ assert.match(detail,/if\(!row\.canReview\|\|row\.status!=="PENDING"\)return null/);
  assert.match(detail,/className="primary-btn"/);
  assert.match(detail,/className="secondary-btn"/);
  assert.match(detail,/className="edit-input"/);
- assert.match(detail,/type="submit" data-evidence-approve="true"/);
+ assert.match(detail,/type=\{checklist\?"button":"submit"\}/);
+ assert.match(detail,/onClick=\{checklist\?\(\)=>void decide\("APPROVED"\):undefined\}/);
+ assert.match(detail,/data-evidence-approve="true"/);
+ assert.match(detail,/submitter\?\.getAttribute\("data-evidence-approve"\)==="true"\)void decide\("APPROVED"\)/);
  assert.doesNotMatch(css,/(?:^|[;{])\s*(?:color|background|border(?:-radius)?|padding|margin|font(?:-size|-weight)?)\s*:/m);
  const gallery=readFileSync(root+"OpeningEvidenceGallery.tsx","utf8");
  assert.match(gallery,/r\.roundId===e\.roundId&&r\.version>e\.version/);

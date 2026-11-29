@@ -19,6 +19,7 @@ import { BoWorkforceRegistrationEditor } from "./BoWorkforceRegistrationEditor";
 import { BoStudentNameInlineCell } from "./BoStudentNameInlineCell";
 import { BoStudentBirthDateLocalField, BoStudentDetailLocalField, isStudentHouseMemberField, studentEditableKind } from "./BoStudentDetailLocalField";
 import { useBoCenterSelection } from "./BoCenterSelection";
+const RunningClassChecklistTab = lazy(() => import("../../running-classes/RunningClassChecklistTab").then(module => ({default: module.RunningClassChecklistTab})));
 const BoStudentDiaryRelation = lazy(() => import("./BoStudentDiaryRelation").then(module => ({ default: module.BoStudentDiaryRelation })));
 const BoSubscriptionEnrollmentTab = lazy(async () => {
   // Node SSR of Detail must not eagerly import the DataGrid CSS module.
@@ -75,7 +76,7 @@ export function BoFullDetail({
   // Shared BO V2.5 Detail/History stays universal; specialized tabs remain module-owned.
   const tabs = reviewOnly ? ["Detail"] : moduleKey === "workforce-shift-plans" ? ["Detail", "Lịch tuần", "Lịch Sử"]
     : moduleKey === "classes"
-    ? ["Detail", "Enrollment", "Lịch Sử"]
+    ? ["Detail", "Enrollment", ...(runningClassReview?.checklist?["Checklist"]:[]), "Lịch Sử"]
     : moduleKey === "payroll-periods"
     ? ["Detail", "Quyết Toán", "Lịch Sử"]
     : moduleKey === "staffs"
@@ -170,7 +171,9 @@ export function BoFullDetail({
               ? <Suspense fallback={<p role="status">Đang tải Chuyên đề…</p>}>
                   <BoStudentSpecialtyTab items={undefined} currentCenterLocalDate="" readOnly />
                 </Suspense>
-              : activeTab === "Enrollment" && moduleKey === "classes"
+              : activeTab === "Checklist" && moduleKey === "classes" && runningClassReview?.checklist
+                ? <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><RunningClassChecklistTab key={record.id} classId={record.id} review={runningClassReview.checklist}/></Suspense>
+            : activeTab === "Enrollment" && moduleKey === "classes"
                 ? <BoRunningClassEnrollment fixtureEmpty={Boolean(runningClassReview)} runningClassId={record.id} className={record.name} pathName={typeof record.path === "string" ? record.path : "—"} centerTimeZone={typeof record.centerTimeZone === "string" ? record.centerTimeZone : null} />
               : activeTab === "Enrollment" && moduleKey === "subscriptions"
                 ? <Suspense fallback={<div role="status" className="v24-audit-empty">Đang tải Enrollment…</div>}><BoSubscriptionEnrollmentTab subscriptionId={record.id} onChanged={onEnrollmentChanged} /></Suspense>

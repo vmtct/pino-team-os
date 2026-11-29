@@ -1,11 +1,12 @@
 /** PAP-2450: navigation hints only; never authentication or authorization. */
 import {resolveTosVNextHomeShiftEntry,tosVNextScopedHref} from "./tos-vnext-canonical-entry";
+import {resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
 export const TOS_STAGING_RETURN_HOST="tos.staging.pinohouse.art";
 export function safeTosStagingReturnTo(raw:string|null|undefined):string|null{
  if(!raw||raw.length>1024||/[\\\x00-\x20\x7f#]/.test(raw))return null;
  const separator=raw.indexOf("?");
  const pathname=separator<0?raw:raw.slice(0,separator);
- if(!/^\/tos(?:\/[a-z-]+)*$/.test(pathname))return null;
+ if(!/^\/tos(?:\/[a-z-]+)*$/.test(pathname)&&!resolveTosClassroomOpeningPath(pathname))return null;
  const params=new URLSearchParams(separator<0?"":raw.slice(separator+1));
  for(const key of params.keys())if(key!=="centerId"||params.getAll(key).length!==1)return null;
  const entry=resolveTosVNextHomeShiftEntry(pathname,Object.fromEntries(params));

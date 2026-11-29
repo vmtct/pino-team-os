@@ -47,3 +47,30 @@ export function tosVNextTabPath<A extends Exclude<TosVNextStaticRoute["app"], "h
 ): TosVNextStaticPath | null {
   return STATIC_ROUTES.find(route => route.app === app && route.tab === tab)?.path ?? null;
 }
+
+/** Planned occurrence opening route. Syntax only; not included in host admission until mounted. */
+export type TosClassroomOpeningPath = `/tos/classroom/${string}/${string}/opening`;
+export type TosClassroomOpeningRoute = {path:TosClassroomOpeningPath;app:"classroom";view:"opening";runningClassId:string;localDate:string;teachingContextKey:string};
+const classroomOpeningPattern=/^\/tos\/classroom\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(\d{4}-\d{2}-\d{2})\/opening$/;
+export function resolveTosClassroomOpeningPath(pathname:string):TosClassroomOpeningRoute|null{
+ const match=classroomOpeningPattern.exec(pathname);
+ if(!match||match[0]!==pathname)return null;
+ const [,runningClassId,localDate]=match;
+ const parsed=new Date(localDate+"T00:00:00.000Z");
+ if(!Number.isFinite(parsed.valueOf())||parsed.toISOString().slice(0,10)!==localDate)return null;
+ return {path:pathname as TosClassroomOpeningPath,app:"classroom",view:"opening",runningClassId,localDate,teachingContextKey:runningClassId+":"+localDate};
+}
+export function tosClassroomOpeningPath(runningClassId:string,localDate:string):TosClassroomOpeningPath|null{
+ return resolveTosClassroomOpeningPath("/tos/classroom/"+runningClassId+"/"+localDate+"/opening")?.path??null;
+}
+/** Only use a fresh, authenticated Classroom read model for the selected Center/day.
+ * Never rehydrate a session, bypass confirmation, or infer a writable state from the pathname.
+ */
+export function selectTosClassroomOpeningView(route:TosClassroomOpeningRoute,centerId:string,localDate:string,model:Pick<import("./tos-classroom-v4-view-model").ClassroomV4ViewModel,"centerId"|"today"|"classes">):{openingClassId:string}|null{
+ const canonical=resolveTosClassroomOpeningPath(route.path);
+ if(!canonical||canonical.runningClassId!==route.runningClassId||canonical.localDate!==route.localDate||canonical.teachingContextKey!==route.teachingContextKey||route.app!=="classroom"||route.view!=="opening")return null;
+ if(!centerId||model.centerId!==centerId||model.today!==localDate||route.localDate!==localDate)return null;
+ const matches=model.classes.filter(row=>row.id===canonical.teachingContextKey);
+ if(matches.length!==1||matches[0].runningClassId!==canonical.runningClassId)return null;
+ return {openingClassId:canonical.teachingContextKey};
+}

@@ -1,3 +1,4 @@
+import {checklistBoReturnTo,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS,CHECKLIST_STAGE_PATH} from "./pap2451-checklist-stage-route";
 import {STAFF_REVIEW_QUERY,staffStageReviewUrl} from "../app/ho/staff/staff-stage-review-route";
 /** PAP-2203 — safe navigation hints, never authority. */
 import {BO_LEGACY_QUERY_MODULES,BO_TARGET_ROUTES} from "./bo-url-contract";
@@ -20,7 +21,7 @@ const general=new Set(["centerId","record","tab","view","search","sort","filter"
 const payroll=new Set(["incomeStaff","incomeException","incomeDrawer","incomeDay","fromSettlement"]);
 const wish=new Set(["wishCenter","rewardOrdinal","rewardItem","rewardRevision"]);
 const date=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
-export function safeBoStagingReturnTo(raw:string|null|undefined):string|null{
+export function safeBoStagingReturnTo(raw:string|null|undefined,checklistSyntax=false):string|null{
  if(!raw||raw.length>2048||/[\\\x00-\x1f\x7f#]/.test(raw))return null;
  let path=raw.split("?")[0]!;
  if(!/^\/bo(?:\/[A-Za-z0-9_-]+)*\/?$/.test(path))return null;
@@ -35,6 +36,8 @@ export function safeBoStagingReturnTo(raw:string|null|undefined):string|null{
  if(path===PARENT_ROUTE||(path==="/bo"&&moduleKey==="parents"))return canonicalParentRoute(Object.fromEntries(p),path==="/bo");
  if(path===STAFF_DIRECTORY_ROUTE&&p.has(STAFF_REVIEW_QUERY)){const review=staffStageReviewUrl("BO",p);return review?review.pathname+review.search:null;}
  if(path===STAFF_DIRECTORY_ROUTE||(path==="/bo"&&moduleKey==="staffs"))return canonicalStaffDirectoryRoute(Object.fromEntries(p),path==="/bo");
+ if(path===RC_REVIEW_PATH&&p.get("record")===CHECKLIST_STAGE_CLASS)return checklistSyntax?checklistBoReturnTo(path,p):null;
+ if(path.startsWith("/bo/opening-evidence/")&&[CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS].some(id=>path.endsWith("/"+id)))return checklistSyntax&&(path===CHECKLIST_STAGE_PATH.receipt||path===CHECKLIST_STAGE_PATH.bypass)?checklistBoReturnTo(path,p):null;
  if(path===RC_REVIEW_PATH||(path==="/bo"&&moduleKey==="classes"))return parseRunningClassStageQuery(p,path==="/bo");
  if(path==="/bo/subscriptions"){if(moduleKey!==null&&moduleKey!=="subscriptions")return null;path="/bo";moduleKey="subscriptions";p.set("module",moduleKey);}
  if(path==="/bo/registrations"){if(moduleKey!==null)return null;path="/bo/enrollments";p.delete("record");p.delete("sessionId");}
@@ -92,10 +95,10 @@ export function safeBoStagingReturnTo(raw:string|null|undefined):string|null{
 }
 export function boStagingReturnFromSearch(search:string):string|null{
  const values=new URLSearchParams(search).getAll("returnTo");
- return values.length===1?safeBoStagingReturnTo(values[0]):null;
+ return values.length===1?safeBoStagingReturnTo(values[0],true):null;
 }
 export function boStagingAuthPath(path:"/staff-login"|"/staff-password/change",raw:string|null|undefined):string{
- const ret=safeBoStagingReturnTo(raw);
+ const ret=safeBoStagingReturnTo(raw,true);
  return ret?path+"?"+new URLSearchParams({returnTo:ret}).toString():path;
 }
 export function boStagingAuthContinuation(path:"/staff-login"|"/staff-password/change",search:string):string{

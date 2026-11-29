@@ -248,10 +248,12 @@ test("PAP-767 native Opening Evidence requires exact authorized entry, detail an
  const stage=files[1],stageOriginal=read(stage);
  for(const [needle,replacement] of [
   ['<BoDataTable ', '<div '],
-  ['<BoQuickView ', '<div '],
+  ['{row?<BoQuickView ', '{row?<div '],
+  ['{localBypass&&bypassRecord&&selected===bypassRecord.id?<BoQuickView ', '{localBypass&&bypassRecord&&selected===bypassRecord.id?<div '],
+  ['localBypass={localReview&&localBypass?.subject.centerId===scope?.selected?localBypass:undefined}', 'localBypass={localBypass}'],
   ['import {BoQuickView} from "@/app/bo/components/registration/BoQuickView"', 'import {BoQuickView} from "./fake"'],
   ['scope.centers.some(center=>center.id===scope.selected)', 'true'],
-  ['openingEvidenceApi.list({centerId,offset,limit', 'openingEvidenceApi.list({centerId:"other",offset,limit'],
+  ['(localReview?.provider??openingEvidenceApi).list({centerId,offset,limit', '(localReview?.provider??openingEvidenceApi).list({centerId:"other",offset,limit'],
   ['response?.key===key', 'true'],
  ]){
   assert.ok(stageOriginal.includes(needle),needle);
@@ -259,6 +261,17 @@ test("PAP-767 native Opening Evidence requires exact authorized entry, detail an
   assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/opening-evidence.*invalid native scoped route contract/);
  }
  write(stage,stageOriginal);
+ const detail=files[2],detailOriginal=read(detail);
+ for(const [needle,replacement] of [
+  ['receiptId===CHECKLIST_STAGE_RECEIPT||receiptId===CHECKLIST_STAGE_BYPASS','receiptId===CHECKLIST_STAGE_RECEIPT'],
+  ['if(!config)notFound()','if(!config){}'],
+  ['bypass={receiptId===CHECKLIST_STAGE_BYPASS}','bypass={false}'],
+ ]){
+  assert.ok(detailOriginal.includes(needle),needle);
+  write(detail,detailOriginal.replace(needle,replacement));
+  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/opening-evidence.*invalid native scoped route contract/);
+ }
+ write(detail,detailOriginal);
  const boundary=files[9],original=read(boundary);
  write(boundary,original.replace("openingEvidenceHostDecision(hostname, pathname, method)","null"));
  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/opening-evidence.*invalid native scoped route contract/);

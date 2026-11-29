@@ -15,9 +15,9 @@ import "../../app/components/workspace-renderer/tdd-table-geometry.css";
 import "../../app/components/workspace-renderer/tdd-freeze.css";
 const route="/bo/running-classes",q=new URLSearchParams(location.search);
 if(!["http://desktop-isrdren:8800","http://desktop-isrdren.tail3ee007.ts.net:8800"].includes(location.origin)
- ||location.pathname!==route||self.origin!=="null"||[...q.keys()].some(k=>k!=="record")
- ||q.getAll("record").length>1||(q.has("record")&&q.get("record")!==RUNNING_CLASS_MOCK_ID))throw Error("Local sandbox only");
-const review=createRunningClassReview();
+ ||location.pathname!==route||self.origin!=="null"||location.hash||[...q.keys()].some(k=>!["record","surface","tab"].includes(k)||q.getAll(k).length!==1)
+ ||(q.has("record")&&q.get("record")!==RUNNING_CLASS_MOCK_ID)||(q.has("surface")&&(q.get("surface")!=="detail"||q.get("record")!==RUNNING_CLASS_MOCK_ID))||(q.has("tab")&&(q.get("surface")!=="detail"||!["detail","enrollment","checklist","history"].includes(q.get("tab")!))))throw Error("Local sandbox only");
+const review=createRunningClassReview({checklist:true});
 const source:BoWorkspaceSource={
   ephemeral:true,modules:{...school.modules,classes:classTableModule(school.modules.classes)},runningClassReview:review,
   routeForModule:key=>key==="classes"?route:"#unavailable-local-module",

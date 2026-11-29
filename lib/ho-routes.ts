@@ -13,6 +13,7 @@ export const HO_PAGE_PATHS = {
   bills: "/ho/billing/bills",
   productPlans: "/ho/billing/product-plans",
   learningSpaces: "/ho/learning-spaces",
+  checklist: "/ho/checklist",
   centers: "/ho/centers",
   walkinPasses: "/ho/open-studio/walkin",
   mytimeWorkshops: "/ho/mytime-workshops",
@@ -89,6 +90,10 @@ export function safeHoReturnTo(raw: string | null | undefined): string | null {
       return parsed.pathname+(state.record?"?record="+encodeURIComponent(state.record):"");
     }
     const functionalKeys = [...parsed.searchParams.keys()].filter(key => !ignoredTrackingKeys.has(key));
+    if(parsed.pathname===HO_PAGE_PATHS.checklist){
+      if(functionalKeys.length===0)return parsed.pathname;
+      return functionalKeys.length===1&&functionalKeys[0]==="record"&&parsed.searchParams.get("record")==="CHECKLIST-MOCK-001"?parsed.pathname+"?record=CHECKLIST-MOCK-001":null;
+    }
     // PAP-2359: validate the existing HO Custom Attributes table's shareable URL state.
     if(parsed.pathname===HO_PAGE_PATHS.customAttributes && functionalKeys.some(k=>k!=="record")){
       const q=new URLSearchParams();

@@ -15,10 +15,10 @@ import {isHoTvVisibilityRequest} from "./ho-tv-visibility-contract";
 import {billMethodAllowed} from "./bo-bills-paths";
 import {billTableCenter,billTableRoot} from "./bo-bill-table-contract";
 import {tosV4StagingHost} from "./tos-v4-staging-host";
-import {resolveTosVNextStaticPath} from "./tos-vnext-pathnames";
+import {resolveTosVNextStaticPath,resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
 function isScopedTosCanonicalPath(pathname:string):boolean{
  const route=resolveTosVNextStaticPath(pathname);
- return route?.app==="home"||route?.app==="shift";
+ return route?.app==="home"||route?.app==="shift"||route?.app==="classroom"||resolveTosClassroomOpeningPath(pathname)!==null;
 }
 import {HO_BILLS_API,isHoBillsRequest} from "./ho-bills-contract";
 import { HO_PAGE_PATHS, HO_HOME_PATH } from "./ho-routes";

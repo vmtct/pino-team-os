@@ -105,13 +105,13 @@ function nativeOpeningEvidenceRoute(root,issues){
  if(!policy.includes('"/bo/opening-evidence"'))return false;
  if(files.some(f=>!fs.existsSync(path.join(root,f)))){issues.push("opening-evidence: missing exact native route contract");return false;}
  const [p,v,dp,d,c,h,host,,,boundary,shell]=files.map(f=>read(root,f));
- const ok=p.includes("PAP-764")&&p.includes("<OpeningEvidenceStageGate")&&p.includes('host !== "bo.staging.pinohouse.art"')&&
+ const ok=p.includes("PAP-764")&&p.includes("<OpeningEvidenceStageGate")&&p.includes('incoming.get("host")!==CHECKLIST_STAGE_HOST.BO')&&p.includes('actor.userId===config.boActorId')&&p.includes('authorizeChecklistBoStage(url,incoming,env)')&&
    v.includes('import {BoDataTable} from "@/app/bo/components/registration/BoDataTable"')&&v.includes('import {BoQuickView} from "@/app/bo/components/registration/BoQuickView"')&&
-   /<BoDataTable\b/.test(v)&&/<BoQuickView\b/.test(v)&&v.includes("useBoCenterSelection")&&v.includes("scope.centers.some(center=>center.id===scope.selected)")&&
-   v.includes("openingEvidenceApi.list({centerId,offset,limit")&&v.includes("response?.key===key")&&v.includes("allowed&&validRange")&&
+   /<BoDataTable\b/.test(v)&&v.includes("{row?<BoQuickView ")&&v.includes("{localBypass&&bypassRecord&&selected===bypassRecord.id?<BoQuickView ")&&v.includes("localBypass={localReview&&localBypass?.subject.centerId===scope?.selected?localBypass:undefined}")&&v.includes("useBoCenterSelection")&&v.includes("scope.centers.some(center=>center.id===scope.selected)")&&
+   v.includes("(localReview?.provider??openingEvidenceApi).list({centerId,offset,limit")&&v.includes("response?.key===key")&&v.includes("allowed&&validRange")&&
    !/BoDataGridSidePeek|BoCenterSelectionProvider|opening-shell-data|installOpeningFixture/.test(v)&&
-   dp.includes('host!=="bo.staging.pinohouse.art"')&&dp.includes("<OpeningEvidenceDetail")&&
-   d.includes("BoFullDetail")&&d.includes("useBoCenterSelection")&&d.includes("openingEvidenceApi.review")&&
+   dp.includes('incoming.get("host")!==CHECKLIST_STAGE_HOST.BO')&&dp.includes('receiptId===CHECKLIST_STAGE_RECEIPT||receiptId===CHECKLIST_STAGE_BYPASS')&&dp.includes('if(!config)notFound()')&&dp.includes('bypass={receiptId===CHECKLIST_STAGE_BYPASS}')&&dp.includes('authorizeChecklistBoStage(url,incoming,env)')&&dp.includes("<OpeningEvidenceDetail")&&
+   d.includes("BoFullDetail")&&d.includes("useBoCenterSelection")&&d.includes("provider=openingEvidenceApi")&&d.includes("provider.review(row,verdict,note,key)")&&
    c.includes("same-origin")&&c.includes("no-store")&&h.includes("teamCredential")&&h.includes("callBoAccessCoreWithCredential")&&
    host.includes("openingEvidenceBoModule")&&boundary.includes("openingEvidenceHostDecision(hostname, pathname, method)")&&
    shell.includes('"opening-evidence":')&&shell.includes("openingEvidenceBoModule(pathname)")&&policy.includes("openingEvidenceBoModule(path)")&&
@@ -160,7 +160,9 @@ function nativeRunningClassesRoute(root,issues){
  const required=[
  [page,'if(env.APP_ENV==="staging"||isBoStagingHost(host)){if(host!=="bo.staging.pinohouse.art"||!boSkeletonEnabled(env,host))notFound();}'],
  [page,'else return <BoOperationalView view="running-classes"/>;'],
- [page,'if(parseRunningClassStageQuery(runningClassSearchParams(await searchParams))===null)notFound();'],
+ [page,'if(parseRunningClassStageQuery(runningClassSearchParams(query))===null)notFound();'],
+ [page,'actor.userId===config.boActorId'],
+ [page,'authorizeChecklistBoStage(url,new Headers(incoming),env)'],
  [page,'const actor=await authorizeBoShell(new Headers(incoming),env).catch(()=>forbidden());'],
  [page,'return <RunningClassNativeEntry expectedActorId={actor.userId}/>;'],
  [phase,'return parseRunningClassLiveQuery(input,legacy);'],
