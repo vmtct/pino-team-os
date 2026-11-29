@@ -1,1 +1,1 @@
-export const CSS: string;
+export declare const CSS: string;

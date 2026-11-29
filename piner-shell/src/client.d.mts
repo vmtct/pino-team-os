@@ -1,1 +1,1 @@
-export const CLIENT: string;
+export declare const CLIENT: string;
