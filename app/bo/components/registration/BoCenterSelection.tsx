@@ -6,8 +6,7 @@ import {
   type DirectoryCenter,
   type DirectoryCenterSource,
 } from "../../pinoria-avatars/centers";
-import { parentCenterUrl } from "../../parents/navigation";
-import { BO_ACTIVE_CENTER_SESSION_KEY, restoreBoAuthorizedCenter } from "./BoGlobalCenterPolicy";
+import { BO_ACTIVE_CENTER_SESSION_KEY, boCenterSwitchHref, restoreBoAuthorizedCenter } from "./BoGlobalCenterPolicy";
 
 export type BoCenterSelectionState = {
   centers: readonly DirectoryCenter[];
@@ -71,16 +70,12 @@ export function BoCenterSelectionProvider({ children }: { children: React.ReactN
   const selectCenter = (centerId: string) => {
     // A stale or arbitrary Center ID must never be published as a new scope.
     if (!centers.some(c => c.id === centerId)) return;
-    // A previous Center\'s record/tab selection must not survive a scope change.
-    const url = new URL(location.href);
-    url.searchParams.delete("record");
-    url.hash = "";
     const state = { ...history.state };
     delete state["pino:tdd:BO:parents"];
     // PAP-1458/PAP-1316: clear every BO TDD navigation snapshot from the old Center.
     // This is browser history UI state only; Core authorization remains authoritative.
     for (const key of Object.keys(state)) if (key.startsWith("pino:tdd:BO:")) delete state[key];
-    history.replaceState(state, "", parentCenterUrl(url, centerId));
+    history.replaceState(state, "", boCenterSwitchHref(new URL(location.href), centerId));
     try { saveRecentCenter(centerId); } catch { /* session storage unavailable */ }
     setSelected(centerId);
     setError("");
