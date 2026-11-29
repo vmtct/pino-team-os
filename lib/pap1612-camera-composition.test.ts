@@ -9,6 +9,10 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(shift,/if\(!cameraLocked\)setSheet\(null\)/);
  assert.match(shift,/runtimeCameraAdmission\?:true/);
  assert.doesNotMatch(shift,/getUserMedia|facingMode/);
+ assert.match(shift,/runtimeCheckoutAdmission\?:true/);
+ assert.match(shift,/runtimeCheckoutAdmission&&!localCameraReview&&current\?\.status==="OPEN"/);
+ assert.match(shift,/onClick=\{\(\)=>setSheet\(current\?"checkout":"camera"\)\}/);
+ assert.match(shift,/setVerifiedClosed\(row\)/);
  assert.match(panel,/facingMode: \{ exact: "user" \}/);
  assert.match(panel,/showConfirmation && <button[^>]*disabled=\{!onChoice\|\|!photo\}/);
  assert.match(panel,/onChoice&&allowFallback&&!photo&&<button/);

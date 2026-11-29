@@ -36,6 +36,7 @@ export class ShiftCheckoutAttempt{
  submit():Promise<TimekeepingSession>{if(this.running)return this.running;this.running=this.execute().finally(()=>{this.running=null});return this.running;}
  private async execute(){
   if(!this.sent){await this.ready();this.sent=true;}
+  else if(!this.receipt){const context=await this.deps.context();if(!context.staffMemberId||context.founderMode||!context.centers.some(c=>c.id===this.scope.centerId))throw Error("Staff scope unavailable");const current=await this.deps.current();if(this.matches(current)&&current?.status==="OPEN")await this.ready();}
   if(!this.receipt){const row=await this.deps.close(this.scope.id,this.key);if(!this.closed(row))throw Error("Checkout receipt mismatch");this.receipt=row;}
   const rows=await this.deps.history();const exact=rows.filter(row=>this.closed(row)&&row.checkInAt===this.receipt?.checkInAt&&row.checkOutAt===this.receipt?.checkOutAt);
   if(exact.length!==1)throw Error("Closed session readback unavailable");
