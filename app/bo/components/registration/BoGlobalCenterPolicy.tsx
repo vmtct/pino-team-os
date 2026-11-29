@@ -2,6 +2,8 @@
  * The shell owns selection; domain Core APIs own authorization and all SQL filtering.
  * UNVERIFIED and MIXED must never be silently treated as CENTER.
  */
+import { parentCenterUrl } from "../../parents/navigation";
+import { STAFF_DIRECTORY_ROUTE } from "../../workforce/staffs/staff-directory-route";
 import { boCenterWave1Href, isBoCenterReadWave1 } from "./BoCenterWave1";
 import { scopedClassesFetcher } from "./BoScopedClassRead";
 import { scopedLearnerFetcher } from "./BoScopedLearnerRead";
@@ -71,6 +73,17 @@ export function restoreBoAuthorizedCenter(
     return { selected, invalidExplicit: !selected };
   }
   return { selected: sessionHint && authorizedIds.includes(sessionHint) ? sessionHint : (authorizedIds[0] ?? ""), invalidExplicit: false };
+}
+
+/** Drop record navigation tied to the previous Center before updating the URL. */
+export function boCenterSwitchHref(currentUrl: URL, centerId: string): string {
+  const url = new URL(currentUrl);
+  url.searchParams.delete("record");
+  if (url.pathname === STAFF_DIRECTORY_ROUTE) {
+    url.searchParams.delete("surface");
+  }
+  url.hash = "";
+  return parentCenterUrl(url, centerId);
 }
 
 export const BO_ACTIVE_CENTER_SESSION_KEY = "pino:bo:active-center:v1";

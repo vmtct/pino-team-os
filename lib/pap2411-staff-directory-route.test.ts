@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {canonicalStaffDirectoryRoute,STAFF_DIRECTORY_ROUTE as path} from "../app/bo/workforce/staffs/staff-directory-route";
+import {boCenterSwitchHref} from "../app/bo/components/registration/BoGlobalCenterPolicy";
+import {parseStaffStageReview} from "../app/ho/staff/staff-stage-review-route";
 import {currentBoModuleHref} from "./bo-url-contract";
 import {safeBoStagingReturnTo} from "./bo-staging-return-to";
 import {decideHostBoundary,BO_STAGING_HOSTNAME} from "./host-boundary";
@@ -26,4 +28,21 @@ test("PAP-2411 Full Detail is an exact record-bound navigation hint",()=>{
  assert.equal(canonicalStaffDirectoryRoute({centerId:center,view:"active",record:id,surface:"detail"}),expected);
  assert.equal(safeBoStagingReturnTo(expected),expected);
  for(const query of [{surface:"detail"},{record:id,surface:"drawer"},{record:id,surface:["detail","detail"]},{record:id,surface:"detail",view:"register"}])assert.equal(canonicalStaffDirectoryRoute(query),null);
+});
+
+test("PAP-2423 switching BO Center clears record and Full Detail for live and synthetic Staff routes", () => {
+  const origin = "https://bo.staging.pinohouse.art";
+  const nextCenter = "01a0b29a-3acd-7a18-a0f2-cf6016548ab6";
+  const live = new URL(path + "?centerId=" + center + "&view=active&record=" + id + "&surface=detail#detail", origin);
+  const review = new URL(path + "?staffReview=1&centerId=" + center + "&view=active&record=STAFF-DIRECTORY-MOCK-001&surface=detail", origin);
+  const liveHref = boCenterSwitchHref(live, nextCenter);
+  const reviewHref = boCenterSwitchHref(review, nextCenter);
+
+  assert.equal(liveHref, path + "?centerId=" + nextCenter + "&view=active");
+  assert.equal(safeBoStagingReturnTo(liveHref), liveHref);
+  assert.deepEqual(parseStaffStageReview(new URL(reviewHref, origin)), {
+    surface: "BO", centerId: nextCenter, view: "active", recordId: null, kind: "table",
+  });
+  assert.equal(boCenterSwitchHref(new URL("/bo/parents?record=old&surface=detail#detail", origin), nextCenter),
+    "/bo/parents?surface=detail&centerId=" + nextCenter);
 });
