@@ -7,7 +7,7 @@ import {authorizeTosV4Staging,type TosV4GateEnv} from "./tos-v4-staging-gate";
 import {teamCredentialFromHeaders} from "./team-auth";
 import {callWorkforceCoreWithCredential} from "./workforce-core";
 import {callTosLearningCoreWithCredential,type TosLearningCoreBinding} from "./tos-learning-core";
-import {resolveTosAppAccess} from "./tos-app-access";
+import {assignmentActiveNow,resolveTosAppAccess} from "./tos-app-access";
 import type {Assignment} from "./workforce-api";
 import {parseClassOpening,type ClassOpeningScope} from "./tos-class-opening-client";
 import {verifyTosChecklistReviewProof} from "./pap2451-tos-checklist-proof";
@@ -39,7 +39,13 @@ export async function authorizeTosChecklistStage(scope:ClassOpeningScope,headers
    const current=await checkActor();if(current.zone!==zone||current.staffMemberId!==initial.staffMemberId)return fail();
    const rows=await workforce("/schedule",{centerId:scope.centerId,startDate:previousDate.toISOString().slice(0,10),endDate:scope.localDate});
    if(!Array.isArray(rows)||rows.some(r=>object(r).centerId!==scope.centerId))return fail();
-   const classroomAllowed=resolveTosAppAccess({assignments:rows as Assignment[],centerId:scope.centerId,nowLocal:localMinute(clock(),zone),desktop:false,scheduleReady:true}).classroom;
+   const assignments=rows as Assignment[],nowLocal=localMinute(clock(),zone);
+   // Canonical operational planning now projects Teacher responsibilities as RUNNING_CLASS.
+   // Admit only the requested class on an active Center assignment; legacy SESSION still
+   // requires both existing exact Core occurrence checks below.
+   const exactClassTeacher=assignments.some(row=>row.centerId===scope.centerId&&assignmentActiveNow(row,nowLocal)&&
+    row.roleAssignments?.some(role=>role.roleType==="TEACHER"&&role.targetType==="RUNNING_CLASS"&&role.targetId===scope.runningClassId));
+   const classroomAllowed=exactClassTeacher||resolveTosAppAccess({assignments,centerId:scope.centerId,nowLocal,desktop:false,scheduleReady:true}).classroom;
    return {userId:config.tosActorId,staffMemberId:current.staffMemberId,founderMode:false,credentialKind:"password",centerIds:current.centerIds,classroomAllowed};
   },
   day:async()=>{
