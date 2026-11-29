@@ -14,7 +14,9 @@ test("PAP-1612 TOS stage wrapper verifies client proof before same approved synt
  assert.match(review,/query\.get\("centerId"\)!==proof\.centerId/);
  assert.match(review,/verifyCameraStageClient\("TOS",new URL\(location\.href\),proof,controller\.signal\)/);
  assert.match(review,/if\(status!=="ready"\)return/);
- assert.match(review,/<TosVNextFrame app="shift"><TosCameraReviewContent data=\{fixture\}/);
+ assert.match(review,/<TosVNextFrame app="shift">\{proof\.canonicalPath&&<TosVNextAppHeader app="shift" station="[^"]+" onHome=\{\(\)=>window\.location\.assign\(tosVNextScopedHref\("\/tos",proof\.centerId\)\)\}\/\>\}<TosCameraReviewContent data=\{fixture\}/);
+ assert.ok(review.indexOf('if(status!=="ready")return')<review.indexOf('return <TosVNextFrame app="shift">'));
+ assert.match(review,/onTabChange=\{proof\.canonicalPath\?id=>\{const path=tosShiftCanonicalPath\(id\);if\(path\)window\.location\.assign\(tosVNextScopedHref\(path,proof\.centerId\)\);\}:undefined\}/);
  assert.match(review,/centerId=\{TOS_CAMERA_REVIEW_CENTER\}/);
  assert.doesNotMatch(review,/workforceApi\.|getUserMedia|localStorage|sessionStorage/);
 });
