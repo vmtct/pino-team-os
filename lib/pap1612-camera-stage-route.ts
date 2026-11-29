@@ -1,4 +1,5 @@
 /** PAP-1612: explicit synthetic review request, never an authorization grant. */
+import {resolveTosVNextStaticPath} from "./tos-vnext-pathnames";
 export type CameraReviewSurface="BO"|"TOS";
 export type CameraStageEnv={APP_ENV?:string;BO_CAMERA_M1_REVIEW?:string;TOS_CAMERA_M1_REVIEW?:string;CAMERA_M1_REVIEW_CENTER_ID?:string;BO_CAMERA_M1_REVIEW_ACTOR_ID?:string;TOS_CAMERA_M1_REVIEW_ACTOR_ID?:string};
 export const CAMERA_STAGE_HOST={BO:"bo.staging.pinohouse.art",TOS:"tos.staging.pinohouse.art"} as const;
@@ -31,4 +32,20 @@ export function configuredCameraReview(surface:CameraReviewSurface,url:URL,env:C
  const reviewUrl=canonicalCameraReviewUrl(surface,url,centerId);
  if(!reviewUrl||!parseCameraStageReview(surface,reviewUrl,env))return null;
  return {actorId,reviewUrl};
+}
+
+/** Exact shared Ca Làm pathname adapter; reuse the existing internal proof contract. */
+export function canonicalTosShiftCameraReviewUrl(url:URL,centerId:string){
+ const route=resolveTosVNextStaticPath(url.pathname);
+ if(!route||route.app!=="shift"||route.path!==url.pathname||url.origin!=="https://"+CAMERA_STAGE_HOST.TOS||url.hash||url.username||url.password)return null;
+ const q=url.searchParams;
+ if(q.size!==0&&(q.size!==1||q.getAll("centerId").length!==1||q.get("centerId")!==centerId))return null;
+ return canonicalCameraReviewUrl("TOS",new URL("/",url.origin),centerId);
+}
+export function configuredTosShiftCameraReview(url:URL,env:CameraStageEnv,actorId:string,effectiveCenter:string|null){
+ const configuredActor=env.TOS_CAMERA_M1_REVIEW_ACTOR_ID,center=env.CAMERA_M1_REVIEW_CENTER_ID;
+ if(!configuredActor||!uuid.test(configuredActor)||actorId!==configuredActor||!center||center!==effectiveCenter)return null;
+ const reviewUrl=canonicalTosShiftCameraReviewUrl(url,center);
+ if(!reviewUrl||!parseCameraStageReview("TOS",reviewUrl,env))return null;
+ return {actorId:configuredActor,reviewUrl};
 }

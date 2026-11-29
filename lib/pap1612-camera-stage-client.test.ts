@@ -31,3 +31,21 @@ for(const surface of ["BO","TOS"] as const){
   const f=fixture();await assert.rejects(verifyCameraStageClient(surface,url,{...proof,centerId:"other"},new AbortController().signal,f.fetcher));assert.equal(f.calls.length,0);
  });
 }
+
+test("PAP-1612 canonical shift proof is bound to exact current pathname and Center before any read",async()=>{
+ const path="/tos/shift/today",base="https://"+CAMERA_STAGE_HOST.TOS;
+ const p={...proof,canonical:true as const,canonicalPath:path};
+ let calls=0;
+ const fetcher:typeof fetch=async input=>{
+  calls++;
+  const url=new URL(String(input));
+  assert.equal(url.origin,base);
+  return Response.json({data:url.pathname.endsWith("/context")?{userId:proof.actorId,staffMemberId:"staff",founderMode:false,centers:[{id:centerId}]}:null});
+ };
+ assert.deepEqual(await verifyCameraStageClient("TOS",new URL(base+path+"?centerId="+centerId),p,new AbortController().signal,fetcher),p);
+ assert.equal(calls,3);
+ for(const suffix of ["/tos/shift/history",path+"?cameraReview=1",path+"?centerId=other",path+"?centerId="+centerId+"&centerId="+centerId]){
+  calls=0;
+  await assert.rejects(verifyCameraStageClient("TOS",new URL(base+suffix),p,new AbortController().signal,fetcher));assert.equal(calls,0);
+ }
+});

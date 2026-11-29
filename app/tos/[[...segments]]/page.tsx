@@ -3,6 +3,9 @@ import {headers} from "next/headers";
 import {notFound,redirect,forbidden} from "next/navigation";
 import {authorizeTosV4Staging,TosV4GateError,type TosV4GateEnv} from "@/lib/tos-v4-staging-gate";
 import {TeamAuthError} from "@/lib/team-auth";
+import {configuredTosShiftCameraReview,CAMERA_STAGE_HOST,type CameraStageEnv} from "@/lib/pap1612-camera-stage-route";
+import {authorizeTosCameraStageReview} from "@/lib/pap1612-camera-stage-admission.server";
+import {TosCameraStageReview} from "@/app/components/tos-vnext/TosCameraStageReview";
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
 
@@ -15,10 +18,20 @@ export default async function TosCanonicalPage({params,searchParams}:{
  const pathname="/tos"+(segments?.length?"/"+segments.join("/"):"");
  const entry=resolveTosVNextHomeShiftEntry(pathname,await searchParams);
  if(!entry)notFound();
+ let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv};
-  const actor=await authorizeTosV4Staging(new Headers(await headers()),env);
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv};
+  const incoming=new Headers(await headers());
+  const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
+  if(entry.route.app==="shift"&&pathname===entry.route.path&&incoming.get("host")===CAMERA_STAGE_HOST.TOS&&actor.founderMode!==true&&typeof actor.staffMemberId==="string"&&actor.staffMemberId&&typeof actor.userId==="string"){
+   const effective=entry.centerId??(Array.isArray(actor.centers)&&typeof actor.centers[0]?.id==="string"?actor.centers[0].id:null);
+   if(effective&&isTosVNextCenterAuthorized(effective,actor.centers)){
+    const url=new URL(tosVNextScopedHref(entry.route.path,entry.centerId),"https://"+CAMERA_STAGE_HOST.TOS);
+    const review=configuredTosShiftCameraReview(url,env,actor.userId,effective);
+    if(review)cameraProof=await authorizeTosCameraStageReview(review.reviewUrl,incoming,env,review.actorId);
+   }
+  }
  }catch(error){
   if(error instanceof TosV4GateError&&error.status===404)notFound();
   if((error instanceof TeamAuthError||error instanceof TosV4GateError)&&error.status===401)redirect("/staff-login");
@@ -26,5 +39,6 @@ export default async function TosCanonicalPage({params,searchParams}:{
   forbidden();
  }
  if(pathname!==entry.route.path)redirect(tosVNextScopedHref(entry.route.path,entry.centerId));
+ if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
  return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry}/>;
 }
