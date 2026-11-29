@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {createHash} from "node:crypto";
 import {copyFileSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {join, resolve} from "node:path";
-import {parseRoute, getShellAdapter, PROGRAMS, TABS, routeFor} from "../src/adapter.mjs";
+import {parseRoute, getShellAdapter, PROGRAMS, TABS, routeFor, type Program} from "../src/adapter.mjs";
 import {renderHtml} from "../src/view.mjs";
 import {CLIENT} from "../src/client.mjs";
 import {CSS} from "../src/styles.mjs";
@@ -24,16 +24,17 @@ const assetNames = {
  "/piner_mytime_background.png":"mytime-background.png",
  "https://assets.pinohouse.art/pinoria/char-base.png":"pinoria-base.png"
 };
-const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-const srcFile = path => ({path, sha256:hash(readFileSync(join(source,path)))});
-const localSource = name => readFileSync(join(source,"piner-shell","src",name),"utf8");
-const routes = ["/piner", ...Object.keys(PROGRAMS).flatMap(space=>TABS.map(tab=>routeFor(space,tab)))];
+const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
+const srcFile = (path: string) => ({path, sha256:hash(readFileSync(join(source,path)))});
+const localSource = (name: string) => readFileSync(join(source,"piner-shell","src",name),"utf8");
+const routes = ["/piner", ...(Object.keys(PROGRAMS) as Program[]).flatMap(space=>TABS.map(tab=>routeFor(space,tab)))];
 const registries = [];
 for(const pathname of routes){
  const route = parseRoute(pathname);
+ if (!route) throw Error("Unmapped Piner fixture route");
  const prefix = pathname+"/__m1_assets/";
  const transparent = prefix+"transparent.png";
- const publicAsset= key=>prefix+assetNames[key];
+ const publicAsset= (key: keyof typeof assetNames)=>prefix+assetNames[key];
  const avatarRules: string[] = [];
  const worldAvatarHtml = renderToStaticMarkup(<div className="destination-world" data-piner-world-renderer="PinoriaInstancePreview">
   <PinoriaInstancePreview accessible unlocked={[]} scene={{
@@ -53,9 +54,10 @@ for(const pathname of routes){
   avatarRules.push(`.destination-world [data-world-style="${slot}"]{${declarations}}`);
   return ` data-world-style="${slot}"`;
  });
- const chrome = {students:[{id:person.id,label:person.displayName,program:"PINO Afterschool"}],selectedId:person.id,studentState:"ready"};
- const review = artifacts[pathname]?JSON.parse(artifacts[pathname]):null;
- const portfolio = review?{space:route.space,state:"ready",profileKey:route.space==="house"?person.id:null,posts:review.posts}:null;
+ const chrome = {students:[{id:person.id,label:person.displayName,program:"PINO Afterschool"}],selectedId:person.id,studentState:"ready" as const};
+ const reviewBytes = artifacts[pathname];
+ const review = reviewBytes ? JSON.parse(reviewBytes) as {posts: unknown} : null;
+ const portfolio = review && route.kind==="member" ? {space:route.space,state:"ready" as const,profileKey:route.space==="house"?person.id:null,posts:review.posts} : null;
  const model = {person,worldAvatarHtml,
   wardrobe:[{name:"Trang phục cơ bản",slot:"Trang phục",image:publicAsset("https://assets.pinohouse.art/pinoria/char-base.png")}],
   banners:[{title:"Sắc màu sáng tạo",image:publicAsset("/piner_journey_background.png")},
