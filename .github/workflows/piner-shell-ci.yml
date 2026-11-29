@@ -23,6 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install frozen dependencies
+        run: npm ci
+      - name: Check deterministic private Portfolio browser bundle
+        run: node piner-shell/scripts/build-private-portfolio-browser.mjs --check
       - name: Check FE-only module syntax
         run: |
           node --check piner-shell/src/worker.mjs
@@ -32,8 +36,20 @@ jobs:
           node --check piner-shell/src/styles.mjs
           node --check piner-shell/src/client.mjs
           node --check piner-shell/src/member-session.mjs
+          node --check piner-shell/src/portfolio-client.mjs
+          node --check piner-shell/src/portfolio-view.mjs
+          node --check piner-shell/src/portfolio-read-model.mjs
+          node --check piner-shell/src/portfolio-read-lifecycle.mjs
+          node --check piner-shell/src/portfolio-native-lifecycle.mjs
+          node --check piner-shell/src/private-portfolio-gateway.mjs
+          node --check piner-shell/src/private-portfolio-transport.mjs
+          node --check piner-shell/src/private-portfolio-browser-entry.mjs
+          node --check piner-shell/src/private-portfolio-browser-script.generated.mjs
+          node --check piner-shell/scripts/build-private-portfolio-browser.mjs
+          node --check piner-shell/test/private-portfolio-gateway.test.mjs
+          node --check piner-shell/test/private-portfolio-browser-entry.test.mjs
       - name: Unit — fail-closed auth, negative routes and R2 object fallback
-        run: node --test piner-shell/test/shell.test.mjs piner-shell/test/staging.test.mjs piner-shell/test/authenticated-chrome.test.mjs piner-shell/test/member-session.test.mjs piner-shell/test/portfolio-view.test.mjs piner-shell/test/synthetic-review-decision.test.mjs piner-shell/test/static-review-portfolio.test.mjs
+        run: node --test piner-shell/test/*.test.mjs
       - name: Bundle Worker without deployment or credentials
         run: npx --yes wrangler@4.122.0 deploy --dry-run --config piner-shell/wrangler.jsonc --outdir /tmp/piner-shell-bundle
       - name: Bundle isolated staging Worker without deployment
