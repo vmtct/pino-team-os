@@ -7,7 +7,7 @@ import {TOS_SHIFT_FOOTER} from "@/app/components/tos-shell/navigation";
 import {workforceApi,type WorkforceContext} from "@/lib/workforce-api";
 import {
   availableExtraTimeWindows,createExtraTimePayload,extraTimeApi,
-  ExtraTimeApiError,formatVietnamTime,scopedExtraTimeCenter,caLamIncomeHref,type EligibleTimeWindow,type OwnExtraTimeRequest,
+  ExtraTimeApiError,formatVietnamTime,scopedExtraTimeCenter,caLamIncomeHref,isCanonicalCaLamExtraTimeSearch,type EligibleTimeWindow,type OwnExtraTimeRequest,
 } from "@/lib/tos-payroll-extra-time-api";
 import styles from "./extra-time.module.css";
 
@@ -61,7 +61,8 @@ export default function ExtraTimeDesk(){
   const [centers,setCenters]=useState<Center[]>([]);
   const [centerId,setCenterId]=useState("");
   const [fromCaLam,setFromCaLam]=useState(false);
-  const backHref=fromCaLam?(centerId?caLamIncomeHref(centerId):"/tos-v4"):"/earnings";
+  const [canonicalReturn,setCanonicalReturn]=useState(false);
+  const backHref=fromCaLam?(centerId?caLamIncomeHref(centerId,canonicalReturn):"/tos-v4"):"/earnings";
   const [windows,setWindows]=useState<EligibleTimeWindow[]>([]);
   const [selectedKey,setSelectedKey]=useState("");
   const [requests,setRequests]=useState<OwnExtraTimeRequest[]>([]);
@@ -81,6 +82,7 @@ export default function ExtraTimeDesk(){
       if(!live)return;
       const requested=scopedExtraTimeCenter(window.location.search,"ca-lam",data);
       setFromCaLam(requested!==null);
+      setCanonicalReturn(!!requested&&isCanonicalCaLamExtraTimeSearch(window.location.search));
       if(requested===""){setError("Cơ sở yêu cầu chưa được cấp quyền.");setLoading(false);return;}
       setCenters(data.centers);setCenterId(requested??data.centers[0]?.id??"");
       if(!data.centers.length){setError("Chưa có Center được phân quyền trong tài khoản.");setLoading(false);}

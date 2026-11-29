@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import {TOS_STAGING_RETURN_HOST,safeTosStagingReturnTo} from "@/lib/tos-staging-return-to";
 import { HO_STAGING_HOSTNAME, normalizeHostname, decideHostBoundary, requiresBoStaffPasswordSession, requiresTosStaffSession } from "@/lib/host-boundary";
 import { boSkeletonRoute, isBoStagingHost, requiresBoStagingPageSession } from "@/lib/bo-skeleton-routing";
 import { safeHoReturnTo } from "@/lib/ho-routes";
@@ -97,6 +98,10 @@ export function middleware(request: NextRequest) {
     }
     if (requiresTosStaffSession(host, request.nextUrl.pathname) && !request.cookies.get("pino_support_session")?.value && !request.cookies.get("pino_staff_password_session")?.value) {
       const login = new URL(request.url); login.pathname = "/staff-login"; login.search = "";
+      if(normalizeHostname(host)===TOS_STAGING_RETURN_HOST&&["GET","HEAD"].includes(request.method)){
+        const ret=safeTosStagingReturnTo(request.nextUrl.pathname+request.nextUrl.search);
+        if(ret)login.searchParams.set("returnTo",ret);
+      }
       return NextResponse.redirect(login, 307);
     }
     // Before React starts streaming: an async layout redirect can otherwise be HTTP 200.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,configuredCameraReview,parseCameraStageReview} from "./pap1612-camera-stage-route";
+import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,configuredCameraReview,configuredTosShiftCameraReview,parseCameraStageReview} from "./pap1612-camera-stage-route";
 const center="01912345-6789-7abc-8def-0123456789ab";
 const env={APP_ENV:"staging",BO_CAMERA_M1_REVIEW:"enabled",TOS_CAMERA_M1_REVIEW:"enabled"};
 for(const surface of ["BO","TOS"] as const){
@@ -33,4 +33,22 @@ test("PAP-1612 clean URLs select only explicitly configured staging review scope
  assert.equal(configuredCameraReview("BO",new URL("?centerId="+actorId,bo),config),null);
  assert.equal(configuredCameraReview("BO",new URL("?centerId="+center,bo),config)?.reviewUrl.searchParams.get("centerId"),center);
  assert.equal(configuredCameraReview("BO",new URL("/bo/payroll-daily",bo),config),null);
+});
+
+test("PAP-1612 canonical shift paths select only configured actor and effective Center",()=>{
+ const actor="01912345-6789-7abc-8def-0123456789ac";
+ const config={...env,CAMERA_M1_REVIEW_CENTER_ID:center,TOS_CAMERA_M1_REVIEW_ACTOR_ID:actor};
+ const base="https://"+CAMERA_STAGE_HOST.TOS;
+ for(const tab of ["today","schedule","history","income"]){
+  const path=base+"/tos/shift/"+tab;
+  for(const suffix of ["","?centerId="+center]){
+   const url=new URL(path+suffix);
+   assert.equal(configuredTosShiftCameraReview(url,config,actor,center)?.reviewUrl.searchParams.get("centerId"),center);
+   assert.equal(configuredTosShiftCameraReview(url,config,"other",center),null);
+   assert.equal(configuredTosShiftCameraReview(url,config,actor,"other"),null);
+   assert.equal(configuredTosShiftCameraReview(url,{...config,APP_ENV:"production"},actor,center),null);
+  }
+  for(const suffix of ["?cameraReview=1","?centerId=other","?centerId="+center+"&centerId="+center,"#x"])assert.equal(configuredTosShiftCameraReview(new URL(path+suffix),config,actor,center),null);
+ }
+ for(const path of ["/tos","/tos/shift","/tos/shift/unknown","/tos/reception/overview","/tos-v4","/"])assert.equal(configuredTosShiftCameraReview(new URL(base+path),config,actor,center),null);
 });

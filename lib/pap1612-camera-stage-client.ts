@@ -1,11 +1,12 @@
 /** PAP-1612: presentation recheck only, existing BFF independently authorizes all reads. */
-import {canonicalCameraReviewUrl,parseCameraStageReview,type CameraReviewSurface} from "./pap1612-camera-stage-route";
-export type CameraReviewProof={actorId:string;centerId:string;canonical?:true};
+import {canonicalCameraReviewUrl,canonicalTosShiftCameraReviewUrl,parseCameraStageReview,type CameraReviewSurface} from "./pap1612-camera-stage-route";
+export type CameraReviewProof={actorId:string;centerId:string;canonical?:true;canonicalPath?:string};
 function deny():never{throw Error("Camera review scope denied");}
 function record(value:unknown):Record<string,unknown>{if(!value||typeof value!=="object"||Array.isArray(value))return deny();return value as Record<string,unknown>;}
 function hasCenter(value:unknown,id:string){return Array.isArray(value)&&value.some(row=>row&&typeof row==="object"&&row.id===id);}
 export async function verifyCameraStageClient(surface:CameraReviewSurface,url:URL,proof:CameraReviewProof,signal:AbortSignal,fetcher:typeof fetch=fetch){
- const reviewUrl=proof.canonical?canonicalCameraReviewUrl(surface,url,proof.centerId):url;
+ if(proof.canonicalPath!==undefined&&(!proof.canonical||surface!=="TOS"||url.pathname!==proof.canonicalPath))return deny();
+ const reviewUrl=proof.canonicalPath!==undefined?canonicalTosShiftCameraReviewUrl(url,proof.centerId):proof.canonical?canonicalCameraReviewUrl(surface,url,proof.centerId):url;
  const route=reviewUrl&&parseCameraStageReview(surface,reviewUrl,{APP_ENV:"staging",BO_CAMERA_M1_REVIEW:"enabled",TOS_CAMERA_M1_REVIEW:"enabled"});
  if(!route||route.centerId!==proof.centerId||!proof.actorId||typeof window!=="undefined"&&window.location.origin!==url.origin)return deny();
  async function get(path:string){

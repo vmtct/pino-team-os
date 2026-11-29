@@ -15,7 +15,7 @@ import styles from "./shift.module.css";
 import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
 const slot=createSlotKeys(styles);
 export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;warnings:TosVNextShiftReadWarnings};
-type TosVNextShiftProps={data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"pay";localCameraReview?:boolean};
+type TosVNextShiftProps={data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;onTabChange?:(tab:string)=>void};
 export function TosVNextShift(props:TosVNextShiftProps){
  const {localCameraReview=false}=props;
  if(localCameraReview&&(typeof window==="undefined"||!isTosCameraLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash)))throw Error("Local camera review only");
@@ -25,7 +25,7 @@ export function TosVNextShift(props:TosVNextShiftProps){
 export function TosCameraReviewContent(props:Omit<TosVNextShiftProps,"localCameraReview">){
  return <TosVNextShiftBody {...props} localCameraReview/>;
 }
-function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false}:TosVNextShiftProps){
+function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,onTabChange}:TosVNextShiftProps){
  const [tab,setTab]=useState<string>(initialTab),[selected,setSelected]=useState(localDate),[weekAnchor,setWeekAnchor]=useState(localDate);
  const [sheet,setSheet]=useState<"camera"|"history"|"adjust"|null>(null);
  const track=useRef<HTMLDivElement>(null);
@@ -100,7 +100,7 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
     <section className={styles.hero}><span className={styles.pill}>{latest?.status??"Chưa có kỳ thu nhập"}</span><p>Thu nhập</p><div className={styles.money}>{formatIncome(latest?.amountMinor)}</div><small>{latest?.startDate} {latest?"–":""} {latest?.endDate}</small></section>
     {data.warnings.income&&<p role="alert">{data.warnings.income}</p>}
     <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
-     ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
+     ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId,!!onTabChange)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
      :<div className={styles.moneyRow} key={label}><span>{label}</span><strong>{formatIncome(value)}</strong></div>)}<div className={styles.moneyRow}><span>Trạng thái</span><strong>{latest?.status??"—"}</strong></div>{latest?.warnings.map(w=><p key={w}>{w}</p>)}
      <p>Thu nhập theo ngày · Tháng {localDate.slice(0,7)}</p>
      {data.warnings.dailyIncome&&<p role="alert">{data.warnings.dailyIncome}</p>}
@@ -111,7 +111,7 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
     <AppCard className={styles.card}><h3>Kỳ lương trước</h3><button type="button" className={styles.secondary} onClick={()=>setSheet("history")}>Xem tất cả kỳ lương ›</button></AppCard>
    </>}
   </div>
-  <AppBottomNav label="Điều hướng Ca Làm" active={tab} onChange={setTab} items={[{id:"today",label:"Hôm nay",icon:<FontAwesomeIcon icon={faCircleCheck}/>},{id:"calendar",label:"Lịch ca",icon:<FontAwesomeIcon icon={faCalendarDays}/>},{id:"hours",label:"Giờ công",icon:<FontAwesomeIcon icon={faClock}/>},{id:"pay",label:"Thu nhập",icon:<FontAwesomeIcon icon={faWallet}/>}]} />
+  <AppBottomNav label="Điều hướng Ca Làm" active={tab} onChange={id=>{if(onTabChange)onTabChange(id);else setTab(id)}} items={[{id:"today",label:"Hôm nay",icon:<FontAwesomeIcon icon={faCircleCheck}/>},{id:"calendar",label:"Lịch ca",icon:<FontAwesomeIcon icon={faCalendarDays}/>},{id:"hours",label:"Giờ công",icon:<FontAwesomeIcon icon={faClock}/>},{id:"pay",label:"Thu nhập",icon:<FontAwesomeIcon icon={faWallet}/>}]} />
   {sheet==="camera"&&<AppSheet title="Chụp bằng chứng Check-in" onClose={closeSheet}>{localCameraReview?<CameraReviewContent/>:<FrontCameraEvidenceContent showConfirmation/>}</AppSheet>}
   {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}{data.income?.data.map(period=><div className={styles.moneyRow} key={period.periodId}><span>{period.name}</span><strong>{formatIncome(period.amountMinor)}</strong><small>{period.status}</small></div>)}{data.income?.data.length===0&&<p>Chưa có kỳ thu nhập.</p>}{data.income?.nextOffset!=null&&<p>Còn kỳ thu nhập chưa tải.</p>}</AppSheet>}
   {sheet==="adjust"&&<AppSheet title="Yêu cầu điều chỉnh" onClose={closeSheet}><label className={styles.label}>Mô tả yêu cầu<textarea aria-label="Mô tả yêu cầu"/></label><AppButton disabled title="Chưa xác minh API điều chỉnh">Gửi yêu cầu</AppButton><p>Chưa gửi dữ liệu. Thao tác điều chỉnh chưa khả dụng.</p></AppSheet>}
