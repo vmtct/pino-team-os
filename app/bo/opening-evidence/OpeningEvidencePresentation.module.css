@@ -11,3 +11,7 @@
 .reason{display:grid;gap:6px;width:100%;min-width:0}
 .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:320px}
 @media(max-width:450px){.photos{gap:8px}}
+
+/* PAP-2439: constrain the combined Checklist grid without changing legacy evidence. */
+.checklistReviewTab{grid-template-columns:minmax(0,1fr);width:100%;min-width:0;max-width:100%}
+.checklistReviewTab>*{min-width:0;max-width:100%}
