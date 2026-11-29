@@ -12,17 +12,10 @@
 .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:320px}
 @media(max-width:450px){.photos{gap:8px}}
 
-/* PAP-2439: constrain the combined Checklist grid without changing legacy evidence. */
+/* PAP-2451: layout only. Native dialog and PINO DSA own the modal surface. */
 .checklistReviewTab{grid-template-columns:minmax(0,1fr);width:100%;min-width:0;max-width:100%}
-.checklistReviewTab>*{min-width:0;max-width:100%}
-
-/* PAP-2439 photo viewer: local layout; native DSA button/tokens. */
-.photoTrigger{display:block;width:100%;min-width:0;padding:3px;cursor:zoom-in}
+.photoTrigger{display:block;width:100%;min-width:0}
 .photoTriggerCompact{width:102px;max-width:100%}
-.photoTrigger img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain}
-.photoDialog{box-sizing:border-box;width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:12px;background:var(--bo-v23-color-surface,#fff);color:inherit;overflow:auto;margin:auto}
-.photoDialog::backdrop{background:rgba(24,23,38,.65)}
-.photoDialogContent{display:grid;gap:12px;padding:16px;min-width:0}
-.photoDialogContent header{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
-.photoDialogContent h2{font-size:inherit;margin:0;overflow-wrap:anywhere}
-.photoFullImage{display:block;width:100%;height:auto;max-height:calc(100dvh - 116px);object-fit:contain}
+.photoDialog{width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
+.photoDialogContent{display:grid;gap:12px;min-width:0}
+.photoFullImage{display:block;width:100%;max-width:min(728px,calc((100dvh - 120px) * 4 / 3));height:auto;min-width:0}

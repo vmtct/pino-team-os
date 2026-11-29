@@ -16,9 +16,9 @@ export function OpeningEvidencePhotoViewer({src,label,compact=false}:{src:string
    {/* eslint-disable-next-line @next/next/no-img-element */}
    <img src={src} alt={label} className={boStyles.mediaPreviewFrame} onError={()=>setFailed(true)}/>
   </button>
-  <dialog ref={dialog} className={styles.photoDialog} aria-labelledby={titleId} onKeyDown={event=>{if(event.key==="Escape"||event.key==="Tab")event.stopPropagation();}} onClose={()=>trigger.current?.focus()} onClick={event=>{if(event.target===event.currentTarget)close();}}>
+  <dialog ref={dialog} className={"edit-popover "+styles.photoDialog} aria-labelledby={titleId} onKeyDown={event=>{if(event.key==="Escape"||event.key==="Tab")event.stopPropagation();}} onClose={()=>trigger.current?.focus()} onClick={event=>{if(event.target===event.currentTarget)close();}}>
    <section className={styles.photoDialogContent}>
-    <header className="v24-section-heading"><h2 id={titleId}>{label}</h2><button type="button" className="secondary-btn" autoFocus aria-label="Đóng ảnh minh chứng" onClick={close}>×</button></header>
+    <header className="v24-section-heading"><h4 id={titleId}>{label}</h4><button type="button" className="secondary-btn" autoFocus aria-label="Đóng ảnh minh chứng" onClick={close}>×</button></header>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={src} alt={label} className={styles.photoFullImage}/>
    </section>
