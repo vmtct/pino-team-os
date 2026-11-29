@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import {FrontCameraEvidenceContent,CameraReviewContent} from "@/app/check-in/FrontCameraEvidence";
 import {TosShiftCameraCheckin} from "./TosShiftCameraCheckin";
+import {TosShiftCameraRecovery} from "./TosShiftCameraRecovery";
 import {isTosCameraLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faCalendarDays,faClock,faWallet,faCircleCheck,faLocationDot} from "@fortawesome/free-solid-svg-icons";
@@ -71,6 +72,7 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
      <button type="button" className={styles.primary} disabled={!!data.warnings.timekeeping||!!current||!currentAssignment} onClick={()=>setSheet("camera")}>{current?"Check-out":"Check-in"}</button>
      <small>{current?"Check-out chưa được mở trong ứng viên này.":runtimeCameraAdmission&&!localCameraReview?"Chụp camera trước; nếu không thể chụp, có thể xác nhận thiếu ảnh.":"Check-in yêu cầu bằng chứng ảnh và xác nhận từ Core."}</small>
      {data.warnings.timekeeping&&<p role="alert">{data.warnings.timekeeping}</p>}
+     {runtimeCameraAdmission&&!localCameraReview&&!data.warnings.timekeeping&&current?.status==="OPEN"&&current.centerId===centerId&&current.workDate===localDate&&current.assignmentId&&sheet!=="camera"&&<TosShiftCameraRecovery key={current.id} session={current} onLock={setCameraLocked}/>}
     </section>
     <div className={styles.stats}><article><span>Giờ công kỳ gần nhất</span><strong>{paidMinutes==null?"—":new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(paidMinutes/60)+" giờ"}</strong></article><article><span>Ca tiếp theo</span><strong>{data.assignments.filter(x=>x.workDate>localDate&&x.status==="ACTIVE").sort((a,b)=>a.workDate.localeCompare(b.workDate))[0]?.workDate??"—"}</strong></article></div>
     <AppCard className={styles.card}><h3>Lưu ý trong ca</h3><p>Kiểm tra thông tin ca trước khi bắt đầu. Nếu có sai lệch, gửi yêu cầu điều chỉnh trong Giờ công.</p></AppCard>

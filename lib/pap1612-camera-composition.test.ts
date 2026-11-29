@@ -11,7 +11,13 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.doesNotMatch(shift,/getUserMedia|facingMode/);
  assert.match(panel,/facingMode: \{ exact: "user" \}/);
  assert.match(panel,/showConfirmation && <button[^>]*disabled=\{!onChoice\|\|!photo\}/);
- assert.match(panel,/onChoice&&!photo&&<button/);
+ assert.match(panel,/onChoice&&allowFallback&&!photo&&<button/);
+ const recovery=readFileSync("app/components/tos-vnext/TosShiftCameraRecovery.tsx","utf8");
+ assert.match(shift,/runtimeCameraAdmission&&!localCameraReview&&!data\.warnings\.timekeeping&&current\?\.status==="OPEN"/);
+ assert.match(recovery,/allowFallback=\{false\}/);
+ assert.match(recovery,/const \{upload,missing\}=cameraCheckinDependencies\(\)/);
+ assert.doesNotMatch(recovery,/workforceApi\.checkIn\(/);
+ assert.match(recovery,/state\?\.photoEvidenceStatus==="MISSING_EVIDENCE"/);
  assert.match(panel,/Chụp lại/);
  assert.match(panel,/Thử lại camera/);
  assert.doesNotMatch(panel,/type="file"|workforceApi\./);
