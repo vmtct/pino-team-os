@@ -27,7 +27,7 @@ export function evidenceProperties(r:OpeningEvidenceRow){
     ["Last Modified By",openingReviewActorLabel(r.lastModifiedByLegalFullName,r.lastModifiedReviewAccountRecorded)],
   ].map(([label,value])=>({key:label!,label:label!,value}));
 }
-const openingModule:BoModule={label:"Mở lớp và ca",group:"SCHOOL",fields:[
+export const openingModule:BoModule={label:"Mở lớp và ca",group:"SCHOOL",fields:[
   {key:"name",label:"Lớp / Ca",type:"text",icon:"Aa",w:200,readonly:true},
   {key:"subjectType",label:"Loại",type:"select",icon:"▾",w:120,readonly:true},
   {key:"workDate",label:"Ngày",type:"date",icon:"▦",w:120,readonly:true},
@@ -44,12 +44,12 @@ const policy:TablePolicy={identity:"name",search:["name","submittedBy"],filter:[
 const rowKey=(r:OpeningEvidenceRow)=>r.subjectType+":"+r.openingReceiptId;
 const tableRow=(r:OpeningEvidenceRow):BoRecord=>({id:rowKey(r),name:r.subjectLabel,subjectType:subjectLabels[r.subjectType],workDate:r.workDate,submittedBy:r.submittedByLegalFullName??"—",status:statusLabels[r.status],createdAt:r.openedAt,createdBy:"Hệ thống",updatedAt:r.lastModifiedAt,updatedBy:openingReviewActorLabel(r.lastModifiedByLegalFullName,r.lastModifiedReviewAccountRecorded)});
 export const detailHref=openingEvidencePageHref;
-export function OpeningEvidenceStageGate(){
+export function OpeningEvidenceStageGate({localReview}:{localReview?:import("./checklist-local-review").OpeningEvidenceLocalReview}={}){
   const scope=useBoCenterSelection();
   const allowed=Boolean(scope&&!scope.loading&&!scope.error&&scope.selected&&scope.centers.some(center=>center.id===scope.selected));
-  return <ScopeView key={JSON.stringify([scope?.selected,allowed])} centerId={scope?.selected??""} allowed={allowed} loading={!scope||scope.loading}/>;
+  return <ScopeView key={JSON.stringify([scope?.selected,allowed])} centerId={scope?.selected??""} allowed={allowed} loading={!scope||scope.loading} localReview={localReview}/>;
 }
-function ScopeView({centerId,allowed,loading}:{centerId:string;allowed:boolean;loading:boolean}){
+function ScopeView({centerId,allowed,loading,localReview}:{centerId:string;allowed:boolean;loading:boolean;localReview?:import("./checklist-local-review").OpeningEvidenceLocalReview}){
   const menu=useContext(BoApplicationShellContext),router=useRouter();
   const [status,setStatus]=useState<EvidenceStatus|"ALL">("PENDING");
   const [type,setType]=useState<SubjectType|"ALL">("ALL");
@@ -65,12 +65,12 @@ function ScopeView({centerId,allowed,loading}:{centerId:string;allowed:boolean;l
   useEffect(()=>{
     if(!allowed||!validRange)return;
     const controller=new AbortController();
-    void openingEvidenceApi.list({centerId,offset,limit,...(status!=="ALL"?{status}:{}),...(type!=="ALL"?{subjectType:type}:{}),
+    void (localReview?.provider??openingEvidenceApi).list({centerId,offset,limit,...(status!=="ALL"?{status}:{}),...(type!=="ALL"?{subjectType:type}:{}),
       ...(search.trim()?{search:search.trim()}:{}),...(startDate?{startDate}:{}),...(endDate?{endDate}:{})},controller.signal).then(result=>{
       if(!controller.signal.aborted)setResponse({key,...result,error:""});
     }).catch(error=>{if(!controller.signal.aborted)setResponse({key,rows:[],total:0,error:error instanceof Error?error.message:"Không thể tải Core."});});
     return()=>controller.abort();
-  },[allowed,centerId,key,status,type,search,offset,limit,startDate,endDate,validRange]);
+  },[allowed,centerId,key,status,type,search,offset,limit,startDate,endDate,validRange,localReview]);
   const current=allowed&&validRange&&response?.key===key?response:null;
   const row=current?.rows.find(r=>rowKey(r)===selected);
   const rows=(current?.rows??[]).map(tableRow);
@@ -106,7 +106,7 @@ function ScopeView({centerId,allowed,loading}:{centerId:string;allowed:boolean;l
     {row?<BoQuickView module={{...openingModule,fields:[...openingModule.fields.slice(0,3),{key:"openedAt",label:"Mở lúc",type:"datetime",icon:"▦",w:170,readonly:true},...openingModule.fields.slice(3)]}} moduleKey="opening-evidence"
       record={{...tableRow(row),openedAt:row.openedAt}} onClose={()=>setSelected(null)}
       onDetail={()=>{setSelected(null);router.push(detailHref(row));}}
-      extraSection={<OpeningEvidenceDrawerGallery row={row} formatTime={evidenceTime}/>}/>:null}
+      extraSection={<OpeningEvidenceDrawerGallery row={row} formatTime={evidenceTime} localReview={localReview}/>}/>:null}
     {settings&&allowed?<BoTableSettings screen={settings} setScreen={screen=>setSettings(screen==="properties"?screen:null)} onClose={()=>setSettings(null)} fields={openingModule.fields}
       rows={rows} value={table} update={update} views={[]} setViews={()=>{}} applyView={()=>{}} policy={policy}/>:null}
   </section>;
