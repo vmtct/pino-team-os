@@ -3,7 +3,7 @@
 import {useEffect,useRef,useState} from "react";
 import {FrontCameraEvidenceContent,CameraReviewContent} from "@/app/check-in/FrontCameraEvidence";
 import {TosShiftCameraCheckin} from "./TosShiftCameraCheckin";
-import type {CameraCheckinScope} from "@/lib/workforce-camera-checkin-readiness";
+import {uniqueCameraAssignment,type CameraCheckinScope} from "@/lib/workforce-camera-checkin-readiness";
 import {TosShiftCameraRecovery} from "./TosShiftCameraRecovery";
 import {TosShiftCheckout} from "./TosShiftCheckout";
 import {isTosCameraLocalReview} from "@/lib/pap1612-tos-camera-review";
@@ -51,7 +51,10 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
  const weekReady=localCameraReview||weekResult?.centerId===centerId&&weekResult.start===weekStart;
  const weekFailed=weekError?.centerId===centerId&&weekError.start===weekStart;
  const assignments=activeScheduleAssignments(localCameraReview?data.assignments.filter(a=>a.centerId===centerId&&a.workDate>=weekStart&&a.workDate<=weekEnd):weekReady?weekResult?.assignments??[]:[],selected);
- const currentAssignment=data.assignments.find(x=>x.id===current?.assignmentId)??data.assignments.find(x=>x.centerId===centerId&&x.workDate===localDate&&x.status==="ACTIVE");
+ const scopedCamera=runtimeCameraAdmission&&!localCameraReview;
+ const activeToday=data.assignments.filter(x=>x.centerId===centerId&&x.workDate===localDate&&x.status==="ACTIVE");
+ const ambiguousAssignment=!!scopedCamera&&!current&&activeToday.length>1;
+ const currentAssignment=data.assignments.find(x=>x.id===current?.assignmentId)??(scopedCamera?uniqueCameraAssignment(data.assignments,centerId,localDate)??undefined:activeToday[0]);
  const latest=data.income?.data[0];
  const paidMinutes=latest?.paidMinutes;
  const monthHistory=monthToDateHistory(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
@@ -78,11 +81,12 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
   <div className={styles.content} data-tos-slot={slot(styles.content)}>{localCameraReview&&<p role="status">M1 · Dữ liệu mẫu, không ghi nhận giờ công.</p>}
    {tab==="today"&&<>
     <div className={styles.intro}><span>{dateText}</span><h2>Chào {profileLabel||"bạn"}, sẵn sàng cho ca hôm nay?</h2><p>Thông tin và thao tác chấm công của bạn.</p></div>
-    <section className={styles.hero}><div className={styles.row}><span className={styles.pill}>{data.warnings.timekeeping?"Chưa tải được chấm công":current?"Đang trong ca":staleAfterClose?"Đã kết thúc ca":currentAssignment?"Ca được phân công":"Chưa có ca hôm nay"}</span><span>{currentAssignment?assignmentHours(currentAssignment):"—"}</span></div>
-     <h3>{currentAssignment?.shift?.displayLabel||"Ca Làm"}</h3><p><FontAwesomeIcon icon={faLocationDot}/> {centerName}</p><p>{currentAssignment?shiftRoleLabel(currentAssignment):"Chưa có phân công từ Core"}</p>
+    <section className={styles.hero}><div className={styles.row}><span className={styles.pill}>{data.warnings.timekeeping?"Chưa tải được chấm công":current?"Đang trong ca":staleAfterClose?"Đã kết thúc ca":ambiguousAssignment?"Có nhiều ca cần xác minh":currentAssignment?"Ca được phân công":"Chưa có ca hôm nay"}</span><span>{currentAssignment?assignmentHours(currentAssignment):"—"}</span></div>
+     <h3>{currentAssignment?.shift?.displayLabel||"Ca Làm"}</h3><p><FontAwesomeIcon icon={faLocationDot}/> {centerName}</p><p>{currentAssignment?shiftRoleLabel(currentAssignment):ambiguousAssignment?"Chưa xác định duy nhất ca để check-in.":"Chưa có phân công từ Core"}</p>
      <button type="button" className={styles.primary} disabled={!!data.warnings.timekeeping||cameraLocked||(current?!checkoutReady:staleAfterClose||!currentAssignment)} onClick={()=>{if(current){if(!checkoutReady)return;onInteractionChange?.(true);setCheckoutSession(current);setSheet("checkout")}else{if(runtimeCameraAdmission&&!localCameraReview){if(!currentAssignment||currentAssignment.centerId!==centerId||currentAssignment.workDate!==localDate||currentAssignment.status!=="ACTIVE")return;onInteractionChange?.(true);setCheckinScope({centerId,workDate:localDate,assignmentId:currentAssignment.id});}setSheet("camera")}}}>{current?"Check-out":"Check-in"}</button>
      <small>{current?checkoutReady?"Kết thúc ca sau khi xác minh nhiệm vụ.":"Check-out chưa được mở trong ứng viên này.":staleAfterClose?"Đã xác minh Check-out. Tải lại để nhận ca mới từ Core.":runtimeCameraAdmission&&!localCameraReview?"Chụp camera trước; nếu không thể chụp, có thể xác nhận thiếu ảnh.":"Check-in yêu cầu bằng chứng ảnh và xác nhận từ Core."}</small>
      {data.warnings.timekeeping&&<p role="alert">{data.warnings.timekeeping}</p>}
+     {ambiguousAssignment&&<p role="alert">Có nhiều ca đang hiệu lực. Cần xác minh ca trước khi check-in.</p>}
      {recoverySession&&<TosShiftCameraRecovery key={recoverySession.id} session={recoverySession} onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?recoverySession:null);setCameraLocked(locked)}}/>}
     </section>
     <div className={styles.stats}><article><span>Giờ công kỳ gần nhất</span><strong>{paidMinutes==null?"—":new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(paidMinutes/60)+" giờ"}</strong></article><article><span>Ca tiếp theo</span><strong>{data.assignments.filter(x=>x.workDate>localDate&&x.status==="ACTIVE").sort((a,b)=>a.workDate.localeCompare(b.workDate))[0]?.workDate??"—"}</strong></article></div>

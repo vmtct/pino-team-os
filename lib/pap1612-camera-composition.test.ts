@@ -19,6 +19,8 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(shift,/setVerifiedClosed\(row\)/);
  assert.match(shift,/setCheckinScope\(\{centerId,workDate:localDate,assignmentId:currentAssignment.id\}\)/);
  assert.match(shift,/scope=\{checkinScope\}/);
+ assert.match(shift,/scopedCamera\?uniqueCameraAssignment\(data\.assignments,centerId,localDate\)/);
+ assert.match(shift,/ambiguousAssignment=!!scopedCamera&&!current&&activeToday\.length>1/);
  const host=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
  const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");
  assert.match(page,/await authorizeShiftRuntime\(url,incoming,env,entry\)/);
