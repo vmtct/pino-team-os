@@ -36,7 +36,7 @@ export async function handleHousePinoria(request, env) {
       const value = request.headers.get(key);
       if (value !== null) inputHeaders.set(key, value);
     }
-    const input = new Request(url, { headers: inputHeaders, redirect: "error" });
+    const input = new Request(url.href, { method: "GET", headers: inputHeaders, redirect: "manual" });
     stage = "identity-call";
     const result = await service.fetch(input);
     stage = "identity-response";

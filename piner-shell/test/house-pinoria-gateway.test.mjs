@@ -31,6 +31,8 @@ test("House Pinoria forwards only the necessary request headers and filters imag
   const env = { APP_ENV: "staging", PINER_HOUSE_PINORIA_READ_ENABLED: "true",
     PINER_HOUSE_PINORIA_IDENTITY: { fetch(input) {
       assert.equal(input.url, origin + path + "/item/" + id);
+      assert.equal(input.method, "GET");
+      assert.equal(input.redirect, "manual");
       assert.equal(input.headers.get("cookie"), "fixture");
       assert.equal(input.headers.get("authorization"), null);
       return new Response("png", {headers:{"content-type":"image/png", "set-cookie":"internal", location:"https://private.invalid"}});
