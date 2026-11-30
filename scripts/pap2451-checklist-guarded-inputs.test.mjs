@@ -40,6 +40,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
  try{
   fs.mkdirSync(path.join(dir,"scripts"));
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
   fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
   const output=path.join(dir,".wrangler.guarded-staging.generated.json");
   const run=(inputs)=>spawnSync(process.execPath,["--input-type=module","-"],{cwd:dir,env:{...(process.platform==="win32"?{SystemRoot:process.env.SystemRoot??"C:\\Windows"}:{}),...inputs},input:script[1],encoding:"utf8",timeout:10000});
@@ -48,6 +49,9 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.unlinkSync(output);
   const enabled=run({...camera,...valid});assert.equal(enabled.status,0,enabled.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid}});
   fs.unlinkSync(output);
-  for(const bad of [{...camera,[checklistFlag]:"enabled"},{...camera,...valid,[checklistIds[1]]:""},{...camera,...valid,[checklistFlag]:"true"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
+  const runtime={TOS_SHIFT_RUNTIME_ADMISSION:"enabled",TOS_SHIFT_RUNTIME_ACTOR_ID:ids[2],TOS_SHIFT_RUNTIME_STAFF_ID:"44444444-4444-7444-8444-444444444444",TOS_SHIFT_RUNTIME_CENTER_ID:ids[0],TOS_SHIFT_RUNTIME_CORE_VERSION_ID:"55555555-5555-4555-8555-555555555555"};
+  const activated=run({...camera,...valid,...runtime});assert.equal(activated.status,0,activated.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,TOS_CAMERA_M1_REVIEW:"disabled"}});
+  assert.notEqual(run({...camera,...runtime}).status,0);fs.unlinkSync(output);
+  for(const bad of [{...camera,...runtime,TOS_SHIFT_RUNTIME_ACTOR_ID:ids[1]},{...camera,...runtime,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:""},{...camera,...runtime,TOS_SHIFT_RUNTIME_ADMISSION:""},{...camera,[checklistFlag]:"enabled"},{...camera,...valid,[checklistIds[1]]:""},{...camera,...valid,[checklistFlag]:"true"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
