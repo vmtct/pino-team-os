@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {runtimeEvidenceMediaPath,runtimeEvidenceRecord,selectedRuntimeEvidence,type RuntimeEvidenceRow} from "../app/bo/workforce/timekeeping/check-in-evidence-runtime-presentation";
+const center="01912345-6789-7abc-8def-0123456789ad",id="01912345-6789-7abc-8def-0123456789ab",staff="01912345-6789-7abc-8def-0123456789ac",at="2026-11-30T01:00:00.000Z";
+const path="/api/bo/workforce/timekeeping/"+id+"/photo/"+staff+"/media?centerId="+center;
+const row:RuntimeEvidenceRow={id,staffId:staff,centerId:center,workDate:"2026-11-30",name:"Synthetic",assignment:null,checkInAt:at,checkOutAt:null,recorded:{checkInAt:at,checkOutAt:null},effective:{checkInAt:at,checkOutAt:null},state:"BOUND_RECEIPT",evidence:"Receipt",missingReason:null,createdAt:at,createdBy:null,updatedAt:at,updatedBy:null,mediaPath:path};
+const page={rows:[row],nextCursor:null,total:1,open:1,closed:0};
+test("runtime record uses approved 11 fields without media locator",()=>{const r=runtimeEvidenceRecord(row);assert.deepEqual(Object.keys(r),["id","name","workDate","assignment","checkInAt","checkOutAt","evidence","missingReason","createdAt","createdBy","updatedAt","updatedBy"]);assert.equal(r.evidence,"Receipt");assert(!JSON.stringify(r).includes("/api/"));});
+test("selected row and media are exact Center/session scoped",()=>{assert.equal(selectedRuntimeEvidence(page,center,id),row);assert.equal(selectedRuntimeEvidence(page,staff,id),null);assert.equal(selectedRuntimeEvidence({...page,rows:[row,row]},center,id),null);assert.equal(runtimeEvidenceMediaPath(row,center),path);assert.equal(runtimeEvidenceMediaPath({...row,mediaPath:"https://evil.example"},center),null);assert.equal(runtimeEvidenceMediaPath({...row,state:"RETENTION_EXPIRED"},center),null);assert.equal(runtimeEvidenceMediaPath(row,staff),null);});
