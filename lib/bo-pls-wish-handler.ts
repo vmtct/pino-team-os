@@ -1,7 +1,7 @@
 /** PAP-2032 / PAP-2092: strict staging BO PLS Wish facade. Core remains authorization authority. */
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {boPlsWishHostDecision} from "./bo-pls-wish-host-contract";
-import {isPersonWishReadPath,planNativeWishFacade,executeNativeWishFacade,type NativeFacadePlan} from "./person-pls-wish-bo-facade";
+import {isPersonWishReadPath,planNativeWishFacade,executeNativeWishFacade,expectedWishActorAllowed,type NativeFacadePlan} from "./person-pls-wish-bo-facade";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 export interface BoPlsWishEnv extends TeamAccessEnv{APP_ENV?:string;PINO_BO_CORE:BoAccessCoreBinding}
 const root="/api/bo/pinoria/pls-wish/events";
@@ -26,7 +26,7 @@ export async function handleBoPlsWishEvent(r:Request,env:BoPlsWishEnv){
    const credential=await teamCredential(r,env,"BO");
    if(credential.kind==="support")return fail(403,"ACCESS_PERMISSION_DENIED");
    if(!env.PINO_BO_CORE)return fail(503,"WISH_UNAVAILABLE");
-   const result=await executeNativeWishFacade(plan,request=>callBoAccessCoreWithCredential(env.PINO_BO_CORE,request,credential));
+   const result=await executeNativeWishFacade(plan,request=>callBoAccessCoreWithCredential(env.PINO_BO_CORE,request,credential),r.signal);
    return Response.json(result.body,{status:result.status,headers:{...headers,"x-request-id":result.requestId}});
   }catch(e){return fail(e instanceof TeamAuthError?e.status:503,"WISH_UNAVAILABLE");}
  }
@@ -57,8 +57,7 @@ export async function handleBoPlsWishEvent(r:Request,env:BoPlsWishEnv){
   if(m==="POST"||reward){
    const ctx=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"context",resource:{centerId}},credential);
    if(ctx.status!==200)return fail(ctx.status,"ACCESS_PERMISSION_DENIED");
-   const value=(ctx.body as {data?:{userId?:unknown;surface?:unknown;entitled?:unknown;permissionKeys?:unknown}}|null)?.data;
-   if(!value||value.userId!==r.headers.get("x-pino-expected-actor")||value.surface!=="BO"||value.entitled!==true||!Array.isArray(value.permissionKeys)||!value.permissionKeys.includes("pinoria.wish_event.view")||(m==="POST"&&!value.permissionKeys.includes("pinoria.wish_event.invalidate")))return fail(403,"ACCESS_PERMISSION_DENIED");
+   if(!expectedWishActorAllowed(ctx.body,r.headers.get("x-pino-expected-actor"),m==="POST"))return fail(403,"ACCESS_PERMISSION_DENIED");
   }
   const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,outbound,credential);
   return Response.json(result.body,{status:result.status,headers:{...headers,"x-request-id":result.requestId}});
