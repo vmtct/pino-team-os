@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import fs from "node:fs";
+import {runtimeFlag,runtimeIds,resolveShiftRuntimeBindings} from "./pap1431-shift-guarded-inputs.mjs";
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const ids=["11111111-1111-7111-8111-111111111111","22222222-2222-7222-8222-222222222222","33333333-3333-7333-8333-333333333333","44444444-4444-4444-8444-444444444444"];
+const config={...base,vars:{...base.vars,TOS_CAMERA_M1_REVIEW:"enabled",TOS_CAMERA_M1_REVIEW_ACTOR_ID:ids[0],CAMERA_M1_REVIEW_CENTER_ID:ids[2],CHECKLIST_M1_REVIEW:"enabled",BO_CAMERA_M1_REVIEW:"enabled"}};
+const valid=Object.fromEntries([[runtimeFlag,"enabled"],...runtimeIds.map((k,i)=>[k,ids[i]])]);
+test("default off preserves every binding and TOS fixture",()=>{assert.equal(resolveShiftRuntimeBindings(config,{}),config);assert.throws(()=>resolveShiftRuntimeBindings(config,{[runtimeIds[0]]:ids[0]}));});
+test("explicit exact activation switches only TOS fixture and adds trusted inputs",()=>{const before=structuredClone(config);const out=resolveShiftRuntimeBindings(config,valid);assert.deepEqual(config,before);assert.deepEqual(out,{...before,vars:{...before.vars,TOS_CAMERA_M1_REVIEW:"disabled",...valid}});});
+test("reject partial, mismatched review scope, duplicates, malformed version and invalid flag",()=>{for(const patch of [{[runtimeIds[0]]:""},{[runtimeIds[1]]:ids[0]},{[runtimeIds[2]]:ids[1]},{[runtimeIds[3]]:"wrong"},{[runtimeFlag]:"true"}])assert.throws(()=>resolveShiftRuntimeBindings(config,{...valid,...patch}));});
+test("reject production, preinjected runtime input, missing prior review and changed Center",()=>{for(const patch of [{name:"pino-team-os"},{keep_vars:true},{vars:{...config.vars,APP_ENV:"production"}},{vars:{...config.vars,[runtimeFlag]:"enabled"}},{vars:{...config.vars,TOS_CAMERA_M1_REVIEW:"disabled"}},{vars:{...config.vars,CAMERA_M1_REVIEW_CENTER_ID:ids[1]}}])assert.throws(()=>resolveShiftRuntimeBindings({...config,...patch},valid));});
