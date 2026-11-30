@@ -3,7 +3,8 @@
  * PAP-938 integration workstation. Isolated worktree ONLY: not a production route.
  * Actual /api/workforce and /api/tos-learning reads; no mutation/fake successful state.
  */
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import {shiftRuntimeProps,type ShiftRuntimeProof} from "@/lib/pap1431-shift-runtime-admission";
 import {workforceApi,type WorkforceContext,type FounderCenterTimekeeping,type FounderCenterDuty,type FounderCenterTraining,type FounderCenterStation} from "@/lib/workforce-api";
 import {TosVNextShift} from "@/app/components/tos-vnext/TosVNextShift";
 import frameLayout from "@/app/components/tos-ds/phone-frame.module.css";
@@ -39,7 +40,7 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
-export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry}={}){
+export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null}={}){
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
  const [homeNotice,setHomeNotice]=useState("");
@@ -55,22 +56,34 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
  const [desktop,setDesktop]=useState(false);
  const [clockNow,setClockNow]=useState(()=>new Date());
  const [scheduleRefresh,setScheduleRefresh]=useState(0);
+ const interactionHeld=useRef(false);
+ const [heldShiftDate,setHeldShiftDate]=useState<string|null>(null);
  useEffect(()=>{if(!homeNotice)return;const timer=setTimeout(()=>setHomeNotice(""),2700);return()=>clearTimeout(timer)},[homeNotice]);
  useEffect(()=>{
   const refresh=()=>setClockNow(new Date());
   const interval=window.setInterval(refresh,60_000);
-  const onVisible=()=>{if(document.visibilityState==="visible"){refresh();setScheduleRefresh(n=>n+1)}};
+  const onVisible=()=>{if(document.visibilityState==="visible"){refresh();if(!interactionHeld.current)setScheduleRefresh(n=>n+1)}};
   document.addEventListener("visibilitychange",onVisible);
   return()=>{window.clearInterval(interval);document.removeEventListener("visibilitychange",onVisible)};
  },[]);
  const center=ctx?.centers.find(c=>c.id===centerId);
  const zone=center?.timeZone||"Asia/Ho_Chi_Minh";
- const fromDate=today(zone);
+ const fromDate=heldShiftDate??today(zone);
+ function holdShiftInteraction(held:boolean){
+  if(interactionHeld.current===held)return;
+  interactionHeld.current=held;
+  if(held)setHeldShiftDate(fromDate);else{setHeldShiftDate(null);setClockNow(new Date());setScheduleRefresh(n=>n+1);}
+ }
+ useEffect(()=>{
+  if(!heldShiftDate)return;
+  const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+  window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);
+ },[heldShiftDate]);
  const homeScope=ctx?JSON.stringify([ctx.userId,ctx.staffMemberId,centerId,fromDate,scheduleRefresh]):"";
  // Enforce identity and Center requirements. Shift clock and API health
  // never eject a user; Core still checks authorization on each action.
  useEffect(()=>{
-  if(app==="home"||loading||ctx?.founderMode)return;
+  if(interactionHeld.current||app==="home"||loading||ctx?.founderMode)return;
   if(!ctx||!centerId||!canOpenVNextApp(app,{authenticated:!!ctx,centerReady:!!centerId,desktop})){
    setApp("home");setClassDetailOpen(false);
    setHomeNotice("Tài khoản hoặc cơ sở chưa sẵn sàng.");
@@ -104,7 +117,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   return()=>{valid=false;media.removeEventListener("change",fn)};
  },[]);
  useEffect(()=>{
-  if(!centerId||!ctx)return;
+  if(interactionHeld.current||!centerId||!ctx)return;
   // Founder has a Core-authenticated global browse context but no self Staff record.
   // Do not probe Staff-only schedule, payroll, profile or timekeeping endpoints.
   if(ctx.founderMode){
@@ -137,12 +150,13 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    expectedStaff:ctx,
    onSchedule(assignments){if(active)setHomeSchedule({scope:homeScope,assignments});}
   }:undefined).then(v=>{
-   if(active)setData(prev=>({...prev,shift:{assignments:v.assignments,current:v.current,history:v.history,income:v.income,dailyIncome:v.dailyIncome,warnings:v.warnings}}));
+   if(active&&!interactionHeld.current)setData(prev=>({...prev,shift:{assignments:v.assignments,current:v.current,history:v.history,income:v.income,dailyIncome:v.dailyIncome,warnings:v.warnings}}));
   }).catch(e=>{if(active){setHomeSchedule(null);setError(e instanceof Error?e.message:"Không thể tải trạng thái ca.");}})
    .finally(()=>{if(active)setShiftLoading(false)});
   return()=>{active=false};
  },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope]);
  async function choose(next:Section){
+  if(interactionHeld.current)return;
   if(next==="home"){
    if(canonicalEntry){window.location.assign(tosVNextScopedHref("/tos",centerId||null));return}
    setInitialShiftTab("today");setApp("home");return
@@ -304,7 +318,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    onHome={()=>void choose("home")}/></TosVNextFrame>;
  return <TosVNextFrame app={app} mode="mobile">
   {(app!=="classroom"||!classDetailOpen)&&<TosVNextAppHeader app={app} station={center?.displayName} onHome={()=>void choose("home")}/> }
-  {app==="reception"?<TosVNextReception centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}><TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} key={centerId+":"+fromDate}/></div>:<TosVNextContent>
+  {app==="reception"?<TosVNextReception centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}><TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current)return;const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate}/></div>:<TosVNextContent>
    {app==="shift-lead"&&<TosVNextShiftLead centerId={centerId} workDate={today(zone)}/>}
    {shiftLoading&&<p role="status">Đang tải dữ liệu ca từ Core…</p>}
    {app==="shift"&&!shiftLoading&&!data.shift&&<TosVNextCard><p role="status">Lịch ca và giờ công chưa khả dụng. Trạng thái chấm công chưa được xác minh.</p></TosVNextCard>}

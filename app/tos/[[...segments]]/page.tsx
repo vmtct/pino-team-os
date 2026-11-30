@@ -9,6 +9,7 @@ import {TeamAuthError} from "@/lib/team-auth";
 import {configuredTosShiftCameraReview,CAMERA_STAGE_HOST,type CameraStageEnv} from "@/lib/pap1612-camera-stage-route";
 import {authorizeTosCameraStageReview} from "@/lib/pap1612-camera-stage-admission.server";
 import {TosCameraStageReview} from "@/app/components/tos-vnext/TosCameraStageReview";
+import {authorizeShiftRuntime,type ShiftServerEnv} from "@/lib/pap1431-shift-runtime-admission.server";
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
 import {TOS_STAGING_RETURN_HOST,tosStagingAuthPath} from "@/lib/tos-staging-return-to";
@@ -26,8 +27,9 @@ export default async function TosCanonicalPage({params,searchParams}:{
  const returnTo=incoming.get("host")===TOS_STAGING_RETURN_HOST?tosVNextScopedHref(entry.route.path,entry.centerId):null;
  let checklistProof:Awaited<ReturnType<typeof authorizeTosChecklistStage>>|null=null;
  let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;
+ let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&Parameters<typeof authorizeTosChecklistStage>[2]};
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]};
 
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
@@ -42,6 +44,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
     const url=new URL(tosVNextScopedHref(entry.route.path,entry.centerId),"https://"+CAMERA_STAGE_HOST.TOS);
     const review=configuredTosShiftCameraReview(url,env,actor.userId,effective);
     if(review)cameraProof=await authorizeTosCameraStageReview(review.reviewUrl,incoming,env,review.actorId);
+    if(!cameraProof&&entry.route.tab==="today"&&entry.centerId)shiftProof=await authorizeShiftRuntime(url,incoming,env,entry);
    }
   }
  }catch(error){
@@ -53,5 +56,5 @@ export default async function TosCanonicalPage({params,searchParams}:{
  if(pathname!==entry.route.path)redirect(tosVNextScopedHref(entry.route.path,entry.centerId));
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
- return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry}/>;
+ return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof}/>;
 }
