@@ -340,6 +340,40 @@
         "detailSelector": "[data-tdd-shell=\"detail\"]",
         "runner": "scripts/pap1612-camera-detail-live-cdp.mjs"
       }
+    },
+    {
+      "file": "app/bo/workforce/timekeeping/BoCheckInEvidenceRuntime.tsx",
+      "uses": 1,
+      "mode": "tabbed",
+      "jira": "PAP-1432",
+      "tabSource": "literal",
+      "tabs": [
+        [
+          "detail",
+          "Thông tin"
+        ],
+        [
+          "photo",
+          "Ảnh bằng chứng"
+        ],
+        [
+          "history",
+          "Lịch sử"
+        ]
+      ],
+      "g4": {
+        "surface": "BO",
+        "module": "timekeeping",
+        "route": "/bo/workforce/timekeeping",
+        "tableSelector": "table tbody tr[data-record]",
+        "detailSelector": "[data-tdd-shell=\"detail\"]",
+        "runner": "scripts/pap1432-evidence-detail-live-cdp.mjs",
+        "qaPorts": [
+          9342,
+          9343,
+          9344
+        ]
+      }
     }
   ],
   "grandfatheredLegacyContent": [
