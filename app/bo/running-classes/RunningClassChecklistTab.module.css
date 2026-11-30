@@ -8,3 +8,11 @@
 @media(max-width:540px){.assignmentForm{display:grid;gap:6px;max-width:640px;min-width:0}
 .addAction{height:fit-content}
 .assignmentBar{grid-template-columns:minmax(0,1fr)}}
+/* PAP-2439: compact leading actions and local reorder affordance. */
+.actionGroup{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;width:max-content}
+.actionGroup .grip{width:26px;min-width:26px;padding-inline:0;justify-content:center;touch-action:none;user-select:none;cursor:grab}
+.actionGroup .grip:active{cursor:grabbing}
+.actionGroup .grip:disabled{cursor:default}
+.actionGroup .remove{padding-inline:7px;white-space:nowrap}
+.actionGroup[data-dragging]{opacity:.55}
+:global(tr):has(.actionGroup[data-drop-target])>td{box-shadow:inset 0 -2px var(--bo-v23-color-accent-table,#6655c7)}

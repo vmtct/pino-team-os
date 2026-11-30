@@ -1,6 +1,7 @@
 "use client";
 // PAP-2439 / PAP-759: native Running Class full-detail tab, local review adapter.
-import {Suspense,useId,useState} from "react";
+import {Suspense,useId,useRef,useState,type PointerEvent} from "react";
+import {reorderChecklistItems} from "./checklist-reorder";
 import styles from "./RunningClassChecklistTab.module.css";
 import {BusinessDataGrid} from "@/app/components/workspace-renderer/Slots";
 import type {ChecklistAssignmentReview} from "./checklist-assignment-review";
@@ -14,6 +15,8 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  const [candidate,setCandidate]=useState(""),[error,setError]=useState("");
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[active,setActive]=useState(0);
  const listId=useId()+"-checklist-options";
+ const drag=useRef<{sourceId:string;pointerId:number;startX:number;startY:number;version:number;moved:boolean}|null>(null);
+ const [dragging,setDragging]=useState<string|null>(null),[dropTarget,setDropTarget]=useState<string|null>(null);
  const norm=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().trim();
  const available=review.catalog.filter(item=>item.status==="PUBLISHED"&&!assignment.itemIds.includes(item.id));
  const selected=available.find(item=>item.id===candidate);
@@ -25,16 +28,57 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
   try{setAssignment(review.save(classId,ids,assignment.version));setCandidate("");setQuery("");setOpen(false);setActive(0);setError("");}
   catch{setAssignment(review.read(classId));setError("Yêu cầu không còn hợp lệ hoặc dữ liệu đã thay đổi. Kiểm tra lại.");}
  };
- const move=(id:string,delta:number)=>{
-  const ids=[...assignment.itemIds],index=ids.indexOf(id),next=index+delta;
-  if(index<0||next<0||next>=ids.length)return;
-  [ids[index],ids[next]]=[ids[next]!,ids[index]!];save(ids);
+ const reorder=(sourceId:string,targetId:string)=>{
+  const ids=reorderChecklistItems(assignment.itemIds,sourceId,targetId);
+  if(ids!==assignment.itemIds)save(ids);
+ };
+ const dragTarget=(handle:HTMLButtonElement,x:number,y:number)=>{
+  const table=handle.closest("table"),row=document.elementFromPoint(x,y)?.closest("tr");
+  if(!table||!row||row.closest("table")!==table)return null;
+  return row.querySelector<HTMLButtonElement>("[data-checklist-drag-id]")?.dataset.checklistDragId??null;
+ };
+ const clearDrag=()=>{
+  drag.current=null;setDragging(null);setDropTarget(null);
+ };
+ const beginDrag=(event:PointerEvent<HTMLButtonElement>,row:Row)=>{
+  if(event.button!==0||!event.isPrimary||drag.current||rows.length<2)return;
+  event.preventDefault();
+  event.currentTarget.focus({preventScroll:true});
+  event.currentTarget.setPointerCapture(event.pointerId);
+  drag.current={sourceId:row.id,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,version:assignment.version,moved:false};
+ };
+ const trackDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+  const current=drag.current;
+  if(!current||current.pointerId!==event.pointerId)return;
+  if(!current.moved&&Math.hypot(event.clientX-current.startX,event.clientY-current.startY)<5)return;
+  current.moved=true;setDragging(current.sourceId);
+  const target=dragTarget(event.currentTarget,event.clientX,event.clientY);
+  setDropTarget(target!==current.sourceId?target:null);
+ };
+ const finishDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+  const current=drag.current;
+  if(!current||current.pointerId!==event.pointerId)return;
+  const target=current.moved?dragTarget(event.currentTarget,event.clientX,event.clientY):null;
+  clearDrag();
+  if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
+  if(target&&current.version===assignment.version)reorder(current.sourceId,target);
+ };
+ const cancelDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+  if(drag.current?.pointerId===event.pointerId)clearDrag();
  };
  const columns=[
-  {key:"actions",header:"Thao tác",minWidth:210,sticky:true,render:(r:Row)=><div className="heading-actions">
-   <button type="button" className="secondary-btn" disabled={r.order===1} aria-label={"Đưa lên "+r.label} onClick={()=>move(r.id,-1)}>↑</button>
-   <button type="button" className="secondary-btn" disabled={r.order===rows.length} aria-label={"Đưa xuống "+r.label} onClick={()=>move(r.id,1)}>↓</button>
-   <button type="button" className="secondary-btn" aria-label={"Gỡ "+r.label} onClick={()=>save(assignment.itemIds.filter(id=>id!==r.id))}>Gỡ</button>
+  {key:"actions",header:"Thao tác",width:"1%",sticky:true,render:(r:Row)=><div className={styles.actionGroup} data-dragging={dragging===r.id||undefined} data-drop-target={dropTarget===r.id||undefined}>
+   <button type="button" className={"secondary-btn "+styles.grip} data-checklist-drag-id={r.id}
+    aria-label={"Sắp xếp "+r.label} title="Kéo thả đổi thứ tự; dùng phím mũi tên khi tập trung" disabled={rows.length<2}
+    onPointerDown={event=>beginDrag(event,r)} onPointerMove={trackDrag} onPointerUp={finishDrag}
+    onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
+    onKeyDown={event=>{
+     if(event.key==="Escape"&&drag.current){event.preventDefault();clearDrag();return;}
+     if(drag.current||!["ArrowUp","ArrowDown"].includes(event.key))return;
+     event.preventDefault();const target=rows[r.order-1+(event.key==="ArrowUp"?-1:1)];
+     if(target)reorder(r.id,target.id);
+    }}><span aria-hidden="true" className="drag-grip">⠿</span></button>
+   <button type="button" className={"secondary-btn "+styles.remove} aria-label={"Gỡ "+r.label} onClick={()=>save(assignment.itemIds.filter(id=>id!==r.id))}>Gỡ</button>
   </div>},
   {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,minWidth:210},
   {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},
