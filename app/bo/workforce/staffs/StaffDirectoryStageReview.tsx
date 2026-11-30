@@ -12,7 +12,7 @@ function AdmittedBoStaffReview({proof,view}:{proof:Proof;view:string}){
  const [ready,setReady]=useState<BoStaffReviewController|null>(null),[failed,setFailed]=useState(false);
  const {actorId,centerId,centerSource}=proof;
  useEffect(()=>{const ctl=new AbortController();
-  const check=async()=>{try{await verifyStaffStageReview({url:new URL(location.href),proof:{surface:"BO",actorId,centerId,centerSource},signal:ctl.signal});if(!ctl.signal.aborted)setReady(prev=>prev??createBoStaffReviewController(centerId));}catch{if(!ctl.signal.aborted){setReady(null);setFailed(true);}}};
+  const check=async()=>{try{const verified=await verifyStaffStageReview({url:new URL(location.href),proof:{surface:"BO",actorId,centerId,centerSource},signal:ctl.signal});if(!ctl.signal.aborted)setReady(prev=>prev??createBoStaffReviewController(centerId,verified));}catch{if(!ctl.signal.aborted){setReady(null);setFailed(true);}}};
   void check();const onFocus=()=>{void check();};window.addEventListener("focus",onFocus);return()=>{ctl.abort();window.removeEventListener("focus",onFocus);};
  },[actorId,centerId,centerSource]);
  if(failed)return <p role="alert">Staff review admission unavailable.</p>;
