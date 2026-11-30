@@ -5,8 +5,9 @@
   "compatibility_date": "2026-11-13",
   "workers_dev": true,
   "observability": { "enabled": true },
-  "vars": { "APP_ENV": "staging", "PINER_SYNTHETIC_REVIEW_ENABLED": "false", "PINER_PRIVATE_PORTFOLIO_ENABLED": "false" },
+  "vars": { "APP_ENV": "staging", "PINER_SYNTHETIC_REVIEW_ENABLED": "false", "PINER_PRIVATE_PORTFOLIO_ENABLED": "false", "PINER_HOUSE_PINORIA_READ_ENABLED": "false" },
   "services": [
+    { "binding": "PINER_HOUSE_PINORIA_IDENTITY", "service": "piner-space-staging", "entrypoint": "PinerHousePinoriaControlPlane" },
     { "binding": "PINER_PRIVATE_PORTFOLIO_IDENTITY", "service": "piner-space-staging", "entrypoint": "PinerPrivatePortfolioControlPlane" },
     { "binding": "AFTERSCHOOL_PIN_WORKER", "service": "piner-space-staging" },
     { "binding": "PINER_SYNTHETIC_REVIEW", "service": "piner-space-staging", "entrypoint": "PinerSyntheticReviewControlPlane" }
