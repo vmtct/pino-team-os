@@ -1,4 +1,5 @@
 import {openingReviewActorLabel,validRecordedReviewAccount} from "./opening-review-actor-label";
+import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
 import type {OpeningRecord,OpeningRound} from "./tos-classroom-v4-view-model";
 
 /** PAP-1991 / PAP-759. Core receipt is the only OPEN truth. */
@@ -22,7 +23,7 @@ const name=(value:unknown):value is string|null=>value===null||typeof value==="s
 const error=()=>new Error("Biên nhận mở lớp không hợp lệ.");
 export function parseClassOpening(value:unknown,scope:ClassOpeningScope):ClassOpeningSnapshot{
   const x=value as {centerId?:string;runningClassId?:string;localDate?:string;state?:string;canConfirm?:boolean;canAppend?:boolean;
-    openedByLegalFullName?:string|null;receipt?:{kind?:string;source?:string;receiptId?:string;centerId?:string;runningClassId?:string;localDate?:string;occurrenceKey?:string;openedAt?:string};history?:History[]}|null;
+    openedByLegalFullName?:string|null;receipt?:{kind?:string;source?:string;receiptId?:string;centerId?:string;runningClassId?:string;localDate?:string;occurrenceKey?:string;openedAt?:string};history?:History[];checklist?:unknown}|null;
   if(!x||x.centerId!==scope.centerId||x.runningClassId!==scope.runningClassId||x.localDate!==scope.localDate||
     typeof x.canConfirm!=="boolean"||typeof x.canAppend!=="boolean"||!Array.isArray(x.history))throw error();
   if(x.state==="NOT_OPENED"&&x.receipt===null&&x.history.length===0&&!x.canAppend)return {opening:null,canConfirm:x.canConfirm};
@@ -31,6 +32,9 @@ export function parseClassOpening(value:unknown,scope:ClassOpeningScope):ClassOp
     !uuid.test(r.receiptId??"")||r.centerId!==scope.centerId||r.runningClassId!==scope.runningClassId||r.localDate!==scope.localDate||
     r.occurrenceKey!==scope.runningClassId+":"+scope.localDate||!validTime(r.openedAt)||!name(x.openedByLegalFullName)||
     x.canConfirm||x.history.length<1)throw error();
+  const first=x.history[0];
+  const zeroPhoto=first?.kind==="SUBMISSION"&&first.privateAssetId===null&&Array.isArray(first.privateAssetIds)&&first.privateAssetIds.length===0&&first.occurredAt===r.openedAt&&hasZeroPhotoChecklistProof(x.checklist,{...scope,openingReceiptId:r.receiptId!,openedAt:r.openedAt!,roundId:first.roundId,version:x.history.length});
+  if(zeroPhoto&&x.canAppend)throw error();
   const rounds:OpeningRound[]=[],ids=new Set<string>(),assets=new Set<string>();
   let previous:History|undefined;
   for(const e of x.history){
@@ -38,9 +42,10 @@ export function parseClassOpening(value:unknown,scope:ClassOpeningScope):ClassOp
        !name(e.actorLegalFullName)||!validRecordedReviewAccount(e.reviewAccountRecorded,e.kind,e.actorLegalFullName)||!validTime(e.occurredAt)||previous&&e.occurredAt<previous.occurredAt)throw error();
     ids.add(e.eventId);
     if(e.kind==="SUBMISSION"){
-      if(e.eventId!==e.roundId||!e.privateAssetId||!uuid.test(e.privateAssetId)||assets.has(e.privateAssetId)||e.verdict!==null||e.reason!==null)throw error();
-      const photoIds=e.privateAssetIds??[e.privateAssetId],note=e.note??"";
-      if(!Array.isArray(photoIds)||photoIds.length<1||photoIds.length>10||photoIds[0]!==e.privateAssetId||
+      const zeroInitial=zeroPhoto&&e.version===1;
+      if(e.eventId!==e.roundId||(zeroPhoto&&!zeroInitial)||(!zeroInitial&&(!e.privateAssetId||!uuid.test(e.privateAssetId)||assets.has(e.privateAssetId)))||e.verdict!==null||e.reason!==null)throw error();
+      const photoIds=e.privateAssetIds??(e.privateAssetId?[e.privateAssetId]:[]),note=e.note??"";
+      if(!Array.isArray(photoIds)||photoIds.length>10||(!zeroInitial&&(photoIds.length<1||photoIds[0]!==e.privateAssetId))||
          typeof note!=="string"||note.length>1000)throw error();
       for(const asset of photoIds){if(!uuid.test(asset)||assets.has(asset))throw error();assets.add(asset);}
       rounds.push({id:e.roundId,submittedBy:e.actorLegalFullName??"—",submittedAt:e.occurredAt,note,

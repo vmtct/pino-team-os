@@ -86,3 +86,24 @@ void test("PAP-2156 only typed authorized denial reasons map to specific copy on
  await assert.rejects(confirmClassOpening(scope,data),/không bao phủ toàn bộ giờ học/);
  for(let i=0;i<3;i++)await assert.rejects(readClassOpening(scope),/Bạn chưa có quyền mở lớp/);
 });
+
+void test("PAP-2439 TOS accepts real zero-photo CHECK opening without permitting fake or later empty rounds",()=>{
+ const zero={...first,privateAssetId:null,privateAssetIds:[]};
+ const item={itemId:id(80),itemVersion:1,label:"Desk",mode:"CHECK",checked:true,privateAssetId:null};
+ const original={kind:"CHECKLIST",openingReceiptId:receipt.receiptId,...scope,openedAt:at,roundId:zero.roundId,runningClassVersion:1,assignmentVersion:1,items:[item]};
+ const head={eventId:zero.eventId,roundId:zero.roundId,version:1,kind:"SUBMISSION",occurredAt:at,staffId:id(81),userId:null,note:"",items:[]};
+ const checklist={kind:"CHECKLIST",original,version:1,history:[head]};
+ const value={...opened,canAppend:false,history:[zero],checklist};
+ const snapshot=parseClassOpening(value,scope);
+ assert.equal(snapshot.opening?.receiptId,receipt.receiptId);
+ assert.deepEqual(snapshot.opening?.rounds?.[0]?.photos,[]);
+ assert.equal(snapshot.opening?.canAppend,false);
+ const reviewed=parseClassOpening({...value,history:[zero,review],checklist:{...checklist,version:2,history:[head,review]}},scope);
+ assert.equal(reviewed.opening?.rounds?.[0]?.status,"REJECTED");
+ for(const bad of [null,{...checklist,original:{...original,runningClassId:id(90)}},{...checklist,original:{...original,items:[{...item,mode:"CHECK_PHOTO"}]}},{...checklist,original:{...original,items:[{...item,checked:false}]}},{...checklist,original:{...original,items:[item,item]}}]){
+  assert.throws(()=>parseClassOpening({...value,checklist:bad},scope),/không hợp lệ/);
+ }
+ assert.throws(()=>parseClassOpening({...value,canAppend:true},scope),/không hợp lệ/);
+ const later={...zero,eventId:id(92),roundId:id(92),version:3};
+ assert.throws(()=>parseClassOpening({...value,history:[zero,review,later],checklist:{...checklist,version:3,history:[head,review,later]}},scope),/không hợp lệ/);
+});
