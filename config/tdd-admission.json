@@ -1167,6 +1167,9 @@
       "files": [
         "app/bo/piner-posts/BoPostsDraftEntry.tsx",
         "app/bo/piner-posts/BoPostsDraftRuntime.tsx",
+        "app/bo/piner-posts/DirectPostStageReview.tsx",
+        "app/bo/piner-posts/direct-stage-review.server.ts",
+        "app/bo/piner-posts/direct-stage-review.ts",
         "app/bo/piner-posts/core-draft-client.ts",
         "app/bo/piner-posts/data-port.ts",
         "app/bo/piner-posts/draft-controller.ts",
@@ -1231,7 +1234,8 @@
         "lib/bo-post-workflow-read-client.test.ts",
         "lib/bo-post-workflow-read-handler.test.ts",
         "lib/bo-post-native-navigation.test.ts",
-        "lib/bo-post-actor-continuity.test.ts"
+        "lib/bo-post-actor-continuity.test.ts",
+        "lib/pap2472-direct-stage-review.test.ts"
       ],
       "externalReferences": [
           {
