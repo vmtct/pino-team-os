@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseClassOpening,readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmission,classOpeningAdmissionKey,parseChecklistClassOpening,readChecklistClassOpening,confirmChecklistClassOpening,appendChecklistClassOpening} from "./tos-class-opening-client";
+import {parseClassOpening,readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmission,classOpeningAdmissionKey,parseChecklistClassOpening,readChecklistClassOpening,confirmChecklistClassOpening,appendChecklistClassOpening,parseClassOpeningForPresentation,readClassOpeningForPresentation,presentChecklistClassOpening} from "./tos-class-opening-client";
 const id=(n:number)=>"00000000-0000-7000-8000-"+String(n).padStart(12,"0");
 const scope={centerId:id(1),runningClassId:id(2),localDate:"2026-11-14"};
 const at="2026-11-14T01:00:00.000Z";
@@ -198,4 +198,26 @@ void test("PAP-2439 correction readback rejects different valid item and rewritt
  t.mock.method(globalThis,"fetch",()=>Promise.resolve(new Response(JSON.stringify({data:replies.shift()}))));
  await assert.rejects(appendChecklistClassOpening(scope,prior,[{itemId:id(82),itemVersion:2,photo:data}],newOpeningRequestKey()),/CHECKLIST_OPENING_UNVERIFIED/);
  await assert.rejects(appendChecklistClassOpening(scope,prior,[{itemId:id(83),itemVersion:3,photo:data}],newOpeningRequestKey()),/CHECKLIST_OPENING_UNVERIFIED/);
+});
+
+void test("PAP-2439 runtime presentation selects only a complete verified new contract and preserves true legacy",async t=>{
+ const reqs=[{itemId:id(81),itemVersion:1,label:"Desk",mode:"CHECK" as const},{itemId:id(82),itemVersion:2,label:"Tools",mode:"CHECK_PHOTO" as const}];
+ assert.deepEqual(parseClassOpeningForPresentation(notOpened,scope),parseClassOpening(notOpened,scope));
+ const ready=checklistResponse(reqs),prior=parseClassOpeningForPresentation(ready,scope);
+ assert.equal(prior.checklistContract?.requirements?.fingerprint,ready.requirements.fingerprint);
+ assert.equal(prior.opening,null);
+ const saved=checklistOpened(reqs);
+ const projected=parseClassOpeningForPresentation(saved,scope);
+ assert.equal(projected.opening?.rounds?.[0]?.photos[0]?.fileName,"Tools");
+ assert.equal(projected.checklistContract?.checklist?.items.length,2);
+ assert.deepEqual(projected,presentChecklistClassOpening(scope,parseChecklistClassOpening(saved,scope)));
+ const oldReceipt=parseClassOpeningForPresentation({...opened,requirements:null,checklist:null},scope);
+ assert.equal(oldReceipt.checklistContract?.checklist,null);assert.equal(oldReceipt.opening?.rounds?.[0]?.photos[0]?.fileName,"Ảnh setup");
+ for(const invalid of [{...notOpened,requirements:ready.requirements},{...notOpened,checklist:null},{...ready,requirements:{...ready.requirements,fingerprint:"stale"}},{...saved,checklist:{...saved.checklist,version:4}}]){
+  assert.throws(()=>parseClassOpeningForPresentation(invalid,scope),/CHECKLIST_OPENING_UNVERIFIED/);
+ }
+ const replies=[ready,{...notOpened,checklist:null}];
+ t.mock.method(globalThis,"fetch",()=>Promise.resolve(new Response(JSON.stringify({data:replies.shift()}))));
+ assert.deepEqual(await readClassOpeningForPresentation(scope),prior);
+ await assert.rejects(readClassOpeningForPresentation(scope),/CHECKLIST_OPENING_UNVERIFIED/);
 });

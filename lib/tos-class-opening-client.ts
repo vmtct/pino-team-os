@@ -2,10 +2,11 @@ import {openingReviewActorLabel,validRecordedReviewAccount} from "./opening-revi
 import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
 import {checklistError,checklistObject,parseRequirements,parseOriginalChecklist,confirmAnswers,sameOriginalRequirements,correctionAnswers,verifyCorrectionReadback,type Requirements,type OriginalChecklist,type ChecklistAnswer,type CorrectionPhoto} from "./tos-checklist-opening-contract";
 import type {OpeningRecord,OpeningRound} from "./tos-classroom-v4-view-model";
+import {checklistProofPresentation} from "./tos-checklist-runtime-presentation";
 
 /** PAP-1991 / PAP-759. Core receipt is the only OPEN truth. */
 export type ClassOpeningScope={centerId:string;runningClassId:string;localDate:string};
-export type ClassOpeningSnapshot={opening:OpeningRecord|null;canConfirm:boolean};
+export type ClassOpeningSnapshot={opening:OpeningRecord|null;canConfirm:boolean;checklistContract?:Readonly<{requirements:Requirements|null;checklist:OriginalChecklist|null}>};
 export type ClassOpeningCheck={key:string;state:"loading"}|{key:string;state:"ready";snapshot:ClassOpeningSnapshot}|{key:string;state:"error";message:string};
 export function classOpeningAdmissionKey(scope:ClassOpeningScope){return JSON.stringify([scope.centerId,scope.runningClassId,scope.localDate]);}
 /** The active entry never borrows permission from a previous occurrence or a stale launcher snapshot. */
@@ -103,6 +104,21 @@ export function parseChecklistClassOpening(value:unknown,scope:ClassOpeningScope
  const checklist=parseOriginalChecklist(value.checklist,{...scope,openingReceiptId:base.opening.receiptId,roundId:first.id,openedAt:base.opening.openedAt,version:base.opening.version,photoIds:first.photos.map(p=>p.id),note:first.note??"",generalHistory:value.history});
  if(first.submittedAt!==checklist.openedAt||base.opening.canAppend&&!checklist.items.some(i=>i.mode==="CHECK_PHOTO"))throw checklistError();
  return {...base,requirements:null,checklist};
+}
+/** Existing Core before Checklist returns neither field. A partial or invalid
+ * new envelope must never be reinterpreted as an old photo-only admission. */
+export function presentChecklistClassOpening(scope:ClassOpeningScope,snapshot:ChecklistClassOpeningSnapshot):ClassOpeningSnapshot{
+ return {canConfirm:snapshot.canConfirm,opening:checklistProofPresentation(scope,snapshot),checklistContract:Object.freeze({requirements:snapshot.requirements,checklist:snapshot.checklist})};
+}
+export function parseClassOpeningForPresentation(value:unknown,scope:ClassOpeningScope):ClassOpeningSnapshot{
+ if(!checklistObject(value))throw checklistError();
+ const requirements=Object.prototype.hasOwnProperty.call(value,"requirements"),checklist=Object.prototype.hasOwnProperty.call(value,"checklist");
+ if(!requirements&&!checklist)return parseClassOpening(value,scope);
+ if(!requirements||!checklist)throw checklistError();
+ return presentChecklistClassOpening(scope,parseChecklistClassOpening(value,scope));
+}
+export async function readClassOpeningForPresentation(scope:ClassOpeningScope,signal?:AbortSignal){
+ return parseClassOpeningForPresentation(await request("",scope,undefined,signal),scope);
 }
 export async function readChecklistClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
  return parseChecklistClassOpening(await request("",scope,undefined,signal),scope);
