@@ -4,7 +4,11 @@ import type {ClassOpeningScope} from "./tos-class-opening-client";
 export type Requirement=Readonly<{itemId:string;itemVersion:number;label:string;mode:"CHECK"|"CHECK_PHOTO"}>;
 export type Requirements=Readonly<ClassOpeningScope&{occurrenceKey:string;runningClassVersion:number;assignmentVersion:number;requirements:readonly Requirement[];fingerprint:string}>;
 export type OriginalItem=Readonly<Requirement&{checked:true;privateAssetId:string|null}>;
-export type OriginalChecklist=Readonly<ClassOpeningScope&{openingReceiptId:string;roundId:string;openedAt:string;runningClassVersion:number;assignmentVersion:number;version:number;items:readonly OriginalItem[]}>;
+export type ItemMedia=Readonly<{itemId:string;itemVersion:number;privateAssetId:string}>;
+type EventBase=Readonly<{eventId:string;roundId:string;version:number;occurredAt:string}>;
+export type ChecklistEvent=(EventBase&Readonly<{kind:"SUBMISSION";note:string;items:readonly ItemMedia[]}>)|(EventBase&Readonly<{kind:"REVIEW";verdict:"APPROVED"|"REJECTED";reason:string}>);
+export type CorrectionPhoto=Readonly<{itemId:string;itemVersion:number;photo:string}>;
+export type OriginalChecklist=Readonly<ClassOpeningScope&{openingReceiptId:string;roundId:string;openedAt:string;runningClassVersion:number;assignmentVersion:number;version:number;items:readonly OriginalItem[];history:readonly ChecklistEvent[]}>;
 export type ChecklistAnswer=Readonly<{itemId:string;checked:boolean;photo?:string}>;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const id=(v:unknown):v is string=>typeof v==="string"&&uuid.test(v);
@@ -34,7 +38,7 @@ export function parseRequirements(value:unknown,scope:ClassOpeningScope):Require
  requireValue(r.fingerprint===fingerprint);
  return Object.freeze({...scope,occurrenceKey:r.occurrenceKey,runningClassVersion:r.runningClassVersion,assignmentVersion:r.assignmentVersion,requirements:Object.freeze(requirements),fingerprint});
 }
-type InitialProof=Readonly<ClassOpeningScope&{openingReceiptId:string;roundId:string;openedAt:string;version:number;photoIds:readonly string[];note:string}>;
+type InitialProof=Readonly<ClassOpeningScope&{openingReceiptId:string;roundId:string;openedAt:string;version:number;photoIds:readonly string[];note:string;generalHistory:unknown}>;
 export function parseOriginalChecklist(value:unknown,expected:InitialProof):OriginalChecklist{
  const c=record(value,["kind","original","version","history"]),r=record(c.original,["kind","openingReceiptId","roundId","centerId","runningClassId","localDate","runningClassVersion","assignmentVersion","openedAt","items"]),history=array(c.history);
  requireValue(c.kind==="CHECKLIST"&&r.kind==="CHECKLIST"&&matches(r,expected)&&id(expected.openingReceiptId)&&id(expected.roundId)&&time(expected.openedAt)&&r.openingReceiptId===expected.openingReceiptId&&r.roundId===expected.roundId&&r.openedAt===expected.openedAt&&version(c.version,1)&&c.version===expected.version&&history.length===c.version&&version(r.runningClassVersion,1)&&version(r.assignmentVersion,0));
@@ -46,15 +50,37 @@ export function parseOriginalChecklist(value:unknown,expected:InitialProof):Orig
  validateItems(items,r.assignmentVersion);
  const media=items.filter(i=>i.mode==="CHECK_PHOTO");
  requireValue(media.length===expected.photoIds.length&&media.every((i,n)=>i.privateAssetId===expected.photoIds[n])&&new Set(expected.photoIds).size===expected.photoIds.length);
- const first=record(history[0],["eventId","roundId","version","occurredAt","staffId","userId","kind","note","items"]);
- requireValue(first.kind==="SUBMISSION"&&first.eventId===expected.roundId&&first.roundId===expected.roundId&&first.version===1&&first.occurredAt===expected.openedAt&&id(first.staffId)&&first.userId===null&&first.note===expected.note);
- const mapping=array(first.items);
- requireValue(mapping.length===media.length);
- for(const [n,v] of mapping.entries()){
-  const m=record(v,["itemId","itemVersion","privateAssetId"]),i=media[n];
-  requireValue(i&&m.itemId===i.itemId&&m.itemVersion===i.itemVersion&&m.privateAssetId===i.privateAssetId);
+ const general=array(expected.generalHistory),events:ChecklistEvent[]=[],seenAssets=new Set<string>(),seenEvents=new Set<string>();
+ requireValue(general.length===history.length);
+ let priorStaff:unknown=null,priorTime=expected.openedAt;
+ for(const [n,raw] of history.entries()){
+  requireValue(checklistObject(raw)&&checklistObject(general[n]));
+  const g=general[n],e=record(raw,["eventId","roundId","version","occurredAt","staffId","userId","kind",...(raw.kind==="SUBMISSION"?["note","items"]:["verdict","reason"])]);
+  requireValue(id(e.eventId)&&id(e.roundId)&&e.version===n+1&&typeof e.occurredAt==="string"&&time(e.occurredAt)&&e.occurredAt>=priorTime&&!seenEvents.has(e.eventId)&&e.eventId===g.eventId&&e.roundId===g.roundId&&e.version===g.version&&e.occurredAt===g.occurredAt&&e.kind===g.kind);
+  priorTime=e.occurredAt;seenEvents.add(e.eventId);
+  requireValue((e.staffId===null||id(e.staffId))&&(e.userId===null||id(e.userId))&&(e.staffId!==null||e.userId!==null));
+  const base={eventId:e.eventId,roundId:e.roundId,version:n+1,occurredAt:e.occurredAt};
+  const photoIds=array(g.privateAssetIds);
+  if(e.kind==="REVIEW"){
+   const prior=events.at(-1);
+   requireValue(prior?.kind==="SUBMISSION"&&prior.roundId===e.roundId&&e.staffId!==priorStaff&&photoIds.length===0&&g.privateAssetId===null&&g.note===""&&(e.verdict==="APPROVED"||e.verdict==="REJECTED")&&e.verdict===g.verdict&&typeof e.reason==="string"&&e.reason===g.reason&&(e.verdict!=="REJECTED"||e.reason.trim().length>=8)&&(e.staffId===null?g.reviewAccountRecorded===true:g.reviewAccountRecorded===undefined));
+   events.push(Object.freeze({...base,kind:"REVIEW",verdict:e.verdict,reason:e.reason}));continue;
+  }
+  requireValue(e.kind==="SUBMISSION"&&e.eventId===e.roundId&&id(e.staffId)&&e.userId===null&&typeof e.note==="string"&&e.note===g.note&&g.verdict===null&&g.reason===null&&g.privateAssetId===(photoIds[0]??null));
+  priorStaff=e.staffId;
+  const mapping=array(e.items),mapped:ItemMedia[]=[];
+  requireValue(mapping.length===photoIds.length&&mapping.length<=10);
+  if(n===0)requireValue(e.eventId===expected.roundId&&e.occurredAt===expected.openedAt&&e.note===expected.note&&mapping.length===media.length);
+  else requireValue(mapping.length>0);
+  let previous=-1;
+  for(const [i,v] of mapping.entries()){
+   const m=record(v,["itemId","itemVersion","privateAssetId"]),index=items.findIndex(x=>x.itemId===m.itemId),item=items[index];
+   requireValue(index>previous&&item?.mode==="CHECK_PHOTO"&&m.itemVersion===item.itemVersion&&id(m.privateAssetId)&&m.privateAssetId===photoIds[i]&&!seenAssets.has(m.privateAssetId)&&(n!==0||media[i]?.itemId===item.itemId&&m.privateAssetId===item.privateAssetId));
+   previous=index;seenAssets.add(m.privateAssetId);mapped.push(Object.freeze({itemId:item.itemId,itemVersion:item.itemVersion,privateAssetId:m.privateAssetId}));
+  }
+  events.push(Object.freeze({...base,kind:"SUBMISSION",note:e.note,items:Object.freeze(mapped)}));
  }
- return Object.freeze({centerId:expected.centerId,runningClassId:expected.runningClassId,localDate:expected.localDate,openingReceiptId:expected.openingReceiptId,roundId:expected.roundId,openedAt:expected.openedAt,runningClassVersion:r.runningClassVersion,assignmentVersion:r.assignmentVersion,version:c.version,items:Object.freeze(items)});
+ return Object.freeze({centerId:expected.centerId,runningClassId:expected.runningClassId,localDate:expected.localDate,openingReceiptId:expected.openingReceiptId,roundId:expected.roundId,openedAt:expected.openedAt,runningClassVersion:r.runningClassVersion,assignmentVersion:r.assignmentVersion,version:c.version,items:Object.freeze(items),history:Object.freeze(events)});
 }
 export function confirmAnswers(snapshot:Requirements,scope:ClassOpeningScope,answers:readonly ChecklistAnswer[],decodePhoto:(uri:string)=>{mimeType:string|undefined;base64:string}){
  const req=parseRequirements(snapshot,scope),rows=array(answers),byId=new Map<string,Record<string,unknown>>();
@@ -80,4 +106,35 @@ export function confirmAnswers(snapshot:Requirements,scope:ClassOpeningScope,ans
 }
 export function sameOriginalRequirements(original:OriginalChecklist,expected:Requirements){
  return original.centerId===expected.centerId&&original.runningClassId===expected.runningClassId&&original.localDate===expected.localDate&&original.runningClassVersion===expected.runningClassVersion&&original.assignmentVersion===expected.assignmentVersion&&original.items.length===expected.requirements.length&&original.items.every((i,n)=>{const r=expected.requirements[n];return r&&i.itemId===r.itemId&&i.itemVersion===r.itemVersion&&i.label===r.label&&i.mode===r.mode;});
+}
+
+export function correctionAnswers(prior:OriginalChecklist,scope:ClassOpeningScope,photos:readonly CorrectionPhoto[],decodePhoto:(uri:string)=>{mimeType:string|undefined;base64:string}){
+ requireValue(prior.centerId===scope.centerId&&prior.runningClassId===scope.runningClassId&&prior.localDate===scope.localDate&&id(prior.openingReceiptId)&&version(prior.version,1)&&prior.version<Number.MAX_SAFE_INTEGER&&prior.history.length===prior.version);
+ const rows=array(photos),byId=new Map<string,Record<string,unknown>>();
+ requireValue(rows.length>0&&rows.length<=10);
+ for(const raw of rows){
+  const v=record(raw,["itemId","itemVersion","photo"]);
+  requireValue(id(v.itemId)&&version(v.itemVersion,1)&&typeof v.photo==="string"&&!byId.has(v.itemId));
+  byId.set(v.itemId,v);
+ }
+ let bytes=0;
+ const result=prior.items.flatMap(item=>{
+  const v=byId.get(item.itemId);
+  if(!v)return [];
+  requireValue(item.mode==="CHECK_PHOTO"&&v.itemVersion===item.itemVersion&&typeof v.photo==="string");
+  const photo=decodePhoto(v.photo),padding=photo.base64.endsWith("==")?2:photo.base64.endsWith("=")?1:0;
+  requireValue(photo.base64.length%4===0);
+  const size=photo.base64.length/4*3-padding;
+  requireValue(size>0&&size<=2*1024*1024);
+  bytes+=size;
+  return [{itemId:item.itemId,itemVersion:item.itemVersion,photo}];
+ });
+ requireValue(result.length===rows.length&&bytes<=10*1024*1024);
+ return result;
+}
+export function verifyCorrectionReadback(prior:OriginalChecklist,next:OriginalChecklist,photos:readonly {itemId:string;itemVersion:number}[],note:string){
+ const immutable=(v:OriginalChecklist)=>[v.centerId,v.runningClassId,v.localDate,v.openingReceiptId,v.roundId,v.openedAt,v.runningClassVersion,v.assignmentVersion,v.items];
+ requireValue(JSON.stringify(immutable(prior))===JSON.stringify(immutable(next))&&next.version>prior.version&&next.history.length===next.version&&JSON.stringify(next.history.slice(0,prior.version))===JSON.stringify(prior.history));
+ const added=next.history[prior.version];
+ requireValue(added?.kind==="SUBMISSION"&&added.version===prior.version+1&&added.note===note&&added.items.length===photos.length&&added.items.every((item,i)=>item.itemId===photos[i]?.itemId&&item.itemVersion===photos[i]?.itemVersion));
 }

@@ -1,6 +1,6 @@
 import {openingReviewActorLabel,validRecordedReviewAccount} from "./opening-review-actor-label";
 import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
-import {checklistError,checklistObject,parseRequirements,parseOriginalChecklist,confirmAnswers,sameOriginalRequirements,type Requirements,type OriginalChecklist,type ChecklistAnswer} from "./tos-checklist-opening-contract";
+import {checklistError,checklistObject,parseRequirements,parseOriginalChecklist,confirmAnswers,sameOriginalRequirements,correctionAnswers,verifyCorrectionReadback,type Requirements,type OriginalChecklist,type ChecklistAnswer,type CorrectionPhoto} from "./tos-checklist-opening-contract";
 import type {OpeningRecord,OpeningRound} from "./tos-classroom-v4-view-model";
 
 /** PAP-1991 / PAP-759. Core receipt is the only OPEN truth. */
@@ -100,7 +100,7 @@ export function parseChecklistClassOpening(value:unknown,scope:ClassOpeningScope
  if(value.checklist===null)return {...base,requirements:null,checklist:null};
  const first=base.opening.rounds?.[0];
  if(!first||!base.opening.receiptId)throw checklistError();
- const checklist=parseOriginalChecklist(value.checklist,{...scope,openingReceiptId:base.opening.receiptId,roundId:first.id,openedAt:base.opening.openedAt,version:base.opening.version,photoIds:first.photos.map(p=>p.id),note:first.note??""});
+ const checklist=parseOriginalChecklist(value.checklist,{...scope,openingReceiptId:base.opening.receiptId,roundId:first.id,openedAt:base.opening.openedAt,version:base.opening.version,photoIds:first.photos.map(p=>p.id),note:first.note??"",generalHistory:value.history});
  if(first.submittedAt!==checklist.openedAt||base.opening.canAppend&&!checklist.items.some(i=>i.mode==="CHECK_PHOTO"))throw checklistError();
  return {...base,requirements:null,checklist};
 }
@@ -113,6 +113,17 @@ export async function confirmChecklistClassOpening(scope:ClassOpeningScope,prior
  const payload=confirmAnswers(requirements,scope,answers,uri=>{const p=photoData(uri);if(!p.base64)throw checklistError();return {mimeType:p.mimeType,base64:p.base64};});
  const result=parseChecklistClassOpening(await request("",scope,payload),scope);
  if(!result.opening||!result.checklist||!sameOriginalRequirements(result.checklist,requirements))throw checklistError();
+ return result;
+}
+/** Caller retains the request key across retries; never synthesize an opening or
+ * accept a different correction merely because the receipt version advanced. */
+export async function appendChecklistClassOpening(scope:ClassOpeningScope,prior:ChecklistClassOpeningSnapshot,photos:readonly CorrectionPhoto[],requestKey:string,note=""){
+ const opening=prior.opening,checklist=prior.checklist;
+ if(!opening?.canAppend||!checklist||prior.canConfirm||prior.requirements!==null||opening.receiptId!==checklist.openingReceiptId||opening.version!==checklist.version||!uuid.test(requestKey)||typeof note!=="string"||note.trim().length>1000)throw checklistError();
+ const itemPhotos=correctionAnswers(checklist,scope,photos,uri=>{const p=photoData(uri);if(!p.base64)throw checklistError();return {mimeType:p.mimeType,base64:p.base64};});
+ const result=parseChecklistClassOpening(await request("/append",scope,{openingReceiptId:checklist.openingReceiptId,expectedVersion:checklist.version,requestKey,itemPhotos,note:note.trim()}),scope);
+ if(!result.opening||!result.checklist)throw checklistError();
+ verifyCorrectionReadback(checklist,result.checklist,itemPhotos,note.trim());
  return result;
 }
 export async function confirmClassOpening(scope:ClassOpeningScope,data:string){

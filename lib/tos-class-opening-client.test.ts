@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseClassOpening,readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmission,classOpeningAdmissionKey,parseChecklistClassOpening,readChecklistClassOpening,confirmChecklistClassOpening} from "./tos-class-opening-client";
+import {parseClassOpening,readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmission,classOpeningAdmissionKey,parseChecklistClassOpening,readChecklistClassOpening,confirmChecklistClassOpening,appendChecklistClassOpening} from "./tos-class-opening-client";
 const id=(n:number)=>"00000000-0000-7000-8000-"+String(n).padStart(12,"0");
 const scope={centerId:id(1),runningClassId:id(2),localDate:"2026-11-14"};
 const at="2026-11-14T01:00:00.000Z";
@@ -117,7 +117,7 @@ function checklistOpened(requirements:readonly {itemId:string;itemVersion:number
  const photos=items.flatMap(i=>i.privateAssetId?[i.privateAssetId]:[]);
  const original={kind:"CHECKLIST",openingReceiptId:receipt.receiptId,...scope,openedAt:at,roundId:first.roundId,runningClassVersion:1,assignmentVersion,items};
  const head={eventId:first.eventId,roundId:first.roundId,version:1,kind:"SUBMISSION",occurredAt:at,staffId:id(80),userId:null,note:"",items:items.filter(i=>i.privateAssetId).map(i=>({itemId:i.itemId,itemVersion:i.itemVersion,privateAssetId:i.privateAssetId}))};
- return {...opened,canAppend:photos.length>0,history:[{...first,privateAssetId:photos[0]??null,privateAssetIds:photos}],requirements:null,checklist:{kind:"CHECKLIST",original,version:1,history:[head]}};
+ return {...opened,canAppend:photos.length>0,history:[{...first,privateAssetId:photos[0]??null,privateAssetIds:photos,note:""}],requirements:null,checklist:{kind:"CHECKLIST",original,version:1,history:[head]}};
 }
 void test("PAP-2439 strict requirements and zero/mixed photo OPEN readback use exact Core fingerprint",async t=>{
  const reqs=[{itemId:id(81),itemVersion:2,label:"Desk",mode:"CHECK" as const},{itemId:id(82),itemVersion:1,label:"Tools",mode:"CHECK_PHOTO" as const}];
@@ -156,4 +156,46 @@ void test("PAP-2439 malformed answers never reach network and legacy receipt can
  await assert.rejects(confirmChecklistClassOpening(scope,prior,[{itemId:id(81),checked:true}]),/CHECKLIST_OPENING_UNVERIFIED/);
  await assert.rejects(confirmChecklistClassOpening(scope,prior,[{itemId:id(81),checked:true}]),/chưa có quyền/);
  assert.equal(calls,2);
+});
+
+void test("PAP-2439 item correction preserves immutable history and verifies exact next event including replay",async t=>{
+ const reqs=[{itemId:id(81),itemVersion:1,label:"Desk",mode:"CHECK" as const},{itemId:id(82),itemVersion:2,label:"Tools",mode:"CHECK_PHOTO" as const},{itemId:id(83),itemVersion:3,label:"Window",mode:"CHECK_PHOTO" as const}];
+ const initial=checklistOpened(reqs),firstRound=initial.history[0]!;
+ const reviewed={...initial,history:[firstRound,{...review,privateAssetIds:[],note:""}],checklist:{...initial.checklist,version:2,history:[...initial.checklist.history,{eventId:review.eventId,roundId:review.roundId,version:2,occurredAt:at,staffId:id(90),userId:null,kind:"REVIEW",verdict:"REJECTED",reason:review.reason}]}};
+ const prior=parseChecklistClassOpening(reviewed,scope);
+ const append={...firstRound,eventId:id(91),roundId:id(91),version:3,privateAssetId:id(110),privateAssetIds:[id(110),id(111)],note:"new photos"};
+ const event={eventId:append.eventId,roundId:append.roundId,version:3,occurredAt:at,staffId:id(80),userId:null,kind:"SUBMISSION",note:"new photos",items:[{itemId:id(82),itemVersion:2,privateAssetId:id(110)},{itemId:id(83),itemVersion:3,privateAssetId:id(111)}]};
+ const corrected={...reviewed,history:[...reviewed.history,append],checklist:{...reviewed.checklist,version:3,history:[...reviewed.checklist.history,event]}};
+ const approved={...review,eventId:id(92),roundId:append.roundId,version:4,verdict:"APPROVED",reason:"",privateAssetIds:[],note:""};
+ const approvedEvent={eventId:approved.eventId,roundId:approved.roundId,version:4,occurredAt:at,staffId:id(90),userId:null,kind:"REVIEW",verdict:"APPROVED",reason:""};
+ const advanced={...corrected,history:[...corrected.history,approved],checklist:{...corrected.checklist,version:4,history:[...corrected.checklist.history,approvedEvent]}};
+ const calls:Array<{url:string;init?:RequestInit}>=[],replies=[corrected,advanced];
+ t.mock.method(globalThis,"fetch",(url:string,init?:RequestInit)=>{calls.push({url,init});return Promise.resolve(new Response(JSON.stringify({data:replies.shift()})));});
+ const selected=[{itemId:id(83),itemVersion:3,photo:data},{itemId:id(82),itemVersion:2,photo:data}],key=newOpeningRequestKey();
+ const saved=await appendChecklistClassOpening(scope,prior,selected,key," new photos ");
+ assert.equal(saved.checklist?.version,3);assert.deepEqual(saved.checklist?.history.at(-1)?.kind,"SUBMISSION");
+ assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)),{...scope,openingReceiptId:receipt.receiptId,expectedVersion:2,requestKey:key,itemPhotos:[{itemId:id(82),itemVersion:2,photo:{mimeType:"image/jpeg",base64:"/9j/4A=="}},{itemId:id(83),itemVersion:3,photo:{mimeType:"image/jpeg",base64:"/9j/4A=="}}],note:"new photos"});
+ assert.equal(calls[0]?.url,"/api/workforce/class-opening/append");
+ const replayed=await appendChecklistClassOpening(scope,prior,selected,key,"new photos");
+ assert.equal(replayed.checklist?.version,4);assert.deepEqual(calls[1]?.init?.body,calls[0]?.init?.body);
+ for(const wrong of [[],[{itemId:id(81),itemVersion:1,photo:data}],[{itemId:id(82),itemVersion:1,photo:data}],[{itemId:id(99),itemVersion:1,photo:data}],[selected[0]!,selected[0]!]]){
+  await assert.rejects(appendChecklistClassOpening(scope,prior,wrong,key),/CHECKLIST_OPENING_UNVERIFIED/);
+ }
+ assert.equal(calls.length,2);
+ assert.throws(()=>parseChecklistClassOpening({...corrected,checklist:{...corrected.checklist,history:[...reviewed.checklist.history,{...event,items:[event.items[1],event.items[0]]}]}},scope),/CHECKLIST_OPENING_UNVERIFIED/);
+ assert.throws(()=>parseChecklistClassOpening({...corrected,checklist:{...corrected.checklist,history:[...reviewed.checklist.history,{...event,note:"different"}]}},scope),/CHECKLIST_OPENING_UNVERIFIED/);
+ assert.throws(()=>parseChecklistClassOpening({...reviewed,checklist:{...reviewed.checklist,history:[reviewed.checklist.history[0],{...reviewed.checklist.history[1],staffId:id(80)}]}},scope),/CHECKLIST_OPENING_UNVERIFIED/);
+});
+void test("PAP-2439 correction readback rejects different valid item and rewritten prefix",async t=>{
+ const reqs=[{itemId:id(82),itemVersion:2,label:"Tools",mode:"CHECK_PHOTO" as const},{itemId:id(83),itemVersion:3,label:"Window",mode:"CHECK_PHOTO" as const}];
+ const initial=checklistOpened(reqs),prior=parseChecklistClassOpening(initial,scope);
+ const later={...initial.history[0]!,eventId:id(93),roundId:id(93),version:2,privateAssetId:id(113),privateAssetIds:[id(113)],note:""};
+ const mapped={eventId:later.eventId,roundId:later.roundId,version:2,occurredAt:at,staffId:id(80),userId:null,kind:"SUBMISSION",note:"",items:[{itemId:id(83),itemVersion:3,privateAssetId:id(113)}]};
+ const other={...initial,history:[...initial.history,later],checklist:{...initial.checklist,version:2,history:[...initial.checklist.history,mapped]}};
+ const differentOriginal=checklistOpened([{...reqs[0]!,label:"Other"},reqs[1]!]);
+ const rewritten={...other,history:[...differentOriginal.history,later],checklist:{...other.checklist,original:differentOriginal.checklist.original,history:[...differentOriginal.checklist.history,mapped]}};
+ const replies=[other,rewritten];
+ t.mock.method(globalThis,"fetch",()=>Promise.resolve(new Response(JSON.stringify({data:replies.shift()}))));
+ await assert.rejects(appendChecklistClassOpening(scope,prior,[{itemId:id(82),itemVersion:2,photo:data}],newOpeningRequestKey()),/CHECKLIST_OPENING_UNVERIFIED/);
+ await assert.rejects(appendChecklistClassOpening(scope,prior,[{itemId:id(83),itemVersion:3,photo:data}],newOpeningRequestKey()),/CHECKLIST_OPENING_UNVERIFIED/);
 });
