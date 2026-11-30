@@ -221,3 +221,47 @@ void test("PAP-2439 runtime presentation selects only a complete verified new co
  assert.deepEqual(await readClassOpeningForPresentation(scope),prior);
  await assert.rejects(readClassOpeningForPresentation(scope),/CHECKLIST_OPENING_UNVERIFIED/);
 });
+
+void test("PAP-2439 compatibility read and legacy confirm response preserve verified immutable Checklist OPEN replay",async t=>{
+ const reqs=[{itemId:id(81),itemVersion:1,label:"Desk",mode:"CHECK" as const},{itemId:id(82),itemVersion:2,label:"Tools",mode:"CHECK_PHOTO" as const}];
+ const mixed=checklistOpened(reqs),zero=checklistOpened([reqs[0]!]),legacy={...opened,requirements:null,checklist:null};
+ const replies=[checklistResponse(reqs),mixed,zero,legacy,{...mixed,checklist:{...mixed.checklist,version:99}},{...opened,requirements:null}];
+ const calls:RequestInit[]=[];
+ t.mock.method(globalThis,"fetch",(_url:string,init:RequestInit)=>{calls.push(init);return Promise.resolve(new Response(JSON.stringify({data:replies.shift()})));});
+ assert.equal((await readClassOpening(scope)).checklistContract?.requirements?.requirements.length,2);
+ const confirmed=await confirmClassOpening(scope,data);
+ assert.deepEqual(confirmed,parseClassOpeningForPresentation(mixed,scope));
+ assert.equal(confirmed.opening?.rounds?.[0]?.photos[0]?.fileName,"Tools");
+ const checked=await confirmClassOpening(scope,data);
+ assert.equal(checked.checklistContract?.checklist?.items[0]?.label,"Desk");
+ assert.deepEqual(checked.opening?.rounds?.[0]?.photos,[]);
+ assert.deepEqual(await confirmClassOpening(scope,data),parseClassOpeningForPresentation(legacy,scope));
+ await assert.rejects(confirmClassOpening(scope,data),/CHECKLIST_OPENING_UNVERIFIED/);
+ await assert.rejects(confirmClassOpening(scope,data),/CHECKLIST_OPENING_UNVERIFIED/);
+ assert.equal(calls.length,6);
+ for(const call of calls.slice(1))assert.deepEqual(JSON.parse(String(call.body)),{...scope,photo:{mimeType:"image/jpeg",base64:"/9j/4A=="}});
+});
+
+void test("PAP-2439 legacy append response accepts only genuine legacy and never silently discards item-bound or partial proof",async t=>{
+ const prior=parseClassOpening(opened,scope).opening!;
+ const correction={...first,eventId:id(7),roundId:id(7),privateAssetId:id(8),version:3};
+ const corrected={...opened,history:[first,review,correction]};
+ const legacy={...corrected,requirements:null,checklist:null};
+ const item={itemId:id(81),itemVersion:1,label:"Tools",mode:"CHECK_PHOTO" as const};
+ const initial=checklistOpened([item]);
+ const reviewedEvent={...review,privateAssetIds:[],note:""};
+ const later={...correction,privateAssetIds:[id(8)],note:""};
+ const itemBound={...initial,history:[initial.history[0],reviewedEvent,later],checklist:{...initial.checklist,version:3,history:[...initial.checklist.history,
+ {eventId:review.eventId,roundId:review.roundId,version:2,occurredAt:at,staffId:id(90),userId:null,kind:"REVIEW",verdict:"REJECTED",reason:review.reason},
+ {eventId:later.eventId,roundId:later.roundId,version:3,occurredAt:at,staffId:id(80),userId:null,kind:"SUBMISSION",note:"",items:[{itemId:item.itemId,itemVersion:item.itemVersion,privateAssetId:id(8)}]}]}};
+ assert.equal(parseClassOpeningForPresentation(itemBound,scope).checklistContract?.checklist?.version,3);
+ const replies=[corrected,legacy,itemBound,{...corrected,requirements:null}],calls:RequestInit[]=[];
+ t.mock.method(globalThis,"fetch",(_url:string,init:RequestInit)=>{calls.push(init);return Promise.resolve(new Response(JSON.stringify({data:replies.shift()})));});
+ const key=newOpeningRequestKey();
+ assert.deepEqual(await appendClassOpening(scope,prior,data,key),parseClassOpeningForPresentation(corrected,scope));
+ assert.deepEqual(await appendClassOpening(scope,prior,data,key),parseClassOpeningForPresentation(legacy,scope));
+ await assert.rejects(appendClassOpening(scope,prior,data,key),/không hợp lệ/);
+ await assert.rejects(appendClassOpening(scope,prior,data,key),/CHECKLIST_OPENING_UNVERIFIED/);
+ assert.equal(calls.length,4);
+ assert.ok(calls.every(c=>c.body===calls[0]?.body));
+});

@@ -86,7 +86,7 @@ async function request(path:string,scope:ClassOpeningScope,body?:object,signal?:
   return (await res.json() as {data?:unknown}).data;
 }
 export async function readClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
-  return parseClassOpening(await request("",scope,undefined,signal),scope);
+  return readClassOpeningForPresentation(scope,signal);
 }
 export type ChecklistClassOpeningSnapshot=ClassOpeningSnapshot&{requirements:Requirements|null;checklist:OriginalChecklist|null};
 export function parseChecklistClassOpening(value:unknown,scope:ClassOpeningScope):ChecklistClassOpeningSnapshot{
@@ -143,7 +143,7 @@ export async function appendChecklistClassOpening(scope:ClassOpeningScope,prior:
  return result;
 }
 export async function confirmClassOpening(scope:ClassOpeningScope,data:string){
-  const result=parseClassOpening(await request("",scope,{photo:photoData(data)}),scope);
+  const result=parseClassOpeningForPresentation(await request("",scope,{photo:photoData(data)}),scope);
   if(!result.opening)throw error();return result;
 }
 export async function appendClassOpening(scope:ClassOpeningScope,opening:OpeningRecord,data:string|readonly string[],requestKey:string,note=""){
@@ -152,9 +152,9 @@ export async function appendClassOpening(scope:ClassOpeningScope,opening:Opening
   if(images.length<1||images.length>10||note.trim().length>1000)throw error();
   const photos=images.map(photoData);
   if(photos.reduce((n,p)=>n+Math.floor(p.base64!.length*3/4),0)>10*1024*1024)throw new Error("Tổng dung lượng ảnh vượt 10 MB.");
-  const result=parseClassOpening(await request("/append",scope,{openingReceiptId:opening.receiptId,expectedVersion:opening.version,
+  const result=parseClassOpeningForPresentation(await request("/append",scope,{openingReceiptId:opening.receiptId,expectedVersion:opening.version,
     requestKey,...(typeof data==="string"&&!note?{photo:photos[0]}:{photos,note:note.trim()})}),scope);
-  if(!result.opening||result.opening.receiptId!==opening.receiptId||result.opening.version<=opening.version)throw error();
+  if(!result.opening||result.checklistContract?.checklist||result.opening.receiptId!==opening.receiptId||result.opening.version<=opening.version)throw error();
   return result;
 }
 export async function classOpeningPhoto(scope:ClassOpeningScope,receiptId:string,assetId:string,signal?:AbortSignal){
