@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { hasAffirmativeStaffRegistrationConsent } from "./staff-registration-core";
 
 test("public Staff registration status exposes only intake decision and minimal Center options", () => {
   const source = fs.readFileSync(
@@ -38,7 +39,7 @@ test("registration PII requiredness lives in the form, not Core transport",()=>{
    assert.ok(binding.includes(field+": StaffRegistrationDocumentInput | null;"));
    assert.ok(page.includes('name="'+field+'"'));
  }
- assert.match(route,/form\.get\("confirmAccuracy"\) !== "yes"/);
+ assert.match(route,/!hasAffirmativeStaffRegistrationConsent\(form\)/);
 });
 
 test("Center picker is required with no default, exact one canonical value forwarded, no private directory fields",()=>{
@@ -49,4 +50,32 @@ test("Center picker is required with no default, exact one canonical value forwa
  assert.match(page,/name="selectedCenterId"[^>]*required/);
  assert.match(page,/<option value="">Chọn cơ sở<\/option>/);
  assert.match(page,/useState\(""\)/);
+});
+
+test("registration consent uses only one affirmative checkbox and forwards an explicit true",()=>{
+  const cases: Array<[string, string[], boolean]> = [
+    ["affirmative", ["yes"], true],
+    ["missing", [], false],
+    ["negative", ["no"], false],
+    ["empty", [""], false],
+    ["duplicate affirmative", ["yes", "yes"], false],
+    ["mixed", ["yes", "no"], false],
+    ["reverse mixed", ["no", "yes"], false],
+    ["case mismatch", ["YES"], false],
+  ];
+  for (const [label, values, expected] of cases) {
+    const form = new FormData();
+    form.set("consentAccepted", "true");
+    for (const value of values) form.append("confirmAccuracy", value);
+    assert.equal(hasAffirmativeStaffRegistrationConsent(form), expected, label);
+  }
+  const file = new FormData();
+  file.append("confirmAccuracy", new Blob(["yes"]), "checkbox.txt");
+  assert.equal(hasAffirmativeStaffRegistrationConsent(file), false);
+  const binding = fs.readFileSync(path.join(process.cwd(), "lib/staff-registration-core.ts"), "utf8");
+  const route = fs.readFileSync(path.join(process.cwd(), "app/api/staff-registration/route.ts"), "utf8");
+  assert.match(binding, /consentAccepted: true;/);
+  assert.match(route, /if \(!hasAffirmativeStaffRegistrationConsent\(form\)\) throw new ValidationError/);
+  assert.match(route, /governmentIdFront, governmentIdBack, consentAccepted: true \};/);
+  assert.doesNotMatch(route, /form\.get(?:All)?\("consentAccepted"\)/);
 });
