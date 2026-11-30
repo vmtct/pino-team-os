@@ -26,7 +26,7 @@ function setup(options:{mode?:string;deny?:boolean;founder?:boolean;sessionActor
   }
   return ok(surface==="HO"?[item]:{assignment,catalog:[item]});
  }
- const env:ChecklistFacadeEnv={APP_ENV:options.production?"production":"staging",HO_PILOT_FOUNDER_USER_IDS:actor,
+ const env:ChecklistFacadeEnv={APP_ENV:options.production?"production":"staging",CHECKLIST_M3_RUNTIME:"enabled",HO_PILOT_FOUNDER_USER_IDS:actor,
   PINO_BO_CORE:{async executeWithStaffPassword(r,token){
    if(token!=="qa-session")return ok({},401);
    if(r.path==="context")return ok({surface:"BO",entitled:true,userId:options.sessionActor??actor,email:"qa@pino.invalid",permissionKeys:["team.bo.access"]});
@@ -96,5 +96,13 @@ test("PAP-2489 denial, CAS conflict, malformed receipt and revoked readback fail
   const r=await handleChecklistConfiguration(req(ho,hoPath,"POST",body,key),env);
   assert.equal(r.status,status);assert.ok(!(await r.text()).includes("private diagnostic"));
   assert.equal(calls.filter(x=>x.req.method==="POST").length,1);
+ }
+});
+
+test("PAP-2489 absent, conflicting or invalid runtime activation rejects before any provider call",async()=>{
+ for(const flags of [{CHECKLIST_M3_RUNTIME:undefined},{CHECKLIST_M3_RUNTIME:"true"},{CHECKLIST_M1_REVIEW:"enabled"},{CHECKLIST_M1_REVIEW:"typo"}]){
+  const {env,calls}=setup();
+  assert.equal((await handleChecklistConfiguration(req(ho,hoPath+"/capabilities"),{...env,...flags})).status,404);
+  assert.equal(calls.length,0);
  }
 });

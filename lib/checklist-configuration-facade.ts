@@ -12,7 +12,8 @@ import {checklistRuntimeWritable} from "./checklist-configuration-session";
 import {parseCatalog,parseCatalogItem,parseAssignmentConfiguration,parseAssignment} from "./checklist-configuration-contract";
 import type {BoAccessRequest,BoAccessResponse,BoAccessCoreBinding} from "./bo-core";
 
-export interface ChecklistFacadeEnv extends HoEnv {
+import {configuredChecklistRuntime,type ChecklistRuntimeEnv} from "./checklist-runtime-ingress";
+export interface ChecklistFacadeEnv extends HoEnv,ChecklistRuntimeEnv {
  PINO_HO_CHECKLIST_CORE?:Pick<BoAccessCoreBinding,"executeWithStaffPassword">;
 }
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -61,7 +62,7 @@ function select(u:URL,method:string):Selection|null{
 export async function handleChecklistConfiguration(req:Request,env:ChecklistFacadeEnv):Promise<Response>{
  try{
   const u=new URL(req.url);
-  requireValue(env.APP_ENV==="staging"&&u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&!u.hash&&
+  requireValue(configuredChecklistRuntime(env)&&u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&!u.hash&&
    [HO_STAGING_HOSTNAME,BO_STAGING_HOSTNAME].includes(u.hostname)&&normalizeHostname(req.headers.get("host")??"")===u.hostname,404);
   const target=select(u,req.method);
   requireValue(target,404);
