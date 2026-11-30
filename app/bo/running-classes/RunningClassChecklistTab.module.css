@@ -8,3 +8,7 @@
 @media(max-width:540px){.assignmentForm{display:grid;gap:6px;max-width:640px;min-width:0}
 .addAction{height:fit-content}
 .assignmentBar{grid-template-columns:minmax(0,1fr)}}
+/* PAP-2439: layout only; canonical property-item/drag-grip own appearance. */
+.actionGroup{display:inline-grid;grid-template-columns:26px 30px;gap:4px;width:max-content}
+.grip{width:26px;min-width:26px;height:34px}
+.remove{width:30px;min-width:30px;height:34px}
