@@ -12,6 +12,11 @@ export function isHousePinoriaPrefix(path) {
   try { return decodeURIComponent(path).toLowerCase().startsWith(PREFIX); } catch { return false; }
 }
 
+function unavailable(stage, upstreamStatus) {
+  console.warn("house-pinoria-shell-unavailable", stage, upstreamStatus ?? null);
+  return empty(503);
+}
+
 export async function handleHousePinoria(request, env) {
   const url = new URL(request.url);
   const match = /^\/api\/piner\/house\/pinoria\/([^/]+)(?:\/(scene|item)\/([^/]+))?$/.exec(url.pathname);
@@ -23,7 +28,7 @@ export async function handleHousePinoria(request, env) {
   if (request.method !== "GET") return empty(405, { Allow: "GET" });
   if (request.headers.get("sec-fetch-site") !== "same-origin") return empty(403);
   const service = env.PINER_HOUSE_PINORIA_IDENTITY;
-  if (typeof service?.fetch !== "function") return empty(503);
+  if (typeof service?.fetch !== "function") return unavailable("binding");
   try {
     const inputHeaders = new Headers();
     for (const key of ["cookie", "sec-fetch-site", "cf-connecting-ip"]) {
@@ -33,17 +38,18 @@ export async function handleHousePinoria(request, env) {
     const result = await service.fetch(new Request(url, { headers: inputHeaders, redirect: "error" }));
     if (result.status !== 200) {
       await result.body?.cancel();
-      return empty([401, 403, 404, 409, 429].includes(result.status) ? result.status : 503);
+      return [401, 403, 404, 409, 429].includes(result.status)
+        ? empty(result.status) : unavailable("upstream-status", result.status);
     }
     const mime = result.headers.get("content-type");
     const accepted = match[2] === "scene" ? mime === "image/png" : match[2] === "item"
       ? ["image/png", "image/webp"].includes(mime) : /^application\/json(?:;\s*charset=utf-8)?$/i.test(mime ?? "");
     if (!accepted || !result.body) {
       await result.body?.cancel();
-      return empty(503);
+      return unavailable("response-validation");
     }
     return new Response(result.body, { headers: { ...headers, "Content-Type": mime } });
   } catch {
-    return empty(503);
+    return unavailable("dispatch");
   }
 }
