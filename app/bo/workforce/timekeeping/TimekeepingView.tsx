@@ -15,6 +15,9 @@ import type { BoTimekeepingPage, BoTimekeepingSession } from "@/lib/bo-model";
 import { loadBoTimekeepingPageForState } from "@/lib/bo-timekeeping-page-controller";
 import styles from "./timekeeping.module.css";
 import {BoCheckInEvidence} from "./BoCheckInEvidence";
+import {BoCheckInEvidenceRuntimeHost} from "./BoCheckInEvidenceRuntimeHost";
+import type {BoEvidenceRuntimeProof} from "@/lib/pap1432-bo-evidence-admission.server";
+import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import {TIMEKEEPING_REVIEW_CENTER,TIMEKEEPING_REVIEW_DATE,isTimekeepingLocalReview,reviewTimekeepingPage,type TimekeepingCameraReview} from "./timekeeping-camera-local-review";
 import {parseBoDataGridUrlState,withBoDataGridFilter,withBoDataGridPatch} from "@/lib/bo-data-grid-state";
 import { isoToLocalInput, localInputToIso } from "@/lib/bo-timekeeping-local-time";
@@ -25,23 +28,29 @@ type TimekeepingCenter = { id: string; displayName: string; timeZone: string };
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: BoTimekeepingPage };
 const PAGE_SIZES = [25, 50, 100] as const;
 
-export function TimekeepingView({localEvidenceReview}:{localEvidenceReview?:TimekeepingCameraReview}={}) {
+export function TimekeepingView({localEvidenceReview,runtimeEvidence}:{localEvidenceReview?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof}={}) {
   if(localEvidenceReview){
     if(typeof window==="undefined"||!isTimekeepingLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash))throw Error("Local sandbox only");
     return <TimekeepingReviewContent review={localEvidenceReview}/>;
   }
+  if(runtimeEvidence)return <ScopedRuntimeTimekeeping proof={runtimeEvidence}/>;
   return <LiveTimekeepingView/>;
 }
-function LiveTimekeepingView(){
+function ScopedRuntimeTimekeeping({proof}:{proof:BoEvidenceRuntimeProof}){
+  const center=useBoCenterSelection();
+  const allowed=!!center&&!center.loading&&!center.error&&center.selected===proof.centerId;
+  return <LiveTimekeepingView key={proof.actorId+":"+(center?.selected??"")+":"+String(allowed)} runtimeEvidence={allowed?proof:undefined}/>;
+}
+function LiveTimekeepingView({runtimeEvidence}:{runtimeEvidence?:BoEvidenceRuntimeProof}={}){
   const grid=useBoDataGridUrlState({defaultPageSize:25,allowedPageSizes:PAGE_SIZES});
-  return <TimekeepingViewBody grid={grid}/>;
+  return <TimekeepingViewBody grid={grid} runtimeEvidence={runtimeEvidence}/>;
 }
 export function TimekeepingReviewContent({review}:{review:TimekeepingCameraReview}){
   const [state,setState]=useState(()=>parseBoDataGridUrlState("",{defaultPageSize:25,allowedPageSizes:PAGE_SIZES}));
   const grid={state,setPage:(page:number)=>setState(s=>withBoDataGridPatch(s,{page},false)),setPageSize:(pageSize:number)=>setState(s=>withBoDataGridPatch(s,{pageSize})),setFilter:(key:string,value:string|null)=>setState(s=>withBoDataGridFilter(s,key,value))};
   return <TimekeepingViewBody grid={grid} review={review}/>;
 }
-function TimekeepingViewBody({grid,review}:{grid:Pick<ReturnType<typeof useBoDataGridUrlState>,"state"|"setPage"|"setPageSize"|"setFilter">;review?:TimekeepingCameraReview}) {
+function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType<typeof useBoDataGridUrlState>,"state"|"setPage"|"setPageSize"|"setFilter">;review?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof}) {
   const [evidenceOpen,setEvidenceOpen]=useState(false);
   const [centers, setCenters] = useState<TimekeepingCenter[]>(()=>review?[TIMEKEEPING_REVIEW_CENTER]:[]);
   const [selectedId, setSelectedId] = useState("");
@@ -123,6 +132,8 @@ function TimekeepingViewBody({grid,review}:{grid:Pick<ReturnType<typeof useBoDat
     setFilter("mode", next === "today" ? null : next);
   }
 
+  const runtimeAllowed=!!runtimeEvidence&&!review&&runtimeEvidence.centerId===centerId&&selectedCenter?.id===centerId&&runtimeEvidence.workDate===today;
+  if(runtimeAllowed&&evidenceOpen)return <BoCheckInEvidenceRuntimeHost centerId={centerId} workDate={today} onBack={()=>setEvidenceOpen(false)}/>;
   if (review && evidenceOpen) return <BoCheckInEvidence row={review.evidence} onBack={()=>setEvidenceOpen(false)}/>;
   return <main className={styles.page}>
     <header className={styles.heading}>
@@ -130,6 +141,7 @@ function TimekeepingViewBody({grid,review}:{grid:Pick<ReturnType<typeof useBoDat
       <h1><LocalizedModuleTitle label="Timekeeping" moduleKey="workforce/timekeeping" /></h1>
       <p>Recorded attendance stays immutable. Authorized corrections are appended as provenance and shown separately.</p>
       {review&&<><p role="status">M1 · Dữ liệu chấm công mẫu, không ghi nhận chỉnh sửa.</p><button type="button" className="secondary-btn" onClick={()=>setEvidenceOpen(true)}>Bằng chứng check-in</button></>}
+      {runtimeAllowed&&<button type="button" className="secondary-btn" onClick={()=>setEvidenceOpen(true)}>Bằng chứng check-in</button>}
     </header>
 
     {page && mode === "today" ? <section className={styles.metrics}>
