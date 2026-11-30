@@ -1,6 +1,6 @@
 "use client";
 // PAP-2439 / PAP-759: native Running Class full-detail tab, local review adapter.
-import {Suspense,useId,useRef,useState,type PointerEvent} from "react";
+import {Suspense,useEffect,useId,useRef,useState,type PointerEvent} from "react";
 import {reorderChecklistItems} from "./checklist-reorder";
 import styles from "./RunningClassChecklistTab.module.css";
 import {BusinessDataGrid} from "@/app/components/workspace-renderer/Slots";
@@ -15,7 +15,8 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  const [candidate,setCandidate]=useState(""),[error,setError]=useState("");
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[active,setActive]=useState(0);
  const listId=useId()+"-checklist-options";
- const drag=useRef<{sourceId:string;pointerId:number;startX:number;startY:number;version:number;moved:boolean}|null>(null);
+ const sectionRef=useRef<HTMLElement>(null);
+ const drag=useRef<{sourceId:string;kind:"pointer"|"touch";id:number;handle:HTMLButtonElement;startX:number;startY:number;version:number;moved:boolean}|null>(null);
  const [dragging,setDragging]=useState<string|null>(null),[dropTarget,setDropTarget]=useState<string|null>(null);
  const norm=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().trim();
  const available=review.catalog.filter(item=>item.status==="PUBLISHED"&&!assignment.itemIds.includes(item.id));
@@ -40,35 +41,90 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  const clearDrag=()=>{
   drag.current=null;setDragging(null);setDropTarget(null);
  };
- const beginDrag=(event:PointerEvent<HTMLButtonElement>,row:Row)=>{
-  if(event.button!==0||!event.isPrimary||drag.current||rows.length<2)return;
-  event.preventDefault();
-  event.currentTarget.focus({preventScroll:true});
-  event.currentTarget.setPointerCapture(event.pointerId);
-  drag.current={sourceId:row.id,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,version:assignment.version,moved:false};
+ const startDrag=(handle:HTMLButtonElement,sourceId:string,kind:"pointer"|"touch",id:number,x:number,y:number)=>{
+  handle.focus({preventScroll:true});
+  drag.current={sourceId,kind,id,handle,startX:x,startY:y,version:assignment.version,moved:false};
  };
- const trackDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+ const updateDrag=(kind:"pointer"|"touch",id:number,x:number,y:number)=>{
   const current=drag.current;
-  if(!current||current.pointerId!==event.pointerId)return;
-  if(!current.moved&&Math.hypot(event.clientX-current.startX,event.clientY-current.startY)<5)return;
+  if(!current||current.kind!==kind||current.id!==id)return;
+  if(!current.moved&&Math.hypot(x-current.startX,y-current.startY)<5)return;
   current.moved=true;setDragging(current.sourceId);
-  const target=dragTarget(event.currentTarget,event.clientX,event.clientY);
+  const target=dragTarget(current.handle,x,y);
   setDropTarget(target!==current.sourceId?target:null);
  };
- const finishDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+ const completeDrag=(kind:"pointer"|"touch",id:number,x:number,y:number)=>{
   const current=drag.current;
-  if(!current||current.pointerId!==event.pointerId)return;
-  const target=current.moved?dragTarget(event.currentTarget,event.clientX,event.clientY):null;
+  if(!current||current.kind!==kind||current.id!==id)return;
+  const target=current.moved?dragTarget(current.handle,x,y):null;
   clearDrag();
-  if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   if(target&&current.version===assignment.version)reorder(current.sourceId,target);
  };
- const cancelDrag=(event:PointerEvent<HTMLButtonElement>)=>{
-  if(drag.current?.pointerId===event.pointerId)clearDrag();
+ const beginDrag=(event:PointerEvent<HTMLButtonElement>,row:Row)=>{
+  if(event.pointerType==="touch"||event.button!==0||!event.isPrimary||drag.current||rows.length<2)return;
+  event.preventDefault();
+  event.currentTarget.setPointerCapture(event.pointerId);
+  startDrag(event.currentTarget,row.id,"pointer",event.pointerId,event.clientX,event.clientY);
  };
+ const trackDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+  if(event.pointerType!=="touch")updateDrag("pointer",event.pointerId,event.clientX,event.clientY);
+ };
+ const finishDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+  if(event.pointerType==="touch")return;
+  completeDrag("pointer",event.pointerId,event.clientX,event.clientY);
+  if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
+ };
+ const cancelDrag=(event:PointerEvent<HTMLButtonElement>)=>{
+  if(drag.current?.kind==="pointer"&&drag.current.id===event.pointerId)clearDrag();
+ };
+ // The canonical DS owns appearance. Non-passive native touch handlers are
+ // installed only on this checklist section; normal scrolling remains intact.
+ // Rebind after render so the completion handler always sees current CAS state.
+ useEffect(()=>{
+  const root=sectionRef.current;
+  if(!root)return;
+  const findTouch=(event:TouchEvent,id:number)=>Array.from(event.changedTouches).find(t=>t.identifier===id);
+  const start=(event:TouchEvent)=>{
+   if(drag.current?.kind==="touch"&&event.touches.length!==1){clearDrag();return;}
+   if(drag.current||event.touches.length!==1||rows.length<2||!event.cancelable)return;
+   const handle=event.target instanceof Element?event.target.closest<HTMLButtonElement>("button[data-checklist-drag-id]"):null;
+   const t=event.changedTouches[0],sourceId=handle?.dataset.checklistDragId;
+   if(!handle||handle.disabled||!root.contains(handle)||!sourceId||!t)return;
+   event.preventDefault();
+   startDrag(handle,sourceId,"touch",t.identifier,t.clientX,t.clientY);
+  };
+  const move=(event:TouchEvent)=>{
+   const current=drag.current;
+   if(current?.kind!=="touch")return;
+   if(event.touches.length!==1||!event.cancelable){clearDrag();return;}
+   const t=findTouch(event,current.id);
+   if(!t)return;
+   event.preventDefault();updateDrag("touch",t.identifier,t.clientX,t.clientY);
+  };
+  const end=(event:TouchEvent)=>{
+   const current=drag.current;
+   if(current?.kind!=="touch")return;
+   const t=findTouch(event,current.id);
+   if(!t)return;
+   if(event.cancelable)event.preventDefault();
+   completeDrag("touch",t.identifier,t.clientX,t.clientY);
+  };
+  const cancel=()=>{if(drag.current?.kind==="touch")clearDrag();};
+  const options={passive:false};
+  root.addEventListener("touchstart",start,options);
+  root.addEventListener("touchmove",move,options);
+  root.addEventListener("touchend",end,options);
+  root.addEventListener("touchcancel",cancel,options);
+  return ()=>{
+   root.removeEventListener("touchstart",start);
+   root.removeEventListener("touchmove",move);
+   root.removeEventListener("touchend",end);
+   root.removeEventListener("touchcancel",cancel);
+  };
+ });
  const columns=[
-  {key:"actions",header:"Thao tác",width:"1%",sticky:true,render:(r:Row)=><div className={styles.actionGroup} data-dragging={dragging===r.id||undefined} data-drop-target={dropTarget===r.id||undefined}>
-   <button type="button" className={"secondary-btn "+styles.grip} data-checklist-drag-id={r.id}
+  {key:"actions",header:"Thao tác",width:"1%",sticky:true,render:(r:Row)=><div className={"property-item "+styles.actionGroup+(dropTarget===r.id?" drag-hover":"")} data-dragging={dragging===r.id||undefined} data-drop-target={dropTarget===r.id||undefined}>
+   <button type="button" className={styles.grip} data-checklist-drag-id={r.id}
     aria-label={"Sắp xếp "+r.label} title="Kéo thả đổi thứ tự; dùng phím mũi tên khi tập trung" disabled={rows.length<2}
     onPointerDown={event=>beginDrag(event,r)} onPointerMove={trackDrag} onPointerUp={finishDrag}
     onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
@@ -78,7 +134,7 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
      event.preventDefault();const target=rows[r.order-1+(event.key==="ArrowUp"?-1:1)];
      if(target)reorder(r.id,target.id);
     }}><span aria-hidden="true" className="drag-grip">⠿</span></button>
-   <button type="button" className={"secondary-btn "+styles.remove} aria-label={"Gỡ "+r.label} onClick={()=>save(assignment.itemIds.filter(id=>id!==r.id))}>Gỡ</button>
+   <button type="button" className={styles.remove} aria-label={"Gỡ "+r.label} onClick={()=>save(assignment.itemIds.filter(id=>id!==r.id))}>Gỡ</button>
   </div>},
   {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,minWidth:210},
   {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},
@@ -86,7 +142,7 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
   {key:"status",header:"Trạng thái",render:(r:Row)=>statusLabel(r.status),minWidth:135},
   ...["Created Time","Created By","Last Modified Time","Last Modified By"].map((header,index)=>({key:["createdAt","createdBy","updatedAt","updatedBy"][index],header,render:()=>"—",minWidth:145})),
  ];
- return <section className="v24-prop-section" aria-label="Checklist của Running Class">
+ return <section ref={sectionRef} className="v24-prop-section" aria-label="Checklist của Running Class">
   <div className="v24-section-heading"><h4>Checklist</h4></div>
   <p role="status">M1 · Dữ liệu mô phỏng. Các yêu cầu áp dụng cho mọi buổi chưa mở của lớp.</p>
   <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor="running-class-checklist-item">Checklist Item</label><div className={styles.assignmentBar}>
