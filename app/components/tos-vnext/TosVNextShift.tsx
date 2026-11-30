@@ -11,7 +11,7 @@ import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faCalendarDays,faClock,faWallet,faCircleCheck,faLocationDot} from "@fortawesome/free-solid-svg-icons";
 import {AppBottomNav,AppCard,AppSheet,AppButton,createSlotKeys} from "../tos-ds";
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
-import type {OwnIncomePage,OwnDailyIncomePage} from "@/lib/tos-own-income-api";
+import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
 import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
@@ -135,7 +135,27 @@ function TosVNextShiftBody({data,localDate,centerId,centerName,profileLabel,init
   <AppBottomNav label="Điều hướng Ca Làm" active={tab} onChange={id=>{if(cameraLocked)return;if(onTabChange)onTabChange(id);else setTab(id)}} items={[{id:"today",label:"Hôm nay",icon:<FontAwesomeIcon icon={faCircleCheck}/>},{id:"calendar",label:"Lịch ca",icon:<FontAwesomeIcon icon={faCalendarDays}/>},{id:"hours",label:"Giờ công",icon:<FontAwesomeIcon icon={faClock}/>},{id:"pay",label:"Thu nhập",icon:<FontAwesomeIcon icon={faWallet}/>}]} />
   {sheet==="camera"&&<AppSheet title="Chụp bằng chứng Check-in" onClose={closeSheet}>{localCameraReview?<CameraReviewContent/>:checkinScope?<TosShiftCameraCheckin scope={checkinScope} onReadback={setVerifiedCurrent} onLock={setCameraLocked} onFinish={()=>{setCameraLocked(false);setCheckinScope(null);setSheet(null);onInteractionChange?.(false)}}/>:<FrontCameraEvidenceContent showConfirmation/>}</AppSheet>}
   {sheet==="checkout"&&checkoutSession&&<AppSheet title="Xác nhận Check-out" onClose={closeSheet}><TosShiftCheckout key={checkoutSession.id} session={checkoutSession} onLock={setCameraLocked} onClosed={row=>{setVerifiedClosed(row);setVerifiedCurrent(null);setCheckoutSession(null);setCameraLocked(false);setSheet(null);onInteractionChange?.(false);}}/></AppSheet>}
-  {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}{data.income?.data.map(period=><div className={styles.moneyRow} key={period.periodId}><span>{period.name}</span><strong>{formatIncome(period.amountMinor)}</strong><small>{period.status}</small></div>)}{data.income?.data.length===0&&<p>Chưa có kỳ thu nhập.</p>}{data.income?.nextOffset!=null&&<p>Còn kỳ thu nhập chưa tải.</p>}</AppSheet>}
+  {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}<OwnIncomeHistoryRows key={centerId} initial={data.income} centerId={centerId} review={localCameraReview}/></AppSheet>}
   {sheet==="adjust"&&<AppSheet title="Yêu cầu điều chỉnh" onClose={closeSheet}><label className={styles.label}>Mô tả yêu cầu<textarea aria-label="Mô tả yêu cầu"/></label><AppButton disabled title="Chưa xác minh API điều chỉnh">Gửi yêu cầu</AppButton><p>Chưa gửi dữ liệu. Thao tác điều chỉnh chưa khả dụng.</p></AppSheet>}
  </div></main>;
+}
+
+
+/** The approved history sheet keeps its existing rows and controls. Local review never fetches. */
+function OwnIncomeHistoryRows({initial,centerId,review}:{initial:OwnIncomePage|null;centerId:string;review:boolean}){
+ const [result,setResult]=useState<{initial:OwnIncomePage;page?:OwnIncomePage;error?:string}|null>(null);
+ useEffect(()=>{
+  if(review||!initial||initial.nextOffset===null)return;
+  let active=true;
+  void loadRemainingOwnIncome(centerId,initial,()=>active).then(page=>{
+   if(active&&page)setResult({initial,page});
+  }).catch(error=>{
+   if(active)setResult({initial,error:error instanceof Error?error.message:"Không thể tải thêm kỳ lương."});
+  });
+  return()=>{active=false};
+ },[centerId,initial,review]);
+ const matched=!review&&result?.initial===initial?result:null;
+ const page=matched?.page??initial;
+ const loading=!review&&initial?.nextOffset!=null&&!matched;
+ return <>{page?.data.map(period=><div className={styles.moneyRow} key={period.periodId}><span>{period.name}</span><strong>{formatIncome(period.amountMinor)}</strong><small>{period.status}</small></div>)}{page?.data.length===0&&<p>Chưa có kỳ thu nhập.</p>}{loading?<p role="status">Đang tải các kỳ lương trước…</p>:matched?.error?<p role="alert">{matched.error}</p>:null}{page?.nextOffset!=null&&!loading&&<p>Còn kỳ thu nhập chưa tải.</p>}</>;
 }
