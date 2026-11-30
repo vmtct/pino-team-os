@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseClassOpening,readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmission,classOpeningAdmissionKey} from "./tos-class-opening-client";
+import {parseClassOpening,readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmission,classOpeningAdmissionKey,parseChecklistClassOpening,readChecklistClassOpening,confirmChecklistClassOpening} from "./tos-class-opening-client";
 const id=(n:number)=>"00000000-0000-7000-8000-"+String(n).padStart(12,"0");
 const scope={centerId:id(1),runningClassId:id(2),localDate:"2026-11-14"};
 const at="2026-11-14T01:00:00.000Z";
@@ -106,4 +106,54 @@ void test("PAP-2439 TOS accepts real zero-photo CHECK opening without permitting
  assert.throws(()=>parseClassOpening({...value,canAppend:true},scope),/không hợp lệ/);
  const later={...zero,eventId:id(92),roundId:id(92),version:3};
  assert.throws(()=>parseClassOpening({...value,history:[zero,review,later],checklist:{...checklist,version:3,history:[head,review,later]}},scope),/không hợp lệ/);
+});
+
+function checklistResponse(requirements:readonly {itemId:string;itemVersion:number;label:string;mode:"CHECK"|"CHECK_PHOTO"}[],assignmentVersion=1){
+ const fingerprint=JSON.stringify([scope.centerId,scope.runningClassId,scope.localDate,1,assignmentVersion,requirements.map(i=>[i.itemId,i.itemVersion,i.label,i.mode])]);
+ return {...notOpened,checklist:null,requirements:{...scope,occurrenceKey:receipt.occurrenceKey,runningClassVersion:1,assignmentVersion,requirements,fingerprint}};
+}
+function checklistOpened(requirements:readonly {itemId:string;itemVersion:number;label:string;mode:"CHECK"|"CHECK_PHOTO"}[],assignmentVersion=1){
+ const items=requirements.map((i,n)=>({...i,checked:true,privateAssetId:i.mode==="CHECK_PHOTO"?id(100+n):null}));
+ const photos=items.flatMap(i=>i.privateAssetId?[i.privateAssetId]:[]);
+ const original={kind:"CHECKLIST",openingReceiptId:receipt.receiptId,...scope,openedAt:at,roundId:first.roundId,runningClassVersion:1,assignmentVersion,items};
+ const head={eventId:first.eventId,roundId:first.roundId,version:1,kind:"SUBMISSION",occurredAt:at,staffId:id(80),userId:null,note:"",items:items.filter(i=>i.privateAssetId).map(i=>({itemId:i.itemId,itemVersion:i.itemVersion,privateAssetId:i.privateAssetId}))};
+ return {...opened,canAppend:photos.length>0,history:[{...first,privateAssetId:photos[0]??null,privateAssetIds:photos}],requirements:null,checklist:{kind:"CHECKLIST",original,version:1,history:[head]}};
+}
+void test("PAP-2439 strict requirements and zero/mixed photo OPEN readback use exact Core fingerprint",async t=>{
+ const reqs=[{itemId:id(81),itemVersion:2,label:"Desk",mode:"CHECK" as const},{itemId:id(82),itemVersion:1,label:"Tools",mode:"CHECK_PHOTO" as const}];
+ const replies=[checklistResponse(reqs),checklistOpened(reqs),checklistResponse([],0),checklistOpened([],0)];
+ const calls:Array<{url:string;init?:RequestInit}>=[];
+ t.mock.method(globalThis,"fetch",(url:string,init?:RequestInit)=>{calls.push({url,init});return Promise.resolve(new Response(JSON.stringify({data:replies.shift()})));});
+ const prior=await readChecklistClassOpening(scope);
+ assert.equal(prior.requirements?.requirements.length,2);
+ const confirmed=await confirmChecklistClassOpening(scope,prior,[{itemId:reqs[1]!.itemId,checked:true,photo:data},{itemId:reqs[0]!.itemId,checked:true}]);
+ assert.equal(confirmed.opening?.receiptId,receipt.receiptId);assert.equal(confirmed.checklist?.items[1]?.privateAssetId,id(101));
+ assert.deepEqual(JSON.parse(String(calls[1]?.init?.body)),{...scope,fingerprint:prior.requirements?.fingerprint,answers:[{itemId:reqs[0]!.itemId,checked:true},{itemId:reqs[1]!.itemId,checked:true,photo:{mimeType:"image/jpeg",base64:"/9j/4A=="}}]});
+ const empty=await readChecklistClassOpening(scope);
+ assert.equal(empty.requirements?.assignmentVersion,0);
+ const noPhoto=await confirmChecklistClassOpening(scope,empty,[]);
+ assert.deepEqual(noPhoto.opening?.rounds?.[0]?.photos,[]);assert.deepEqual(noPhoto.checklist?.items,[]);
+ assert.deepEqual(JSON.parse(String(calls[3]?.init?.body)),{...scope,fingerprint:empty.requirements?.fingerprint,answers:[]});
+});
+void test("PAP-2439 fails closed on foreign/stale requirement and forged initial photo binding",()=>{
+ const reqs=[{itemId:id(81),itemVersion:1,label:"Tools",mode:"CHECK_PHOTO" as const}],before=checklistResponse(reqs),after=checklistOpened(reqs);
+ assert.throws(()=>parseChecklistClassOpening(notOpened,scope),/CHECKLIST_OPENING_UNVERIFIED/);
+ for(const requirements of [null,{...before.requirements,centerId:id(99)},{...before.requirements,fingerprint:"stale"},{...before.requirements,assignmentVersion:0},{...before.requirements,requirements:[reqs[0],reqs[0]]}]){
+  assert.throws(()=>parseChecklistClassOpening({...before,requirements},scope),/CHECKLIST_OPENING_UNVERIFIED/);
+ }
+ assert.throws(()=>parseChecklistClassOpening({...after,checklist:{...after.checklist,original:{...after.checklist.original,items:[{...after.checklist.original.items[0],privateAssetId:id(99)}]}}},scope),/CHECKLIST_OPENING_UNVERIFIED/);
+ assert.throws(()=>parseChecklistClassOpening({...after,checklist:{...after.checklist,history:[{...after.checklist.history[0],items:[]}] }},scope),/CHECKLIST_OPENING_UNVERIFIED/);
+});
+void test("PAP-2439 malformed answers never reach network and legacy receipt cannot prove new confirm",async t=>{
+ const reqs=[{itemId:id(81),itemVersion:1,label:"Desk",mode:"CHECK" as const}],prior=parseChecklistClassOpening(checklistResponse(reqs),scope);
+ let calls=0;
+ const responses=[new Response(JSON.stringify({data:{...opened,requirements:null,checklist:null}})),new Response("{}",{status:403})];
+ t.mock.method(globalThis,"fetch",()=>{calls++;return Promise.resolve(responses.shift()!);});
+ for(const answers of [[],[{itemId:id(99),checked:true}],[{itemId:id(81),checked:false}],[{itemId:id(81),checked:true,photo:data}],[{itemId:id(81),checked:true},{itemId:id(81),checked:true}]]){
+  await assert.rejects(confirmChecklistClassOpening(scope,prior,answers),/CHECKLIST_OPENING_UNVERIFIED/);
+ }
+ assert.equal(calls,0);
+ await assert.rejects(confirmChecklistClassOpening(scope,prior,[{itemId:id(81),checked:true}]),/CHECKLIST_OPENING_UNVERIFIED/);
+ await assert.rejects(confirmChecklistClassOpening(scope,prior,[{itemId:id(81),checked:true}]),/chưa có quyền/);
+ assert.equal(calls,2);
 });

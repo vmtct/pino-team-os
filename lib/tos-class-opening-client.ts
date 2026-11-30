@@ -1,5 +1,6 @@
 import {openingReviewActorLabel,validRecordedReviewAccount} from "./opening-review-actor-label";
 import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
+import {checklistError,checklistObject,parseRequirements,parseOriginalChecklist,confirmAnswers,sameOriginalRequirements,type Requirements,type OriginalChecklist,type ChecklistAnswer} from "./tos-checklist-opening-contract";
 import type {OpeningRecord,OpeningRound} from "./tos-classroom-v4-view-model";
 
 /** PAP-1991 / PAP-759. Core receipt is the only OPEN truth. */
@@ -85,6 +86,34 @@ async function request(path:string,scope:ClassOpeningScope,body?:object,signal?:
 }
 export async function readClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
   return parseClassOpening(await request("",scope,undefined,signal),scope);
+}
+export type ChecklistClassOpeningSnapshot=ClassOpeningSnapshot&{requirements:Requirements|null;checklist:OriginalChecklist|null};
+export function parseChecklistClassOpening(value:unknown,scope:ClassOpeningScope):ChecklistClassOpeningSnapshot{
+ const base=parseClassOpening(value,scope);
+ if(!checklistObject(value))throw checklistError();
+ if(!base.opening){
+  if(value.checklist!==null)throw checklistError();
+  return {...base,requirements:parseRequirements(value.requirements,scope),checklist:null};
+ }
+ if(value.requirements!==null)throw checklistError();
+ // Existing committed legacy receipts remain readable, but cannot prove a new checklist confirm.
+ if(value.checklist===null)return {...base,requirements:null,checklist:null};
+ const first=base.opening.rounds?.[0];
+ if(!first||!base.opening.receiptId)throw checklistError();
+ const checklist=parseOriginalChecklist(value.checklist,{...scope,openingReceiptId:base.opening.receiptId,roundId:first.id,openedAt:base.opening.openedAt,version:base.opening.version,photoIds:first.photos.map(p=>p.id),note:first.note??""});
+ if(first.submittedAt!==checklist.openedAt||base.opening.canAppend&&!checklist.items.some(i=>i.mode==="CHECK_PHOTO"))throw checklistError();
+ return {...base,requirements:null,checklist};
+}
+export async function readChecklistClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
+ return parseChecklistClassOpening(await request("",scope,undefined,signal),scope);
+}
+export async function confirmChecklistClassOpening(scope:ClassOpeningScope,prior:ChecklistClassOpeningSnapshot,answers:readonly ChecklistAnswer[]){
+ if(!prior.canConfirm||prior.opening||prior.checklist||!prior.requirements)throw checklistError();
+ const requirements=parseRequirements(prior.requirements,scope);
+ const payload=confirmAnswers(requirements,scope,answers,uri=>{const p=photoData(uri);if(!p.base64)throw checklistError();return {mimeType:p.mimeType,base64:p.base64};});
+ const result=parseChecklistClassOpening(await request("",scope,payload),scope);
+ if(!result.opening||!result.checklist||!sameOriginalRequirements(result.checklist,requirements))throw checklistError();
+ return result;
 }
 export async function confirmClassOpening(scope:ClassOpeningScope,data:string){
   const result=parseClassOpening(await request("",scope,{photo:photoData(data)}),scope);
