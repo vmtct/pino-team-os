@@ -31,16 +31,16 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
   [ids[index],ids[next]]=[ids[next]!,ids[index]!];save(ids);
  };
  const columns=[
-  {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,sticky:true,minWidth:210},
-  {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},
-  {key:"mode",header:"Yêu cầu",render:(r:Row)=>modeLabel(r.mode),minWidth:145},
-  {key:"status",header:"Trạng thái",render:(r:Row)=>statusLabel(r.status),minWidth:135},
-  ...["Created Time","Created By","Last Modified Time","Last Modified By"].map((header,index)=>({key:["createdAt","createdBy","updatedAt","updatedBy"][index],header,render:()=>"—",minWidth:145})),
-  {key:"actions",header:"Thao tác",minWidth:210,render:(r:Row)=><div className="heading-actions">
+  {key:"actions",header:"Thao tác",minWidth:210,sticky:true,render:(r:Row)=><div className="heading-actions">
    <button type="button" className="secondary-btn" disabled={r.order===1} aria-label={"Đưa lên "+r.label} onClick={()=>move(r.id,-1)}>↑</button>
    <button type="button" className="secondary-btn" disabled={r.order===rows.length} aria-label={"Đưa xuống "+r.label} onClick={()=>move(r.id,1)}>↓</button>
    <button type="button" className="secondary-btn" aria-label={"Gỡ "+r.label} onClick={()=>save(assignment.itemIds.filter(id=>id!==r.id))}>Gỡ</button>
   </div>},
+  {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,minWidth:210},
+  {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},
+  {key:"mode",header:"Yêu cầu",render:(r:Row)=>modeLabel(r.mode),minWidth:145},
+  {key:"status",header:"Trạng thái",render:(r:Row)=>statusLabel(r.status),minWidth:135},
+  ...["Created Time","Created By","Last Modified Time","Last Modified By"].map((header,index)=>({key:["createdAt","createdBy","updatedAt","updatedBy"][index],header,render:()=>"—",minWidth:145})),
  ];
  return <section className="v24-prop-section" aria-label="Checklist của Running Class">
   <div className="v24-section-heading"><h4>Checklist</h4></div>
