@@ -15,7 +15,7 @@ const bank=["bankName","bankAccountNumber","bankAccountHolder","bankBranch"] as 
 function photo(v:unknown):v is DossierPhoto{return !!v&&typeof v==="object"&&"src" in v&&"fileName" in v;}
 function valueLabel(field:DossierField,fields:DossierFields):ReactNode{
  const v=fields[field];
- if(photo(v))return <span className={styles.photo}><Image unoptimized src={v.src} width={240} height={150} alt={labels[field]}/><small>{v.fileName}</small></span>;
+ if(photo(v))return <span className={styles.photo}><Image className={styles.photoImage} unoptimized src={v.src} width={240} height={150} alt={labels[field]}/><small>{v.fileName}</small></span>;
  if(field==="gender")return staffGenderLabel(fields.gender);
  if(field==="dateOfBirth")return formatPinoDateOnly(fields.dateOfBirth);
  return v??"—";
@@ -32,27 +32,27 @@ export function StaffDossierInlineSection({fixture,centerId,recordId,onSaved}:{f
  function save(field:DossierField){try{const next=fixture.edit(centerId,recordId,row.version,field,draft);setRow(next);cancel();onSaved?.(next);}catch(e){setError(e instanceof Error?e.message:"Không thể lưu");}}
  async function choosePhoto(file:File|undefined){if(!file)return;setBusy(true);setError("");try{setDraft(await readPhoto(file));}catch(e){setError(e instanceof Error?e.message:"Không đọc được ảnh");}finally{setBusy(false);}}
  function control(field:DossierField){
-  if(editing!==field)return <button type="button" className={styles.fieldValue} aria-label={"Sửa "+labels[field]} onClick={()=>begin(field)} disabled={editing!==null}>{valueLabel(field,row.current)}<span aria-hidden="true" className={styles.editHint}>✎</span></button>;
+  if(editing!==field)return <button type="button" className={"property-control "+styles.fieldValue} aria-label={"Sửa "+labels[field]} onClick={()=>begin(field)} disabled={editing!==null}>{valueLabel(field,row.current)}<span aria-hidden="true" className="pencil">✎</span></button>;
   const value=typeof draft==="string"?draft:"",change=(v:unknown)=>{setDraft(v);setError("");};
   let input:ReactNode;
-  if(field==="governmentIdFront"||field==="governmentIdBack")input=<><input className="edit-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label={labels[field]} onChange={e=>void choosePhoto(e.target.files?.[0])} disabled={busy}/>{photo(draft)&&<span className={styles.photo}><Image unoptimized src={draft.src} width={240} height={150} alt={"Ảnh xem trước "+labels[field]}/><small>{draft.fileName}</small></span>}</>;
-  else if(field==="gender")input=<select className="edit-input" aria-label={labels[field]} value={value} onChange={e=>change(e.target.value||null)}><option value="">Chưa cung cấp</option>{STAFF_GENDER_OPTIONS.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}</select>;
-  else if(field==="bankName")input=<select className="edit-input" aria-label={labels[field]} value={value} onChange={e=>change(e.target.value)}>{VIETNAM_REGISTRATION_BANKS.map(v=><option key={v.bin} value={v.name}>{v.label}</option>)}</select>;
-  else if(field==="currentAddress")input=<textarea className="edit-input" aria-label={labels[field]} value={value} maxLength={500} rows={3} onChange={e=>change(e.target.value)}/>;
-  else input=<input className="edit-input" aria-label={labels[field]} type={field==="dateOfBirth"?"date":field==="email"?"email":field==="mobile"?"tel":"text"} inputMode={field==="governmentIdNumber"||field==="bankAccountNumber"?"numeric":undefined} value={value} onChange={e=>change(e.target.value)}/>;
-  return <div className={styles.editor}>{input}<div className={styles.actions}><button type="button" className={styles.save} disabled={busy} onClick={()=>save(field)}>Lưu</button><button type="button" className={styles.cancel} disabled={busy} onClick={cancel}>Hủy</button></div>{error&&<p role="alert">{error}</p>}</div>;
+  if(field==="governmentIdFront"||field==="governmentIdBack")input=<><input className={"edit-input "+styles.input} type="file" accept="image/jpeg,image/png,image/webp" aria-label={labels[field]} onChange={e=>void choosePhoto(e.target.files?.[0])} disabled={busy}/>{photo(draft)&&<span className={styles.photo}><Image className={styles.photoImage} unoptimized src={draft.src} width={240} height={150} alt={"Ảnh xem trước "+labels[field]}/><small>{draft.fileName}</small></span>}</>;
+  else if(field==="gender")input=<select className={"edit-input "+styles.input} aria-label={labels[field]} value={value} onChange={e=>change(e.target.value||null)}><option value="">Chưa cung cấp</option>{STAFF_GENDER_OPTIONS.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}</select>;
+  else if(field==="bankName")input=<select className={"edit-input "+styles.input} aria-label={labels[field]} value={value} onChange={e=>change(e.target.value)}>{VIETNAM_REGISTRATION_BANKS.map(v=><option key={v.bin} value={v.name}>{v.label}</option>)}</select>;
+  else if(field==="currentAddress")input=<textarea className={"edit-input "+styles.input} aria-label={labels[field]} value={value} maxLength={500} rows={3} onChange={e=>change(e.target.value)}/>;
+  else input=<input className={"edit-input "+styles.input} aria-label={labels[field]} type={field==="dateOfBirth"?"date":field==="email"?"email":field==="mobile"?"tel":"text"} inputMode={field==="governmentIdNumber"||field==="bankAccountNumber"?"numeric":undefined} value={value} onChange={e=>change(e.target.value)}/>;
+  return <div className={styles.editor}>{input}<div className={styles.actions}><button type="button" className="primary-btn" disabled={busy} onClick={()=>save(field)}>Lưu</button><button type="button" className="secondary-btn" disabled={busy} onClick={cancel}>Hủy</button></div>{error&&<p role="alert">{error}</p>}</div>;
  }
  const propsFor=(fields:readonly DossierField[],original=false)=>fields.map(key=>({key,label:labels[key],value:original?valueLabel(key,row.original):control(key)}));
  return <section className="v24-prop-section" aria-label="Hồ sơ đăng ký" data-staff-dossier-inline>
   <div className="v24-section-heading"><h4>Hồ sơ đăng ký</h4></div>
   <BoProperties authority items={[{key:"center",label:"Cơ sở đăng ký",value:row.centerName},{key:"submittedAt",label:"Ngày gửi",value:formatPinoDateTime(row.submittedAt)},{key:"consent",label:"Xác nhận thông tin và đồng ý sử dụng",value:"Đã xác nhận"},{key:"registrationId",label:"Hồ sơ gốc",value:row.registrationId}]}/>
-  <h5 className={styles.heading}>Thông tin cá nhân</h5><BoProperties authority items={propsFor(personal)}/>
-  <h5 className={styles.heading}>Xác minh CCCD</h5><BoProperties authority items={propsFor(documents)}/>
-  <h5 className={styles.heading}>Thông tin nhận lương</h5><BoProperties authority items={propsFor(bank)}/>
-  <details className={styles.history}><summary>Thông tin gốc đã submit · Lịch sử chỉnh sửa ({row.changes.length})</summary>
+  <div className="v24-section-heading"><h4>Thông tin cá nhân</h4></div><BoProperties authority items={propsFor(personal)}/>
+  <div className="v24-section-heading"><h4>Xác minh CCCD</h4></div><BoProperties authority items={propsFor(documents)}/>
+  <div className="v24-section-heading"><h4>Thông tin nhận lương</h4></div><BoProperties authority items={propsFor(bank)}/>
+  <details className={"property-section "+styles.history}><summary>Thông tin gốc đã submit · Lịch sử chỉnh sửa ({row.changes.length})</summary>
    <BoProperties authority items={propsFor([...personal,...documents,...bank],true)}/>
    {row.changes.length===0?<p>Chưa có chỉnh sửa.</p>:<BoProperties authority items={row.changes.map(change=>({key:String(change.version),label:labels[change.field],value:change.actor+" · "+formatPinoDateTime(change.at)}))}/>}
   </details>
-  <p className={styles.note}>Dữ liệu mẫu M1 · Chỉnh sửa không lưu vào hệ thống. Bản đăng ký gốc và xác nhận của Staff không thay đổi.</p>
+  <p className="settings-hint">Dữ liệu mẫu M1 · Chỉnh sửa không lưu vào hệ thống. Bản đăng ký gốc và xác nhận của Staff không thay đổi.</p>
  </section>;
 }
