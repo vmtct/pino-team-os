@@ -2,21 +2,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createCameraStreamLease } from "@/lib/pap1612-camera-stream";
 import styles from "./front-camera-evidence.module.css";
+import type {CameraChoice,CameraMissingReason} from "@/lib/workforce-camera-checkin-attempt";
 import {cameraReviewTransition,isTosCameraLocalReview,type CameraReviewAction,type CameraReviewStep} from "@/lib/pap1612-tos-camera-review";
 
-function LiveFrontCameraEvidenceContent({ showConfirmation = false }: { showConfirmation?: boolean }) {
+type CameraChoiceCallback=(choice:CameraChoice)=>void;
+function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allowFallback=true }: { showConfirmation?: boolean;onChoice?:CameraChoiceCallback;allowFallback?:boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [lease] = useState(() => createCameraStreamLease<MediaStream>());
   const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
+  const [reason,setReason]=useState<Exclude<CameraMissingReason,"UPLOAD_FAILED">>("CAPTURE_CANCELLED");
+  const chosen=useRef(false);
   const stop = useCallback(() => { lease.release(); if (video.current) video.current.srcObject = null; }, [lease]);
   const start = useCallback(async () => {
     stop(); const token = lease.begin();
     await Promise.resolve();
     if (!lease.isCurrent(token)) return;
-    setError("");
+    setError("");setReason("CAPTURE_CANCELLED");
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Camera cần HTTPS hoặc localhost. Không thể dùng ảnh thư viện.");
+      setReason("CAMERA_UNAVAILABLE");setError("Camera cần HTTPS hoặc localhost. Không thể dùng ảnh thư viện.");
       return;
     }
     try {
@@ -25,7 +29,7 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false }: { showConf
       if (!video.current) { stop(); return; }
       video.current.srcObject = media;
       await video.current.play();
-    } catch { if (lease.isCurrent(token)) { stop(); setError("Không thể mở camera trước. Kiểm tra quyền camera và thử lại."); } }
+    } catch (failure) { if (lease.isCurrent(token)) { stop();setReason(failure instanceof DOMException&&failure.name==="NotAllowedError"?"CAMERA_DENIED":"CAMERA_UNAVAILABLE"); setError("Không thể mở camera trước. Kiểm tra quyền camera và thử lại."); } }
   }, [lease, stop]);
   useEffect(() => { let live = true; queueMicrotask(() => { if (live) void start(); }); return () => { live = false; stop(); }; }, [start, stop]);
   function capture() {
@@ -38,9 +42,13 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false }: { showConf
     const context = canvas.getContext("2d");
     if (!context) { setError("Không thể chụp ảnh. Vui lòng thử lại."); return; }
     context.drawImage(video.current, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
-    setError(""); setPhoto(canvas.toDataURL("image/jpeg", 0.86)); stop();
+    let captured="";for(const quality of [0.86,0.72,0.58,0.44]){const encoded=canvas.toDataURL("image/jpeg",quality);const payload=encoded.split(",")[1];if(payload&&atob(payload).length<=358400){captured=encoded;break;}}
+    if(!captured){setError("Ảnh vượt giới hạn. Vui lòng chụp lại.");return;}
+    setError(""); setPhoto(captured); stop();
   }
   function retake() { setPhoto(""); void start(); }
+  function choose(choice:CameraChoice){if(!onChoice||chosen.current)return;chosen.current=true;stop();onChoice(choice);}
+  function confirm(){if(!photo||!onChoice)return;const payload=photo.split(",")[1];if(!payload)return;const bytes=Uint8Array.from(atob(payload),v=>v.charCodeAt(0));if(bytes.byteLength<128||bytes.byteLength>358400){setError("Ảnh không hợp lệ. Vui lòng chụp lại.");return;}choose({kind:"photo",bytes:bytes.buffer,mimeType:"image/jpeg"});}
   return <>
     <p>Đưa khuôn mặt và một phần không gian PINO vào cùng khung hình. Chỉ chụp trực tiếp bằng camera trước.</p>
     <video ref={video} autoPlay muted playsInline aria-label="Camera trước trực tiếp" className={photo ? styles.hiddenVideo : styles.video} />
@@ -49,7 +57,8 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false }: { showConf
     <div className={styles.actions}>
       {!photo ? <button type="button" className={styles.primary} onClick={capture}>Chụp ảnh</button> : <button type="button" className={styles.primary} onClick={retake}>Chụp lại</button>}
       {error && !photo && <button type="button" className={styles.secondary} onClick={() => void start()}>Thử lại camera</button>}
-      {showConfirmation && <button type="button" className={styles.secondary} disabled title="Chưa xác minh kết nối Core">Xác nhận ảnh</button>}
+      {showConfirmation && <button type="button" className={styles.secondary} disabled={!onChoice||!photo} title={!onChoice?"Chưa xác minh kết nối Core":undefined} onClick={confirm}>Xác nhận ảnh</button>}
+      {onChoice&&allowFallback&&!photo&&<button type="button" className={styles.secondary} onClick={()=>choose({kind:"fallback",reason})}>Check-in không có ảnh</button>}
     </div>
     {photo && <p role="status">Ảnh chỉ được xem trước trên thiết bị. Chưa gửi bằng chứng hoặc ghi nhận giờ công.</p>}
   </>;
@@ -77,8 +86,8 @@ function LocalFrontCameraEvidence({onConfirm}:{onConfirm?:()=>void}){
  if(typeof window==="undefined"||!isTosCameraLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash))throw Error("Local camera review only");
  return <CameraReviewContent onConfirm={onConfirm}/>;
 }
-export function FrontCameraEvidenceContent({showConfirmation=false,localReview}:{showConfirmation?:boolean;localReview?:{onConfirm?:()=>void}}){
- return localReview?<LocalFrontCameraEvidence onConfirm={localReview.onConfirm}/>:<LiveFrontCameraEvidenceContent showConfirmation={showConfirmation}/>;
+export function FrontCameraEvidenceContent({showConfirmation=false,localReview,onChoice,allowFallback=true}:{showConfirmation?:boolean;localReview?:{onConfirm?:()=>void};onChoice?:CameraChoiceCallback;allowFallback?:boolean}){
+ return localReview?<LocalFrontCameraEvidence onConfirm={localReview.onConfirm}/>:<LiveFrontCameraEvidenceContent showConfirmation={showConfirmation} onChoice={onChoice} allowFallback={allowFallback}/>;
 }
 export default function FrontCameraEvidence({ onClose }: { onClose: () => void }) {
   return <div role="dialog" aria-modal="true" aria-label="Ảnh bằng chứng Check-in" className={styles.backdrop}>
