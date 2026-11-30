@@ -1,6 +1,7 @@
 /** PAP-2032 / PAP-2092: strict staging BO PLS Wish facade. Core remains authorization authority. */
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {boPlsWishHostDecision} from "./bo-pls-wish-host-contract";
+import {isPersonWishReadPath,planNativeWishFacade,executeNativeWishFacade,type NativeFacadePlan} from "./person-pls-wish-bo-facade";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 export interface BoPlsWishEnv extends TeamAccessEnv{APP_ENV?:string;PINO_BO_CORE:BoAccessCoreBinding}
 const root="/api/bo/pinoria/pls-wish/events";
@@ -18,7 +19,18 @@ async function reasonBody(r:Request):Promise<string>{
 }
 export async function handleBoPlsWishEvent(r:Request,env:BoPlsWishEnv){
  const u=new URL(r.url),m=r.method.toUpperCase();
- if((u.pathname!==root&&!u.pathname.startsWith(root+"/"))||env.APP_ENV!=="staging"||boPlsWishHostDecision(u.hostname,u.pathname,m)!=="next")return fail(404,"NOT_FOUND");
+ if(env.APP_ENV!=="staging"||boPlsWishHostDecision(u.hostname,u.pathname,m)!=="next")return fail(404,"NOT_FOUND");
+ if(isPersonWishReadPath(u.pathname)){
+  let plan:NativeFacadePlan;try{plan=planNativeWishFacade(r,env.APP_ENV);}catch{return fail(400);}
+  try{
+   const credential=await teamCredential(r,env,"BO");
+   if(credential.kind==="support")return fail(403,"ACCESS_PERMISSION_DENIED");
+   if(!env.PINO_BO_CORE)return fail(503,"WISH_UNAVAILABLE");
+   const result=await executeNativeWishFacade(plan,request=>callBoAccessCoreWithCredential(env.PINO_BO_CORE,request,credential));
+   return Response.json(result.body,{status:result.status,headers:{...headers,"x-request-id":result.requestId}});
+  }catch(e){return fail(e instanceof TeamAuthError?e.status:503,"WISH_UNAVAILABLE");}
+ }
+ if(u.pathname!==root&&!u.pathname.startsWith(root+"/"))return fail(404,"NOT_FOUND");
  const path=u.pathname===root?[]:u.pathname.slice(root.length+1).split("/"),list=!path.length,query=u.searchParams;
  const reward=path.length===3&&path[1]==="reward-media";
  if(reward&&(!uuid.test(r.headers.get("x-pino-expected-actor")??"")||r.headers.has("idempotency-key")))return fail(400);
