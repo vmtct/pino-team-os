@@ -23,7 +23,25 @@ test("native drawer reuses existing View and catalog has one explicit mode, no n
  assert.match(html,/QA Person/);assert.match(html,/Full Detail/);
  const catalog=readFileSync(new URL("../app/bo/pinoria-wish/BoWishEventCatalog.tsx",import.meta.url),"utf8");
  assert.match(catalog,/mode\?:"LEGACY"/);assert.match(catalog,/mode:"PERSON";invalidate\?:never;loadRewardPreview\?:never/);
+ assert.match(catalog,/loadNativeRewardPreview\?:BoPersonWishRewardSource/);
+ assert.match(catalog,/r\?\.reward&&!nativePreviewAvailable/);
  assert.match(catalog,/mode==="PERSON"\?parsePersonWishBoPage/);
  assert.match(catalog,/mode==="PERSON"\?parsePersonWishBoDetail/);
  assert.equal((catalog.match(/<BoDataTable module=/g)??[]).length,1);
+});
+test("native pinned reward detail reuses readonly renderer only with explicit read capability",()=>{
+ let calls=0;const load=async()=>{calls++;throw Error("not executed on render");};
+ const base={event:detail,detailTab:"items" as const,onDetailTab:()=>{},onBack:()=>{},rewardRoute:{ordinal:1,itemId:id(10),revision:1}};
+ const html=renderToStaticMarkup(createElement(BoPersonWishReadOnlyDetail,{...base,loadNativeRewardPreview:load}));
+ assert.match(html,/data-tdd-shell="detail"/);assert.match(html,/QA Reward/);assert.match(html,/Xem \u1ea3nh Item/);assert.ok(html.includes(id(10)));assert.doesNotMatch(html,/Invalidate Wish Event/);
+ for(const props of [base,{...base,loadNativeRewardPreview:load,rewardRoute:{...base.rewardRoute,ordinal:2}},{...base,loadNativeRewardPreview:load,rewardRoute:{...base.rewardRoute,revision:2}},{...base,loadNativeRewardPreview:load,rewardRoute:{...base.rewardRoute,itemId:id(99)}},{...base,loadNativeRewardPreview:load,detailTab:"overview" as const}]){
+  const denied=renderToStaticMarkup(createElement(BoPersonWishReadOnlyDetail,props));assert.match(denied,/role="alert"/);assert.match(denied,/Quay l\u1ea1i Wish Event/);assert.doesNotMatch(denied,/QA Reward|Xem \u1ea3nh Item/);
+ }
+ const ordinary=renderToStaticMarkup(createElement(BoPersonWishReadOnlyDetail,{...base,rewardRoute:null}));assert.match(ordinary,/QA Reward/);assert.doesNotMatch(ordinary,/role="alert"|Xem \u1ea3nh Item/);
+ assert.equal(calls,0);
+});
+test("native preview state is discarded on capability removal and does not block other tabs",()=>{
+ const source=readFileSync(new URL("../app/bo/pinoria-wish/BoWishEventDetail.tsx",import.meta.url),"utf8");
+ assert.match(source,/props\.event\.centerId\+":"\+props\.event\.eventId\+":"\+\(props\.loadNativeRewardPreview\?"preview":"readonly"\)/);
+ assert.match(source,/const reward=loadNativeRewardPreview&&detailTab==="items"\?/);
 });

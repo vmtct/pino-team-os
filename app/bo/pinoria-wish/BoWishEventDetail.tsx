@@ -8,7 +8,7 @@ import {DetailFrame} from "@/app/components/workspace-renderer/DetailFrame";
 import {DrawerFrame} from "@/app/components/workspace-renderer/DrawerFrame";
 import {defaultTable} from "@/lib/bo-registration";
 import {confirmWishInvalidation,prepareWishInvalidation,type BoWishDetail,type BoWishEvent} from "@/lib/pls-wish-bo-contract";
-import {BoWishRewardSurface,type RewardSurfaceMode,type BoWishRewardSource} from "./BoWishRewardSurface";
+import {BoWishRewardSurface,BoPersonWishRewardSurface,type RewardSurfaceMode,type BoWishRewardSource,type BoPersonWishRewardSource} from "./BoWishRewardSurface";
 import {wishEventModule,wishEventRow,wishOutcomeModule,wishOutcomeRows} from "./wish-event-view";
 import type {PersonWishBoDetail,PersonWishBoEvent} from "@/lib/person-pls-wish-bo-contract";
 import {personWishEventModule,personWishEventRow,personWishOutcomeModule,personWishOutcomeRows,personWishDetailProperties,personWishHistory} from "./person-wish-event-view";
@@ -59,13 +59,29 @@ export function BoWishEventDetail({event,onBack,onVerified,onReload,invalidate,m
 }
 
 // Same existing DetailFrame and table renderer; native read-only until provider admission.
-export function BoPersonWishReadOnlyDetail({event,detailTab,onDetailTab,mobileMenu,onBack}:{event:PersonWishBoDetail;detailTab:WishDetailTab;onDetailTab:(tab:WishDetailTab)=>void;mobileMenu?:ReactNode;onBack:()=>void}){
+type NativeWishDetailProps={event:PersonWishBoDetail;detailTab:WishDetailTab;onDetailTab:(tab:WishDetailTab)=>void;mobileMenu?:ReactNode;onBack:()=>void;loadNativeRewardPreview?:BoPersonWishRewardSource;rewardRoute?:WishRewardRef|null;onRewardRoute?:(reward:WishRewardRef|null)=>void};
+export function BoPersonWishReadOnlyDetail(props:NativeWishDetailProps){
+ // A change in capability or selected event must discard any in-flight local preview state.
+ return <PersonWishDetail key={props.event.centerId+":"+props.event.eventId+":"+(props.loadNativeRewardPreview?"preview":"readonly")} {...props}/>;
+}
+function PersonWishDetail({event,detailTab,onDetailTab,mobileMenu,onBack,loadNativeRewardPreview,rewardRoute,onRewardRoute}:NativeWishDetailProps){
  const [table,setTable]=useState(()=>defaultTable(personWishOutcomeModule.fields)),[page,setPage]=useState(1);
  const row=personWishEventRow(event);
- return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"T\u1ed5ng quan"},{id:"items",label:"Item"},{id:"history",label:"L\u1ecbch s\u1eed"}]} selected={detailTab} onSelect={tab=>{if(tab==="overview"||tab==="items"||tab==="history")onDetailTab(tab);}} onBack={onBack}>
-  {detailTab==="items"?<BoDataTable module={personWishOutcomeModule} rows={personWishOutcomeRows(event)} loadState="ready" value={table} update={p=>setTable(s=>({...s,...p}))} page={page} setPage={setPage} onOpen={()=>{}} onSettings={()=>{}} filterOpen={false} setFilterOpen={()=>{}} views={[]} changeViews={()=>{}} activeView={null} applyView={()=>{}} reset={()=>setTable(defaultTable(personWishOutcomeModule.fields))} undo={()=>{}} canUndo={false} showChrome={false} openEnabled={false}/>:<div className="v24-prop-grid">
+ const [localReward,setReward]=useState<(WishRewardRef&{mode:RewardSurfaceMode})|null>(null),rewardOpener=useRef<HTMLElement|null>(null);
+ const matches=(pin:WishRewardRef)=>event.outcomes.some(o=>o.ordinal===pin.ordinal&&o.itemId===pin.itemId&&o.itemRevision===pin.revision);
+ const pinned=rewardRoute&&matches(rewardRoute)?rewardRoute:null;
+ const local=localReward&&matches(localReward)?localReward:null;
+ const reward=loadNativeRewardPreview&&detailTab==="items"?(rewardRoute?(pinned?{...pinned,mode:local&&local.ordinal===pinned.ordinal&&local.itemId===pinned.itemId&&local.revision===pinned.revision&&local.mode==="detail-preview"?"detail-preview" as const:"detail" as const}:null):local):null;
+ function closeReward(){setReward(null);if(rewardRoute)onRewardRoute?.(null);requestAnimationFrame(()=>rewardOpener.current?.focus({preventScroll:true}));}
+ function changeRewardMode(mode:RewardSurfaceMode){if(!reward||!loadNativeRewardPreview)return;if(mode==="detail"&&onRewardRoute){setReward(null);onRewardRoute({ordinal:reward.ordinal,itemId:reward.itemId,revision:reward.revision});return;}setReward({...reward,mode});}
+ const rewardSurface=reward&&detailTab==="items"&&loadNativeRewardPreview?<BoPersonWishRewardSurface event={event} ordinal={reward.ordinal} mode={reward.mode} setMode={changeRewardMode} load={loadNativeRewardPreview} onClose={closeReward}/>:null;
+ if(rewardRoute&&(!pinned||!loadNativeRewardPreview||detailTab!=="items"))return <section role="alert">{"Item kh\u00f4ng thu\u1ed9c Wish Event ho\u1eb7c ch\u01b0a \u0111\u01b0\u1ee3c c\u1ea5p quy\u1ec1n xem."} <button className="secondary-btn" type="button" onClick={closeReward}>{"Quay l\u1ea1i Wish Event"}</button></section>;
+ if(rewardSurface&&(reward?.mode==="detail"||reward?.mode==="detail-preview"))return rewardSurface;
+ return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"T\u1ed5ng quan"},{id:"items",label:"Item"},{id:"history",label:"L\u1ecbch s\u1eed"}]} selected={detailTab} onSelect={tab=>{if(!reward&&(tab==="overview"||tab==="items"||tab==="history"))onDetailTab(tab);}} onBack={()=>{if(!reward)onBack();}}>
+  {detailTab==="items"?<BoDataTable module={personWishOutcomeModule} rows={personWishOutcomeRows(event)} loadState="ready" value={table} update={p=>setTable(s=>({...s,...p}))} page={page} setPage={setPage} onOpen={r=>{if(!loadNativeRewardPreview||reward)return;const o=event.outcomes.find(o=>r.id===event.eventId+":"+o.ordinal);if(o){rewardOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReward({ordinal:o.ordinal,itemId:o.itemId,revision:o.itemRevision,mode:"view"});}}} onSettings={()=>{}} filterOpen={false} setFilterOpen={()=>{}} views={[]} changeViews={()=>{}} activeView={null} applyView={()=>{}} reset={()=>setTable(defaultTable(personWishOutcomeModule.fields))} undo={()=>{}} canUndo={false} showChrome={false} openEnabled={!!loadNativeRewardPreview}/>:<div className="v24-prop-grid">
    {detailTab==="overview"&&personWishEventModule.fields.map(f=><div className="v24-prop-item" key={f.key}><span>{f.label}</span><BoValue field={f} value={row[f.key]}/></div>)}
    {(detailTab==="overview"?personWishDetailProperties(event):personWishHistory(event)).map(p=><div className="v24-prop-item" key={p.label}><span>{p.label}</span><span>{p.value===null||p.value===undefined?"\u2014":String(p.value)}</span></div>)}
   </div>}
+  {rewardSurface}
  </DetailFrame>;
 }
