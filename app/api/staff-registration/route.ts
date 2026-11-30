@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { StaffRegistrationDocumentInput, StaffRegistrationEnv, StaffRegistrationSubmissionInput } from "@/lib/staff-registration-core";
+import { hasAffirmativeStaffRegistrationConsent, type StaffRegistrationDocumentInput, type StaffRegistrationEnv, type StaffRegistrationSubmissionInput } from "@/lib/staff-registration-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,10 +53,10 @@ async function validate(form: FormData): Promise<StaffRegistrationSubmissionInpu
   const bankBranch = optional(form, "bankBranch", 160);
   if (!email.includes("@")) throw new ValidationError("Vui lòng nhập email hợp lệ.");
   if (governmentIdNumber !== null && !/^\d{9,12}$/.test(governmentIdNumber)) throw new ValidationError("Số CCCD không hợp lệ.");
-  if (form.get("confirmAccuracy") !== "yes") throw new ValidationError("Vui lòng xác nhận tính chính xác của hồ sơ.");
+  if (!hasAffirmativeStaffRegistrationConsent(form)) throw new ValidationError("Vui lòng xác nhận tính chính xác của hồ sơ.");
   const governmentIdFront = await document(form, "governmentIdFront", "mặt trước CCCD");
   const governmentIdBack = await document(form, "governmentIdBack", "mặt sau CCCD");
-  return { selectedCenterId, displayLabel, email, password, mobile, dateOfBirth, currentAddress, governmentIdNumber, bankName, bankAccountNumber, bankAccountHolder, bankBranch, governmentIdFront, governmentIdBack };
+  return { selectedCenterId, displayLabel, email, password, mobile, dateOfBirth, currentAddress, governmentIdNumber, bankName, bankAccountNumber, bankAccountHolder, bankBranch, governmentIdFront, governmentIdBack, consentAccepted: true };
 }
 
 async function document(form: FormData, key: string, label: string): Promise<StaffRegistrationDocumentInput | null> {
