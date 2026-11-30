@@ -21,6 +21,8 @@ export type RecaptureResult={state:PhotoState;outcome:"BOUND"|"DELETED"|"MISSING
 export class CameraRecapture{
  private readonly photo:Photo;
  private running:Promise<RecaptureResult>|null=null;
+ private sent=false;
+ get mayHaveSent(){return this.sent;}
  constructor(private readonly scope:RecoveryScope,photo:Photo,private readonly keys:{upload:string;missing:string},private readonly deps:RecoveryDeps){
   if(!uuid.test(scope.id)||!uuid.test(scope.centerId)||!scope.assignmentId||!uuid.test(scope.assignmentId)||!/^\d{4}-\d{2}-\d{2}$/.test(scope.workDate))throw Error("Invalid recovery scope");
   if(photo.bytes.byteLength<128||photo.bytes.byteLength>358400||!["image/jpeg","image/webp"].includes(photo.mimeType)||!Object.values(keys).every(k=>/^[A-Za-z0-9_-]{16,128}$/.test(k))||keys.upload===keys.missing)throw Error("Invalid photo or keys");
@@ -30,11 +32,13 @@ export class CameraRecapture{
  private async verifyCurrent(){const c=await this.deps.current();if(!c||c.id!==this.scope.id||c.centerId!==this.scope.centerId||c.assignmentId!==this.scope.assignmentId||c.workDate!==this.scope.workDate||c.status!=="OPEN")throw Error("Current session changed");}
  private async read(){const s=await this.deps.status(this.scope.id);if(s.sessionId!==this.scope.id||!["MISSING_EVIDENCE","BOUND","DELETED"].includes(s.photoEvidenceStatus))throw Error("Evidence scope mismatch");return s;}
  private async execute():Promise<RecaptureResult>{
+  if(this.sent){const prior=await this.read();if(prior.photoEvidenceStatus!=="MISSING_EVIDENCE")return {state:prior,outcome:prior.photoEvidenceStatus};}
   await this.verifyCurrent();
   const initial=await this.read();
   if(initial.photoEvidenceStatus!=="MISSING_EVIDENCE")return {state:initial,outcome:initial.photoEvidenceStatus};
   await this.verifyCurrent();
   let failed=false;
+  this.sent=true;
   try{const result=await this.deps.upload(this.scope.id,this.photo,this.keys.upload);if(result.sessionId!==this.scope.id||result.status!=="BOUND")throw Error("Upload receipt mismatch");}catch{failed=true;}
   let state=await this.read();
   if(state.photoEvidenceStatus!=="MISSING_EVIDENCE")return {state,outcome:state.photoEvidenceStatus};

@@ -6,12 +6,16 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  const panel=readFileSync("app/check-in/FrontCameraEvidence.tsx","utf8");
  assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<CameraReviewContent\/>:runtimeCameraAdmission&&currentAssignment\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>\}<\/AppSheet>/);
  assert.match(shift,/onReadback=\{setVerifiedCurrent\}/);
- assert.match(shift,/if\(!cameraLocked\)setSheet\(null\)/);
+ assert.match(shift,/if\(!cameraLocked\)\{setSheet\(null\);setCheckoutSession\(null\)/);
  assert.match(shift,/runtimeCameraAdmission\?:true/);
  assert.doesNotMatch(shift,/getUserMedia|facingMode/);
  assert.match(shift,/runtimeCheckoutAdmission\?:true/);
  assert.match(shift,/runtimeCheckoutAdmission&&!localCameraReview&&current\?\.status==="OPEN"/);
- assert.match(shift,/onClick=\{\(\)=>setSheet\(current\?"checkout":"camera"\)\}/);
+ assert.match(shift,/setCheckoutSession\(current\);setSheet\("checkout"\)/);
+ assert.match(shift,/sheet==="checkout"&&checkoutSession&&<AppSheet/);
+ assert.match(shift,/key=\{checkoutSession.id\} session=\{checkoutSession\}/);
+ assert.match(shift,/const recoverySession=lockedRecovery\?\?/);
+ assert.match(shift,/setLockedRecovery\(locked\?recoverySession:null\)/);
  assert.match(shift,/setVerifiedClosed\(row\)/);
  assert.match(panel,/facingMode: \{ exact: "user" \}/);
  assert.match(panel,/showConfirmation && <button[^>]*disabled=\{!onChoice\|\|!photo\}/);
@@ -22,6 +26,9 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(recovery,/const \{upload,missing\}=cameraCheckinDependencies\(\)/);
  assert.doesNotMatch(recovery,/workforceApi\.checkIn\(/);
  assert.match(recovery,/state\?\.photoEvidenceStatus==="MISSING_EVIDENCE"/);
+ assert.match(recovery,/pending\|\|state\?\.photoEvidenceStatus==="MISSING_EVIDENCE"/);
+ assert.match(recovery,/const unresolved=attempt.current.mayHaveSent/);
+ assert.match(recovery,/disabled=\{open\|\|busy\|\|pending\}/);
  assert.match(panel,/Chụp lại/);
  assert.match(panel,/Thử lại camera/);
  assert.doesNotMatch(panel,/type="file"|workforceApi\./);
