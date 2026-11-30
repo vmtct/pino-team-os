@@ -38,3 +38,9 @@ test("PAP-2454 no Production, aliases, duplicate targets or noncanonical origins
   }
   assert.equal(review("staging",{...proposal,BO:{...proposal.BO,service:"pino-core"}},rows).status,"NOT_VERIFIED");
 });
+
+test("PAP-2454 malformed supplied inventory fails closed instead of throwing",()=>{
+  for(const malformed of [null,{}, {hostname:1,service,enabled:true},{hostname:"unknown",service:null,enabled:true},{hostname:"unknown",service,enabled:"true"}]){
+    assert.equal(review("staging",proposal,[...rows,malformed] as unknown as typeof rows).status,"NOT_VERIFIED");
+  }
+});

@@ -2,7 +2,8 @@
 // A match is necessary but cannot establish access, route or browser isolation.
 type Surface="BO"|"TOS"|"PINER";
 type Expected=Readonly<{origin:string;service:string}>;
-type Domain=Readonly<{hostname:string;service:string;enabled:boolean}>;
+export type StagingPersonViewDomain=Readonly<{hostname:string;service:string;enabled:boolean}>;
+export type StagingPersonViewTopology=Readonly<Record<Surface,Expected>>;
 type Result=Readonly<{status:"METADATA_MATCH_ONLY"|"NOT_VERIFIED";reason?:string}>;
 const surfaces:readonly Surface[]=["BO","TOS","PINER"];
 const ordinary=new Set(["ho.staging.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art","app.staging.pinohouse.art","piner.staging.pinohouse.art","staging.pinohouse.art"]);
@@ -13,9 +14,10 @@ function hostname(origin:string):string|null{
     return u.protocol==="https:"&&u.origin===origin&&/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.staging\.pinohouse\.art$/.test(u.hostname)?u.hostname:null;
   }catch{return null;}
 }
-export function reviewStagingPersonViewTopology(environment:string,expected:Readonly<Record<Surface,Expected>>,domains:readonly Domain[]):Result{
+export function reviewStagingPersonViewTopology(environment:string,expected:StagingPersonViewTopology,domains:readonly StagingPersonViewDomain[]):Result{
   if(environment!=="staging")return fail("ENVIRONMENT");
   if(!expected||Object.keys(expected).length!==surfaces.length||!Array.isArray(domains))return fail("MANIFEST");
+  if(domains.some(d=>!d||typeof d.hostname!=="string"||typeof d.service!=="string"||typeof d.enabled!=="boolean"))return fail("DOMAIN_METADATA");
   const exact=(host:string,service:string)=>{
     const found=domains.filter(d=>d&&d.hostname.toLowerCase().replace(/\.$/,"")===host);
     return found.length===1&&found[0].hostname===host&&found[0].service===service&&found[0].enabled===true;

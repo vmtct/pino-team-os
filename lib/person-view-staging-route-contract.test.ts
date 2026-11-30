@@ -1,8 +1,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {describeStagingPersonViewRoute as describe} from "./person-view-staging-route-contract";
+import {describeStagingPersonViewRoute as classify} from "./person-view-staging-route-contract";
 import {decideHostBoundary} from "./host-boundary";
-const ho="https://ho.staging.pinohouse.art", bo="https://bo.staging.pinohouse.art", tos="https://tos.staging.pinohouse.art", piner="https://app.staging.pinohouse.art";
+const ho="https://ho.staging.pinohouse.art", bo="https://synthetic-bo-support.staging.pinohouse.art", tos="https://synthetic-tos-support.staging.pinohouse.art", piner="https://synthetic-piner-support.staging.pinohouse.art";
+const service="synthetic-person-view-staging";
+const expected={BO:{origin:bo,service},TOS:{origin:tos,service},PINER:{origin:piner,service}};
+const domains=[{hostname:new URL(ho).hostname,service:"pino-team-os-staging",enabled:true},...Object.values(expected).map(x=>({hostname:new URL(x.origin).hostname,service:x.service,enabled:true}))];
+const describe=(env:string,url:string,method:string)=>classify(env,url,method,{expected,domains});
 const issue="/support/persons/019d2170-0000-7000-8000-000000000001/issue";
 test("PAP-2454 offline exact Staging candidate route grammar only",()=>{
   assert.deepEqual(describe("staging",ho+issue,"POST"),{surface:"HO",operation:"issue"});
@@ -50,4 +54,13 @@ test("PAP-2454 Piner query candidates require canonical validation, never select
   for(const origin of [ho,bo,tos,piner]) assert.equal(describe("staging",origin+"/support/view/launch?kind=list&limit=10","GET"),null);
   // Value validation is deliberately not replicated: no value or authority is emitted.
   assert.deepEqual(describe("staging",url+"?kind=detail&postId=invalid","GET"),{surface:"PINER",operation:"portfolio",requiresCanonicalQueryValidation:true});
+});
+
+test("PAP-2454 offline classification requires explicit matching separated topology; no normal app target",()=>{
+  for(const origin of ["https://bo.staging.pinohouse.art","https://tos.staging.pinohouse.art","https://app.staging.pinohouse.art"])assert.equal(describe("staging",origin+"/support/view/launch","GET"),null);
+  assert.equal(classify("staging",ho+issue,"POST"),null);
+  assert.equal(classify("staging",ho+issue,"POST",{expected,domains:domains.slice(0,3)}),null);
+  assert.equal(classify("staging",bo+"/support/view/launch","GET",{expected,domains:[]}),null);
+  const aliased={...expected,BO:{origin:tos,service}};
+  assert.equal(classify("staging",ho+issue,"POST",{expected:aliased,domains}),null);
 });

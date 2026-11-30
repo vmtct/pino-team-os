@@ -1,20 +1,19 @@
 // PAP-2454: offline route contract for future Staging integration.
 // Classification is not authentication, authorization, or routing permission.
 // Keep unmounted until the actual canonical provider and host gates are verified.
-const origins = Object.freeze({
-  HO:"https://ho.staging.pinohouse.art",
-  BO:"https://bo.staging.pinohouse.art",
-  TOS:"https://tos.staging.pinohouse.art",
-  PINER:"https://app.staging.pinohouse.art",
-} as const);
+import {reviewStagingPersonViewTopology,type StagingPersonViewTopology,type StagingPersonViewDomain} from "./person-view-staging-topology-review";
+type Surface="HO"|"BO"|"TOS"|"PINER";
+const surfaces:readonly Surface[]=["HO","BO","TOS","PINER"];
 const uuidV7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-type Candidate = Readonly<{surface:keyof typeof origins; operation:"issue"|"launch"|"activate"|"exit"|"profile"|"directory"|"portfolio"; requiresCanonicalQueryValidation?:true}>;
-export function describeStagingPersonViewRoute(environment:string, rawUrl:string, method:string):Candidate|null {
+type Candidate = Readonly<{surface:Surface; operation:"issue"|"launch"|"activate"|"exit"|"profile"|"directory"|"portfolio"; requiresCanonicalQueryValidation?:true}>;
+export function describeStagingPersonViewRoute(environment:string, rawUrl:string, method:string,topology?:Readonly<{expected:StagingPersonViewTopology;domains:readonly StagingPersonViewDomain[]}>):Candidate|null {
   if(environment!=="staging" || typeof rawUrl!=="string" || rawUrl.length>2048) return null;
+  if(!topology || reviewStagingPersonViewTopology(environment,topology.expected,topology.domains).status!=="METADATA_MATCH_ONLY")return null;
+  const origins=Object.freeze({HO:"https://ho.staging.pinohouse.art",BO:topology.expected.BO.origin,TOS:topology.expected.TOS.origin,PINER:topology.expected.PINER.origin});
   let url:URL;
   try { url=new URL(rawUrl); } catch { return null; }
   if(url.href!==rawUrl || url.username || url.password || url.hash || rawUrl.endsWith("?") || rawUrl.endsWith("#")) return null;
-  const surface=(Object.keys(origins) as (keyof typeof origins)[]).find(s=>origins[s]===url.origin);
+  const surface=surfaces.find(s=>origins[s]===url.origin);
   if(!surface) return null;
   const path=url.pathname;
   // Only classify the exact query shape; Core remains the sole value/scope validator.
