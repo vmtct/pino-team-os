@@ -122,6 +122,16 @@ export const tosReceptionHouseApi = {
       method: "POST",
       headers: { "idempotency-key": idempotencyKey },
       body: JSON.stringify(input),
+    }).then(result => {
+      const visit=result?.visit, character=result?.character;
+      if(!visit||visit.studentProfileId!==input.studentProfileId||visit.centerId!==input.centerId||
+        typeof visit.id!=="string"||!visit.id.trim()||!version(visit.version)||
+        typeof visit.checkedInAt!=="string"||!Number.isFinite(Date.parse(visit.checkedInAt))||
+        Date.parse(visit.checkedInAt)!==Date.parse(input.checkedInAt)||
+        (character!==null&&(!character||typeof character.id!=="string"||!character.id.trim()))) {
+        throw new ReceptionHouseError(502,"UNVERIFIED_CHECKIN","Check-in result could not be verified.");
+      }
+      return result;
     });
   },
 };
