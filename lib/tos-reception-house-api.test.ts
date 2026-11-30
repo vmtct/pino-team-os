@@ -154,3 +154,18 @@ test("PAP-2431 pickup options accept exact Visit only, never OTHER, duplicate or
   next={...data,options:[]};assert.deepEqual(await tosReceptionHouseApi.pickupOptions(scope,signal),[]);
  }finally{spy.mock.restore();}
 });
+
+test("PAP-2431 check-in rejects unverified or wrong scope receipts",async()=>{
+ const input={centerId:"center-1",studentProfileId:"student-1",checkedInAt:"2026-11-30T08:00:00Z"};
+ const visit={id:"visit-1",...input,version:1};
+ const good={visit,character:null};
+ let data:unknown=good;
+ const spy=mock.method(globalThis,"fetch",async()=>Response.json({data}));
+ try{
+  for(const invalid of [null,{}, {...good,visit:{...visit,studentProfileId:"other"}},{...good,visit:{...visit,centerId:"other"}},{...good,visit:{...visit,id:""}},{...good,visit:{...visit,version:0}},{...good,visit:{...visit,version:1.5}},{...good,visit:{...visit,checkedInAt:"invalid"}},{...good,visit:{...visit,checkedInAt:"2026-11-30T08:01:00Z"}},{visit},{...good,character:{id:""}}]){
+   data=invalid;await assert.rejects(tosReceptionHouseApi.checkIn(input,"same-key"),(e:unknown)=>e instanceof ReceptionHouseError&&e.code==="UNVERIFIED_CHECKIN"&&e.status===502);
+  }
+  data={...good,visit:{...visit,checkedInAt:"2026-11-30T08:00:00.000Z"}};
+  assert.equal((await tosReceptionHouseApi.checkIn(input,"same-key")).visit.id,"visit-1");
+ }finally{spy.mock.restore()}
+});
