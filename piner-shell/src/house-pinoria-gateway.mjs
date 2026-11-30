@@ -29,13 +29,17 @@ export async function handleHousePinoria(request, env) {
   if (request.headers.get("sec-fetch-site") !== "same-origin") return empty(403);
   const service = env.PINER_HOUSE_PINORIA_IDENTITY;
   if (typeof service?.fetch !== "function") return unavailable("binding");
+  let stage = "request-construction";
   try {
     const inputHeaders = new Headers();
     for (const key of ["cookie", "sec-fetch-site", "cf-connecting-ip"]) {
       const value = request.headers.get(key);
       if (value !== null) inputHeaders.set(key, value);
     }
-    const result = await service.fetch(new Request(url, { headers: inputHeaders, redirect: "error" }));
+    const input = new Request(url, { headers: inputHeaders, redirect: "error" });
+    stage = "identity-call";
+    const result = await service.fetch(input);
+    stage = "identity-response";
     if (result.status !== 200) {
       await result.body?.cancel();
       return [401, 403, 404, 409, 429].includes(result.status)
@@ -49,7 +53,9 @@ export async function handleHousePinoria(request, env) {
       return unavailable("response-validation");
     }
     return new Response(result.body, { headers: { ...headers, "Content-Type": mime } });
-  } catch {
-    return unavailable("dispatch");
+  } catch (cause) {
+    const kind = cause instanceof TypeError ? "type-error" : cause instanceof Error ? "error" : "unknown";
+    console.warn("house-pinoria-shell-exception", stage, kind);
+    return unavailable(stage);
   }
 }
