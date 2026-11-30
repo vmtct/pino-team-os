@@ -19,7 +19,7 @@ export function renderMemberDestinationLinks() {
  return '<div class="destination-links"><a href="#my-profile">Hồ sơ của tôi</a><a href="#pinoria-avatar">Pinoria</a></div>';
 }
 
-export function renderMemberDestinations({person, worldAvatarHtml, wardrobe, banners}, backPath) {
+export function renderMemberDestinations({person, worldAvatarHtml, wardrobe, banners, houseRuntime = false}, backPath) {
  const back = '<a class="destination-back" href="'+escape(backPath)+'" data-destination-back aria-label="Quay lại chương trình">‹</a>';
  const header = title => '<header class="destination-header">'+back+'<h1 tabindex="-1">'+title+'</h1></header>';
  const profile = '<section class="destination-screen" data-destination="my-profile" hidden>'+header("Hồ sơ của tôi")+
@@ -38,6 +38,6 @@ export function renderMemberDestinations({person, worldAvatarHtml, wardrobe, ban
   '<section data-pinoria-view="ward" hidden><ul class="destination-wardrobe">'+owned+'</ul></section>'+
   '<section data-pinoria-view="wish" hidden><div aria-label="Banner Ước" data-wish-carousel><div data-wish-track tabindex="0" aria-label="Vuốt ngang để xem banner">'+slides+'</div>'+
   '<div class="wish-controls"><button type="button" data-wish-step="-1" aria-label="Banner trước">'+chevron(-1)+'</button><button type="button" data-wish-step="1" aria-label="Banner tiếp theo">'+chevron(1)+'</button></div><div class="wish-dots" aria-hidden="true">'+dots+'</div><span class="wish-status" role="status" data-wish-count>1 / '+banners.length+'</span></div></section>';
- return profile+'<section class="destination-screen" data-destination="pinoria" tabindex="-1" aria-label="Pinoria" hidden>'+
+ return profile+'<section class="destination-screen" data-destination="pinoria"'+(houseRuntime?' data-house-pinoria-runtime':"")+' tabindex="-1" aria-label="Pinoria" hidden>'+
   '<div class="destination-content">'+panels+'</div><nav class="pinoria-nav" aria-label="Điều hướng Pinoria">'+nav+'</nav></section>';
 }

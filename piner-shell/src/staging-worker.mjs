@@ -8,6 +8,7 @@ import {fixture as memberDestinationsFixture, stylesheet as destinationsCss, scr
 import {readStaticReviewPortfolio} from "./static-review-portfolio.mjs";
 import {isPortfolioPrefix,handlePrivatePortfolio,portfolioAdmitted,portfolioReaderPage,readPortfolioSubjects} from "./private-portfolio-gateway.mjs";
 import {isHousePinoriaPrefix,handleHousePinoria} from "./house-pinoria-gateway.mjs";
+import {housePinoriaClient,housePinoriaCss} from "./house-pinoria-render.mjs";
 const PIN_ROUTES = new Map([
   ["/api/piner/afterschool/pin/login", "POST"],
   ["/api/piner/afterschool/pin/change", "POST"],
@@ -43,7 +44,10 @@ export default {
       if (env?.APP_ENV !== "staging" || env?.PINER_MEMBER_DESTINATIONS_REVIEW_ENABLED !== "true" || url.origin !== "https://app.staging.pinohouse.art") return new Response(null,{status:404,headers});
       if (!["GET","HEAD"].includes(request.method)) return new Response(null,{status:405,headers:{...headers,Allow:"GET, HEAD"}});
       const css=path.endsWith(".css");
-      return new Response(request.method==="HEAD"?null:css?destinationsCss:destinationsJs,{headers:{...headers,"Content-Type":css?"text/css; charset=utf-8":"application/javascript; charset=utf-8"}});
+      const house = env.PINER_HOUSE_PINORIA_READ_ENABLED === "true";
+      const body = css ? destinationsCss + (house ? "\n" + housePinoriaCss : "")
+        : destinationsJs + (house ? "\n" + housePinoriaClient : "");
+      return new Response(request.method==="HEAD"?null:body,{headers:{...headers,"Content-Type":css?"text/css; charset=utf-8":"application/javascript; charset=utf-8"}});
     }
     // Entire private namespace is terminal before PIN, assets, auth or storage.
     if(isPortfolioPrefix(path))return handlePrivatePortfolio(request,env);
@@ -85,9 +89,12 @@ export default {
       const portfolio = admitted&&memberChrome ? {space:route.space,profileKey:route.space==="house"?memberChrome.selectedId:null,state:memberChrome.studentState==="error"?"error":route.space==="house"&&!memberChrome.selectedId?"no-profile":"loading",posts:[]} : shellRead && memberChrome ? await readStaticReviewPortfolio(request, env, memberChrome) : null;
       const destinationsReview = shellRead && memberChrome ? await readMemberDestinationsReview(request,env,memberChrome) : null;
       const destinationsAdmitted = destinationsReview?.allowed === true;
+      const houseRuntime = destinationsAdmitted && route?.space === "house" && url.origin === "https://app.staging.pinohouse.art"
+        && env?.PINER_HOUSE_PINORIA_READ_ENABLED === "true";
+      const destinations = houseRuntime ? {...memberDestinationsFixture, houseRuntime:true, worldAvatarHtml:"", wardrobe:[]} : memberDestinationsFixture;
       response = allowedMethods
         ? await forwardAfterschoolPin(forwarded, env?.AFTERSCHOOL_PIN_WORKER, allowedMethods)
-        : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio, privatePortfolio:admitted, memberDestinationsAdmitted:destinationsAdmitted, memberDestinations:destinationsAdmitted?memberDestinationsFixture:null });
+        : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio, privatePortfolio:admitted, memberDestinationsAdmitted:destinationsAdmitted, memberDestinations:destinationsAdmitted?destinations:null });
     }
     const headers = new Headers(response.headers);
     headers.set("X-Piner-Environment", "staging");
