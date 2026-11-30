@@ -4,6 +4,7 @@ import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {headers} from "next/headers";
 import {forbidden,notFound} from "next/navigation";
 import type {BoReadEnv} from "@/lib/bo-read-handler";
+import {authorizeBoEvidenceRuntime,type BoEvidenceRuntimeEnv} from "@/lib/pap1432-bo-evidence-admission.server";
 import {authorizeBoCameraStageReview} from "@/lib/pap1612-camera-stage-admission.server";
 import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,configuredCameraReview,parseCameraStageReview,type CameraStageEnv} from "@/lib/pap1612-camera-stage-route";
 export const dynamic="force-dynamic";
@@ -15,10 +16,14 @@ export default async function TimekeepingPage({searchParams}:{searchParams:Promi
   if(explicit)notFound();
   return <TimekeepingView/>;
  }
- const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&CameraStageEnv};
+ const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&CameraStageEnv&BoEvidenceRuntimeEnv};
  const url=new URL("https://"+CAMERA_STAGE_HOST.BO+CAMERA_STAGE_PATH.BO);
  for(const [key,value] of Object.entries(query)){if(typeof value==="string")url.searchParams.append(key,value);else if(Array.isArray(value))for(const item of value)url.searchParams.append(key,item);}
  if(!explicit){
+  if(env.BO_TIMEKEEPING_EVIDENCE_RUNTIME==="enabled"){
+   const runtime=await authorizeBoEvidenceRuntime(url,incoming,env).catch(()=>null);
+   return <TimekeepingView runtimeEvidence={runtime??undefined}/>;
+  }
   const review=configuredCameraReview("BO",url,env);
   if(!review)return <TimekeepingView/>;
   const proof=await authorizeBoCameraStageReview(review.reviewUrl,incoming,env,review.actorId).catch(()=>null);
