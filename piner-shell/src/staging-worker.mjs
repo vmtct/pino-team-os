@@ -7,6 +7,7 @@ import {readMemberDestinationsReview} from "./member-destinations-review.mjs";
 import {fixture as memberDestinationsFixture, stylesheet as destinationsCss, script as destinationsJs} from "./member-destinations-staging.generated.mjs";
 import {readStaticReviewPortfolio} from "./static-review-portfolio.mjs";
 import {isPortfolioPrefix,handlePrivatePortfolio,portfolioAdmitted,portfolioReaderPage,readPortfolioSubjects} from "./private-portfolio-gateway.mjs";
+import {isHousePinoriaPrefix,handleHousePinoria} from "./house-pinoria-gateway.mjs";
 const PIN_ROUTES = new Map([
   ["/api/piner/afterschool/pin/login", "POST"],
   ["/api/piner/afterschool/pin/change", "POST"],
@@ -36,6 +37,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (isHousePinoriaPrefix(path)) return handleHousePinoria(request, env);
     if (path === "/piner-member-destinations.css" || path === "/piner-member-destinations.js") {
       const headers = {"Cache-Control":"no-store, no-transform","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Piner-Environment":"staging"};
       if (env?.APP_ENV !== "staging" || env?.PINER_MEMBER_DESTINATIONS_REVIEW_ENABLED !== "true" || url.origin !== "https://app.staging.pinohouse.art") return new Response(null,{status:404,headers});
