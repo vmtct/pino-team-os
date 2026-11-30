@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const source=readFileSync(new URL("../app/components/tos-vnext/ClassroomV4Presentation.tsx",import.meta.url),"utf8");
 test("PAP-2080 dirty photo dismissal retains note and files until explicit confirmation",()=>{
- assert.match(source,/const isPhotoDirty=overlay==="photo"&&appendOpen&&\(draftPhotos\.length>0\|\|draftNote\.length>0\)/);
+ assert.match(source,/const isPhotoDirty=overlay==="photo"&&appendOpen&&\(draftPhotos\.length>0\|\|draftNote\.length>0\|\|Boolean\(correctionDraft&&correctionDraftView\(correctionDraft\)\.dirty\)\)/);
  assert.match(source,/if\(overlay==="photo"&&\(appendBusy\|\|appendWriteLock\.current\)\)return/);
  assert.match(source,/if\(isPhotoDirty\)\{requestPhotoDiscard\("close"\);return\}/);
  assert.match(source,/const cancelPhotoDraft=.*if\(isPhotoDirty\)\{requestPhotoDiscard\("cancel"\);return\}/);

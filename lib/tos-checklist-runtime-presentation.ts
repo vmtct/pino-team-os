@@ -1,7 +1,7 @@
 /** PAP-2439: local presentation state only. No fetch, storage, authorization,
  * opening receipt, or upload is generated here. Core remains the OPEN truth. */
-import {checklistError,parseRequirements,confirmAnswers,type Requirements,type Requirement,type ChecklistAnswer} from "./tos-checklist-opening-contract";
-import type {ClassOpeningScope,ChecklistClassOpeningSnapshot} from "./tos-class-opening-client";
+import {checklistError,parseRequirements,confirmAnswers,correctionAnswers,type Requirements,type Requirement,type ChecklistAnswer,type OriginalChecklist,type CorrectionPhoto} from "./tos-checklist-opening-contract";
+import type {ClassOpeningScope,ClassOpeningSnapshot,ChecklistClassOpeningSnapshot} from "./tos-class-opening-client";
 import type {OpeningRecord} from "./tos-classroom-v4-view-model";
 type Photo={data:string;bytes:number};
 type DraftItem=Readonly<{requirement:Requirement;checked:boolean;pending:number|null;photo:Readonly<Photo>|null;invalidPhoto:boolean}>;
@@ -98,4 +98,60 @@ export function checklistProofPresentation(scope:ClassOpeningScope,snapshot:Chec
   return {...round,photos};
  });
  return {...opening,rounds,fileName:rounds[0]?.photos[0]?.fileName??""};
+}
+
+/** Corrections bind to the immutable receipt and exact current version, not
+ * to today's catalog. A changed receipt/version requires explicit discard. */
+type CorrectionRow=Readonly<{itemId:string;itemVersion:number;label:string;photo:Readonly<Photo>|null;pending:number|null;invalidPhoto:boolean}>;
+export type CorrectionDraft=Readonly<{key:string;rows:readonly CorrectionRow[]}>;
+export function correctionDraftKey(scope:ClassOpeningScope,proof:OriginalChecklist){
+ ensure(proof.centerId===scope.centerId&&proof.runningClassId===scope.runningClassId&&proof.localDate===scope.localDate&&proof.history.length===proof.version);
+ return JSON.stringify([scope.centerId,scope.runningClassId,scope.localDate,proof.openingReceiptId,proof.version,proof.items.map(i=>[i.itemId,i.itemVersion,i.mode,i.label,i.privateAssetId])]);
+}
+export function newCorrectionDraft(scope:ClassOpeningScope,proof:OriginalChecklist):CorrectionDraft{
+ return Object.freeze({key:correctionDraftKey(scope,proof),rows:Object.freeze(proof.items.filter(i=>i.mode==="CHECK_PHOTO").map(i=>Object.freeze({itemId:i.itemId,itemVersion:i.itemVersion,label:i.label,photo:null,pending:null,invalidPhoto:false})))});
+}
+function changeCorrection(draft:CorrectionDraft,itemId:string,change:(row:CorrectionRow)=>CorrectionRow):CorrectionDraft{
+ ensure(draft.rows.some(row=>row.itemId===itemId));
+ return Object.freeze({...draft,rows:Object.freeze(draft.rows.map(row=>row.itemId===itemId?Object.freeze(change(row)):row))});
+}
+export function beginCorrectionPhoto(draft:CorrectionDraft,itemId:string,generation:number){
+ ensure(Number.isSafeInteger(generation)&&generation>0);
+ return changeCorrection(draft,itemId,row=>({...row,photo:null,pending:generation,invalidPhoto:false}));
+}
+export function finishCorrectionPhoto(draft:CorrectionDraft,key:string,itemId:string,generation:number,data:string|null){
+ if(draft.key!==key||draft.rows.find(row=>row.itemId===itemId)?.pending!==generation)return draft;
+ let photo:Readonly<Photo>|null=null;
+ if(data!==null){try{photo=Object.freeze({data,bytes:decodePhoto(data).bytes});}catch{/* Invalid input remains unsubmitted. */}}
+ return changeCorrection(draft,itemId,row=>({...row,photo,pending:null,invalidPhoto:photo===null}));
+}
+export function removeCorrectionPhoto(draft:CorrectionDraft,itemId:string){
+ return changeCorrection(draft,itemId,row=>({...row,photo:null,pending:null,invalidPhoto:false}));
+}
+export function correctionDraftView(draft:CorrectionDraft){
+ const pending=draft.rows.some(row=>row.pending!==null),invalid=draft.rows.some(row=>row.invalidPhoto);
+ const bytes=draft.rows.reduce((sum,row)=>sum+(row.photo?.bytes??0),0),count=draft.rows.filter(row=>row.photo).length;
+ return {rows:draft.rows,pending,invalid,count,dirty:pending||invalid||count>0,overCapacity:bytes>MAX_TOTAL,ready:count>0&&!pending&&!invalid&&bytes<=MAX_TOTAL};
+}
+export function correctionDraftPhotos(draft:CorrectionDraft,scope:ClassOpeningScope,proof:OriginalChecklist):readonly CorrectionPhoto[]{
+ ensure(draft.key===correctionDraftKey(scope,proof)&&correctionDraftView(draft).ready);
+ const photos=draft.rows.flatMap(row=>row.photo?[{itemId:row.itemId,itemVersion:row.itemVersion,photo:row.photo.data}]:[]);
+ correctionAnswers(proof,scope,photos,decodePhoto);
+ return Object.freeze(photos.map(photo=>Object.freeze(photo)));
+}
+
+/** Presentation eligibility is not authorization. Only the current, verified
+ * receipt can supply the append mode; a vanished Checklist never downgrades
+ * an in-progress item-bound correction into a generic photo submission. */
+export function correctionPresentationMode(scope:ClassOpeningScope|undefined,snapshot:ClassOpeningSnapshot|undefined,opening:OpeningRecord|undefined,draft:CorrectionDraft|null,writable:boolean):"CHECKLIST"|"LEGACY"|"UNAVAILABLE"{
+ if(!writable||!scope||!opening?.receiptId||!snapshot?.opening?.canAppend||!opening.canAppend||snapshot.canConfirm||snapshot.opening.receiptId!==opening.receiptId||snapshot.opening.version!==opening.version||snapshot.opening.openedAt!==opening.openedAt)return "UNAVAILABLE";
+ const contract=snapshot.checklistContract;
+ if(contract?.requirements)return "UNAVAILABLE";
+ const proof=contract?.checklist;
+ if(!proof)return draft?"UNAVAILABLE":"LEGACY";
+ try{
+  if(proof.openingReceiptId!==opening.receiptId||proof.version!==opening.version||proof.openedAt!==opening.openedAt||!proof.items.some(item=>item.mode==="CHECK_PHOTO"))return "UNAVAILABLE";
+  const key=correctionDraftKey(scope,proof);
+  return draft&&draft.key!==key?"UNAVAILABLE":"CHECKLIST";
+ }catch{return "UNAVAILABLE";}
 }
