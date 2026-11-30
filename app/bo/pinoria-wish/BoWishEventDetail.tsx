@@ -10,12 +10,14 @@ import {defaultTable} from "@/lib/bo-registration";
 import {confirmWishInvalidation,prepareWishInvalidation,type BoWishDetail,type BoWishEvent} from "@/lib/pls-wish-bo-contract";
 import {BoWishRewardSurface,type RewardSurfaceMode,type BoWishRewardSource} from "./BoWishRewardSurface";
 import {wishEventModule,wishEventRow,wishOutcomeModule,wishOutcomeRows} from "./wish-event-view";
+import type {PersonWishBoDetail,PersonWishBoEvent} from "@/lib/person-pls-wish-bo-contract";
+import {personWishEventModule,personWishEventRow,personWishOutcomeModule,personWishOutcomeRows,personWishDetailProperties,personWishHistory} from "./person-wish-event-view";
 export type WishInvalidationAttempt=ReturnType<typeof prepareWishInvalidation>;
 import type {WishDetailTab,WishRewardRef} from "@/lib/pls-wish-detail-route";
 import type {WishInvalidationJournal} from "@/lib/pls-wish-invalidation-journal";
 export type WishInvalidationHost={execute:(attempt:WishInvalidationAttempt)=>Promise<{receipt:unknown;readback:unknown}>;journal:WishInvalidationJournal};
-export function BoWishEventView({event,onClose,onDetail}:{event:BoWishEvent;onClose:()=>void;onDetail:()=>void}){
- return <BoQuickView moduleKey="wish-events" module={wishEventModule} record={wishEventRow(event)} onClose={onClose} onDetail={onDetail}/>;
+export function BoWishEventView({event,onClose,onDetail}:{event:BoWishEvent|PersonWishBoEvent;onClose:()=>void;onDetail:()=>void}){
+ return <BoQuickView moduleKey="wish-events" module={"personId" in event?personWishEventModule:wishEventModule} record={"personId" in event?personWishEventRow(event):wishEventRow(event)} onClose={onClose} onDetail={onDetail}/>;
 }
 export function BoWishEventDetail({event,onBack,onVerified,onReload,invalidate,mobileMenu,detailTab,onDetailTab,loadRewardPreview,rewardRoute,onRewardRoute}:{event:BoWishDetail;detailTab?:WishDetailTab;onDetailTab?:(tab:WishDetailTab)=>void;onBack:()=>void;onVerified:(next:BoWishDetail)=>void;onReload:()=>void;invalidate?:WishInvalidationHost;mobileMenu?:ReactNode;loadRewardPreview?:BoWishRewardSource;rewardRoute?:WishRewardRef|null;onRewardRoute?:(reward:WishRewardRef|null)=>void}){
  const [localTab,setLocalTab]=useState<WishDetailTab>("overview"),[table,setTable]=useState(()=>defaultTable(wishOutcomeModule.fields)),[page,setPage]=useState(1);
@@ -53,5 +55,17 @@ export function BoWishEventDetail({event,onBack,onVerified,onReload,invalidate,m
  <label className="v24-prop-item">Lý do<textarea className="edit-input" maxLength={1000} disabled={busy||!!uncertain} value={reason} onChange={e=>setReason(e.target.value)}/></label>
  {error&&<p role="alert">{error}</p>}{journalError&&<p role="alert">{journalError} <button type="button" className="secondary-btn" disabled={busy||checking} onClick={()=>{setChecking(true);setEpoch(x=>x+1);}}>Kiểm tra journal</button></p>}{uncertain&&<button type="button" className="secondary-btn" disabled={busy||checking} onClick={onReload}>Tải lại để đối soát</button>}
  </DrawerFrame>}
+ </DetailFrame>;
+}
+
+// Same existing DetailFrame and table renderer; native read-only until provider admission.
+export function BoPersonWishReadOnlyDetail({event,detailTab,onDetailTab,mobileMenu,onBack}:{event:PersonWishBoDetail;detailTab:WishDetailTab;onDetailTab:(tab:WishDetailTab)=>void;mobileMenu?:ReactNode;onBack:()=>void}){
+ const [table,setTable]=useState(()=>defaultTable(personWishOutcomeModule.fields)),[page,setPage]=useState(1);
+ const row=personWishEventRow(event);
+ return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"T\u1ed5ng quan"},{id:"items",label:"Item"},{id:"history",label:"L\u1ecbch s\u1eed"}]} selected={detailTab} onSelect={tab=>{if(tab==="overview"||tab==="items"||tab==="history")onDetailTab(tab);}} onBack={onBack}>
+  {detailTab==="items"?<BoDataTable module={personWishOutcomeModule} rows={personWishOutcomeRows(event)} loadState="ready" value={table} update={p=>setTable(s=>({...s,...p}))} page={page} setPage={setPage} onOpen={()=>{}} onSettings={()=>{}} filterOpen={false} setFilterOpen={()=>{}} views={[]} changeViews={()=>{}} activeView={null} applyView={()=>{}} reset={()=>setTable(defaultTable(personWishOutcomeModule.fields))} undo={()=>{}} canUndo={false} showChrome={false} openEnabled={false}/>:<div className="v24-prop-grid">
+   {detailTab==="overview"&&personWishEventModule.fields.map(f=><div className="v24-prop-item" key={f.key}><span>{f.label}</span><BoValue field={f} value={row[f.key]}/></div>)}
+   {(detailTab==="overview"?personWishDetailProperties(event):personWishHistory(event)).map(p=><div className="v24-prop-item" key={p.label}><span>{p.label}</span><span>{p.value===null||p.value===undefined?"\u2014":String(p.value)}</span></div>)}
+  </div>}
  </DetailFrame>;
 }
