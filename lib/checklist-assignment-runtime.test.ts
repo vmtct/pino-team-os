@@ -47,3 +47,20 @@ test("PAP-2439 runtime assignment uses verified callback, aborts stale scope, re
  assert.match(source,/signal.throwIfAborted\(\);\s*setCurrent\(verified\);onVerified\(verified\)/);
  assert.match(source,/setBlocked\(true\)/);
 });
+
+test("PAP-2439 combobox exposes only visible live options, stable unique IDs and a clamped keyboard selection",()=>{
+ const source=readFileSync("app/bo/running-classes/RunningClassChecklistTab.tsx","utf8");
+ assert.match(source,/const inputId=useId\(\)\+"-checklist-item"/);
+ assert.match(source,/const listId=inputId\+"-options"/);
+ assert.match(source,/htmlFor=\{inputId\}/);
+ assert.match(source,/id=\{inputId\}.*role="combobox"/);
+ assert.match(source,/const visible=open&&!selected&&!disabled/);
+ assert.match(source,/aria-expanded=\{visible\} aria-controls=\{visible\?listId:undefined\}/);
+ assert.match(source,/const activeIndex=Math.min\(active,Math.max\(0,results.length-1\)\)/);
+ assert.match(source,/aria-activedescendant=\{visible&&results.length\?listId\+"-"\+activeIndex:undefined\}/);
+ assert.match(source,/\{visible&&<div id=\{listId\} role="listbox"/);
+ assert.match(source,/role="option" tabIndex=\{-1\} aria-selected=\{activeIndex===index\}/);
+ assert.match(source,/setActive\(\(activeIndex\+1\)%results.length\)/);
+ assert.match(source,/setActive\(\(activeIndex\+results.length-1\)%results.length\)/);
+ assert.match(source,/choose\(results\[activeIndex\]!\)/);
+});

@@ -23,7 +23,8 @@ export function RunningClassChecklistFields({assignment,catalog,sample,writable,
  const [saving,setSaving]=useState(false);
  const disabled=!writable||busy||saving;
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[active,setActive]=useState(0);
- const listId=useId()+"-checklist-options";
+ const inputId=useId()+"-checklist-item";
+ const listId=inputId+"-options";
  const sectionRef=useRef<HTMLElement>(null);
  const drag=useRef<{sourceId:string;kind:"pointer"|"touch";id:number;handle:HTMLButtonElement;startX:number;startY:number;version:number;moved:boolean}|null>(null);
  const [dragging,setDragging]=useState<string|null>(null),[dropTarget,setDropTarget]=useState<string|null>(null);
@@ -31,7 +32,8 @@ export function RunningClassChecklistFields({assignment,catalog,sample,writable,
  const available=catalog.filter(item=>item.status==="PUBLISHED"&&!assignment.itemIds.includes(item.id));
  const selected=available.find(item=>item.id===candidate);
  const results=available.filter(item=>norm(item.label+" "+modeLabel(item.mode)).includes(norm(query)));
- const visible=open&&!selected;
+ const visible=open&&!selected&&!disabled;
+ const activeIndex=Math.min(active,Math.max(0,results.length-1));
  const choose=(item:ChecklistItem)=>{setCandidate(item.id);setQuery("");setOpen(false);setActive(0);};
  const rows:Row[]=assignment.itemIds.flatMap((id,index)=>{const item=catalog.find(row=>row.id===id);return item?[{...item,order:index+1}]:[];});
  const save=(ids:readonly string[])=>{
@@ -158,17 +160,17 @@ export function RunningClassChecklistFields({assignment,catalog,sample,writable,
  return <section ref={sectionRef} className="v24-prop-section" aria-label="Checklist của Running Class">
   <div className="v24-section-heading"><h4>Checklist</h4></div>
   <p role="status">{sample?"M1 · Dữ liệu mô phỏng. ":""}Các yêu cầu áp dụng cho mọi buổi chưa mở của lớp.</p>
-  <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor="running-class-checklist-item">Checklist Item</label><div className={styles.assignmentBar}>
+  <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor={inputId}>Checklist Item</label><div className={styles.assignmentBar}>
    <div className={styles.field} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
 
-    <input id="running-class-checklist-item" className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
+    <input id={inputId} className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
      aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible?listId:undefined}
-     aria-activedescendant={visible&&results.length?listId+"-"+Math.min(active,results.length-1):undefined}
+     aria-activedescendant={visible&&results.length?listId+"-"+activeIndex:undefined}
      placeholder="Tìm Checklist Item..." disabled={disabled} value={selected?.label??query}
-     onFocus={()=>{if(!selected)setOpen(true);}} onChange={event=>{setCandidate("");setQuery(event.target.value);setActive(0);setOpen(true);}}
-     onKeyDown={event=>{if(event.key==="Escape"){setOpen(false);return;}if(event.key==="ArrowDown"&&!visible&&!selected){event.preventDefault();setOpen(true);setActive(0);return;}if(!visible||!results.length)return;if(event.key==="ArrowDown"){event.preventDefault();setActive(i=>(i+1)%results.length);}else if(event.key==="ArrowUp"){event.preventDefault();setActive(i=>(i+results.length-1)%results.length);}else if(event.key==="Enter"){event.preventDefault();choose(results[Math.min(active,results.length-1)]!);}}}/>
-    {visible&&!disabled&&<div id={listId} role="listbox" aria-label="Checklist Item khả dụng" className={"option-list "+styles.results}>
-      {results.length?results.map((item,index)=><button id={listId+"-"+index} type="button" role="option" aria-selected={active===index} aria-pressed={active===index} className={"option-item "+styles.option} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(item)}><span>{item.label}</span><small className="datatag tag-blue">{modeLabel(item.mode)}</small></button>):<p role="status">{available.length?"Không tìm thấy yêu cầu phù hợp.":"Đã gán tất cả Checklist Item đã xuất bản."}</p>}
+     onFocus={()=>{if(!disabled&&!selected)setOpen(true);}} onChange={event=>{setCandidate("");setQuery(event.target.value);setActive(0);setOpen(true);}}
+     onKeyDown={event=>{if(disabled)return;if(event.key==="Escape"){setOpen(false);return;}if(event.key==="ArrowDown"&&!visible&&!selected){event.preventDefault();setOpen(true);setActive(0);return;}if(!visible||!results.length)return;if(event.key==="ArrowDown"){event.preventDefault();setActive((activeIndex+1)%results.length);}else if(event.key==="ArrowUp"){event.preventDefault();setActive((activeIndex+results.length-1)%results.length);}else if(event.key==="Enter"){event.preventDefault();choose(results[activeIndex]!);}}}/>
+    {visible&&<div id={listId} role="listbox" aria-label="Checklist Item khả dụng" className={"option-list "+styles.results}>
+      {results.length?results.map((item,index)=><button id={listId+"-"+index} type="button" role="option" tabIndex={-1} aria-selected={activeIndex===index} aria-pressed={activeIndex===index} className={"option-item "+styles.option} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(item)}><span>{item.label}</span><small className="datatag tag-blue">{modeLabel(item.mode)}</small></button>):<p role="status">{available.length?"Không tìm thấy yêu cầu phù hợp.":"Đã gán tất cả Checklist Item đã xuất bản."}</p>}
     </div>}
    </div>
    <button type="button" className={"primary-btn "+styles.addAction} disabled={disabled||!selected} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
