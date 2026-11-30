@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {checklistFlag,checklistIds,resolveChecklistReviewBindings} from "./pap2451-checklist-guarded-inputs.mjs";
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const ids=["11111111-1111-7111-8111-111111111111","22222222-2222-7222-8222-222222222222","33333333-3333-7333-8333-333333333333"];
+const valid=Object.fromEntries([[checklistFlag,"enabled"],...checklistIds.map((k,i)=>[k,ids[i]])]);
+test("PAP-2451 guarded inputs absent or dormant: no activation and no changes",()=>{
+ assert.equal(resolveChecklistReviewBindings(base,{}),base);
+ assert.equal(resolveChecklistReviewBindings(base,{...valid,[checklistFlag]:""}),base);
+});
+test("PAP-2451 guarded inputs enable only exact four values and preserve Camera and every existing binding",()=>{
+ const existing={...base,vars:{...base.vars,CAMERA_M1_REVIEW_CENTER_ID:ids[0],BO_CAMERA_M1_REVIEW_ACTOR_ID:ids[1],TOS_CAMERA_M1_REVIEW_ACTOR_ID:ids[2]}};
+ const before=structuredClone(existing),out=resolveChecklistReviewBindings(existing,valid);
+ assert.deepEqual(existing,before);
+ assert.deepEqual(out,{...before,vars:{...before.vars,...valid}});
+ assert.equal(out.keep_vars,false);
+});
+test("PAP-2451 fail closed for partial, malformed, aliased, synthetic or unapproved activation",()=>{
+ for(const patch of [{[checklistIds[0]]:""},{[checklistIds[1]]:"INVALID"},{[checklistIds[2]]:ids[1]},{[checklistIds[0]]:"00000000-0000-7000-8000-000000000002"},{[checklistFlag]:"true"},{[checklistIds[2]]:ids[2].replace("-7333-","-4333-")}])assert.throws(()=>resolveChecklistReviewBindings(base,{...valid,...patch}));
+ assert.throws(()=>resolveChecklistReviewBindings(base,{[checklistIds[0]]:ids[0]}));
+});
+test("PAP-2451 fail closed outside guarded config and reject tracked input",()=>{
+ for(const patch of [{name:"pino-team-os"},{keep_vars:true},{vars:{...base.vars,APP_ENV:"production"}},{vars:{...base.vars,BO_UI_ONLY:"disabled"}},{vars:{...base.vars,[checklistFlag]:"enabled"}},{vars:{...base.vars,[checklistIds[0]]:ids[0]}}])assert.throws(()=>resolveChecklistReviewBindings({...base,...patch},valid));
+});
+
+test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails closed and creates config once",()=>{
+ const yaml=fs.readFileSync(new URL("../.github/workflows/candidate-staging-deploy.yml",import.meta.url),"utf8");
+ const step=yaml.match(/- name: Resolve optional Camera and Checklist review bindings for guarded Staging\r?\n([\s\S]*?)\r?\n      - run: npm ci/);
+ assert.ok(step);
+ for(const key of [checklistFlag,...checklistIds])assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+ const script=step[1].match(/node --input-type=module - <<'NODE'\r?\n([\s\S]*?)\r?\n          NODE/);
+ assert.ok(script);
+ assert.ok(yaml.includes("node --test scripts/pap2451-checklist-guarded-inputs.test.mjs"));
+ const camera=Object.fromEntries(["CAMERA_M1_REVIEW_CENTER_ID","BO_CAMERA_M1_REVIEW_ACTOR_ID","TOS_CAMERA_M1_REVIEW_ACTOR_ID"].map((k,i)=>[k,ids[i]]));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pap2451-guarded-config-"));
+ try{
+  fs.mkdirSync(path.join(dir,"scripts"));
+  fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
+  fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
+  const output=path.join(dir,".wrangler.guarded-staging.generated.json");
+  const run=(inputs)=>spawnSync(process.execPath,["--input-type=module","-"],{cwd:dir,env:{...(process.platform==="win32"?{SystemRoot:process.env.SystemRoot??"C:\\Windows"}:{}),...inputs},input:script[1],encoding:"utf8",timeout:10000});
+  const absent=run(camera);assert.equal(absent.status,0,absent.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera}});
+  assert.notEqual(run({...camera,...valid}).status,0,"must not overwrite generated config");
+  fs.unlinkSync(output);
+  const enabled=run({...camera,...valid});assert.equal(enabled.status,0,enabled.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid}});
+  fs.unlinkSync(output);
+  for(const bad of [{...camera,[checklistFlag]:"enabled"},{...camera,...valid,[checklistIds[1]]:""},{...camera,...valid,[checklistFlag]:"true"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

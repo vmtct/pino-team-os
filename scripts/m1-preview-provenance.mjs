@@ -11,17 +11,21 @@ const safeRelative = p => typeof p === "string" && !p.includes("\\") && !isAbsol
   p.split("/").every(part => part && part !== "." && part !== ".." && /^[A-Za-z0-9_.()-]+$/.test(part));
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 
+export const TOS_CANONICAL_PREVIEW_PATHS=Object.freeze(["/tos","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/classroom"]);
 export function createRegistration(spec, revision, readSource, assets) {
   if (!sha.test(revision) || spec.sourceRevision !== revision) throw new Error("Source revision mismatch");
   if (!/^PAP-[1-9][0-9]*$/.test(spec.jiraTask ?? "") || !/^[A-Z][A-Z0-9-]+$/.test(spec.epicCode ?? "")) throw new Error("Invalid ownership");
-  if (!["bo","ho"].includes(spec.surface) || !/^[A-Z][A-Z0-9-]*-MOCK-001$/.test(spec.fixtureId ?? "")) throw new Error("Invalid surface/fixture");
+  const sharedTos=spec.surface==="tos"&&spec.jiraTask==="PAP-2450"&&spec.epicCode==="PLT-TOS"&&spec.fixtureId==="PAYROLL-CAMERA-MOCK-001";
+  if (!(["bo","ho"].includes(spec.surface)||sharedTos) || !/^[A-Z][A-Z0-9-]*-MOCK-001$/.test(spec.fixtureId ?? "")) throw new Error("Invalid surface/fixture");
   const url = new URL(spec.reviewUrl);
   if (url.origin !== "http://desktop-isrdren:8800" || url.username || url.password || url.hash || url.search ||
-      !/^\/(?:bo|ho)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+$/.test(url.pathname) || !url.pathname.startsWith("/" + spec.surface + "/") || /(?:^|\/)(?:api|auth|login|logout|admin|server)(?:\/|$)/.test(url.pathname)) throw new Error("Noncanonical review route");
+      !(sharedTos?TOS_CANONICAL_PREVIEW_PATHS.includes(url.pathname)&&spec.reviewUrl==="http://desktop-isrdren:8800"+url.pathname:/^\/(?:bo|ho)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+$/.test(url.pathname)&&url.pathname.startsWith("/" + spec.surface + "/")) || /(?:^|\/)(?:api|auth|login|logout|admin|server)(?:\/|$)/.test(url.pathname)) throw new Error("Noncanonical review route");
   const sourceFiles = {};
   for (const role of ["route","renderer","schema","fixture"]) {
     const path = spec.sourceFiles?.[role];
-    if (!safeRelative(path) || !sourcePath.test(path)) throw new Error("Invalid source path: " + role);
+    const exactTosRoute=sharedTos&&role==="route"&&path==="app/tos/[[...segments]]/page.tsx";
+    if (!exactTosRoute&&(!safeRelative(path) || !sourcePath.test(path))) throw new Error("Invalid source path: " + role);
+    if(sharedTos&&role==="route"&&!exactTosRoute)throw new Error("Canonical TOS route source required");
     const bytes = readSource(path);
     if (!bytes.length) throw new Error("Empty source file: " + role);
     sourceFiles[role] = {path, sha256:hash(bytes)};

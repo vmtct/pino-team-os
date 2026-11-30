@@ -11,3 +11,11 @@
 .reason{display:grid;gap:6px;width:100%;min-width:0}
 .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:320px}
 @media(max-width:450px){.photos{gap:8px}}
+
+/* PAP-2451: layout only. Native dialog and PINO DSA own the modal surface. */
+.checklistReviewTab{grid-template-columns:minmax(0,1fr);width:100%;min-width:0;max-width:100%}
+.photoTrigger{display:block;width:100%;min-width:0}
+.photoTriggerCompact{width:102px;max-width:100%}
+.photoDialog{width:min(760px,calc(100vw - 24px));min-width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
+.photoDialogContent{display:grid;gap:12px;min-width:0}
+.photoFullImage{display:block;width:100%;max-width:min(728px,calc((100dvh - 120px) * 4 / 3));height:auto;min-width:0}

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {TOS_STAGING_RETURN_HOST,safeTosStagingReturnTo} from "@/lib/tos-staging-return-to";
+import {getCloudflareContext} from "@opennextjs/cloudflare";
+import {configuredChecklistStage,checklistStageRoute,checklistStageNavigationUrl,CHECKLIST_STAGE_PATH,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
 import { HO_STAGING_HOSTNAME, normalizeHostname, decideHostBoundary, requiresBoStaffPasswordSession, requiresTosStaffSession } from "@/lib/host-boundary";
 import { boSkeletonRoute, isBoStagingHost, requiresBoStagingPageSession } from "@/lib/bo-skeleton-routing";
 import { safeHoReturnTo } from "@/lib/ho-routes";
@@ -16,6 +18,24 @@ export function middleware(request: NextRequest) {
   // Source assets are served only through the authenticated staging controller.
   if (request.nextUrl.pathname.startsWith("/bo-authority-source/")) return new NextResponse("Not Found", { status: 404 });
   const host = request.headers.get("host") ?? request.nextUrl.hostname;
+  // PAP-2451: only a server-owned staging binding can admit fixture navigation.
+  // Page-level auth/actor/Center proof remains mandatory. No caller-supplied flags.
+  const checklistPath=request.nextUrl.pathname;
+  const checklistTarget=normalizeHostname(host)===BO_STAGING_RETURN_HOST&&
+    ((checklistPath===CHECKLIST_STAGE_PATH.class&&request.nextUrl.searchParams.get("record")===CHECKLIST_STAGE_CLASS)||
+     (checklistPath.startsWith("/bo/opening-evidence/")&&[CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS].some(id=>checklistPath.endsWith("/"+id))));
+  let checklistSyntax=false;
+  if(checklistTarget){
+    try{
+      const {env}=getCloudflareContext() as unknown as {env:ChecklistStageEnv};
+      const config=configuredChecklistStage(env);
+      const q=new URLSearchParams(request.nextUrl.searchParams);
+      if(request.headers.get("rsc")==="1")q.delete("_rsc");
+      const query=Object.fromEntries([...new Set(q.keys())].map(key=>[key,q.getAll(key)]));
+      const url=checklistStageNavigationUrl("https://"+BO_STAGING_RETURN_HOST,checklistPath,query);
+      checklistSyntax=Boolean(config&&checklistStageRoute(url,config));
+    }catch{/* absent trusted context: keep live-only behavior */}
+  }
   // PAP-2181: retire the legacy BO Session Registration UI on Staging only.
   // Never reinterpret a Session/Registration ID as an Enrollment record ID.
   if (normalizeHostname(host) === "bo.staging.pinohouse.art" && (request.method === "GET" || request.method === "HEAD")) {
@@ -52,7 +72,7 @@ export function middleware(request: NextRequest) {
   forwarded.delete("x-pino-bo-runtime-path");
   forwarded.delete(BO_RETURN_HEADER);
   if(normalizeHostname(host)===BO_STAGING_RETURN_HOST){
-    const ret=safeBoStagingReturnTo(request.nextUrl.pathname+request.nextUrl.search);
+    const ret=safeBoStagingReturnTo(request.nextUrl.pathname+request.nextUrl.search,checklistSyntax);
     if(ret)forwarded.set(BO_RETURN_HEADER,ret);
   }
   forwarded.delete("x-pino-ho-auth-page");
@@ -108,15 +128,16 @@ export function middleware(request: NextRequest) {
     if ((requiresBoStaffPasswordSession(host, request.nextUrl.pathname) || requiresBoStagingPageSession(host, request.nextUrl.pathname)) && !request.cookies.get("pino_staff_password_session")?.value) {
       const login = new URL(request.url); login.pathname = "/staff-login"; login.search = "";
       if (normalizeHostname(host) === BO_STAGING_RETURN_HOST && ["GET","HEAD"].includes(request.method)) {
-        const ret = safeBoStagingReturnTo(request.nextUrl.pathname + request.nextUrl.search);
+        const ret = safeBoStagingReturnTo(request.nextUrl.pathname + request.nextUrl.search,checklistSyntax);
         if (ret) login.searchParams.set("returnTo",ret);
       }
       return NextResponse.redirect(login, 307);
     }
     if (isBoStagingHost(host) && request.nextUrl.pathname===RC_REVIEW_PATH && ["GET","HEAD"].includes(request.method)) {
       const params=new URLSearchParams(request.nextUrl.searchParams);if(request.headers.get("rsc")==="1")params.delete("_rsc");
-      if(parseRunningClassStageQuery(params)===null)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
+      if(parseRunningClassStageQuery(params)===null&&!checklistSyntax)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
     }
+    if(checklistTarget&&!checklistSyntax)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
     // PAP-2386: reject invalid canonical native Post links before streaming.
     if (normalizeHostname(host) === BO_STAGING_RETURN_HOST && request.nextUrl.pathname === "/bo/piner-posts" && ["GET","HEAD"].includes(request.method)) {
       const params=new URLSearchParams(request.nextUrl.searchParams);

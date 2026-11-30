@@ -72,4 +72,5 @@ export function bindPortfolioInteractions({root,chrome,window:win=globalThis.win
  on(window,"pageshow",e=>{if(e.persisted)location.reload();});
  return dispose;
 }
-export const PORTFOLIO_CLIENT="("+bindPortfolioInteractions.toString()+")({root:document.querySelector('.portfolio')||document.querySelector('[data-portfolio-state]'),chrome:document.querySelector('[data-member-chrome]'),window,legacy:true});";
+// Wrangler may add its name helper inside the serialized binder.
+export const PORTFOLIO_CLIENT="(()=>{const __name=fn=>fn;("+bindPortfolioInteractions.toString()+")({root:document.querySelector('.portfolio')||document.querySelector('[data-portfolio-state]'),chrome:document.querySelector('[data-member-chrome]'),window,legacy:true});})();";

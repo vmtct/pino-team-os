@@ -1,6 +1,6 @@
 import {PORTFOLIO_CLIENT} from "./portfolio-client.mjs";
 import {PRIVATE_PORTFOLIO_BROWSER_SCRIPT} from "./private-portfolio-browser-script.generated.mjs";
-export const CLIENT=PORTFOLIO_CLIENT+String.raw`
+export const CLIENT="(function(){function mountLegacyPortfolio(){"+PORTFOLIO_CLIENT+"}mountLegacyPortfolio();"+String.raw`
 (function(){
  "use strict";
  // PAP-2194: presentation events only; session/context adapter owns side effects.
@@ -90,6 +90,59 @@ export const CLIENT=PORTFOLIO_CLIENT+String.raw`
  panel.querySelector("[data-dismiss]")?.addEventListener("click",function(){close();trigger.focus();});
  if(chrome)chrome.addEventListener("piner:select-student",function(){close();trigger.focus();});
  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!panel.hidden){close();trigger.focus();return;}if(!chrome)return;if(panel.hidden&&document.activeElement===trigger&&["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();trigger.click();return;}if(panel.hidden)return;if(e.key==="Tab"){close();return;}var opts=Array.from(panel.querySelectorAll("[role=option]"));if(!opts.length||!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;var i=opts.indexOf(document.activeElement);e.preventDefault();opts[e.key==="Home"?0:e.key==="End"?opts.length-1:e.key==="ArrowDown"?(i+1)%opts.length:(i<=0?opts.length-1:i-1)].focus();});
+ if(chrome?.dataset.memberDestinations==="true")shell.addEventListener("focusout",function(e){if(!panel.hidden&&e.relatedTarget&&!panel.contains(e.relatedTarget)&&e.relatedTarget!==trigger)close();});
  document.addEventListener("pointerdown",function(e){if(!panel.hidden&&!panel.contains(e.target)&&!trigger.contains(e.target))close();});
+
+ if(chrome?.dataset.memberSession!=="true")return;
+ const tabLinks=Array.from(footer.querySelectorAll("a[data-tab]"));
+ const tabs=new Map(tabLinks.map(link=>[link.pathname,link]));
+ const sessionOptions=root=>JSON.stringify(Array.from(root.querySelectorAll("[data-student-id]"),node=>[node.dataset.studentId,node.textContent]));
+ let renderedPath=location.pathname, navigation;
+ function cancelNavigation(){navigation?.abort();navigation=null;scroller.removeAttribute("aria-busy");}
+ chrome.addEventListener("piner:sign-out",cancelNavigation);
+ async function navigate(url,push){
+  cancelNavigation();
+  const link=tabs.get(url.pathname);
+  if(!link||url.pathname===renderedPath)return;
+  const start=location.href, request=new AbortController();
+  navigation=request;scroller.setAttribute("aria-busy","true");
+  try{
+   const response=await fetch(url.pathname+url.search,{credentials:"same-origin",cache:"no-store",redirect:"error",signal:request.signal});
+   if(!response.ok||!response.headers.get("Content-Type")?.includes("text/html"))throw Error("Piner route unavailable");
+   const page=new DOMParser().parseFromString(await response.text(),"text/html");
+   if(request.signal.aborted||location.href!==start)return;
+   const incoming=page.querySelector("[data-member-session=true]");
+   const member=incoming?.querySelector(".member");
+   const content=member?.querySelector(".scroll-content");
+   if(!content||member.dataset.pinerSpace!==shell.dataset.pinerSpace||member.dataset.unifiedTab!==link.dataset.tab||
+    incoming.dataset.memberDestinations!==chrome.dataset.memberDestinations||sessionOptions(incoming)!==sessionOptions(chrome)||
+    !!incoming.querySelector("[data-student-retry]")!==!!chrome.querySelector("[data-student-retry]"))throw Error("Piner session changed");
+   if(push)history.pushState(null,"",url);
+   chrome[Symbol.for("piner.portfolio.mount")]?.dispose();
+   chrome[Symbol.for("piner.portfolio.dispose")]?.();
+   close();setHidden(false);travel=0;locked=0;last=0;
+   footer.removeAttribute("data-past-collapse-threshold");
+   renderedPath=url.pathname;shell.dataset.unifiedTab=link.dataset.tab;
+   if(incoming.dataset.privatePortfolioAdmitted==="true")chrome.dataset.privatePortfolioAdmitted="true";
+   else delete chrome.dataset.privatePortfolioAdmitted;
+   scroller.replaceChildren(...content.childNodes);scroller.scrollTop=0;
+   for(const item of tabLinks){
+    item.classList.toggle("selected",item===link);
+    if(item===link)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
+   }
+   for(const back of chrome.querySelectorAll("[data-destination-back]"))back.href=url.pathname;
+   window.dispatchEvent(new Event("piner:program-tab-changed"));
+   if(chrome.dataset.privatePortfolioAdmitted!=="true")mountLegacyPortfolio();
+   scroller.focus({preventScroll:true});
+  }catch{
+   if(!request.signal.aborted&&location.href===start){if(push)location.assign(url);else location.reload();}
+  }finally{if(navigation===request)cancelNavigation();}
+ }
+ footer.addEventListener("click",function(e){
+  const link=e.target.closest("a[data-tab]");
+  if(!link||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();void navigate(new URL(link.href),true);
+ });
+ window.addEventListener("popstate",()=>void navigate(new URL(location.href),false));
 })();
-`+PRIVATE_PORTFOLIO_BROWSER_SCRIPT;
+`+"})();"+PRIVATE_PORTFOLIO_BROWSER_SCRIPT;
