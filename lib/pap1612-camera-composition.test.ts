@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirmation",()=>{
  const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
  const panel=readFileSync("app/check-in/FrontCameraEvidence.tsx","utf8");
- assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<CameraReviewContent\/>:runtimeCameraAdmission&&currentAssignment\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>\}<\/AppSheet>/);
+ assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<CameraReviewContent\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>\}<\/AppSheet>/);
  assert.match(shift,/onReadback=\{setVerifiedCurrent\}/);
  assert.match(shift,/if\(!cameraLocked\)\{setSheet\(null\);setCheckoutSession\(null\)/);
  assert.match(shift,/runtimeCameraAdmission\?:true/);
@@ -17,6 +17,17 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(shift,/const recoverySession=lockedRecovery\?\?/);
  assert.match(shift,/setLockedRecovery\(locked\?recoverySession:null\)/);
  assert.match(shift,/setVerifiedClosed\(row\)/);
+ assert.match(shift,/setCheckinScope\(\{centerId,workDate:localDate,assignmentId:currentAssignment.id\}\)/);
+ assert.match(shift,/scope=\{checkinScope\}/);
+ const host=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
+ const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");
+ assert.match(page,/await authorizeShiftRuntime\(url,incoming,env,entry\)/);
+ assert.match(page,/runtimeProof=\{shiftProof\}/);
+ assert.match(host,/shiftRuntimeProps\(runtimeProof,ctx,centerId,canonicalEntry\)/);
+ assert.match(host,/heldShiftDate\?\?today\(zone\)/);
+ assert.match(host,/if\(interactionHeld.current\)return;/);
+ assert.match(host,/if\(!interactionHeld.current\)setScheduleRefresh/);
+ assert.match(host,/onInteractionChange=\{holdShiftInteraction\}/);
  assert.match(panel,/facingMode: \{ exact: "user" \}/);
  assert.match(panel,/showConfirmation && <button[^>]*disabled=\{!onChoice\|\|!photo\}/);
  assert.match(panel,/onChoice&&allowFallback&&!photo&&<button/);
