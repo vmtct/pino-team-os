@@ -48,21 +48,21 @@ test("PAP-2439 HO shared TDD editor does not use preview permission for runtime"
 test("PAP-2439 operation journal survives refresh with exact prior key, including committed-but-unread create",async()=>{
  let persisted:CatalogCreateRecord|null=null;
  const journal:CatalogCreateJournal={read:()=>persisted,claim:(_scope,row)=>{if(persisted)return false;persisted=JSON.parse(JSON.stringify(row)) as CatalogCreateRecord;return true;},clear:(_scope,row)=>{if(JSON.stringify(row)!==JSON.stringify(persisted))return false;persisted=null;return true;}};
- const scope="synthetic-ho-session",record=prepareJournaledCatalogCreate(scope,null,[a],input,journal,()=>"request-123");
+ const scope="synthetic-ho-session",record=await prepareJournaledCatalogCreate(scope,null,[a],input,journal,()=>"request-123");
  const afterRefresh=parseCatalogCreateRecord(journal.read(scope),scope);
  assert.deepEqual(afterRefresh,record);
  assert.throws(()=>parseCatalogCreateRecord(journal.read(scope),"different-session"),/JOURNAL_INVALID/);
- assert.throws(()=>prepareJournaledCatalogCreate(scope,null,[a,b],input,journal,()=>"new-request"),/JOURNAL_CHANGED/);
- assert.throws(()=>prepareJournaledCatalogCreate(scope,afterRefresh,[a,b],{...input,label:"Different"},journal,()=>"new-request"),/RETRY_CONFLICT/);
- const resumed=prepareJournaledCatalogCreate(scope,afterRefresh,[a,b],input,journal,()=>{throw Error("must not generate new key");});
+ await assert.rejects(prepareJournaledCatalogCreate(scope,null,[a,b],input,journal,()=>"new-request"),/JOURNAL_CHANGED/);
+ await assert.rejects(prepareJournaledCatalogCreate(scope,afterRefresh,[a,b],{...input,label:"Different"},journal,()=>"new-request"),/RETRY_CONFLICT/);
+ const resumed=await prepareJournaledCatalogCreate(scope,afterRefresh,[a,b],input,journal,()=>{throw Error("must not generate new key");});
  const signal=new AbortController().signal;
  const operation={kind:"CREATE" as const,key:resumed.key,initialItemIds:resumed.initialItemIds};
  await assert.rejects(saveVerifiedCatalog([a,b],input,operation,{write:async()=>b,read:async()=>{throw Error("lost");}},signal),/lost/);
  assert.deepEqual(journal.read(scope),record);
  const result=await saveVerifiedCatalog([a,b],input,operation,{write:async cmd=>{assert.equal(cmd.method,"POST");if(cmd.method==="POST")assert.equal(cmd.idempotencyKey,"request-123");return b;},read:async()=>[a,b]},signal);
  assert.deepEqual(result.saved,b);
- completeJournaledCatalogCreate(record,journal);assert.equal(journal.read(scope),null);
- assert.throws(()=>completeJournaledCatalogCreate(record,journal),/JOURNAL_CHANGED/);
+ await completeJournaledCatalogCreate(record,journal);assert.equal(journal.read(scope),null);
+ await assert.rejects(completeJournaledCatalogCreate(record,journal),/JOURNAL_CHANGED/);
 });
 test("PAP-2439 actual schema registry distinguishes read and manage from fixture",async()=>{
  const s=await import("../app/ho/checklist/schema"),{allows,allowsField}=await import("./workspace-schema/index");

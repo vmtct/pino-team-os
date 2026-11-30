@@ -44,15 +44,16 @@ function ChecklistEditor({permissionKeys,initialCatalog,initialRecord,runtime,re
   const signal=external?AbortSignal.any([life,external]):life;
   lock.current=true;setBusy(true);
   try{
-   if(!sameCatalogCreateRecord(createRetry.current,parseCatalogCreateRecord(recovery.journal.read(recovery.scope),recovery.scope)))throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
-   const record=prior?null:prepareJournaledCatalogCreate(recovery.scope,createRetry.current,catalogWire(current.current),input,recovery.journal,()=>crypto.randomUUID());
+   if(!sameCatalogCreateRecord(createRetry.current,parseCatalogCreateRecord(await recovery.journal.read(recovery.scope),recovery.scope)))throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
+   const record=prior?null:await prepareJournaledCatalogCreate(recovery.scope,createRetry.current,catalogWire(current.current),input,recovery.journal,()=>crypto.randomUUID());
    if(record)createRetry.current=record;
+   signal.throwIfAborted();
    const operation=prior?{kind:"UPDATE" as const,itemId:prior.id,expectedVersion:prior.version}:{kind:"CREATE" as const,key:record!.key,initialItemIds:record!.initialItemIds};
    const result=await saveVerifiedCatalog(catalogWire(current.current),input,operation,runtime,signal);
    signal.throwIfAborted();
    const rows=catalogPresentation(result.catalog),saved=rows.find(row=>row.id===result.saved.itemId);
    if(!saved)throw Error("CHECKLIST_CATALOG_READBACK_CONFLICT");
-   if(record)completeJournaledCatalogCreate(record,recovery.journal);commit(rows);if(!prior){createRetry.current=null;setRetryOnly(false);}setError("");
+   if(record)await completeJournaledCatalogCreate(record,recovery.journal);signal.throwIfAborted();commit(rows);if(!prior){createRetry.current=null;setRetryOnly(false);}setError("");
    return saved;
   }catch{
    if(!life.aborted){

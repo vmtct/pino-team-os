@@ -40,7 +40,7 @@ export async function saveVerifiedCatalog(before:unknown,input:CatalogInput,oper
  * to an opaque principal/environment scope, retain it across refresh, and
  * provide atomic absent-only claim and exact-match clear. Never store tokens. */
 export type CatalogCreateRecord=Readonly<{scope:string;key:string;input:CatalogInput;initialItemIds:readonly string[]}>;
-export type CatalogCreateJournal=Readonly<{read:(scope:string)=>unknown;claim:(scope:string,record:CatalogCreateRecord)=>boolean;clear:(scope:string,record:CatalogCreateRecord)=>boolean}>;
+export type CatalogCreateJournal=Readonly<{read:(scope:string)=>unknown;claim:(scope:string,record:CatalogCreateRecord)=>boolean|Promise<boolean>;clear:(scope:string,record:CatalogCreateRecord)=>boolean|Promise<boolean>}>;
 const canonicalId=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function validScope(scope:string){if(typeof scope!=="string"||scope.length<1||scope.length>200||scope!==scope.trim())throw Error("CHECKLIST_CREATE_JOURNAL_SCOPE");}
 export function parseCatalogCreateRecord(value:unknown,scope:string):CatalogCreateRecord|null{
@@ -56,8 +56,8 @@ export function parseCatalogCreateRecord(value:unknown,scope:string):CatalogCrea
  return Object.freeze({scope,key:command.idempotencyKey,input:command.body,initialItemIds:Object.freeze([...ids].sort())});
 }
 export function sameCatalogCreateRecord(a:CatalogCreateRecord|null,b:CatalogCreateRecord|null){return JSON.stringify(a)===JSON.stringify(b);}
-export function prepareJournaledCatalogCreate(scope:string,expected:CatalogCreateRecord|null,before:unknown,input:CatalogInput,journal:CatalogCreateJournal,newKey:()=>string):CatalogCreateRecord{
- const actual=parseCatalogCreateRecord(journal.read(scope),scope);
+export async function prepareJournaledCatalogCreate(scope:string,expected:CatalogCreateRecord|null,before:unknown,input:CatalogInput,journal:CatalogCreateJournal,newKey:()=>string):Promise<CatalogCreateRecord>{
+ const actual=parseCatalogCreateRecord(await journal.read(scope),scope);
  if(!sameCatalogCreateRecord(expected,actual))throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
  if(actual){
   const candidate=catalogCreateRetry(null,input,()=>actual.key);
@@ -66,9 +66,9 @@ export function prepareJournaledCatalogCreate(scope:string,expected:CatalogCreat
  }
  const retry=catalogCreateRetry(null,input,newKey);
  const record=parseCatalogCreateRecord({scope,key:retry.key,input,initialItemIds:parseCatalog(before).map(item=>item.itemId)},scope)!;
- if(!journal.claim(scope,record)||!sameCatalogCreateRecord(record,parseCatalogCreateRecord(journal.read(scope),scope)))throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
+ if(!await journal.claim(scope,record)||!sameCatalogCreateRecord(record,parseCatalogCreateRecord(await journal.read(scope),scope)))throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
  return record;
 }
-export function completeJournaledCatalogCreate(record:CatalogCreateRecord,journal:CatalogCreateJournal){
- if(!sameCatalogCreateRecord(record,parseCatalogCreateRecord(journal.read(record.scope),record.scope))||!journal.clear(record.scope,record)||parseCatalogCreateRecord(journal.read(record.scope),record.scope)!==null)throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
+export async function completeJournaledCatalogCreate(record:CatalogCreateRecord,journal:CatalogCreateJournal){
+ if(!sameCatalogCreateRecord(record,parseCatalogCreateRecord(await journal.read(record.scope),record.scope))||!await journal.clear(record.scope,record)||parseCatalogCreateRecord(await journal.read(record.scope),record.scope)!==null)throw Error("CHECKLIST_CREATE_JOURNAL_CHANGED");
 }
