@@ -6,7 +6,7 @@ import { BoShellGateError } from "@/lib/bo-shell-gate";
 import { safeHoReturnTo } from "@/lib/ho-routes";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {configuredChecklistStage,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
-import {ChecklistNavContext} from "./checklist/ChecklistNavContext";
+import {ChecklistNavProvider} from "./checklist/ChecklistNavContext";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Head Office · PINO House" };
 export default async function HoLayout({ children }: { children: React.ReactNode }) {
@@ -21,5 +21,5 @@ export default async function HoLayout({ children }: { children: React.ReactNode
     forbidden();
   }
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:ChecklistStageEnv};
-  return <ChecklistNavContext.Provider value={Boolean(configuredChecklistStage(env))}>{children}</ChecklistNavContext.Provider>;
+  return <ChecklistNavProvider enabled={Boolean(configuredChecklistStage(env))}>{children}</ChecklistNavProvider>;
 }
