@@ -24,6 +24,12 @@ export interface StaffRegistrationSubmissionInput {
   bankBranch: string | null;
   governmentIdFront: StaffRegistrationDocumentInput | null;
   governmentIdBack: StaffRegistrationDocumentInput | null;
+  consentAccepted: true;
+}
+
+export function hasAffirmativeStaffRegistrationConsent(form: FormData): boolean {
+  const values = form.getAll("confirmAccuracy");
+  return values.length === 1 && values[0] === "yes";
 }
 
 export interface StaffRegistrationCoreBinding {
