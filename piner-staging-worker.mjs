@@ -1,8 +1,12 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { verifyPinerSyntheticReview, verifyPinerMemberDestinationsReview, handlePinerPrivatePortfolio } from "./lib/piner-afterschool-pin-bff.mjs";
+import { verifyPinerSyntheticReview, verifyPinerMemberDestinationsReview, handlePinerPrivatePortfolio, handlePinerHousePinoria } from "./lib/piner-afterschool-pin-bff.mjs";
 // PAP-2432 / PAP-1746 PNR-APP-HUB: service-binding fetch only.
 export class PinerPrivatePortfolioControlPlane extends WorkerEntrypoint {
   async fetch(request) { return handlePinerPrivatePortfolio(request, this.env); }
+}
+// PAP-2459: authenticated House read, reachable only by the named Shell binding.
+export class PinerHousePinoriaControlPlane extends WorkerEntrypoint {
+  async fetch(request) { return handlePinerHousePinoria(request, this.env); }
 }
 // PAP-2342: private RPC only; no route in default fetch.
 export class PinerSyntheticReviewControlPlane extends WorkerEntrypoint {
