@@ -1,3 +1,4 @@
+import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
 import {HO_LEARNING_SPACE_API,learningSpaceRoute} from "./ho-learning-space-contract";
 import {planRequest} from "../app/ho/billing/product-plans/product-plan-http-contract";
 import {catalogPath} from "../app/ho/billing/product-plans/product-plan-native-contract";
@@ -43,6 +44,9 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  if (pathname.startsWith("/api/bo/") && matchStaffRegistrationEvidencePath(pathname.slice("/api/bo/".length))) {
+    return { action: hostname === BO_STAGING_HOSTNAME && method === "GET" ? "next" : "not_found" };
+  }
   // PAP-2489 exact Checklist ingress; facade independently checks runtime, actor and scope.
   const checklist = checklistRuntimeHostDecision(hostname, pathname, method);
   if(checklist)return {action:checklist};

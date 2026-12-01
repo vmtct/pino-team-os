@@ -1,6 +1,8 @@
 import { authorizeHoShell, type HoEnv } from "./ho-auth";
 import { BoShellGateError } from "./bo-shell-gate";
 import { BO_STAGING_HOSTNAME, HO_STAGING_HOSTNAME } from "./host-boundary";
+import { matchStaffRegistrationEvidencePath, staffRegistrationEvidenceCenter } from "./staff-registration-evidence-path";
+import { decodeApprovedRegistrationEvidence, decodeRegistrationEvidenceLink } from "./staff-registration-evidence-read";
 import { hoAccessReadAllowed, validateHoAuditQuery, projectHoAuditResponse } from "./ho-access-guard";
 import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessCoreBinding, type BoAccessRequest } from "./bo-core";
@@ -84,6 +86,31 @@ export async function handleBoOperationalReadRequest(
 ): Promise<Response> {
   try {
     if (request.method !== "GET") return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
+    const originalRegistration = matchStaffRegistrationEvidencePath(path);
+    if (originalRegistration) {
+      const url = new URL(request.url);
+      if (env.APP_ENV !== "staging" || url.origin !== "https://" + BO_STAGING_HOSTNAME || url.pathname !== "/api/bo/" + path)
+        return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
+      const centerId = staffRegistrationEvidenceCenter(url.searchParams);
+      const credential = await teamCredential(request, env, "BO");
+      if (credential.kind !== "password") return json({ error: { code: "IDENTITY_AUTHENTICATION_FAILED" } }, 401);
+      const result = await callBoAccessCoreWithCredential(env.PINO_BO_CORE, { method: "GET", path, resource: { centerId } }, credential);
+      const headers = { "cache-control": "private, no-store", "x-request-id": result.requestId };
+      if (result.status !== 200) {
+        const status = result.status >= 400 && result.status <= 599 ? result.status : 502;
+        return json({ error: { code: "STAFF_REGISTRATION_EVIDENCE_UNAVAILABLE" } }, status, headers);
+      }
+      try {
+        const raw = (result.body as { data?: unknown } | null)?.data;
+        const selection = { staffMemberId: originalRegistration.staffMemberId, selectedCenterId: centerId };
+        const data = originalRegistration.registrationId === null
+          ? decodeRegistrationEvidenceLink(raw, selection)
+          : decodeApprovedRegistrationEvidence(raw, { ...selection, registrationId: originalRegistration.registrationId });
+        return json({ data }, 200, headers);
+      } catch {
+        return json({ error: { code: "PLATFORM_INTERNAL_ERROR", message: "Unverified registration evidence response" } }, 502, headers);
+      }
+    }
     if (!isOperationalReadPath(path)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
     if (new URL(request.url).hostname === HO_STAGING_HOSTNAME) {
       if (!hoAccessReadAllowed(path)) return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
@@ -170,7 +197,8 @@ export function isStaffCompensationPath(path: string): boolean {
 const RUNNING_CLASS_ENROLLMENT_READ = /^delivery\/running-classes\/[0-9a-f-]{36}\/enrollments$/;
 
 export function isOperationalReadPath(path: string): boolean {
-  return path === "audit/subject"
+  return matchStaffRegistrationEvidencePath(path) !== null
+    || path === "audit/subject"
     || path === "subscriptions"
     || S3_SUBSCRIPTION_READ.test(path)
     || PAP1334_CENTER_DETAIL_READ.test(path)
