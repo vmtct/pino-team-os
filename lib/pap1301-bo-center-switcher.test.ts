@@ -43,8 +43,9 @@ test("PAP-1301/PAP-1327: one global BO shell switcher retains canonical Center-s
   assert.match(native, /liveScope.centerId!==centerId/);
   assert.match(native, /return loadNativeParentLiveGrants\(liveScope,signal\)/);
   assert.match(native, /return loadNativeParentContext\(centerId,signal\)/);
-  assert.match(native, /reattest\(ctl.signal\).then\(value=>\{ctl.signal.throwIfAborted\(\);setGrants\(value\);return loadNativeParentDirectory\(centerId,ctl.signal\)/);
+  assert.match(native, /readNativeParentWithProof\(ctl\.signal,reattest,\(\)=>\{return loadNativeParentDirectory\(centerId,ctl\.signal\);\}\)\.then\(\(\{value,grants\}\)=>\{ctl\.signal\.throwIfAborted\(\);setGrants\(grants\);return value;\}\)/);
   const access = read("app/bo/parents/parent-native-data.ts");
+  assert.match(access, /signal\.throwIfAborted\(\);\s*await reattest\(signal\);\s*signal\.throwIfAborted\(\);\s*const value=await readValue\(\);\s*signal\.throwIfAborted\(\);\s*const grants=await reattest\(signal\);\s*signal\.throwIfAborted\(\);\s*return \{value,grants\};/);
   assert.match(access, /loadNativeParentContext\(scope.centerId,signal,fetcher,scope.actorId\)/);
   assert.match(access, /raw.userId !== expectedActorId/);
   assert.match(access, /scopes.centers.some\(c => c.id === centerId\)/);

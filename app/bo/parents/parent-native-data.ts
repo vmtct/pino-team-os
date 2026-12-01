@@ -136,3 +136,17 @@ export async function saveNativeParentName(
   if (!actual || actual.name !== name || actual.version !== version + 1) fail(403);
   return actual as NativeParentRow;
 }
+
+/** Keep native read results private until the same scoped actor is reattested. */
+export async function readNativeParentWithProof<T>(
+  signal:AbortSignal,reattest:(signal:AbortSignal)=>Promise<NativeParentContext>,readValue:()=>Promise<T>,
+):Promise<{value:T;grants:NativeParentContext}> {
+  signal.throwIfAborted();
+  await reattest(signal);
+  signal.throwIfAborted();
+  const value=await readValue();
+  signal.throwIfAborted();
+  const grants=await reattest(signal);
+  signal.throwIfAborted();
+  return {value,grants};
+}

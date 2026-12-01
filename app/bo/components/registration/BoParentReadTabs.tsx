@@ -73,7 +73,8 @@ export function BoParentReadTabs({ module, record, fullDetail = false, canEditNa
     queueMicrotask(()=>{if(!controller.signal.aborted){setStatus("loading");setDetail(null);}});
     (async()=>{
       if(fixture){await Promise.resolve();const value=fixture.detail(PARENT_MOCK_CENTER,record.id);if(!controller.signal.aborted){setDetail(value);setStatus("ready");}return;}
-      if(liveScope){if(!nativeParentUuid(record.id))throw Error("Invalid Parent ID");await loadNativeParentLiveGrants(liveScope,controller.signal);controller.signal.throwIfAborted();}
+      const reattest=async()=>{if(liveScope){await loadNativeParentLiveGrants(liveScope,controller.signal);controller.signal.throwIfAborted();}};
+      if(liveScope){if(!nativeParentUuid(record.id))throw Error("Invalid Parent ID");await reattest();}
       const query=liveScope?"?"+new URLSearchParams({centerId:liveScope.centerId}):"";
       const r=await fetch("/api/bo/identity/parents/"+encodeURIComponent(record.id)+"/detail"+query,{
         method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal
@@ -83,7 +84,7 @@ export function BoParentReadTabs({ module, record, fullDetail = false, canEditNa
       if(!r.ok)throw Error("Parent detail read failed");
       const envelope=await r.json() as {data?:unknown};
       if(!valid(envelope.data,record.id,liveScope?.centerId))throw Error("Core Parent detail contract mismatch");
-      if(!controller.signal.aborted){setDetail(envelope.data);setStatus("ready");}
+      await reattest(); if(!controller.signal.aborted){setDetail(envelope.data);setStatus("ready");}
     })().catch(()=>{if(!controller.signal.aborted){setDetail(null);setStatus("error");}});
     return ()=>controller.abort();
   },[record.id,retry,fixture,liveScope]);
