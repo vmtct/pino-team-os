@@ -1,9 +1,12 @@
 import {openingReviewActorLabel,validRecordedReviewAccount} from "./opening-review-actor-label";
+import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
+import {checklistError,checklistObject,parseRequirements,parseOriginalChecklist,confirmAnswers,sameOriginalRequirements,correctionAnswers,verifyCorrectionReadback,type Requirements,type OriginalChecklist,type ChecklistAnswer,type CorrectionPhoto} from "./tos-checklist-opening-contract";
 import type {OpeningRecord,OpeningRound} from "./tos-classroom-v4-view-model";
+import {checklistProofPresentation} from "./tos-checklist-runtime-presentation";
 
 /** PAP-1991 / PAP-759. Core receipt is the only OPEN truth. */
 export type ClassOpeningScope={centerId:string;runningClassId:string;localDate:string};
-export type ClassOpeningSnapshot={opening:OpeningRecord|null;canConfirm:boolean};
+export type ClassOpeningSnapshot={opening:OpeningRecord|null;canConfirm:boolean;checklistContract?:Readonly<{requirements:Requirements|null;checklist:OriginalChecklist|null}>};
 export type ClassOpeningCheck={key:string;state:"loading"}|{key:string;state:"ready";snapshot:ClassOpeningSnapshot}|{key:string;state:"error";message:string};
 export function classOpeningAdmissionKey(scope:ClassOpeningScope){return JSON.stringify([scope.centerId,scope.runningClassId,scope.localDate]);}
 /** The active entry never borrows permission from a previous occurrence or a stale launcher snapshot. */
@@ -22,7 +25,7 @@ const name=(value:unknown):value is string|null=>value===null||typeof value==="s
 const error=()=>new Error("Biên nhận mở lớp không hợp lệ.");
 export function parseClassOpening(value:unknown,scope:ClassOpeningScope):ClassOpeningSnapshot{
   const x=value as {centerId?:string;runningClassId?:string;localDate?:string;state?:string;canConfirm?:boolean;canAppend?:boolean;
-    openedByLegalFullName?:string|null;receipt?:{kind?:string;source?:string;receiptId?:string;centerId?:string;runningClassId?:string;localDate?:string;occurrenceKey?:string;openedAt?:string};history?:History[]}|null;
+    openedByLegalFullName?:string|null;receipt?:{kind?:string;source?:string;receiptId?:string;centerId?:string;runningClassId?:string;localDate?:string;occurrenceKey?:string;openedAt?:string};history?:History[];checklist?:unknown}|null;
   if(!x||x.centerId!==scope.centerId||x.runningClassId!==scope.runningClassId||x.localDate!==scope.localDate||
     typeof x.canConfirm!=="boolean"||typeof x.canAppend!=="boolean"||!Array.isArray(x.history))throw error();
   if(x.state==="NOT_OPENED"&&x.receipt===null&&x.history.length===0&&!x.canAppend)return {opening:null,canConfirm:x.canConfirm};
@@ -31,6 +34,9 @@ export function parseClassOpening(value:unknown,scope:ClassOpeningScope):ClassOp
     !uuid.test(r.receiptId??"")||r.centerId!==scope.centerId||r.runningClassId!==scope.runningClassId||r.localDate!==scope.localDate||
     r.occurrenceKey!==scope.runningClassId+":"+scope.localDate||!validTime(r.openedAt)||!name(x.openedByLegalFullName)||
     x.canConfirm||x.history.length<1)throw error();
+  const first=x.history[0];
+  const zeroPhoto=first?.kind==="SUBMISSION"&&first.privateAssetId===null&&Array.isArray(first.privateAssetIds)&&first.privateAssetIds.length===0&&first.occurredAt===r.openedAt&&hasZeroPhotoChecklistProof(x.checklist,{...scope,openingReceiptId:r.receiptId!,openedAt:r.openedAt!,roundId:first.roundId,version:x.history.length});
+  if(zeroPhoto&&x.canAppend)throw error();
   const rounds:OpeningRound[]=[],ids=new Set<string>(),assets=new Set<string>();
   let previous:History|undefined;
   for(const e of x.history){
@@ -38,9 +44,10 @@ export function parseClassOpening(value:unknown,scope:ClassOpeningScope):ClassOp
        !name(e.actorLegalFullName)||!validRecordedReviewAccount(e.reviewAccountRecorded,e.kind,e.actorLegalFullName)||!validTime(e.occurredAt)||previous&&e.occurredAt<previous.occurredAt)throw error();
     ids.add(e.eventId);
     if(e.kind==="SUBMISSION"){
-      if(e.eventId!==e.roundId||!e.privateAssetId||!uuid.test(e.privateAssetId)||assets.has(e.privateAssetId)||e.verdict!==null||e.reason!==null)throw error();
-      const photoIds=e.privateAssetIds??[e.privateAssetId],note=e.note??"";
-      if(!Array.isArray(photoIds)||photoIds.length<1||photoIds.length>10||photoIds[0]!==e.privateAssetId||
+      const zeroInitial=zeroPhoto&&e.version===1;
+      if(e.eventId!==e.roundId||(zeroPhoto&&!zeroInitial)||(!zeroInitial&&(!e.privateAssetId||!uuid.test(e.privateAssetId)||assets.has(e.privateAssetId)))||e.verdict!==null||e.reason!==null)throw error();
+      const photoIds=e.privateAssetIds??(e.privateAssetId?[e.privateAssetId]:[]),note=e.note??"";
+      if(!Array.isArray(photoIds)||photoIds.length>10||(!zeroInitial&&(photoIds.length<1||photoIds[0]!==e.privateAssetId))||
          typeof note!=="string"||note.length>1000)throw error();
       for(const asset of photoIds){if(!uuid.test(asset)||assets.has(asset))throw error();assets.add(asset);}
       rounds.push({id:e.roundId,submittedBy:e.actorLegalFullName??"—",submittedAt:e.occurredAt,note,
@@ -79,10 +86,64 @@ async function request(path:string,scope:ClassOpeningScope,body?:object,signal?:
   return (await res.json() as {data?:unknown}).data;
 }
 export async function readClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
-  return parseClassOpening(await request("",scope,undefined,signal),scope);
+  return readClassOpeningForPresentation(scope,signal);
+}
+export type ChecklistClassOpeningSnapshot=ClassOpeningSnapshot&{requirements:Requirements|null;checklist:OriginalChecklist|null};
+export function parseChecklistClassOpening(value:unknown,scope:ClassOpeningScope):ChecklistClassOpeningSnapshot{
+ const base=parseClassOpening(value,scope);
+ if(!checklistObject(value))throw checklistError();
+ if(!base.opening){
+  if(value.checklist!==null)throw checklistError();
+  return {...base,requirements:parseRequirements(value.requirements,scope),checklist:null};
+ }
+ if(value.requirements!==null)throw checklistError();
+ // Existing committed legacy receipts remain readable, but cannot prove a new checklist confirm.
+ if(value.checklist===null)return {...base,requirements:null,checklist:null};
+ const first=base.opening.rounds?.[0];
+ if(!first||!base.opening.receiptId)throw checklistError();
+ const checklist=parseOriginalChecklist(value.checklist,{...scope,openingReceiptId:base.opening.receiptId,roundId:first.id,openedAt:base.opening.openedAt,version:base.opening.version,photoIds:first.photos.map(p=>p.id),note:first.note??"",generalHistory:value.history});
+ if(first.submittedAt!==checklist.openedAt||base.opening.canAppend&&!checklist.items.some(i=>i.mode==="CHECK_PHOTO"))throw checklistError();
+ return {...base,requirements:null,checklist};
+}
+/** Existing Core before Checklist returns neither field. A partial or invalid
+ * new envelope must never be reinterpreted as an old photo-only admission. */
+export function presentChecklistClassOpening(scope:ClassOpeningScope,snapshot:ChecklistClassOpeningSnapshot):ClassOpeningSnapshot{
+ return {canConfirm:snapshot.canConfirm,opening:checklistProofPresentation(scope,snapshot),checklistContract:Object.freeze({requirements:snapshot.requirements,checklist:snapshot.checklist})};
+}
+export function parseClassOpeningForPresentation(value:unknown,scope:ClassOpeningScope):ClassOpeningSnapshot{
+ if(!checklistObject(value))throw checklistError();
+ const requirements=Object.prototype.hasOwnProperty.call(value,"requirements"),checklist=Object.prototype.hasOwnProperty.call(value,"checklist");
+ if(!requirements&&!checklist)return parseClassOpening(value,scope);
+ if(!requirements||!checklist)throw checklistError();
+ return presentChecklistClassOpening(scope,parseChecklistClassOpening(value,scope));
+}
+export async function readClassOpeningForPresentation(scope:ClassOpeningScope,signal?:AbortSignal){
+ return parseClassOpeningForPresentation(await request("",scope,undefined,signal),scope);
+}
+export async function readChecklistClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
+ return parseChecklistClassOpening(await request("",scope,undefined,signal),scope);
+}
+export async function confirmChecklistClassOpening(scope:ClassOpeningScope,prior:ChecklistClassOpeningSnapshot,answers:readonly ChecklistAnswer[]){
+ if(!prior.canConfirm||prior.opening||prior.checklist||!prior.requirements)throw checklistError();
+ const requirements=parseRequirements(prior.requirements,scope);
+ const payload=confirmAnswers(requirements,scope,answers,uri=>{const p=photoData(uri);if(!p.base64)throw checklistError();return {mimeType:p.mimeType,base64:p.base64};});
+ const result=parseChecklistClassOpening(await request("",scope,payload),scope);
+ if(!result.opening||!result.checklist||!sameOriginalRequirements(result.checklist,requirements))throw checklistError();
+ return result;
+}
+/** Caller retains the request key across retries; never synthesize an opening or
+ * accept a different correction merely because the receipt version advanced. */
+export async function appendChecklistClassOpening(scope:ClassOpeningScope,prior:ChecklistClassOpeningSnapshot,photos:readonly CorrectionPhoto[],requestKey:string,note=""){
+ const opening=prior.opening,checklist=prior.checklist;
+ if(!opening?.canAppend||!checklist||prior.canConfirm||prior.requirements!==null||opening.receiptId!==checklist.openingReceiptId||opening.version!==checklist.version||!uuid.test(requestKey)||typeof note!=="string"||note.trim().length>1000)throw checklistError();
+ const itemPhotos=correctionAnswers(checklist,scope,photos,uri=>{const p=photoData(uri);if(!p.base64)throw checklistError();return {mimeType:p.mimeType,base64:p.base64};});
+ const result=parseChecklistClassOpening(await request("/append",scope,{openingReceiptId:checklist.openingReceiptId,expectedVersion:checklist.version,requestKey,itemPhotos,note:note.trim()}),scope);
+ if(!result.opening||!result.checklist)throw checklistError();
+ verifyCorrectionReadback(checklist,result.checklist,itemPhotos,note.trim());
+ return result;
 }
 export async function confirmClassOpening(scope:ClassOpeningScope,data:string){
-  const result=parseClassOpening(await request("",scope,{photo:photoData(data)}),scope);
+  const result=parseClassOpeningForPresentation(await request("",scope,{photo:photoData(data)}),scope);
   if(!result.opening)throw error();return result;
 }
 export async function appendClassOpening(scope:ClassOpeningScope,opening:OpeningRecord,data:string|readonly string[],requestKey:string,note=""){
@@ -91,9 +152,9 @@ export async function appendClassOpening(scope:ClassOpeningScope,opening:Opening
   if(images.length<1||images.length>10||note.trim().length>1000)throw error();
   const photos=images.map(photoData);
   if(photos.reduce((n,p)=>n+Math.floor(p.base64!.length*3/4),0)>10*1024*1024)throw new Error("Tổng dung lượng ảnh vượt 10 MB.");
-  const result=parseClassOpening(await request("/append",scope,{openingReceiptId:opening.receiptId,expectedVersion:opening.version,
+  const result=parseClassOpeningForPresentation(await request("/append",scope,{openingReceiptId:opening.receiptId,expectedVersion:opening.version,
     requestKey,...(typeof data==="string"&&!note?{photo:photos[0]}:{photos,note:note.trim()})}),scope);
-  if(!result.opening||result.opening.receiptId!==opening.receiptId||result.opening.version<=opening.version)throw error();
+  if(!result.opening||result.checklistContract?.checklist||result.opening.receiptId!==opening.receiptId||result.opening.version<=opening.version)throw error();
   return result;
 }
 export async function classOpeningPhoto(scope:ClassOpeningScope,receiptId:string,assetId:string,signal?:AbortSignal){

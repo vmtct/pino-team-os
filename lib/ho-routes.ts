@@ -8,6 +8,7 @@ import {parseMissionIntegratedQuery} from "../app/ho/learning/missions/mission-m
 import {readWishDetailRoute,wishDetailUrl} from "./pls-wish-detail-route";
 import {validateAttributeDirectoryParams} from "./pap1841-attribute-directory-query";
 import {attributeModule} from "./ho-attribute-model";
+import {parseHoChecklistRuntimeQuery} from "./checklist-runtime-ingress";
 /** Single public-page manifest for the staging Head Office surface. No BO or production routes. */
 export const HO_PAGE_PATHS = {
   bills: "/ho/billing/bills",
@@ -92,7 +93,9 @@ export function safeHoReturnTo(raw: string | null | undefined): string | null {
     const functionalKeys = [...parsed.searchParams.keys()].filter(key => !ignoredTrackingKeys.has(key));
     if(parsed.pathname===HO_PAGE_PATHS.checklist){
       if(functionalKeys.length===0)return parsed.pathname;
-      return functionalKeys.length===1&&functionalKeys[0]==="record"&&parsed.searchParams.get("record")==="CHECKLIST-MOCK-001"?parsed.pathname+"?record=CHECKLIST-MOCK-001":null;
+      if(functionalKeys.length===1&&functionalKeys[0]==="record"&&parsed.searchParams.get("record")==="CHECKLIST-MOCK-001")return parsed.pathname+"?record=CHECKLIST-MOCK-001";
+      const runtime=parseHoChecklistRuntimeQuery(parsed.searchParams);
+      return runtime?.record?parsed.pathname+"?record="+runtime.record:null;
     }
     // PAP-2359: validate the existing HO Custom Attributes table's shareable URL state.
     if(parsed.pathname===HO_PAGE_PATHS.customAttributes && functionalKeys.some(k=>k!=="record")){

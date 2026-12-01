@@ -140,7 +140,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
       <span>Back Office · Workforce</span>
       <h1><LocalizedModuleTitle label="Timekeeping" moduleKey="workforce/timekeeping" /></h1>
       <p>Recorded attendance stays immutable. Authorized corrections are appended as provenance and shown separately.</p>
-      {review&&<><p role="status">M1 · Dữ liệu chấm công mẫu, không ghi nhận chỉnh sửa.</p><button type="button" className="secondary-btn" onClick={()=>setEvidenceOpen(true)}>Bằng chứng check-in</button></>}
+      {review&&<><p role="status">M1 · Dữ liệu chấm công mẫu, không ghi nhận chỉnh sửa.</p><button type="button" className="secondary-btn" onClick={()=>setEvidenceOpen(true)}>Bằng chứng chấm công</button></>}
       {runtimeAllowed&&<button type="button" className="secondary-btn" onClick={()=>setEvidenceOpen(true)}>Bằng chứng check-in</button>}
     </header>
 

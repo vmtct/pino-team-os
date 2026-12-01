@@ -4,7 +4,14 @@ import {readFileSync} from "node:fs";
 test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirmation",()=>{
  const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
  const panel=readFileSync("app/check-in/FrontCameraEvidence.tsx","utf8");
- assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<CameraReviewContent\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>\}<\/AppSheet>/);
+ const review=readFileSync("app/components/tos-vnext/TosShiftCameraClockReview.tsx","utf8");
+ assert.match(shift,/localCameraReview&&sheet==="checkout"&&mockSession\?\.status==="OPEN"/);
+ assert.match(shift,/!localCameraReview&&sheet==="checkout"&&checkoutSession/);
+ assert.match(shift,/<TosShiftCameraClockReview phase="CHECK_OUT"/);
+ assert.match(shift,/if\(!localCameraReview\)return;/);
+ assert.match(shift,/setMockSession\(\{\.\.\.mockSession,status:"CLOSED"/);
+ assert.match(review,/<CameraReviewContent/);assert.match(review,/Xác nhận \{label\}/);assert.match(review,/CAMERA_UNAVAILABLE/);assert.doesNotMatch(review,/fetch\(|getUserMedia|workforceApi|localStorage|sessionStorage/);
+ assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<TosShiftCameraClockReview phase="CHECK_IN"[^\n]*?\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>\}<\/AppSheet>/);
  assert.match(shift,/onReadback=\{setVerifiedCurrent\}/);
  assert.match(shift,/if\(!cameraLocked\)\{setSheet\(null\);setCheckoutSession\(null\)/);
  assert.match(shift,/runtimeCameraAdmission\?:true/);

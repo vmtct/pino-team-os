@@ -20,7 +20,8 @@ test("HO server layout renders a named client component, not a property on a cli
  assert.match(provider,/export function ChecklistNavProvider/);
  assert.match(provider,/<ChecklistNavContext\.Provider value=\{enabled\}/);
  assert.match(layout,/import \{ChecklistNavProvider\} from "\.\/checklist\/ChecklistNavContext"/);
- assert.match(layout,/<ChecklistNavProvider enabled=\{Boolean\(configuredChecklistStage\(env\)\)\}>\{children\}<\/ChecklistNavProvider>/);
+ assert.match(layout,/configuredChecklistRuntime\(env\)\?Boolean\(await readHoChecklistAdmissionForRender\(\)\):Boolean\(configuredChecklistStage\(env\)\)/);
+ assert.match(layout,/<ChecklistNavProvider enabled=\{checklistVisible\}>\{children\}<\/ChecklistNavProvider>/);
  assert.doesNotMatch(layout,/ChecklistNavContext\.Provider/);
  assert.match(layout,/await authorizeHoShellForRender\(\)/);
  assert.ok(layout.indexOf("await authorizeHoShellForRender()")<layout.indexOf("<ChecklistNavProvider"));
