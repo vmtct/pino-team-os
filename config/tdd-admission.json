@@ -974,7 +974,8 @@
         "lib/bo-bills-paths.ts",
         "lib/bill-table-presentation.ts",
         "lib/bo-bill-table-client.ts",
-        "lib/bo-bill-table-contract.ts"
+        "lib/bo-bill-table-contract.ts",
+        "app/bo/bills/BillPiiStagingEntry.tsx"
       ],
       "schema": {
         "export": "billSchema",
@@ -986,7 +987,9 @@
       },
       "tests": [
         "lib/bo-bills-paths.test.ts",
-        "lib/pap1526-bo-bill-table.test.ts"
+        "lib/pap1526-bo-bill-table.test.ts",
+        "scripts/pap2477-bill-pii-m1a.test.mjs",
+        "scripts/pap2487-bills-stage.test.mjs"
       ],
       "externalReferences": [
         {"file":"lib/bo-student-center-api.ts","owner":"PAP-2219"},
@@ -1006,7 +1009,11 @@
         {
           "file": "app/bo/parents/provider.ts",
           "owner": "PAP-1740"
-        }
+        },
+        {"file":"lib/bill-pii-stage-route.ts","owner":"PAP-2477"},
+        {"file":"lib/bill-pii-m1-ready.ts","owner":"PAP-2477"},
+        {"file":"lib/bill-pii-m1-fixture.ts","owner":"PAP-2477"},
+        {"file":"app/ho/billing/bills/HoBillsTdd.tsx","owner":"PAP-2477"}
       ]
     }
 ,
@@ -1036,7 +1043,9 @@
       },
       "tests": [
         "lib/pap1422-ho-bills.test.ts",
-        "lib/ho-bills-contract.test.ts"
+        "lib/ho-bills-contract.test.ts",
+        "scripts/pap2477-bill-pii-m1a.test.mjs",
+        "scripts/pap2487-bills-stage.test.mjs"
       ],
       "externalReferences": [
         {
@@ -1046,7 +1055,11 @@
         {"file":"lib/ho-routes.ts","owner":"PAP-1221"},
         {"file":"lib/ho-system.ts","owner":"PAP-1221"},
         {"file":"lib/host-boundary.ts","owner":"PAP-1220"},
-        {"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"}
+        {"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"},
+        {"file":"app/bo/bills/BillPiiStagingEntry.tsx","owner":"PAP-2477"},
+        {"file":"lib/bill-pii-stage-route.ts","owner":"PAP-2477"},
+        {"file":"lib/bill-pii-m1-ready.ts","owner":"PAP-2477"},
+        {"file":"lib/bill-pii-m1-fixture.ts","owner":"PAP-2477"}
       ]
     },
 
@@ -1167,6 +1180,9 @@
       "files": [
         "app/bo/piner-posts/BoPostsDraftEntry.tsx",
         "app/bo/piner-posts/BoPostsDraftRuntime.tsx",
+        "app/bo/piner-posts/DirectPostStageReview.tsx",
+        "app/bo/piner-posts/direct-stage-review.server.ts",
+        "app/bo/piner-posts/direct-stage-review.ts",
         "app/bo/piner-posts/core-draft-client.ts",
         "app/bo/piner-posts/data-port.ts",
         "app/bo/piner-posts/draft-controller.ts",
@@ -1231,7 +1247,8 @@
         "lib/bo-post-workflow-read-client.test.ts",
         "lib/bo-post-workflow-read-handler.test.ts",
         "lib/bo-post-native-navigation.test.ts",
-        "lib/bo-post-actor-continuity.test.ts"
+        "lib/bo-post-actor-continuity.test.ts",
+        "lib/pap2472-direct-stage-review.test.ts"
       ],
       "externalReferences": [
           {
@@ -1284,11 +1301,14 @@
         "app/bo/mytime-guests/nav-access.ts",
         "app/bo/mytime-guests/GuardianPreview.tsx",
         "app/bo/mytime-guests/guardian-recovery.ts",
-        "lib/guest-intake-contract.ts"
+        "lib/guest-intake-contract.ts",
+        "app/bo/mytime-guests/MyTimeGuestsLive.tsx",
+        "app/bo/mytime-guests/GuestPiiStagingEntry.tsx",
+        "app/bo/mytime-guests/guest-pii-m1-fixture.ts"
       ],
       "schema": {"file":"app/bo/mytime-guests/schema.ts","export":"guestSchema"},
       "binding": {"kind":"SURFACE_WORKSPACE_ADAPTER","file":"app/bo/mytime-guests/BoMyTimeGuests.tsx"},
-      "tests": ["lib/pap2147-guest-provider.test.ts","lib/pap2147-guest-boundary.test.ts","lib/guest-intake-contract.test.ts","lib/pap2202-guardian-recovery.test.ts"],
+      "tests": ["lib/pap2147-guest-provider.test.ts","lib/pap2147-guest-boundary.test.ts","lib/guest-intake-contract.test.ts","lib/pap2202-guardian-recovery.test.ts","scripts/pap2480-guest-pii-m1a.test.mjs","scripts/pap2487-guest-stage.test.mjs"],
       "externalReferences": [
         {"file":"app/bo/components/registration/BoCenterSelection.tsx","owner":"PAP-1316"},
         {"file":"lib/host-boundary.ts","owner":"PAP-2147"},
