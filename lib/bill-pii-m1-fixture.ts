@@ -1,6 +1,6 @@
 /** PAP-2477 / PLT-PERSON — one fictional bill only, never a runtime decoder or grant. */
-import {projectBillTable} from "@/app/bo/bills/schema";
-import {billRow} from "@/app/ho/billing/bills/schema";
+
+
 import type {BillTableItem} from "./bo-bill-table-contract";
 import type {HoBill} from "./ho-bills-contract";
 
@@ -20,7 +20,7 @@ export function createBillPiiM1Fixture(){
  const bill:HoBill={bill:{id:BILL_PII_MOCK_ID,payerParentUserId:payer.id,currency:"VND",billDiscountMinor:0,dueOn:null,campaignReference:null,voidedAt:null,createdAt:created,updatedAt:paid,version:1},items:[{id:"BILL-PII-MOCK-LINE-001",billId:BILL_PII_MOCK_ID,studentProfileId:student.id,subscriptionId:"SUBSCRIPTION-MOCK-001",productPlanId:"PRODUCT-PLAN-MOCK-001",quantity:1,unitPriceMinor:total,discountAmountMinor:0,descriptionSnapshot:"Gói học mẫu",createdAt:created}],transactions:[{id:"BILL-PII-MOCK-PAYMENT-001",billId:BILL_PII_MOCK_ID,transactionKind:"PAYMENT",amountMinor:total,occurredAt:paid,method:"CASH",reference:null,note:null,status:"CONFIRMED",createdAt:paid,updatedAt:paid,version:1}],specialtyItems:[],walkinItems:[],grossAmountMinor:total,itemDiscountMinor:0,netAmountMinor:total,collectedAmountMinor:total,balanceMinor:0,paymentState:"PAID",isOverdue:false,history:[]};
  // The current runtime projectors remain redacted. The explicit fictional relation
  // is supplied only by this isolated M1 data boundary, never inferred from a live ID.
- const bo={...projectBillTable(table),parent:payer.label,students:student.label,center:"Cần Thơ · Mẫu",lines:student.label+" · Gói học mẫu · SL 1",payments:"Đã thu: 1.200.000 ₫ · Còn lại: 0 ₫"};
- const ho={...billRow(bill),payer:payer.label,students:student.label,center:"Cần Thơ · Mẫu"};
- return {bill,table,bo,ho,studentLabel:(id:string)=>id===student.id?student.label:null};
+ const boOverrides={parent:payer.label,students:student.label,center:"Cần Thơ · Mẫu",lines:student.label+" · Gói học mẫu · SL 1",payments:"Đã thu: 1.200.000 ₫ · Còn lại: 0 ₫"};
+ const hoOverrides={payer:payer.label,students:student.label,center:"Cần Thơ · Mẫu"};
+ return {bill,table,boOverrides,hoOverrides,studentLabel:(id:string)=>id===student.id?student.label:null};
 }
