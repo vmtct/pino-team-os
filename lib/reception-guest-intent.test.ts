@@ -29,7 +29,7 @@ test("Guest runtime is explicit opt-in to existing search and card; preserves St
  assert.match(source,/guestApi\.search/);
  assert.match(source,/guestApi\.recent/);
  assert.match(source,/guestApi\.transition\(current\.command,current\.key\)/);
- assert.match(source,/guestIntentScope\(guestActor,selectedGuest\)/);
+ assert.match(source,/readGuestAttemptForRecovery\(guestJournal,journalPending,guestActor,centerId\)/);
  assert.match(source,/selected && wishVisit && <TosWishRuntime/);
  assert.match(source,/TosVNextButton/);
  assert.doesNotMatch(source,/studentProfileId:\s*selectedGuest|learnerId=\{selectedGuest/);

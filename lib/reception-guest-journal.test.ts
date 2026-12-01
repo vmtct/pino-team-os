@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parseGuestAttempt,reserveGuestAttempt,indexedGuestHouseJournal,type GuestHouseJournal} from "./reception-guest-journal";
+import {parseGuestAttempt,reserveGuestAttempt,indexedGuestHouseJournal,readGuestAttemptForRecovery,ADULT_EXIT_REASON,type GuestHouseJournal} from "./reception-guest-journal";
 import type {GuestHouseIntent} from "./reception-guest-intent";
 const id=(n:number)=>"00000000-0000-7000-8000-"+String(n).padStart(12,"0");
 const actor=id(1);
@@ -41,4 +41,30 @@ test("existing shared UI requires journal and verified actor before sending, pre
  assert.match(src,/await guestHouse.verifyActor\(\)/);
  assert.match(src,/guestJournalBlocked/);
  assert.doesNotMatch(src,/if\(reason instanceof ReceptionHouseError&&reason.status===409\)\{\s*clearPending/);
+});
+
+test("reload recovery uses only the exact persisted attempt, including checkout no longer visible in lookup",async()=>{
+ const checkout:GuestHouseIntent={actorId:actor,key:"exit-original",command:{centerId:id(2),personId:id(3),guestId:id(4),action:"CHECK_OUT",expectedVisitId:id(5),expectedVersion:1,verifiedAdultExit:true,reason:ADULT_EXIT_REASON}};
+ let stored:GuestHouseIntent|null=checkout,writes=0;
+ const journal:GuestHouseJournal={read:async()=>stored,reserve:async()=>{writes++;},complete:async()=>{writes++;}};
+ assert.deepEqual(await readGuestAttemptForRecovery(journal,checkout,actor,id(2)),checkout);
+ assert.equal(writes,0);
+ await assert.rejects(readGuestAttemptForRecovery(journal,checkout,id(9),id(2)),/INVALID_GUEST/);
+ await assert.rejects(readGuestAttemptForRecovery(journal,checkout,actor,id(9)),/SCOPE_CHANGED/);
+ stored={...checkout,key:"different"};
+ await assert.rejects(readGuestAttemptForRecovery(journal,checkout,actor,id(2)),/ATTEMPT_CHANGED/);
+ stored=null;
+ await assert.rejects(readGuestAttemptForRecovery(journal,checkout,actor,id(2)),/ATTEMPT_CHANGED/);
+ assert.equal(writes,0);
+});
+test("pending recovery is explicit, same Center, independent of selected row, and blocks fresh Guest actions",()=>{
+ const src=readFileSync("app/components/tos-vnext/ReceptionHouseCheckIn.tsx","utf8");
+ assert.match(src,/if\(recover\?\(!journalPending\|\|!canRecoverGuest\):\(!selectedGuest/);
+ assert.match(src,/readGuestAttemptForRecovery\(guestJournal,journalPending,guestActor,centerId\)/);
+ assert.match(src,/if\(!selectedGuest\|\|await guestJournal.read\(\)\)/);
+ assert.match(src,/if\(!recover\)await reserveGuestAttempt/);
+ assert.match(src,/guestEnabled&&journalPending&&<div/);
+ assert.match(src,/onClick=\{\(\)=>void transitionGuest\(true\)\}/);
+ assert.match(src,/selectedGuest&&!journalPending&&<div/);
+ assert.match(src,/journalPending\.command\.centerId===centerId/);
 });

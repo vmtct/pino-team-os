@@ -75,3 +75,17 @@ export function indexedGuestHouseJournal(actor:string,factory:IDBFactory=indexed
   }
  });
 }
+
+/** Explicit recovery never derives a fresh command from a lookup result.
+ * The stored original command is the only input, and the UI selection is
+ * checked against a fresh journal read before any retry.
+ */
+export async function readGuestAttemptForRecovery(journal:GuestHouseJournal,shown:GuestHouseIntent,actor:string,center:string):Promise<GuestHouseIntent>{
+ const expected=parseGuestAttempt(shown,actor);
+ if(!id(center)||expected.command.centerId!==center)throw Error("GUEST_ATTEMPT_SCOPE_CHANGED");
+ const raw=await journal.read();
+ if(!raw)throw Error("GUEST_ATTEMPT_CHANGED");
+ const current=parseGuestAttempt(raw,actor);
+ if(!same(current,expected))throw Error("GUEST_ATTEMPT_CHANGED");
+ return current;
+}

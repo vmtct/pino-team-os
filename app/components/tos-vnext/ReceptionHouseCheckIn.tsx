@@ -7,8 +7,8 @@ import {
 } from "@/lib/tos-reception-house-api";
 import {TosWishRuntime} from "./TosWishRuntime";
 import type {GuestHouseRow} from "@/lib/reception-guest-house-api";
-import {guestHouseIntent,guestIntentScope,validGuestActor,type GuestHouseIntent,type GuestHouseRuntimePort} from "@/lib/reception-guest-intent";
-import {parseGuestAttempt,reserveGuestAttempt} from "@/lib/reception-guest-journal";
+import {guestHouseIntent,validGuestActor,type GuestHouseIntent,type GuestHouseRuntimePort} from "@/lib/reception-guest-intent";
+import {parseGuestAttempt,reserveGuestAttempt,readGuestAttemptForRecovery} from "@/lib/reception-guest-journal";
 import styles from "./reception-house.module.css";
 
 type Intent = { learnerId: string; centerId: string; key: string; checkedInAt: string };
@@ -102,11 +102,11 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   const guestLoading=guestEnabled&&(query.trim().length===0||query.trim().length>=2)&&guestSnapshot?.key!==guestQueryKey;
   const guestError=guestEnabled&&guestSnapshot?.key===guestQueryKey?guestSnapshot.error:"";
   const selectedGuest=guests.find(row=>row.guestProfileId===selectedGuestId);
-  const guestScopeKey=selectedGuest?guestIntentScope(guestActor,selectedGuest):"";
+  const guestFeedbackScope=JSON.stringify([guestActor,centerId]);
   const journalPending=journalState?.pending;
-  const guestPending=journalPending&&selectedGuest&&journalPending.command.centerId===selectedGuest.centerId&&journalPending.command.personId===selectedGuest.personId&&journalPending.command.guestId===selectedGuest.guestProfileId?journalPending:undefined;
-  const guestJournalBlocked=!journalState||!!journalState.error||!!(journalPending&&!guestPending);
-  const guestMessage=guestEnabled&&guestFeedback?.key===guestScopeKey?guestFeedback:null;
+  const canRecoverGuest=!!journalPending&&!journalState?.error&&journalPending.command.centerId===centerId;
+  const guestJournalBlocked=!journalState||!!journalState.error||!!journalPending;
+  const guestMessage=guestEnabled&&guestFeedback?.key===guestFeedbackScope?guestFeedback:null;
   useEffect(()=>{
     if(!guestHouse||!guestApi||!validGuestActor(guestActor)||!centerId)return;
     const term=query.trim(),c=new AbortController();
@@ -128,18 +128,23 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     setSelectedGuestId(row.guestProfileId);setSelectedId(null);setOptionsOpen(false);
     setNotice("");setError("");setGuestFeedback(null);intent.current=null;
   }
-  async function transitionGuest(){
-    if(!guestHouse||!guestApi||!guestJournal||!guestEnabled||!selectedGuest||guestLoading||guestJournalBlocked||submitting||guestSubmitting||guestSubmitLock.current)return;
-    const scope=guestIntentScope(guestActor,selectedGuest);
+  async function transitionGuest(recover=false){
+    if(!guestHouse||!guestApi||!guestJournal||!guestEnabled||submitting||guestSubmitting||guestSubmitLock.current)return;
+    if(recover?(!journalPending||!canRecoverGuest):(!selectedGuest||guestLoading||guestJournalBlocked))return;
+    const scope=guestFeedbackScope;
     guestSubmitLock.current=true;setGuestSubmitting(true);
     setGuestFeedback({key:scope,error:"",notice:""});
     try{
       if(!await guestHouse.verifyActor())throw Error("Guest actor changed");
-      const saved=await guestJournal.read();
-      const pending=saved?parseGuestAttempt(saved,guestActor):undefined;
-      const current=guestHouseIntent(guestActor,centerId,selectedGuest,crypto.randomUUID(),selectedGuest.allowedAction==="CHECK_OUT",pending);
+      let current:GuestHouseIntent|null;
+      if(recover&&journalPending){
+        current=await readGuestAttemptForRecovery(guestJournal,journalPending,guestActor,centerId);
+      }else{
+        if(!selectedGuest||await guestJournal.read())throw Error("Guest attempt already pending");
+        current=guestHouseIntent(guestActor,centerId,selectedGuest,crypto.randomUUID(),selectedGuest.allowedAction==="CHECK_OUT");
+      }
       if(!current)throw Error("Guest attempt scope changed");
-      await reserveGuestAttempt(guestJournal,current);
+      if(!recover)await reserveGuestAttempt(guestJournal,current);
       setGuestJournalState({actor:guestActor,pending:current,error:""});
       if(!await guestHouse.verifyActor())throw Error("Guest actor changed");
       await guestApi.transition(current.command,current.key);
@@ -245,15 +250,19 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     </div>}
     {guestError&&<p role="alert" className={styles.error}>{guestError}</p>}
     {guestEnabled&&journalState?.error&&<p role="alert" className={styles.error}>{journalState.error}</p>}
-    {guestEnabled&&journalPending&&!guestPending&&<p role="status" className={styles.hint}>Có giao dịch khách chưa đối soát. Chọn đúng khách và cơ sở để thử lại.</p>}
-    {selectedGuest&&<div className={styles.confirm}>
+    {guestEnabled&&guestMessage?.error&&<p role="alert" className={styles.error}>{guestMessage.error}</p>}
+    {guestEnabled&&guestMessage?.notice&&<p role="status" className={styles.success}>{guestMessage.notice}</p>}
+    {guestEnabled&&journalPending&&<div className={styles.confirm} aria-label="Đối soát giao dịch khách">
+      <div className={styles.selected}><span>Giao dịch chưa xác minh</span><strong>{journalPending.command.action==="CHECK_IN"?"Khách đến":"Khách ra về"}</strong></div>
+      <p role="status" className={styles.hint}>{canRecoverGuest?"Thử lại đúng giao dịch đã lưu, kể cả khi khách không còn trong danh sách.":"Chuyển về đúng cơ sở và xác minh tài khoản để đối soát."}</p>
+      <TosVNextButton type="button" onClick={()=>void transitionGuest(true)} disabled={!canRecoverGuest||guestSubmitting||submitting}>{guestSubmitting?"Đang đối soát…":"Đối soát giao dịch trước"}</TosVNextButton>
+    </div>}
+    {selectedGuest&&!journalPending&&<div className={styles.confirm}>
       <div className={styles.selected}><span>Khách được chọn</span><strong>{selectedGuest.displayName}</strong></div>
       {selectedGuest.openVisit?<TosVNextStatus>Đang ở House</TosVNextStatus>:null}
-      {guestMessage?.error&&<p role="alert" className={styles.error}>{guestMessage.error}</p>}
-      {guestMessage?.notice&&<p role="status" className={styles.success}>{guestMessage.notice}</p>}
-      {selectedGuest.allowedAction!==null?<><p className={styles.help}>{guestPending?"Thử lại đúng giao dịch chưa xác minh.":selectedGuest.allowedAction==="CHECK_OUT"?"Chỉ xác nhận khi đã xác minh khách trưởng thành ra về.":"Chỉ xác nhận khi khách đã có mặt tại quầy."}</p>
+      {selectedGuest.allowedAction!==null?<><p className={styles.help}>{selectedGuest.allowedAction==="CHECK_OUT"?"Chỉ xác nhận khi đã xác minh khách trưởng thành ra về.":"Chỉ xác nhận khi khách đã có mặt tại quầy."}</p>
         <TosVNextButton type="button" onClick={()=>void transitionGuest()} disabled={guestSubmitting||submitting||guestLoading||guestJournalBlocked}>
-          {guestSubmitting?"Đang xác nhận…":guestPending?"Thử lại giao dịch":selectedGuest.allowedAction==="CHECK_OUT"?"Xác nhận khách ra về":"Xác nhận khách đã đến"}
+          {guestSubmitting?"Đang xác nhận…":selectedGuest.allowedAction==="CHECK_OUT"?"Xác nhận khách ra về":"Xác nhận khách đã đến"}
         </TosVNextButton></>:<p className={styles.help}>Tài khoản chưa có quyền thao tác khách tại trung tâm này.</p>}
     </div>}
   </TosVNextCard>{selected && wishVisit && <TosWishRuntime key={wishVisit.id} centerId={centerId} learnerId={selected.studentProfileId} legalName={selected.displayName} gender={null} onCommitted={onWishCommitted}/>}</>;
