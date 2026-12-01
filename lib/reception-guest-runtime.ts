@@ -28,3 +28,23 @@ export function createActorPinnedGuestRuntime(actorId:string,journal:GuestHouseJ
  return Object.freeze({actorId,journal,verifyActor,api:createGuestHouseApi(pinned)});
 }
 export function browserGuestHouseRuntime(actorId:string){return createActorPinnedGuestRuntime(actorId,indexedGuestHouseJournal(actorId));}
+
+/** The existing Reception host supplies its independently authenticated actor and Center.
+ * Never mount a Guest feature merely because a browser claims a staging hostname.
+ */
+export async function admitGuestHouseRuntime(
+ hostname:string,expectedActor:string,centerId:string,signal:AbortSignal,
+ request:typeof fetch=fetch,create:(actor:string)=>GuestHouseRuntimePort=browserGuestHouseRuntime,
+):Promise<GuestHouseRuntimePort|null>{
+ if(hostname!=="tos.staging.pinohouse.art"||!validGuestActor(expectedActor)||!validGuestActor(centerId))return null;
+ try{
+  const actor=await readReceptionGuestActor(signal,request);
+  if(actor!==expectedActor)return null;
+  const port=create(actor);
+  if(port.actorId!==actor)return null;
+  await port.api.recent(centerId,signal); // Actual Core Center-scoped read authorization.
+  if(!await port.verifyActor())return null;
+  signal.throwIfAborted();
+  return port;
+ }catch{return null;}
+}

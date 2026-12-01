@@ -7,6 +7,7 @@ import { ownReceptionAssignments } from "@/lib/tos-vnext-reception";
 import ReceptionV4Presentation from "./ReceptionV4Presentation";
 import { OpenStudioReceptionPanel } from "./OpenStudioReceptionPanel";
 import { ReceptionHouseCheckIn } from "./ReceptionHouseCheckIn";
+import {admitGuestHouseRuntime} from "@/lib/reception-guest-runtime";
 import type {GuestHouseRuntimePort} from "@/lib/reception-guest-intent";
 import { tosReceptionHouseApi } from "@/lib/tos-reception-house-api";
 import {readReceptionWishCount} from "@/lib/tos-pls-wish-client";
@@ -17,16 +18,28 @@ import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse,
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,
 }: {
   centerId: string;
   guestHouse?: GuestHouseRuntimePort;
+  guestActorId?: string;
   workDate: string;
   assignments: readonly Assignment[];
   currentSession?: TimekeepingSession|null;
   centerName?: string;
   profileLabel?: string;
 }) {
+  const [guestAdmission,setGuestAdmission]=useState<{scope:string;port:GuestHouseRuntimePort|null}|null>(null);
+  const guestAdmissionScope=JSON.stringify([guestActorId,centerId]);
+  useEffect(()=>{
+    if(guestHouse||!guestActorId||!centerId||window.location.hostname!=="tos.staging.pinohouse.art")return;
+    const c=new AbortController();
+    void admitGuestHouseRuntime(window.location.hostname,guestActorId,centerId,c.signal).then(port=>{
+      if(!c.signal.aborted)setGuestAdmission({scope:guestAdmissionScope,port});
+    });
+    return()=>c.abort();
+  },[guestHouse,guestActorId,centerId,guestAdmissionScope]);
+  const admittedGuestHouse=guestHouse??(guestAdmission?.scope===guestAdmissionScope?guestAdmission.port??undefined:undefined);
   const today = ownReceptionAssignments(assignments, centerId, workDate);
   const wishEnabled=useTosWishEnabled();
   const [revision,setRevision]=useState(0);
@@ -92,7 +105,7 @@ export function TosVNextReception({
     }}
     showDayList
     visitLookup={<>
-      <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={tosReceptionHouseApi.recent} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} guestHouse={guestHouse} />
+      <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={tosReceptionHouseApi.recent} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} guestHouse={admittedGuestHouse} />
       <OpenStudioReceptionPanel
         key={centerId + ":" + workDate} centerId={centerId}
         workDate={workDate} assignments={assignments} session={currentSession}

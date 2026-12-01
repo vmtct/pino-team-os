@@ -76,7 +76,10 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   const guestEnabled=Boolean(guestApi&&validGuestActor(guestActor));
   const guestQueryKey=JSON.stringify([guestActor,centerId,query.trim(),refresh,visitRevision]);
   const [guestSnapshot,setGuestSnapshot]=useState<{key:string;rows:GuestHouseRow[];error:string}|null>(null);
-  const [selectedGuestId,setSelectedGuestId]=useState<string|null>(null);
+  const selectedGuestScope=JSON.stringify([guestActor,centerId]);
+  const [selectedGuestState,setSelectedGuestState]=useState<{scope:string;id:string}|null>(null);
+  const selectedGuestId=selectedGuestState?.scope===selectedGuestScope?selectedGuestState.id:null;
+  const setSelectedGuestId=(id:string|null)=>setSelectedGuestState(id?{scope:selectedGuestScope,id}:null);
   const guestJournal=guestHouse?.journal;
   const [guestJournalState,setGuestJournalState]=useState<{actor:string;pending:GuestHouseIntent|null;error:string}|null>(null);
   const journalState=guestJournalState?.actor===guestActor?guestJournalState:null;
@@ -150,7 +153,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       await guestApi.transition(current.command,current.key);
       await guestJournal.complete(current);
       setGuestJournalState({actor:guestActor,pending:null,error:""});
-      setGuestFeedback({key:scope,error:"",notice:current.command.action==="CHECK_IN"?"Core đã xác nhận khách đến.":"Core đã xác nhận khách ra về."});
+      setGuestFeedback({key:scope,error:"",notice:current.command.action==="CHECK_IN"?"Core đã xác nhận khách đến. Xin chào! Pself/TV chưa khả dụng.":"Core đã xác nhận khách ra về."});
       setGuestSnapshot(null);
     }catch{
       // No failed response or blind retry clears a durable attempt.

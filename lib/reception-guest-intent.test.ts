@@ -35,6 +35,6 @@ test("Guest runtime is explicit opt-in to existing search and card; preserves St
  assert.doesNotMatch(source,/studentProfileId:\s*selectedGuest|learnerId=\{selectedGuest/);
  const host=readFileSync("app/components/tos-vnext/TosVNextReception.tsx","utf8");
  assert.match(host,/guestHouse\?: GuestHouseRuntimePort/);
- assert.match(host,/guestHouse=\{guestHouse\}/);
+ assert.match(host,/guestHouse=\{admittedGuestHouse\}/);
  assert.doesNotMatch(host,/createGuestHouseApi\(/);
 });
