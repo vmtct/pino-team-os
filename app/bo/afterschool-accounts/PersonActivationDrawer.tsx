@@ -2,13 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
+import {ACCOUNT_MOCK_CENTER,accountPiiM1Picker,accountPiiM1PickerPhone,isLocalAccountPiiReview,isAccountPiiStageLocation,type AccountPiiStageScope} from "./account-pii-m1-fixture";
 
 // PAP-2211 · Person-linked Piner User. The activation request contains only personId.
-export function PersonActivationDrawer({ centerId, onClose, onActivated }: {
+export function PersonActivationDrawer({ centerId, onClose, onActivated, localPiiReview=false,stagePiiReview }: {
   centerId: string;
   onClose: () => void;
   onActivated: () => void;
+  localPiiReview?:boolean;
+  stagePiiReview?:AccountPiiStageScope;
 }) {
+  const preview=localPiiReview||Boolean(stagePiiReview);
+  if(stagePiiReview&&(typeof window==="undefined"||stagePiiReview.centerId!==centerId||!stagePiiReview.canOpenPicker||!isAccountPiiStageLocation(location.origin,location.pathname,location.search,location.hash,centerId)))throw Error("Scoped Staging picker only");
+  if(localPiiReview&&(typeof window==="undefined"||centerId!==ACCOUNT_MOCK_CENTER||!isLocalAccountPiiReview(location.origin,location.pathname,location.search,location.hash,self.origin)))throw Error("Local synthetic picker only");
   type Option = { personId: string; displayName: string | null; mobileLastFour: string | null; roles: string[] };
   const [options, setOptions] = useState<Option[]>([]);
   const [selected, select] = useState("");
@@ -27,6 +33,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated }: {
     const query = new URLSearchParams({ centerId });
     if (cursor) query.set("afterPersonId", cursor);
     void (async () => {
+      if(preview){if(cursor)throw Error("Unexpected synthetic cursor");if(!controller.signal.aborted){setOptions(accountPiiM1Picker(ACCOUNT_MOCK_CENTER));setNext(null);setLoadedCursor(cursor);}return;}
       const response = await fetch("/api/bo/identity/afterschool-users/person-options?" + query, {
         credentials: "same-origin", cache: "no-store", signal: controller.signal,
       });
@@ -45,14 +52,14 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated }: {
       if (!controller.signal.aborted) setError(true);
     });
     return () => controller.abort();
-  }, [centerId, cursor, retry]);
+  }, [centerId, cursor, retry,preview]);
 
   const pending = loadedCursor !== cursor && !error;
   const selectedOption = options.find(option => option.personId === selected);
   const hasParentActor = Boolean(selectedOption?.roles.includes("Parent"));
 
   async function activate() {
-    if (!selectedOption || !hasParentActor || submitting.current || receipt) return;
+    if (preview || !selectedOption || !hasParentActor || submitting.current || receipt) return;
     submitting.current = true;
     setBusy(true);
     setActivationError("");
@@ -100,7 +107,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated }: {
       ? <button type="button" className="primary-btn" onClick={close}>Đóng</button>
       : <>
         <button type="button" className="secondary-btn" disabled={busy} onClick={close}>Hủy</button>
-        <button type="button" className="primary-btn" disabled={!selectedOption || !hasParentActor || pending || error || busy}
+        <button type="button" className="primary-btn" disabled={preview || !selectedOption || !hasParentActor || pending || error || busy}
           onClick={() => void activate()}>Kích hoạt tài khoản</button>
       </>}>
     {receipt ? <section className="property-section" role="status">
@@ -117,7 +124,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated }: {
         <option value="">Chọn một Person</option>
         {options.map(option => <option key={option.personId} value={option.personId}>
           {[option.displayName ?? "Chưa có tên", option.roles.join(" / "),
-            option.mobileLastFour ? "•••• " + option.mobileLastFour : null].filter(Boolean).join(" · ")}
+            preview?accountPiiM1PickerPhone(ACCOUNT_MOCK_CENTER,option.personId):option.mobileLastFour ? "•••• " + option.mobileLastFour : null].filter(Boolean).join(" · ")}
         </option>)}
       </select>
       {pending && <p role="status">Đang tải danh sách…</p>}
@@ -126,6 +133,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated }: {
       </p>}
       {!pending && !error && options.length === 0 && <p>Chưa có Person trong cơ sở này.</p>}
       {!pending && !error && next && <button type="button" className="ghost-btn" disabled={busy} onClick={() => setCursor(next)}>Tải thêm</button>}
+      {preview&&<p role="status">Dữ liệu mẫu chỉ đọc · Không cấp PIN hoặc kích hoạt tài khoản.</p>}
       {selectedOption && hasParentActor && <p role="status">
         Chỉ cấp PIN khi số điện thoại trên Person khớp số điện thoại chính, duy nhất của Parent tại cơ sở đã chọn. Bước này chưa yêu cầu xác minh số điện thoại.
       </p>}
