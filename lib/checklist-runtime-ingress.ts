@@ -26,3 +26,13 @@ export function checklistRuntimeHostDecision(hostname:string,pathname:string,met
  }
  return null;
 }
+
+/** Runtime navigation syntax only. Neither a record link nor analytics
+ * metadata grants access. The M1 mock identifier is deliberately invalid. */
+export function parseHoChecklistRuntimeQuery(q:URLSearchParams):{record?:string}|null{
+ const keys=[...q.keys()].filter(k=>!["utm_source","utm_medium","utm_campaign","utm_term","utm_content"].includes(k));
+ if(!keys.length)return {};
+ if(keys.length!==1||keys[0]!=="record")return null;
+ const record=q.get("record");
+ return record&&new RegExp("^"+id+"$").test(record)?{record}:null;
+}

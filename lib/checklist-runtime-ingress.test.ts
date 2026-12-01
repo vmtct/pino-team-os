@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {configuredChecklistRuntime,checklistRuntimeHostDecision} from "./checklist-runtime-ingress";
+import {configuredChecklistRuntime,checklistRuntimeHostDecision,parseHoChecklistRuntimeQuery} from "./checklist-runtime-ingress";
+import {safeHoReturnTo} from "./ho-routes";
 import {decideHostBoundary} from "./host-boundary";
 const ho="ho.staging.pinohouse.art",bo="bo.staging.pinohouse.art",id="00000000-0000-7000-8000-000000000004",root="/api/ho/checklist",assignment="/api/bo/delivery/running-classes/"+id+"/checklist";
 test("PAP-2489 runtime is default off; only exact staging configuration with fixture disabled admits",()=>{
@@ -25,4 +26,14 @@ test("PAP-2489 actual shared host boundary routes only exact staging Checklist m
  for(const [host,path,method] of [[ho,root,"DELETE"],[ho,root+"/capabilities","PATCH"],[ho,root+"/"+id,"GET"],[ho,root+"/bad","PATCH"],[ho,root.toUpperCase(),"GET"],[ho,root+"/","GET"],[bo,assignment,"POST"],[bo,assignment+"/capabilities","PATCH"],[bo,assignment+"/extra","GET"],[bo,assignment.replace(id,"bad"),"GET"],[bo,assignment.toUpperCase(),"GET"]])assert.deepEqual(decideHostBoundary(host,path,method),{action:"not_found"});
  assert.deepEqual(decideHostBoundary(bo,"/api/bo/delivery/running-classes","GET"),{action:"next"});
  assert.deepEqual(decideHostBoundary(bo,"/api/bo/delivery/running-classes/"+id+"/inline","PATCH"),{action:"next"});
+});
+
+test("PAP-2489 HO runtime navigation admits one real UUIDv7 only; no fixture or activation flag",()=>{
+ const path="/ho/checklist";
+ assert.deepEqual(parseHoChecklistRuntimeQuery(new URLSearchParams()),{});
+ assert.deepEqual(parseHoChecklistRuntimeQuery(new URLSearchParams("record="+id+"&utm_source=qa")),{record:id});
+ assert.equal(safeHoReturnTo(path+"?record="+id+"&utm_source=qa"),path+"?record="+id);
+ assert.equal(safeHoReturnTo(path+"?record=CHECKLIST-MOCK-001"),path+"?record=CHECKLIST-MOCK-001");
+ for(const q of ["record=CHECKLIST-MOCK-001","record=bad","record=","record="+id+"&record="+id,"record="+id+"&runtime=enabled","m1Preview=1"])assert.equal(parseHoChecklistRuntimeQuery(new URLSearchParams(q)),null,q);
+ for(const q of ["record=bad","record="+id+"&record="+id,"record="+id+"&runtime=enabled"])assert.equal(safeHoReturnTo(path+"?"+q),null);
 });

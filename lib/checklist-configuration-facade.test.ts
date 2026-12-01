@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {handleChecklistConfiguration,type ChecklistFacadeEnv} from "./checklist-configuration-facade";
+import {readHoChecklistAdmission} from "./checklist-ho-admission";
 import {checklistExpectedPrincipalHeader} from "./checklist-configuration-browser";
 import {catalogView,catalogManage,assignmentView,assignmentManage} from "./checklist-configuration-session";
 import type {BoAccessRequest,BoAccessResponse} from "./bo-core";
@@ -105,4 +106,29 @@ test("PAP-2489 absent, conflicting or invalid runtime activation rejects before 
   assert.equal((await handleChecklistConfiguration(req(ho,hoPath+"/capabilities"),{...env,...flags})).status,404);
   assert.equal(calls.length,0);
  }
+});
+
+test("PAP-2489 HO runtime page proof derives current actor, never caller assertion or fixture",async()=>{
+ const incoming=new Headers(req(ho,hoPath+"/capabilities").headers);
+ incoming.set(checklistExpectedPrincipalHeader,id(9));
+ const {env,calls}=setup();
+ const admitted=await readHoChecklistAdmission(incoming,env);
+ assert.equal(admitted?.context.actorId,actor);
+ assert.equal(admitted?.proof.surface,"HO");
+ assert.equal(admitted?.proof.mode,"CHECKLIST_V1");
+ assert.ok(calls.every(x=>x.surface==="HO"&&x.req.method==="GET"&&x.req.path==="ho/checklist/capabilities"));
+ for(const opts of [{founder:false},{capabilityActor:id(9)},{missingHo:true},{production:true},{mode:"HOLD"}]){
+  const denied=setup(opts);
+  assert.equal(await readHoChecklistAdmission(incoming,denied.env),null);
+  assert.ok(denied.calls.every(x=>x.req.method==="GET"));
+ }
+ for(const flags of [{CHECKLIST_M3_RUNTIME:undefined},{CHECKLIST_M1_REVIEW:"enabled"}]){
+  const disabled=setup();
+  assert.equal(await readHoChecklistAdmission(incoming,{...disabled.env,...flags}),null);
+  assert.equal(disabled.calls.length,0);
+ }
+ const bridge=setup({mode:"BRIDGE"});
+ assert.equal((await readHoChecklistAdmission(incoming,bridge.env))?.proof.mode,"BRIDGE");
+ const foreign=new Headers(incoming);foreign.set("host","bo.staging.pinohouse.art");
+ assert.equal(await readHoChecklistAdmission(foreign,env),null);
 });
