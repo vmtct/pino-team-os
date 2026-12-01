@@ -14,14 +14,16 @@ import {StaffRegistrationIntakeToggle} from "@/app/bo/staff/StaffRegistrationInt
 import {TddPreferencePolicy} from "@/app/components/workspace-renderer/Record";
 import {createStaffDossierInlineM1Fixture,STAFF_PENDING_DOSSIER_MOCK_ID} from "./staff-dossier-inline-m1-fixture";
 import {StaffDossierInlineSection} from "./StaffDossierInlineSection";
+import {createStaffAssignmentM1Fixture} from "./staff-assignment-m1-fixture";
 import type {StaffStageProof} from "@/app/ho/staff/staff-stage-review-admission.server";
 export const STAFF_REVIEW_CENTER_ID="STAFF-MOCK-CENTER";
 export function createBoStaffReviewController(centerId=STAFF_REVIEW_CENTER_ID,stageProof?:StaffStageProof){
 const route="/bo/workforce/staffs";
 const dossier=centerId===STAFF_REVIEW_CENTER_ID||(stageProof?.surface==="BO"&&stageProof.centerId===centerId&&!!stageProof.actorId)?createStaffDossierInlineM1Fixture(centerId):undefined;
 const service=createStaffRegistrationM1Service(),review=createStaffOneStepPreview(centerId,dossier?()=>dossier.read(centerId,STAFF_PENDING_DOSSIER_MOCK_ID).current.legalName:undefined),newKey=createStaffM1KeyFactory(),centerName="C\u1ea7n Th\u01a1 (M1)",lifecycle=createStaffLifecycleM1Fixture();
-const rows=()=>lifecycle.rows().map(row=>dossier?{...row,name:dossier.read(centerId,row.id).current.legalName}:row);
-const source:BoWorkspaceSource={ephemeral:true,readOnly:true,modules:{...unifiedBoWorkspaceSource.modules,staffs:staffDirectoryModule},routeForModule:key=>key==="staffs"?route:"#unavailable-local-module",scopeLabel:()=>"M1 - D\u1eef li\u1ec7u m\u1eabu",load:async(key,_fetcher,options)=>{if(key!=="staffs"||options.centerId!==centerId)throw Error("Unknown local fixture scope");return rows();},staffDetailReview:(record,options,onSaved)=>options.centerId===centerId&&record.id===STAFF_DIRECTORY_MOCK_ID?<StaffLifecycleDetail key={record.id} fixture={{snapshot:lifecycle.snapshot,rows}} recordId={record.id} centerName={centerName} dossier={dossier} centerId={centerId} onDossierSaved={()=>{const next=rows().map(staffDirectoryPresentationRow);const updated=next.find(row=>row.id===record.id);if(updated)onSaved(updated,next);}}/>:undefined};
+const assignment=dossier?createStaffAssignmentM1Fixture(centerId):undefined;
+const rows=()=>lifecycle.rows().map(row=>dossier?{...row,name:dossier.read(centerId,row.id).current.legalName,role:assignment?.read(row.id,centerId).roleLabel??row.role}:row);
+const source:BoWorkspaceSource={ephemeral:true,readOnly:true,modules:{...unifiedBoWorkspaceSource.modules,staffs:staffDirectoryModule},routeForModule:key=>key==="staffs"?route:"#unavailable-local-module",scopeLabel:()=>"M1 - D\u1eef li\u1ec7u m\u1eabu",load:async(key,_fetcher,options)=>{if(key!=="staffs"||options.centerId!==centerId)throw Error("Unknown local fixture scope");return rows();},staffDetailReview:(record,options,onSaved)=>options.centerId===centerId&&record.id===STAFF_DIRECTORY_MOCK_ID?<StaffLifecycleDetail key={record.id} fixture={{snapshot:lifecycle.snapshot,rows}} recordId={record.id} centerName={centerName} dossier={dossier} centerId={centerId} assignment={assignment} onAssignmentSaved={()=>{const next=rows().map(staffDirectoryPresentationRow);const updated=next.find(row=>row.id===record.id);if(updated)onSaved(updated,next);}} onDossierSaved={()=>{const next=rows().map(staffDirectoryPresentationRow);const updated=next.find(row=>row.id===record.id);if(updated)onSaved(updated,next);}}/>:undefined};
 return {source,service,review,newKey,centerId,centerName,dossier};
 }
 export type BoStaffReviewController=ReturnType<typeof createBoStaffReviewController>;

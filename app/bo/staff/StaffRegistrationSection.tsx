@@ -121,6 +121,7 @@ export function CenterReview({centerId,centerName,embedded,service=liveCenterRev
     }catch(cause){setError(cause instanceof Error?cause.message:"Chưa xác nhận được kết quả.");}
     finally{inFlight.current=false;setBusy(false)}
   }
+  const dossierView=selected?dossierContent?.(selected,label=>{setSelected(current=>current?.id===selected.id?{...current,displayLabel:label}:current);setRows(current=>current.map(row=>row.id===selected.id?{...row,displayLabel:label}:row));}):null;
   return <section id="staff-registration-review" aria-label="Hồ sơ nhân sự chờ duyệt">
     {embedded?<p className="settings-hint">{centerName} · Hồ sơ chờ duyệt</p>:<div className="page-heading"><div className="page-heading-left"><h1>Hồ sơ chờ duyệt</h1><p>{centerName}</p></div></div>}
     {notice?<p role="status">{notice}</p>:null}
@@ -134,8 +135,7 @@ export function CenterReview({centerId,centerName,embedded,service=liveCenterRev
       toolbarActions={<button type="button" onClick={()=>{if(canClose()){close();setError("");setReviewError("");setReviewReady(false);setLoading(true);refresh(v=>v+1)}}} disabled={busy}>Tải lại</button>}/>
     {selected?<BoDrawer title={selected.displayLabel} eyebrow="Hồ sơ chờ duyệt" mode="view" busy={busy} canClose={canClose} onClose={close}
       footer={<button className={styles.secondaryButton} type="button" disabled={busy} onClick={requestClose}>Đóng</button>}>
-      <BoProperties compact items={[{key:"center",label:"Cơ sở",value:centerName},{key:"date",label:"Ngày gửi",value:time(selected.submittedAt)}]}/>
-      {dossierContent?.(selected,label=>{setSelected(current=>current?.id===selected.id?{...current,displayLabel:label}:current);setRows(current=>current.map(row=>row.id===selected.id?{...row,displayLabel:label}:row));})}
+      {dossierView??(<BoProperties compact items={[{key:"center",label:"Cơ sở",value:centerName},{key:"date",label:"Ngày gửi",value:time(selected.submittedAt)}]}/>)}
       <div className={styles.registrationReviewDetail}>
       <label className={styles.field}>Vai trò Staff<select aria-label="Vai trò Staff" value={roleId} disabled={busy||!reviewReady||!!reviewError} onChange={e=>setRoleId(e.target.value)}>
         <option value="">Chọn vai trò</option>{roles.map(r=><option value={r.id} key={r.id}>{r.displayName}</option>)}

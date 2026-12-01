@@ -55,7 +55,7 @@ function DirectDossierField({field,row,onSave}:{field:DossierField;row:DossierSn
   onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cancelled.current=true;setDraft({source:text,value:text});setError("");e.currentTarget.blur();}}}/>;
  return <div className={styles.editor} data-tdd-direct-field={field} data-pino-ds="bo">{input}{busy&&<span role="status">Đang đọc ảnh…</span>}{error&&<span role="alert" className="pds-field-error">{error}</span>}</div>;
 }
-export function StaffDossierInlineSection({fixture,centerId,recordId,onSaved}:{fixture:StaffDossierInlineM1Fixture;centerId:string;recordId:string;onSaved?:(snapshot:DossierSnapshot)=>void}){
+export function StaffDossierInlineSection({fixture,centerId,recordId,onSaved,registrationCenterInHistory=false}:{fixture:StaffDossierInlineM1Fixture;centerId:string;recordId:string;onSaved?:(snapshot:DossierSnapshot)=>void;registrationCenterInHistory?:boolean}){
  const [row,setRow]=useState(()=>fixture.read(centerId,recordId));
  const current=useRef(row);
  function save(field:DossierField,value:unknown,version:number){
@@ -67,15 +67,18 @@ export function StaffDossierInlineSection({fixture,centerId,recordId,onSaved}:{f
   }catch(e){return e instanceof Error?e.message:"Không thể lưu";}
  }
  const control=(field:DossierField)=><DirectDossierField field={field} row={row} onSave={save}/>;
+ const registrationCenter={key:"center",label:"Cơ sở đăng ký",value:row.centerName};
+ const changedFields=[...personal,...documents,...bank].filter(field=>JSON.stringify(row.current[field])!==JSON.stringify(row.original[field]));
  const propsFor=(fields:readonly DossierField[],original=false)=>fields.map(key=>({key,label:labels[key],value:original?valueLabel(key,row.original):control(key)}));
  return <section className="v24-prop-section" aria-label="Hồ sơ đăng ký" data-staff-dossier-inline>
   <div className="v24-section-heading"><h4>Hồ sơ đăng ký</h4></div>
-  <BoProperties authority items={[{key:"center",label:"Cơ sở đăng ký",value:row.centerName},{key:"submittedAt",label:"Ngày gửi",value:formatPinoDateTime(row.submittedAt)},{key:"consent",label:"Xác nhận thông tin và đồng ý sử dụng",value:"Đã xác nhận"},{key:"registrationId",label:"Hồ sơ gốc",value:row.registrationId}]}/>
+  <BoProperties authority items={[...(!registrationCenterInHistory?[registrationCenter]:[]),{key:"submittedAt",label:"Ngày gửi",value:formatPinoDateTime(row.submittedAt)},{key:"consent",label:"Xác nhận thông tin và đồng ý sử dụng",value:"Đã xác nhận"},{key:"registrationId",label:"Hồ sơ gốc",value:row.registrationId}]}/>
   <div className="v24-section-heading"><h4>Thông tin cá nhân</h4></div><BoProperties authority items={propsFor(personal)}/>
   <div className="v24-section-heading"><h4>Xác minh CCCD</h4></div><BoProperties authority items={propsFor(documents)}/>
   <div className="v24-section-heading"><h4>Thông tin nhận lương</h4></div><BoProperties authority items={propsFor(bank)}/>
   <details className={"property-section "+styles.history}><summary>Thông tin gốc đã submit · Lịch sử chỉnh sửa ({row.changes.length})</summary>
-   <BoProperties authority items={propsFor([...personal,...documents,...bank],true)}/>
+   <BoProperties authority items={[...(registrationCenterInHistory?[registrationCenter]:[]),...propsFor(changedFields,true)]}/>
+   {changedFields.length===0&&<p>Thông tin hiện tại trùng với bản đăng ký gốc.</p>}
    {row.changes.length===0?<p>Chưa có chỉnh sửa.</p>:<BoProperties authority items={row.changes.map(change=>({key:String(change.version),label:labels[change.field],value:change.actor+" · "+formatPinoDateTime(change.at)}))}/>}
   </details>
   <p className="settings-hint">Dữ liệu mẫu M1 · Chỉnh sửa không lưu vào hệ thống. Bản đăng ký gốc và xác nhận của Staff không thay đổi.</p>
