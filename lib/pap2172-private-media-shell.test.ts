@@ -41,3 +41,15 @@ test("private blob-only preview of existing ready row",()=>{
  assert.doesNotMatch(render({...state,preview:{id:row.id,url:"https://example.com/fixture"}}),/<img/);
  assert.doesNotMatch(render({...state,preview:{id:"other",url:"blob:http://local/fixture"}}),/<img/);
 });
+
+test("PAP-2472 direct preview action, success and unchanged legacy pending",()=>{
+ const composer={diaries:[],media:[{id:row.id,src:"data:image/jpeg;base64,AA==",retouched:false}],sourceDiary:""};
+ const base={status:"ready",rows:[row],canEdit:true,busy:false,composer} as const;
+ const draft={caption:"Caption",status:"Nháp",busy:false,directPreview:true,onSubmit:noop};
+ const ready=render({...base,review:draft});
+ assert.match(ready,/>Đăng bài<\/button>/);assert.doesNotMatch(ready,/Gửi duyệt|Chờ duyệt/);
+ const published=render({...base,canEdit:false,review:{...draft,status:"Đã đăng riêng tư"}});
+ assert.match(published,/Đã đăng riêng tư/);assert.match(published,/người xem được phép/);assert.doesNotMatch(published,/>Đăng bài<\/button>|chờ HO duyệt|type="file"/);
+ const legacy=render({...base,canEdit:false,review:{caption:"Caption",status:"Chờ duyệt",busy:false}});
+ assert.match(legacy,/Bài đăng đang chờ HO duyệt/);
+});
