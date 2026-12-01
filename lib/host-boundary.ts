@@ -1,4 +1,5 @@
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
+import {matchStaffCurrentProfilePath} from "./staff-current-profile-path";
 import {HO_LEARNING_SPACE_API,learningSpaceRoute} from "./ho-learning-space-contract";
 import {planRequest} from "../app/ho/billing/product-plans/product-plan-http-contract";
 import {catalogPath} from "../app/ho/billing/product-plans/product-plan-native-contract";
@@ -44,7 +45,7 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
-  if (pathname.startsWith("/api/bo/") && matchStaffRegistrationEvidencePath(pathname.slice("/api/bo/".length))) {
+  if (pathname.startsWith("/api/bo/") && (matchStaffRegistrationEvidencePath(pathname.slice("/api/bo/".length)) || matchStaffCurrentProfilePath(pathname.slice("/api/bo/".length)))) {
     return { action: hostname === BO_STAGING_HOSTNAME && method === "GET" ? "next" : "not_found" };
   }
   // PAP-2489 exact Checklist ingress; facade independently checks runtime, actor and scope.
