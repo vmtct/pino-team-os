@@ -42,8 +42,11 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1432-bo-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1432-bo-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2472-post-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2472-post-guarded-inputs.mjs"));
   fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
   const output=path.join(dir,".wrangler.guarded-staging.generated.json");
+  const post={BO_POST_DIRECT_M1_REVIEW:"enabled",BO_POST_DIRECT_M1_ACTOR_ID:ids[1],BO_POST_DIRECT_M1_CENTER_ID:ids[0]};
+  for(const key of Object.keys(post))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const run=(inputs)=>spawnSync(process.execPath,["--input-type=module","-"],{cwd:dir,env:{...(process.platform==="win32"?{SystemRoot:process.env.SystemRoot??"C:\\Windows"}:{}),...inputs},input:script[1],encoding:"utf8",timeout:10000});
   const absent=run(camera);assert.equal(absent.status,0,absent.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera}});
   assert.notEqual(run({...camera,...valid}).status,0,"must not overwrite generated config");
@@ -56,6 +59,9 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   const bo={BO_TIMEKEEPING_EVIDENCE_RUNTIME:"enabled"};
   const boOnly=run({...camera,...bo});assert.equal(boOnly.status,0,boOnly.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...bo,BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
   const both=run({...camera,...valid,...runtime,...bo});assert.equal(both.status,0,both.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,...bo,TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
+  const postOnly=run({...camera,...post});assert.equal(postOnly.status,0,postOnly.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...post}});fs.unlinkSync(output);
+  const all=run({...camera,...valid,...runtime,...bo,...post});assert.equal(all.status,0,all.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,...bo,...post,TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
+  for(const bad of [{...post,BO_POST_DIRECT_M1_ACTOR_ID:""},{...post,BO_POST_DIRECT_M1_CENTER_ID:ids[1]},{...post,BO_POST_DIRECT_M1_REVIEW:"true"},{BO_POST_DIRECT_M1_ACTOR_ID:ids[1]}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...bo},{...camera,BO_TIMEKEEPING_EVIDENCE_RUNTIME:"true"},{...camera,...bo,BO_CAMERA_M1_REVIEW_ACTOR_ID:ids[0]},{...camera,...runtime,TOS_SHIFT_RUNTIME_ACTOR_ID:ids[1]},{...camera,...runtime,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:""},{...camera,...runtime,TOS_SHIFT_RUNTIME_ADMISSION:""},{...camera,[checklistFlag]:"enabled"},{...camera,...valid,[checklistIds[1]]:""},{...camera,...valid,[checklistFlag]:"true"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

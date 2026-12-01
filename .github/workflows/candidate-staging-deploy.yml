@@ -105,6 +105,9 @@ jobs:
           TOS_SHIFT_RUNTIME_CENTER_ID: ${{ secrets.TOS_SHIFT_RUNTIME_CENTER_ID }}
           TOS_SHIFT_RUNTIME_CORE_VERSION_ID: ${{ secrets.TOS_SHIFT_RUNTIME_CORE_VERSION_ID }}
           BO_TIMEKEEPING_EVIDENCE_RUNTIME: ${{ secrets.BO_TIMEKEEPING_EVIDENCE_RUNTIME }}
+          BO_POST_DIRECT_M1_REVIEW: ${{ secrets.BO_POST_DIRECT_M1_REVIEW }}
+          BO_POST_DIRECT_M1_ACTOR_ID: ${{ secrets.BO_POST_DIRECT_M1_ACTOR_ID }}
+          BO_POST_DIRECT_M1_CENTER_ID: ${{ secrets.BO_POST_DIRECT_M1_CENTER_ID }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'NODE'
@@ -113,6 +116,7 @@ jobs:
           import { resolveChecklistReviewBindings } from './scripts/pap2451-checklist-guarded-inputs.mjs';
           import { resolveShiftRuntimeBindings } from './scripts/pap1431-shift-guarded-inputs.mjs';
           import { resolveBoEvidenceRuntimeBindings } from './scripts/pap1432-bo-guarded-inputs.mjs';
+          import { resolvePostReviewBindings } from './scripts/pap2472-post-guarded-inputs.mjs';
           const config = JSON.parse(fs.readFileSync('./wrangler.ho-staging.json', 'utf8'));
           const keys = [
             'CAMERA_M1_REVIEW_CENTER_ID',
@@ -128,7 +132,7 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
@@ -140,7 +144,7 @@ jobs:
           set -euo pipefail
           npm run bo:contract:check
           node --test scripts/pap1472-guarded-staging-cd.test.mjs
-          node --test scripts/pap2451-checklist-guarded-inputs.test.mjs scripts/pap1431-shift-guarded-inputs.test.mjs scripts/pap1432-bo-guarded-inputs.test.mjs
+          node --test scripts/pap2451-checklist-guarded-inputs.test.mjs scripts/pap1431-shift-guarded-inputs.test.mjs scripts/pap1432-bo-guarded-inputs.test.mjs scripts/pap2472-post-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
           npm run build
