@@ -140,10 +140,13 @@ test("PAP-2476 native Parent read aborts without publishing a late result",async
 });
 test("PAP-2476 native Parent directory and detail retain post-read authorization fences",()=>{
  const native=readFileSync("app/bo/parents/ParentDirectoryDsa.tsx","utf8");
- assert.match(native,/readNativeParentWithProof\(ctl\.signal,reattest,\(\)=>loadNativeParentDirectory/);
+ assert.match(native,/readNativeParentWithProof\(ctl\.signal,reattest,\(\)=>\{return loadNativeParentDirectory/);
  const detail=readFileSync("app/bo/components/registration/BoParentReadTabs.tsx","utf8");
  const validAt=detail.indexOf("if(!valid(envelope.data,record.id,liveScope?.centerId))");
- const proofAt=detail.indexOf("await loadNativeParentLiveGrants(liveScope,controller.signal)",validAt);
+ const helperAt=detail.indexOf("const reattest=async()=>{if(liveScope){await loadNativeParentLiveGrants(liveScope,controller.signal);controller.signal.throwIfAborted();}};");
+ const preReadAt=detail.indexOf("await reattest();",helperAt);
+ const fetchAt=detail.indexOf("const r=await fetch(",preReadAt);
+ const proofAt=detail.indexOf("await reattest();",validAt);
  const publishAt=detail.indexOf("setDetail(envelope.data)",validAt);
- assert.ok(validAt>=0&&proofAt>validAt&&publishAt>proofAt);
+ assert.ok(helperAt>=0&&preReadAt>helperAt&&fetchAt>preReadAt&&validAt>fetchAt&&proofAt>validAt&&publishAt>proofAt);
 });

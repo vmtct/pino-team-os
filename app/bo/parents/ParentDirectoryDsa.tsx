@@ -98,7 +98,7 @@ function ScopedParents({centerId,centerName,menu}:{centerId:string;centerName?:s
     if(!authorized)return;
     const ctl=new AbortController();
     queueMicrotask(()=>{if(!ctl.signal.aborted)setStatus("loading");});
-    void (fixture?Promise.resolve().then(()=>fixture.list(centerId)):readNativeParentWithProof(ctl.signal,reattest,()=>loadNativeParentDirectory(centerId,ctl.signal)).then(({value,grants})=>{ctl.signal.throwIfAborted();setGrants(grants);return value;})).then(value=>{
+    void (fixture?Promise.resolve().then(()=>fixture.list(centerId)):readNativeParentWithProof(ctl.signal,reattest,()=>{return loadNativeParentDirectory(centerId,ctl.signal);}).then(({value,grants})=>{ctl.signal.throwIfAborted();setGrants(grants);return value;})).then(value=>{
       if(ctl.signal.aborted)return;
       setRows(value);setStatus("ready");setError("");
       const target=new URL(window.location.href).searchParams.get("record");
