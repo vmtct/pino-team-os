@@ -36,5 +36,5 @@ export function StaffDirectoryWorkspace({currentUser,options,centerId,source,reg
 }
 function RegistrationContent({tabs,children,hideHeader}:{tabs:ReactNode;children:ReactNode;hideHeader:boolean}){
   const menu=useContext(TddHostMenu);
-  return <div className={styles.workspace}>{!hideHeader&&<div data-staff-registration-list-chrome><div className="page-heading"><div className="page-heading-left">{menu("staff-register-menu-btn")}<h1>{"Nh\u00e2n s\u1ef1"}</h1></div></div>{tabs}</div>}{children}</div>;
+  return <div className={styles.workspace}>{!hideHeader&&<div className={styles.item} data-staff-registration-list-chrome><div className="page-heading"><div className="page-heading-left">{menu("staff-register-menu-btn")}<h1>{"Nh\u00e2n s\u1ef1"}</h1></div></div>{tabs}</div>}<div className={styles.item}>{children}</div></div>;
 }

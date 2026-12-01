@@ -1,24 +1,33 @@
 "use client";
 /** PAP-2411 synthetic Staff directory presentation, no live transport. Caller provides admitted Center context. */
-import {useState} from "react";
 import type {BoWorkspaceSource} from "@/app/bo/components/registration/BoRegistrationWorkspace";
 import {unifiedBoWorkspaceSource} from "@/app/bo/architecture/bo-unified-workspace-source";
 import {StaffDirectoryWorkspace} from "@/app/bo/workforce/staffs/StaffDirectoryWorkspace";
-import {staffDirectoryModule} from "@/app/bo/workforce/staffs/staff-directory-model";
+import {staffDirectoryModule,staffDirectoryPresentationRow} from "@/app/bo/workforce/staffs/staff-directory-model";
 import {STAFF_DIRECTORY_MOCK_ID} from "@/app/bo/workforce/staffs/staff-directory-m1-fixture";
 import {createStaffLifecycleM1Fixture} from "@/app/bo/workforce/staffs/staff-lifecycle-m1-fixture";
 import {StaffLifecycleDetail} from "@/app/bo/workforce/staffs/StaffLifecycleDetail";
-import {createStaffM1KeyFactory} from "@/app/bo/workforce/staffs/staff-registration-m1-service";
-import {createStaffDossierM1Fixture} from "@/app/bo/workforce/staffs/staff-dossier-m1-fixture";
-import {StaffRegistrationReviewQueue} from "@/app/bo/staff/StaffRegistrationReviewQueue";
+import {createStaffRegistrationM1Service,createStaffM1KeyFactory} from "@/app/bo/workforce/staffs/staff-registration-m1-service";
+import {createStaffOneStepPreview} from "@/app/bo/workforce/staffs/staff-one-step-preview";
+import {CenterReview} from "@/app/bo/staff/StaffRegistrationSection";
 import {StaffRegistrationIntakeToggle} from "@/app/bo/staff/StaffRegistrationIntakeToggle";
 import {TddPreferencePolicy} from "@/app/components/workspace-renderer/Record";
+import {createStaffDossierInlineM1Fixture,STAFF_PENDING_DOSSIER_MOCK_ID} from "./staff-dossier-inline-m1-fixture";
+import {StaffDossierInlineSection} from "./StaffDossierInlineSection";
+import {createStaffAssignmentM1Fixture} from "./staff-assignment-m1-fixture";
+import type {StaffStageProof} from "@/app/ho/staff/staff-stage-review-admission.server";
 export const STAFF_REVIEW_CENTER_ID="STAFF-MOCK-CENTER";
-export function createBoStaffReviewController(centerId=STAFF_REVIEW_CENTER_ID){
+export function createBoStaffReviewController(centerId=STAFF_REVIEW_CENTER_ID,stageProof?:StaffStageProof){
 const route="/bo/workforce/staffs";
-const {service,dossierReview}=createStaffDossierM1Fixture(),newKey=createStaffM1KeyFactory(),lifecycle=createStaffLifecycleM1Fixture();
-const source:BoWorkspaceSource={ephemeral:true,readOnly:true,modules:{...unifiedBoWorkspaceSource.modules,staffs:staffDirectoryModule},routeForModule:key=>key==="staffs"?route:"#unavailable-local-module",scopeLabel:()=>"M1 - D\u1eef li\u1ec7u m\u1eabu",load:async(key,_fetcher,options)=>{if(key!=="staffs"||options.centerId!==centerId)throw Error("Unknown local fixture scope");return lifecycle.rows();},staffDetailReview:(record,options)=>options.centerId===centerId&&record.id===STAFF_DIRECTORY_MOCK_ID?<StaffLifecycleDetail key={record.id} fixture={{snapshot:lifecycle.snapshot,rows:lifecycle.rows}} recordId={record.id} centerName={dossierReview.centerName}/>:undefined};
-return {source,service,newKey,dossierReview,centerId};
+const dossier=centerId===STAFF_REVIEW_CENTER_ID||(stageProof?.surface==="BO"&&stageProof.centerId===centerId&&!!stageProof.actorId)?createStaffDossierInlineM1Fixture(centerId):undefined;
+const service=createStaffRegistrationM1Service(),review=createStaffOneStepPreview(centerId,dossier?()=>dossier.read(centerId,STAFF_PENDING_DOSSIER_MOCK_ID).current.legalName:undefined),newKey=createStaffM1KeyFactory(),centerName="C\u1ea7n Th\u01a1 (M1)",lifecycle=createStaffLifecycleM1Fixture();
+const assignment=dossier?createStaffAssignmentM1Fixture(centerId):undefined;
+const rows=()=>lifecycle.rows().map(row=>dossier?{...row,name:dossier.read(centerId,row.id).current.legalName,role:assignment?.read(row.id,centerId).roleLabel??row.role}:row);
+const source:BoWorkspaceSource={ephemeral:true,readOnly:true,modules:{...unifiedBoWorkspaceSource.modules,staffs:staffDirectoryModule},routeForModule:key=>key==="staffs"?route:"#unavailable-local-module",scopeLabel:()=>"M1 - D\u1eef li\u1ec7u m\u1eabu",load:async(key,_fetcher,options)=>{if(key!=="staffs"||options.centerId!==centerId)throw Error("Unknown local fixture scope");return rows();},staffDetailReview:(record,options,onSaved)=>options.centerId===centerId&&record.id===STAFF_DIRECTORY_MOCK_ID?<StaffLifecycleDetail key={record.id} fixture={{snapshot:lifecycle.snapshot,rows}} recordId={record.id} centerName={centerName} dossier={dossier} centerId={centerId} assignment={assignment} onAssignmentSaved={()=>{const next=rows().map(staffDirectoryPresentationRow);const updated=next.find(row=>row.id===record.id);if(updated)onSaved(updated,next);}} onDossierSaved={()=>{const next=rows().map(staffDirectoryPresentationRow);const updated=next.find(row=>row.id===record.id);if(updated)onSaved(updated,next);}}/>:undefined};
+return {source,service,review,newKey,centerId,centerName,dossier};
 }
 export type BoStaffReviewController=ReturnType<typeof createBoStaffReviewController>;
-export function BoStaffReviewContent({controller,view}:{controller:BoStaffReviewController;view:string}){const {source,service,newKey,dossierReview}=controller;const [detail,setDetail]=useState(false);return <TddPreferencePolicy.Provider value="ephemeral"><StaffDirectoryWorkspace source={source} currentUser={{displayName:"M1 - D\u1eef li\u1ec7u m\u1eabu"}} options={{view}} centerId={controller.centerId} hideRegistrationHeader={detail&&view==="register"} registration={<>{!detail&&<StaffRegistrationIntakeToggle service={service}/>}<StaffRegistrationReviewQueue service={service} newKey={newKey} dossierReview={dossierReview} onDetailChange={setDetail}/></>}/></TddPreferencePolicy.Provider>;}
+export function BoStaffReviewContent({controller,view}:{controller:BoStaffReviewController;view:string}){
+ const {source,service,review,newKey,centerId,centerName,dossier}=controller;
+ return <TddPreferencePolicy.Provider value="ephemeral"><StaffDirectoryWorkspace source={source} currentUser={{displayName:"M1 - D\u1eef li\u1ec7u m\u1eabu"}} options={{view}} centerId={centerId} registration={<><StaffRegistrationIntakeToggle service={service}/><CenterReview key={centerId} centerId={centerId} centerName={centerName} embedded service={review} newKey={newKey} dossierContent={(row,onLabelChanged)=>dossier&&row.id===STAFF_PENDING_DOSSIER_MOCK_ID?<StaffDossierInlineSection key={row.id} fixture={dossier} centerId={centerId} recordId={row.id} onSaved={next=>onLabelChanged(next.current.legalName)}/>:null}/></>}/></TddPreferencePolicy.Provider>;
+}
