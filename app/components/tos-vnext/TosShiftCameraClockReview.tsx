@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {CameraReviewContent} from "@/app/check-in/FrontCameraEvidence";
 import {AppButton} from "../tos-ds";
+import styles from "./camera-clock-review.module.css";
 
 export type ReviewCameraOutcome="PHOTO"|"MISSING";
 /** Isolated M1 presentation only; no Core, camera, upload, storage or clock command. */
@@ -16,12 +17,12 @@ export function TosShiftCameraClockReview({phase,onFinish}:{phase:"CHECK_IN"|"CH
   {!failed&&!choice&&<AppButton variant="quiet" onClick={()=>setFailed(true)}>Mô phỏng camera không khả dụng</AppButton>}
   {failed&&!choice&&<>
    <p role="alert">Không thể mở camera trước. Dữ liệu mẫu: CAMERA_UNAVAILABLE.</p>
-   <div style={{display:"flex",flexWrap:"wrap",gap:8}}><AppButton variant="secondary" onClick={()=>{setFailed(false);setGeneration(n=>n+1);}}>Thử lại camera</AppButton>
+   <div className={styles.actions}><AppButton variant="secondary" onClick={()=>{setFailed(false);setGeneration(n=>n+1);}}>Thử lại camera</AppButton>
    <AppButton onClick={()=>phase==="CHECK_IN"?onFinish("MISSING"):setChoice("MISSING")}>{label} không có ảnh</AppButton></div>
   </>}
   {choice&&<>
    <p role="status">{choice==="PHOTO"?"Ảnh mẫu đã được xác nhận.":"Mẫu: ghi nhận thiếu ảnh và lý do CAMERA_UNAVAILABLE; có thể bổ sung sau."}</p>
-   <div style={{display:"flex",flexWrap:"wrap",gap:8}}><AppButton variant="secondary" onClick={()=>{setChoice(null);setFailed(false);setGeneration(n=>n+1);}}>Chụp lại</AppButton>
+   <div className={styles.actions}><AppButton variant="secondary" onClick={()=>{setChoice(null);setFailed(false);setGeneration(n=>n+1);}}>Chụp lại</AppButton>
    <AppButton onClick={()=>onFinish(choice)}>Xác nhận {label}</AppButton></div>
   </>}
  </>;
