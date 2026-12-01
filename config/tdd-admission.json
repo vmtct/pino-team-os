@@ -247,6 +247,10 @@
         {
           "file": "app/bo/workforce/staffs/staff-directory-m1-fixture.ts",
           "owner": "PAP-2411"
+        },
+        {
+          "file": "app/ho/system/people/person-read-client.ts",
+          "owner": "PAP-2180"
         }
       ],
       "schema": {
@@ -1361,15 +1365,47 @@
         "app/bo/mytime-guests/GuestPiiStagingEntry.tsx",
         "app/bo/mytime-guests/guest-pii-m1-fixture.ts"
       ],
-      "schema": {"file":"app/bo/mytime-guests/schema.ts","export":"guestSchema"},
-      "binding": {"kind":"SURFACE_WORKSPACE_ADAPTER","file":"app/bo/mytime-guests/BoMyTimeGuests.tsx"},
-      "tests": ["lib/pap2147-guest-provider.test.ts","lib/pap2147-guest-boundary.test.ts","lib/guest-intake-contract.test.ts","lib/pap2202-guardian-recovery.test.ts","scripts/pap2480-guest-pii-m1a.test.mjs","scripts/pap2487-guest-stage.test.mjs"],
+      "schema": {
+        "file": "app/bo/mytime-guests/schema.ts",
+        "export": "guestSchema"
+      },
+      "binding": {
+        "kind": "SURFACE_WORKSPACE_ADAPTER",
+        "file": "app/bo/mytime-guests/BoMyTimeGuests.tsx"
+      },
+      "tests": [
+        "lib/pap2147-guest-provider.test.ts",
+        "lib/pap2147-guest-boundary.test.ts",
+        "lib/guest-intake-contract.test.ts",
+        "lib/pap2202-guardian-recovery.test.ts",
+        "scripts/pap2480-guest-pii-m1a.test.mjs",
+        "scripts/pap2487-guest-stage.test.mjs"
+      ],
       "externalReferences": [
-        {"file":"app/bo/components/registration/BoCenterSelection.tsx","owner":"PAP-1316"},
-        {"file":"lib/host-boundary.ts","owner":"PAP-2147"},
-        {"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"},
-        {"file":"lib/ho-routes.ts","owner":"PAP-2164"},
-        {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"}
+        {
+          "file": "app/bo/components/registration/BoCenterSelection.tsx",
+          "owner": "PAP-1316"
+        },
+        {
+          "file": "lib/host-boundary.ts",
+          "owner": "PAP-2147"
+        },
+        {
+          "file": "lib/workspace-adapters/session.ts",
+          "owner": "PAP-1221"
+        },
+        {
+          "file": "lib/ho-routes.ts",
+          "owner": "PAP-2164"
+        },
+        {
+          "file": "app/bo/components/registration/BoQuickView.tsx",
+          "owner": "PAP-1669"
+        },
+        {
+          "file": "app/bo/parents/provider.ts",
+          "owner": "PAP-2476"
+        }
       ]
     },
     {
