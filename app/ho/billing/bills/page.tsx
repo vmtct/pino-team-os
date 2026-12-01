@@ -4,7 +4,7 @@ import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {authorizeHoShell,type HoEnv} from "@/lib/ho-auth";
 import {billPiiStageLocation,billPiiStageQuery} from "@/lib/bill-pii-stage-route";
 import {HoBillsTdd} from "./HoBillsTdd";
-import {HoBillPiiStagingEntry} from "@/app/bo/bills/BillPiiStagingEntry";
+import {HoBillPiiStagingEntry} from "./HoBillPiiStagingEntry";
 export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const {env}=await getCloudflareContext({async:true}) as unknown as {env:HoEnv&{PAP2487_BILLS_PII_M1_FIXTURE?:string}};
  if(env.PAP2487_BILLS_PII_M1_FIXTURE!=="1")return <HoBillsTdd/>;

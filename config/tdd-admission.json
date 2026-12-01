@@ -992,12 +992,30 @@
         "scripts/pap2487-bills-stage.test.mjs"
       ],
       "externalReferences": [
-        {"file":"lib/bo-student-center-api.ts","owner":"PAP-2219"},
-        {"file":"app/bo/architecture/bo-unified-workspace-source.ts","owner":"PAP-1421"},
-        {"file":"app/bo/components/registration/BoRuntimeBoundary.tsx","owner":"PAP-1407"},
-        {"file":"lib/host-boundary.ts","owner":"PAP-1220"},
-        {"file":"lib/ho-routes.ts","owner":"PAP-1221"},
-        {"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"},
+        {
+          "file": "lib/bo-student-center-api.ts",
+          "owner": "PAP-2219"
+        },
+        {
+          "file": "app/bo/architecture/bo-unified-workspace-source.ts",
+          "owner": "PAP-1421"
+        },
+        {
+          "file": "app/bo/components/registration/BoRuntimeBoundary.tsx",
+          "owner": "PAP-1407"
+        },
+        {
+          "file": "lib/host-boundary.ts",
+          "owner": "PAP-1220"
+        },
+        {
+          "file": "lib/ho-routes.ts",
+          "owner": "PAP-1221"
+        },
+        {
+          "file": "lib/workspace-adapters/session.ts",
+          "owner": "PAP-1221"
+        },
         {
           "file": "app/bo/components/registration/BoCenterSelection.tsx",
           "owner": "PAP-1598"
@@ -1010,10 +1028,22 @@
           "file": "app/bo/parents/provider.ts",
           "owner": "PAP-1740"
         },
-        {"file":"lib/bill-pii-stage-route.ts","owner":"PAP-2477"},
-        {"file":"lib/bill-pii-m1-ready.ts","owner":"PAP-2477"},
-        {"file":"lib/bill-pii-m1-fixture.ts","owner":"PAP-2477"},
-        {"file":"app/ho/billing/bills/HoBillsTdd.tsx","owner":"PAP-2477"}
+        {
+          "file": "lib/bill-pii-stage-route.ts",
+          "owner": "PAP-2477"
+        },
+        {
+          "file": "lib/bill-pii-m1-ready.ts",
+          "owner": "PAP-2477"
+        },
+        {
+          "file": "lib/bill-pii-m1-fixture.ts",
+          "owner": "PAP-2477"
+        },
+        {
+          "file": "lib/use-bill-pii-stage.ts",
+          "owner": "PAP-2477"
+        }
       ]
     }
 ,
@@ -1031,7 +1061,8 @@
         "lib/ho-bills-client.ts",
         "lib/ho-bills-contract.ts",
         "lib/ho-bills-facade.ts",
-        "lib/bill-table-presentation.ts"
+        "lib/bill-table-presentation.ts",
+        "app/ho/billing/bills/HoBillPiiStagingEntry.tsx"
       ],
       "schema": {
         "export": "billSchema",
@@ -1052,14 +1083,38 @@
           "file": "app/ho/HoWorkspace.tsx",
           "owner": "PAP-1606"
         },
-        {"file":"lib/ho-routes.ts","owner":"PAP-1221"},
-        {"file":"lib/ho-system.ts","owner":"PAP-1221"},
-        {"file":"lib/host-boundary.ts","owner":"PAP-1220"},
-        {"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"},
-        {"file":"app/bo/bills/BillPiiStagingEntry.tsx","owner":"PAP-2477"},
-        {"file":"lib/bill-pii-stage-route.ts","owner":"PAP-2477"},
-        {"file":"lib/bill-pii-m1-ready.ts","owner":"PAP-2477"},
-        {"file":"lib/bill-pii-m1-fixture.ts","owner":"PAP-2477"}
+        {
+          "file": "lib/ho-routes.ts",
+          "owner": "PAP-1221"
+        },
+        {
+          "file": "lib/ho-system.ts",
+          "owner": "PAP-1221"
+        },
+        {
+          "file": "lib/host-boundary.ts",
+          "owner": "PAP-1220"
+        },
+        {
+          "file": "lib/workspace-adapters/session.ts",
+          "owner": "PAP-1221"
+        },
+        {
+          "file": "lib/bill-pii-stage-route.ts",
+          "owner": "PAP-2477"
+        },
+        {
+          "file": "lib/bill-pii-m1-ready.ts",
+          "owner": "PAP-2477"
+        },
+        {
+          "file": "lib/bill-pii-m1-fixture.ts",
+          "owner": "PAP-2477"
+        },
+        {
+          "file": "lib/use-bill-pii-stage.ts",
+          "owner": "PAP-2477"
+        }
       ]
     },
 

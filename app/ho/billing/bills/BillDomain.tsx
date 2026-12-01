@@ -5,6 +5,7 @@ import {loadBill,voidBill} from "@/lib/ho-bills-client";
 import {canVoidBill,type HoBill,type BillItem,type BillTransaction} from "@/lib/ho-bills-contract";
 import {BoApiError} from "@/lib/bo-api-error";
 import {billMoney} from "./schema";
+import {billLinkedLabel} from "@/lib/bill-table-presentation";
 
 export type BillLocalPreview={bill:HoBill;studentLabel:(id:string)=>string|null};
 export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;onSaved:()=>void;localPreview?:BillLocalPreview}) {
@@ -28,7 +29,7 @@ export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;o
   const reload=()=>{if(writing.current)return;setBill(null);setOpen(false);setError("");setRetry(n=>n+1);};
   const close=()=>{if(!writing.current)setOpen(false);};
   const submit=async()=>{
-    if(localPreview||writing.current||locked||!bill||!canVoidBill(bill)||!confirmed||!reason.trim()||reason.trim().length>500)return;
+    if(localPreview||writing.current||locked||!bill||bill.bill.id!==id||!canVoidBill(bill)||!confirmed||!reason.trim()||reason.trim().length>500)return;
     writing.current=true;setBusy(true);setError("");
     try {
       await voidBill(bill,reason,intent.current);
@@ -44,7 +45,7 @@ export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;o
     } finally {writing.current=false;setBusy(false);}
   };
   const retryButton=<TosButton type="button" variant="secondary" disabled={busy} onClick={reload}>Tải lại Bill</TosButton>;
-  if(!bill)return <section aria-label="Chi tiết Bill">{error?<p role="alert">{error}</p>:<p role="status">Đang tải Bill…</p>}{error?retryButton:null}</section>;
+  if(!bill||bill.bill.id!==id)return <section aria-label="Chi tiết Bill">{error?<p role="alert">{error}</p>:<p role="status">Đang tải Bill…</p>}{error?retryButton:null}</section>;
   const money=(n:number)=>billMoney(n,bill.bill.currency);
   if(tab!=="subscriptions"&&tab!=="payments")return null;
   return <section aria-label={tab==="subscriptions"?"Subscriptions":"Thanh toán"}>
@@ -57,7 +58,7 @@ export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;o
         intent.current="bill-void-"+crypto.randomUUID();setReason("");setConfirmed(false);setError("");setOpen(true);
       }}>Void Bill</TosButton>
       <TableFrame<BillItem> surface="ho" caption="Subscriptions của Bill" rows={bill.items} rowKey={r=>r.id} columns={[
-        {key:"student",label:"Học viên",render:r=>localPreview?(localPreview.studentLabel(r.studentProfileId)??"Chưa xác minh"):r.studentProfileId},
+        {key:"student",label:"Học viên",render:r=>localPreview?(localPreview.studentLabel(r.studentProfileId)??"Chưa xác minh"):(bill.linkedIdentity?billLinkedLabel(bill.linkedIdentity.students.find(s=>s.studentProfileId===r.studentProfileId)?.display??{state:"REDACTED",label:null}):r.studentProfileId)},
         {key:"subscription",label:"Subscription",render:r=><><strong>{r.descriptionSnapshot}</strong><p>{r.subscriptionId}</p></>},
         {key:"price",label:"Học phí",render:r=>money(r.unitPriceMinor)},
         {key:"discount",label:"Giảm giá",render:r=>money(r.discountAmountMinor)},

@@ -1,4 +1,5 @@
 /** PAP-1422 / PAP-1362 / PLT-BILL-HO. Projection of the private Founder billing transport. */
+import {parseBillLinkedIdentity,type BillLinkedIdentity} from "./bill-table-presentation";
 export const HO_BILLS_API = "/api/ho/billing/bills";
 export const billIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const object = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
@@ -24,6 +25,7 @@ export type HoBill = {
   grossAmountMinor: number; itemDiscountMinor: number; netAmountMinor: number; collectedAmountMinor: number; balanceMinor: number;
   paymentState: "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOID"; isOverdue: boolean;
   history?: BillAudit[];
+  linkedIdentity?:BillLinkedIdentity;
 };
 const money = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) >= 0;
 const text = (v: unknown): v is string => typeof v === "string";
@@ -62,6 +64,9 @@ export function parseHoBill(value: unknown, detail = false): HoBill {
     dueOn:b.dueOn, campaignReference:b.campaignReference, voidedAt:b.voidedAt, createdAt:b.createdAt, updatedAt:b.updatedAt, version:b.version} as HoBill["bill"],
     items, transactions, specialtyItems:[], walkinItems:[], grossAmountMinor:Number(x.grossAmountMinor), itemDiscountMinor:Number(x.itemDiscountMinor), netAmountMinor:Number(x.netAmountMinor),
     collectedAmountMinor:Number(x.collectedAmountMinor), balanceMinor:Number(x.balanceMinor), paymentState:x.paymentState as HoBill["paymentState"], isOverdue:x.isOverdue };
+  const identity=parseBillLinkedIdentity(x.linkedIdentity,{billId:result.bill.id,billVersion:result.bill.version,
+    payerParentUserId:result.bill.payerParentUserId,studentProfileIds:items.map(item=>item.studentProfileId)});
+  if(identity)result.linkedIdentity=identity;
   if (detail) {
     if (!Array.isArray(x.history) || x.history.length > 100) return invalid();
     result.history = x.history.map(raw => {
