@@ -8,6 +8,7 @@ import { BoApplicationShellContext } from "@/app/bo/shell/BoApplicationShellCont
 import { BoDataTable } from "@/app/bo/components/registration/BoDataTable";
 import { useBoStagingUser } from "@/app/bo/components/registration/BoRuntimeBoundary";
 import { AfterschoolHistory } from "./AfterschoolHistory";
+import {accountPhoneLabel} from "./account-contact-display";
 import { AfterschoolPinDrawer } from "./AfterschoolPinDrawer";
 import { PersonActivationDrawer } from "./PersonActivationDrawer";
 import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
@@ -50,8 +51,7 @@ function accountRecord(item: Record<string, unknown>): BoRecord {
   }
   return {
     id: item.parentId, name: label(item.parentName),
-    maskedPhone: typeof item.maskedPhone === "string" && /^\+?\d{0,2}••••\d{0,2}$/.test(item.maskedPhone)
-      ? item.maskedPhone : "—",
+    maskedPhone: accountPhoneLabel(item.phoneDisplay,item.maskedPhone),
     center: label(item.centerName), lastLoginAt: timestamp(item.lastLoginAt),
     pinStatus: pinLabels[item.pinStatus]!,
     temporaryPinExpiresAt: timestamp(item.temporaryPinExpiresAt),

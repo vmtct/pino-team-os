@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
+import {decodeActivationOption,personOptionPhone,type PersonActivationOption} from "./account-contact-display";
 import {ACCOUNT_MOCK_CENTER,accountPiiM1Picker,accountPiiM1PickerPhone,isLocalAccountPiiReview,isAccountPiiStageLocation,type AccountPiiStageScope} from "./account-pii-m1-fixture";
 
 // PAP-2211 · Person-linked Piner User. The activation request contains only personId.
@@ -15,7 +16,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated, localPi
   const preview=localPiiReview||Boolean(stagePiiReview);
   if(stagePiiReview&&(typeof window==="undefined"||stagePiiReview.centerId!==centerId||!stagePiiReview.canOpenPicker||!isAccountPiiStageLocation(location.origin,location.pathname,location.search,location.hash,centerId)))throw Error("Scoped Staging picker only");
   if(localPiiReview&&(typeof window==="undefined"||centerId!==ACCOUNT_MOCK_CENTER||!isLocalAccountPiiReview(location.origin,location.pathname,location.search,location.hash,self.origin)))throw Error("Local synthetic picker only");
-  type Option = { personId: string; displayName: string | null; mobileLastFour: string | null; roles: string[] };
+  type Option = PersonActivationOption;
   const [options, setOptions] = useState<Option[]>([]);
   const [selected, select] = useState("");
   const [cursor, setCursor] = useState("");
@@ -42,7 +43,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated, localPi
         data?: { items?: Option[]; scopeCenterId?: string; nextPersonId?: string | null };
       };
       if (data?.scopeCenterId !== centerId || !Array.isArray(data.items)) throw new Error("Invalid picker scope");
-      const items = data.items;
+      const items = data.items.map(decodeActivationOption);
       if (!controller.signal.aborted) {
         setOptions(previous => cursor ? [...previous, ...items] : items);
         setNext(data.nextPersonId ?? null);
@@ -124,7 +125,7 @@ export function PersonActivationDrawer({ centerId, onClose, onActivated, localPi
         <option value="">Chọn một Person</option>
         {options.map(option => <option key={option.personId} value={option.personId}>
           {[option.displayName ?? "Chưa có tên", option.roles.join(" / "),
-            preview?accountPiiM1PickerPhone(ACCOUNT_MOCK_CENTER,option.personId):option.mobileLastFour ? "•••• " + option.mobileLastFour : null].filter(Boolean).join(" · ")}
+            preview?accountPiiM1PickerPhone(ACCOUNT_MOCK_CENTER,option.personId):personOptionPhone(option)].filter(Boolean).join(" · ")}
         </option>)}
       </select>
       {pending && <p role="status">Đang tải danh sách…</p>}
