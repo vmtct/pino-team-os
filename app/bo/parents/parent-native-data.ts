@@ -2,11 +2,12 @@
  * Native Core-bound BO Parent reader/writer: no TDD schema, registry or adapter.
  */
 import { BoApiError } from "@/lib/bo-api-error";
+import {parseParentContactDisplay} from "./parent-contact-display";
 import type { BoRecord } from "@/lib/bo-registration";
 import { loadAuthorizedDirectoryCenters } from "@/app/bo/pinoria-avatars/centers";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const allowed = new Set(["id", "displayName", "version", "maskedContact", "linkedStudentCount",
+const allowed = new Set(["id", "displayName", "version", "maskedContact", "contactDisplay", "linkedStudentCount",
   "centers", "createdAt", "createdBy", "updatedAt", "updatedBy", "attention"]);
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const fail = (status = 502): never => { throw new BoApiError(status, "Core Parent projection không hợp lệ.", null); };
@@ -53,10 +54,12 @@ export function projectNativeParent(raw: unknown): NativeParentRow {
     !Array.isArray(row.centers) || row.centers.some(v => typeof v !== "string" || !v.trim()) ||
     typeof row.updatedAt !== "string" || !timestamp.test(row.updatedAt) || !Number.isFinite(Date.parse(row.updatedAt)) ||
     (row.attention !== null && typeof row.attention !== "string")) fail();
+  const contact= row.contactDisplay===undefined ? null : parseParentContactDisplay(row.contactDisplay);
+  if(row.contactDisplay!==undefined&&!contact)fail();
   return {
     id: row.id as string, name: row.displayName === null ? "Chưa có tên" : row.displayName as string,
     version: row.version === undefined ? null : Number(row.version),
-    maskedContact: row.maskedContact as string | null,
+    maskedContact: contact?.value ?? row.maskedContact as string | null,
     studentCount: Number(row.linkedStudentCount),
     centers: (row.centers as string[]).join(", "),
     centerNames: [...(row.centers as string[])],

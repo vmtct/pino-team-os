@@ -21,3 +21,12 @@ test("PAP-2180 explicit multi-role label mapping includes Parent without inferen
  assert.deepEqual(row.roles,["Staff","Parent","MyTime Guest"]);assert.equal(row.staff,"QA staff");assert.equal(row.guest,id(5));assert.equal(row.parent,"QA Parent");assert.equal(row.identityState,"Linked");
  assert.equal(personRow(person(6)).parent,null);
 });
+test("PAP-2170 canonical Person demographics keep truthful partial precision and null fallback",()=>{
+ const demographics={fullName:"QA Person",mobile:"+84900000001",gender:"FEMALE" as const,birthYear:1995,birthMonth:5,birthDay:null,birthPrecision:"YEAR_MONTH" as const};
+ const row=personRow({...person(1),displayName:"Role label",demographics});
+ assert.equal(row.name,"QA Person");assert.equal(row.mobile,demographics.mobile);assert.equal(row.gender,"N\u1eef");assert.equal(row.birthDate,"05/1995");
+ assert.equal(personRow({...person(1),demographics:{...demographics,birthMonth:null,birthPrecision:"YEAR_ONLY"}}).birthDate,"1995");
+ assert.equal(personRow({...person(1),demographics:{...demographics,birthDay:7,birthPrecision:"FULL_DATE"}}).birthDate,"07/05/1995");
+ assert.equal(personRow({...person(1),demographics:{...demographics,fullName:null,mobile:null,gender:null,birthYear:null,birthMonth:null,birthPrecision:"UNKNOWN"}}).birthDate,null);
+ assert.equal(personRow(person(1)).mobile,null);
+});

@@ -31,3 +31,10 @@ test("PAP-2180 GET only, same origin, no-store, abort propagation and malformed 
  await assert.rejects(createPersonReader(async()=>new Response(null,{status:403})).page(),e=>e instanceof PersonReadError&&e.status===403);
  await assert.rejects(createPersonReader(async()=>Response.json({data:{...base,id:uid(2)}})).detail(base.id),/Invalid Person/);
 });
+test("PAP-2170 optional exact Person demographics, no inferred dates or unknown fields",()=>{
+ const demographics={fullName:"QA Synthetic Person",mobile:"+84900000001",gender:"FEMALE",birthYear:1995,birthMonth:5,birthDay:null,birthPrecision:"YEAR_MONTH"};
+ assert.deepEqual(decodePerson({...base,demographics}).demographics,demographics);
+ assert.equal(decodePerson(base).demographics,undefined);
+ for(const invalid of [{...demographics,mobile:"***"},{...demographics,mobile:"0900000001"},{...demographics,gender:"OTHER"},{...demographics,birthDay:1},{...demographics,birthYear:null},{...demographics,birthYear:2023,birthMonth:2,birthDay:29,birthPrecision:"FULL_DATE"},{...demographics,password:"forbidden"},null])assert.throws(()=>decodePerson({...base,demographics:invalid}));
+ assert.equal(decodePerson({...base,demographics:{...demographics,birthYear:2024,birthMonth:2,birthDay:29,birthPrecision:"FULL_DATE"}}).demographics?.birthDay,29);
+});
