@@ -18,7 +18,8 @@ import { BoTableSettings, type BoSavedView } from "@/app/bo/components/registrat
 import { useBoCenterSelection } from "@/app/bo/components/registration/BoCenterSelection";
 import { defaultTable, type BoModule, type BoRecord, type BoTableState } from "@/lib/bo-registration";
 
-const directory: BoModule = {
+import {ACCOUNT_MOCK_CENTER,accountPiiM1Page,isLocalAccountPiiReview,isAccountPiiStageLocation,type AccountPiiStageScope} from "./account-pii-m1-fixture";
+export const directory: BoModule = {
   label: "Tài khoản", group: "Học viên",
   fields: [
     { key: "name", label: "Phụ huynh", type: "text", icon: "Aa", w: 230, readonly: true },
@@ -93,8 +94,10 @@ async function locateAccount(centerId: string, parentId: string) {
 
 const overview = [{ id: "account", label: "Thông tin tài khoản", fields: directory.fields.map((field) => field.key) }];
 
-export function AfterschoolAccounts() {
+export function AfterschoolAccounts({localPiiReview=false,stagePiiReview}:{localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope}={}) {
   const selection = useBoCenterSelection();
+  if(localPiiReview){if(typeof window==="undefined"||!isLocalAccountPiiReview(location.origin,location.pathname,location.search,location.hash,self.origin)||selection?.selected!==ACCOUNT_MOCK_CENTER)throw Error("Local synthetic account review only");return <ScopedAccounts key={ACCOUNT_MOCK_CENTER} centerId={ACCOUNT_MOCK_CENTER} localPiiReview/>;}
+  if(stagePiiReview){if(typeof window==="undefined"||stagePiiReview.centerId!==selection?.selected||!selection.centers.some(c=>c.id===stagePiiReview.centerId)||!isAccountPiiStageLocation(location.origin,location.pathname,location.search,location.hash,stagePiiReview.centerId))throw Error("Scoped Staging account review only");return <ScopedAccounts key={stagePiiReview.centerId+":"+stagePiiReview.canOpenPicker} centerId={stagePiiReview.centerId} stagePiiReview={stagePiiReview}/>;}
   if (selection?.error) return <p role="alert">{selection.error}</p>;
   if (selection?.loading) return <p role="status">Đang xác thực cơ sở…</p>;
   if (!selection?.selected) return <p role="status">Chọn cơ sở để xem tài khoản.</p>;
@@ -102,7 +105,8 @@ export function AfterschoolAccounts() {
 }
 
 const initial = () => ({ ...defaultTable(directory.fields), pageSize: 15 });
-function ScopedAccounts({ centerId }: { centerId: string }) {
+function ScopedAccounts({ centerId,localPiiReview=false,stagePiiReview }: { centerId: string;localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope }) {
+  const preview=localPiiReview||Boolean(stagePiiReview);
   const menu = useContext(BoApplicationShellContext);
   const stagingUser = useBoStagingUser();
   const [pinDrawer, setPinDrawer] = useState<{ parent: { id: string; name: string } | null } | null>(null);
@@ -124,7 +128,7 @@ function ScopedAccounts({ centerId }: { centerId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     async function read() {
-      const { rows, next } = await readAccountPage(centerId, cursor, controller.signal);
+      const { rows, next } = preview?accountPiiM1Page(ACCOUNT_MOCK_CENTER):await readAccountPage(centerId, cursor, controller.signal);
       if (!controller.signal.aborted) {
         setResult(previous => ({ cursor, rows: cursor ? [...(previous?.rows ?? []), ...rows] : rows, next }));
       }
@@ -133,7 +137,7 @@ function ScopedAccounts({ centerId }: { centerId: string }) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không thể tải tài khoản.");
     });
     return () => controller.abort();
-  }, [centerId, cursor, retry]);
+  }, [centerId, cursor, retry,preview]);
 
   const rows = result?.rows ?? [];
   const loading = !error && (!result || result.cursor !== cursor);
@@ -147,8 +151,9 @@ function ScopedAccounts({ centerId }: { centerId: string }) {
     setPage(1);
     setActiveView(view?.id ?? null);
   };
-  const actionsEnabled = Boolean(stagingUser && result && !error);
-  const pinActionDrawer = pinDrawer && <AfterschoolPinDrawer centerId={centerId} parent={pinDrawer.parent}
+  const actionsEnabled = !preview && Boolean(stagingUser && result && !error);
+  const pickerEnabled=preview?Boolean(result&&!error&&(localPiiReview||stagePiiReview?.canOpenPicker)):actionsEnabled;
+  const pinActionDrawer = !preview && pinDrawer && <AfterschoolPinDrawer centerId={centerId} parent={pinDrawer.parent}
     onClose={() => setPinDrawer(null)}
     onChanged={() => {
       setCursor(undefined); setRetry((value) => value + 1);
@@ -170,7 +175,7 @@ function ScopedAccounts({ centerId }: { centerId: string }) {
   if (detail) return <DetailFrame title={detail.name} mobileMenu={menu?.("detail-menu-btn")}
     onBack={() => {setDetail(null);setHistoryTab("overview");}} tabs={[{ id: "overview", label: "Tổng quan" },{id:"history",label:"Lịch sử"}]} selected={historyTab} onSelect={setHistoryTab}
     after={pinActionDrawer}>
-    {historyTab==="history" ? <AfterschoolHistory parentId={detail.id} centerId={centerId} revision={retry}/> : <PropertySections variant="detail" fields={directory.fields} record={detail} sections={overview} />}
+    {historyTab==="history" ? (preview?<p role="status">Chưa có lịch sử mẫu.</p>:<AfterschoolHistory parentId={detail.id} centerId={centerId} revision={retry}/>) : <PropertySections variant="detail" fields={directory.fields} record={detail} sections={overview} />}
     {actionsEnabled && <div className="afterschool-detail-actions" style={{ display: "flex", justifyContent: "flex-start", flexWrap: "wrap", gap: "8px", marginTop: "24px" }}>
       <button type="button" className="secondary-btn"
       onClick={() => setPinDrawer({ parent: { id: detail.id, name: detail.name } })}>Cấp lại PIN</button>
@@ -179,7 +184,7 @@ function ScopedAccounts({ centerId }: { centerId: string }) {
 
   return <section id="list-screen" aria-label="Tài khoản" data-bo-afterschool-directory="PAP-1886">
     <div className="page-heading"><div className="page-heading-left">{menu?.("menu-btn")}<h1>Tài khoản</h1></div>
-      <div className="heading-actions">{actionsEnabled && <button type="button" className="primary-btn"
+      <div className="heading-actions">{pickerEnabled && <button type="button" className="primary-btn"
         onClick={() => { setDrawer(null); setPinDrawer(null); setPersonPicker(true); }}>Tạo tài khoản</button>}
       </div>
     </div>
@@ -196,7 +201,7 @@ function ScopedAccounts({ centerId }: { centerId: string }) {
     {drawer && !pinDrawer && <BoQuickView module={directory} record={drawer}
       onClose={() => setDrawer(null)} onDetail={() => { setHistoryTab("overview"); setDetail(drawer); setDrawer(null); }} />}
     {pinActionDrawer}
-    {personPicker && <PersonActivationDrawer centerId={centerId} onClose={() => setPersonPicker(false)}
+    {personPicker && pickerEnabled && <PersonActivationDrawer localPiiReview={localPiiReview} stagePiiReview={stagePiiReview} centerId={centerId} onClose={() => setPersonPicker(false)}
       onActivated={() => { setCursor(undefined); setRetry(value => value + 1); }} />}
     {settings && <BoTableSettings screen={settings} setScreen={setSettings}
       onClose={() => setSettings(null)} fields={directory.fields} rows={rows}
