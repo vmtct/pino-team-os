@@ -8,6 +8,7 @@ import {postDraftHostDecision} from "./bo-post-draft-host-contract";
 import {editorialHostDecision} from "./ho-editorial-route-contract";
 import {boPlsWishHostDecision} from "./bo-pls-wish-host-contract";
 import {openingEvidenceHostDecision} from "./opening-evidence-host-contract";
+import {checklistRuntimeHostDecision} from "./checklist-runtime-ingress";
 import {isNativePayrollNamespace,nativePayrollModule,isNativePayrollApi} from "./bo-native-payroll-route";
 import {matchesProductPayrollAdjustmentPath} from "./bo-payroll-adjustment-host-contract";
 import {isHoTvReadRequest} from "./ho-tv-read-contract";
@@ -42,6 +43,9 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  // PAP-2489 exact Checklist ingress; facade independently checks runtime, actor and scope.
+  const checklist = checklistRuntimeHostDecision(hostname, pathname, method);
+  if(checklist)return {action:checklist};
   // PAP-2450: exact static TOS navigation only, before Worker/Next routing.
   // The existing session gate and server/Core authorization still apply.
   if (isPathWithin(pathname, "/tos")) {

@@ -14,10 +14,11 @@ import {BoChecklistStageReview} from "../opening-evidence/BoChecklistStageReview
 import {authorizeChecklistBoStage} from "@/lib/pap2451-checklist-stage-admission.server";
 import {configuredChecklistStage,checklistStageRoute,checklistStageNavigationUrl,CHECKLIST_STAGE_HOST,CHECKLIST_STAGE_PATH,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
 import type {BoReadEnv} from "@/lib/bo-read-handler";
+import {configuredChecklistRuntime,type ChecklistRuntimeEnv} from "@/lib/checklist-runtime-ingress";
 export const dynamic="force-dynamic";
 export default async function BoRunningClassesPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const incoming=await headers();
- const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoShellGateEnv&BoReadEnv&ChecklistStageEnv};
+ const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoShellGateEnv&BoReadEnv&ChecklistStageEnv&ChecklistRuntimeEnv};
  const host=normalizeHostname(incoming.get("host")??"");
  if(env.APP_ENV==="staging"||isBoStagingHost(host)){if(host!=="bo.staging.pinohouse.art"||!boSkeletonEnabled(env,host))notFound();}
  else return <BoOperationalView view="running-classes"/>;
@@ -31,6 +32,7 @@ export default async function BoRunningClassesPage({searchParams}:{searchParams:
   return <BoChecklistStageReview proof={proof}/>;
  }
  if(parseRunningClassStageQuery(runningClassSearchParams(query))===null)notFound();
+ if(configuredChecklistRuntime(env))return <RunningClassNativeEntry expectedActorId={actor.userId} checklistRuntime/>;
  return <RunningClassNativeEntry expectedActorId={actor.userId}/>;
 
 }
