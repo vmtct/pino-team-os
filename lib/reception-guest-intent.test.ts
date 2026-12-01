@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {guestHouseIntent,guestIntentScope} from "./reception-guest-intent";
+import type {GuestHouseRow} from "./reception-guest-house-api";
+const id=(n:number)=>"00000000-0000-7000-8000-"+String(n).padStart(12,"0");
+const actor=id(1),center=id(2),person=id(3),guest=id(4),visit=id(5);
+const absent:GuestHouseRow={kind:"ADULT_GUEST",guestProfileId:guest,personId:person,centerId:center,displayName:"Synthetic Guest",guestVersion:2,personVersion:3,entryEligible:true,adultEligibility:"CURRENT_VERIFIED",visitState:"ABSENT",openVisit:null,allowedAction:"CHECK_IN",welcome:"UNAVAILABLE"};
+const open:GuestHouseRow={...absent,entryEligible:false,adultEligibility:"ENTRY_VERIFIED",visitState:"OPEN",openVisit:{id:visit,checkedInAt:"2026-12-01T00:00:00.000Z",version:1},allowedAction:"CHECK_OUT"};
+test("entry and verified adult exit use actual separate Guest identity and versions",()=>{
+ assert.deepEqual(guestHouseIntent(actor,center,absent,"entry",false),{actorId:actor,key:"entry",command:{centerId:center,personId:person,guestId:guest,action:"CHECK_IN",expectedGuestVersion:2,expectedPersonVersion:3}});
+ assert.equal(guestHouseIntent(actor,center,open,"exit",false),null);
+ assert.deepEqual(guestHouseIntent(actor,center,open,"exit",true)?.command,{centerId:center,personId:person,guestId:guest,action:"CHECK_OUT",expectedVisitId:visit,expectedVersion:1,verifiedAdultExit:true,reason:"Xác minh khách trưởng thành đã ra về tại quầy."});
+ assert.equal(guestHouseIntent(actor,center,{...absent,allowedAction:null},"entry",false),null);
+});
+test("unknown outcome reuses original command and key, even after read state changes; no cross actor or Center replay",()=>{
+ const first=guestHouseIntent(actor,center,absent,"entry",false)!;
+ assert.equal(guestHouseIntent(actor,center,open,"never-replace",false,first),first);
+ assert.equal(guestHouseIntent(id(9),center,absent,"entry",false,first),null);
+ assert.equal(guestHouseIntent(actor,id(9),absent,"entry",false,first),null);
+ assert.equal(guestHouseIntent(actor,center,{...absent,personId:id(9)},"entry",false,first),null);
+ assert.equal(guestHouseIntent(actor,center,{...absent,allowedAction:null},"entry",false,first),null);
+ assert.notEqual(guestIntentScope(actor,absent),guestIntentScope(id(9),absent));
+ assert.notEqual(guestIntentScope(actor,absent),guestIntentScope(actor,{...absent,guestProfileId:id(9)}));
+});
+test("Guest runtime is explicit opt-in to existing search and card; preserves Student Wish and distinct checkout",()=>{
+ const source=readFileSync("app/components/tos-vnext/ReceptionHouseCheckIn.tsx","utf8");
+ assert.match(source,/guestHouse\?: GuestHouseRuntimePort/);
+ assert.match(source,/guestApi\.search/);
+ assert.match(source,/guestApi\.recent/);
+ assert.match(source,/guestApi\.transition\(current\.command,current\.key\)/);
+ assert.match(source,/readGuestAttemptForRecovery\(guestJournal,journalPending,guestActor,centerId\)/);
+ assert.match(source,/selected && wishVisit && <TosWishRuntime/);
+ assert.match(source,/TosVNextButton/);
+ assert.doesNotMatch(source,/studentProfileId:\s*selectedGuest|learnerId=\{selectedGuest/);
+ const host=readFileSync("app/components/tos-vnext/TosVNextReception.tsx","utf8");
+ assert.match(host,/guestHouse\?: GuestHouseRuntimePort/);
+ assert.match(host,/guestHouse=\{admittedGuestHouse\}/);
+ assert.doesNotMatch(host,/createGuestHouseApi\(/);
+});
