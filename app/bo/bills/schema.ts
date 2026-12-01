@@ -3,7 +3,7 @@ import type { SurfaceDefinition, SurfaceProvider } from "@/lib/workspace-adapter
 import {createBillsApi,type BillDraft} from "@/lib/bo-bills-api";
 import {loadBoBillTable} from "@/lib/bo-bill-table-client";
 import type {BillTableItem} from "@/lib/bo-bill-table-contract";
-import {latestBillPayment,maskedBillIdentity,unavailableBillCode} from "@/lib/bill-table-presentation";
+import {billLinkedLabel,latestBillPayment,maskedBillIdentity,unavailableBillCode} from "@/lib/bill-table-presentation";
 import type {BoBillSummary,BoSubscriptionDirectoryItem} from "@/lib/bo-model";
 
 type Choice = Pick<BoSubscriptionDirectoryItem,"studentDisplayName"|"pathDisplayName"|"listPriceMinor">;
@@ -64,7 +64,7 @@ export const billDefinition={
 
 export type BillRow=ModuleRow<F>;
 export function projectBillTable(d:BillTableItem):BillRow {
- return {id:d.draftId,code:unavailableBillCode,parent:maskedBillIdentity,students:maskedBillIdentity,center:null,
+ return {id:d.draftId,code:unavailableBillCode,parent:billLinkedLabel(d.payerDisplay),students:d.students.map(s=>billLinkedLabel(s.display)).join(", ")||maskedBillIdentity,center:null,
  subscriptionCount:d.subscriptionLineCount,total:d.netAmountMinor,collected:d.collectedAmountMinor,balance:d.balanceMinor,
  status:d.status==="DRAFT"?"Bản nháp":d.status,latestPaymentAt:d.latestConfirmedPaymentAt,createdAt:d.createdAt,
  due:null,note:null,lines:"Mở chi tiết để xem Subscriptions.",payments:d.status==="DRAFT"?"Bill chưa phát hành.":"Mở chi tiết để tải sổ thanh toán."};

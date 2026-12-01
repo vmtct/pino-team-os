@@ -1,4 +1,4 @@
-// PAP-1526 / PAP-1422 · PAP-1362 (PLT-BILL-HO). No identity enrichment.
+// PAP-1526 / PAP-1422 · PAP-1362 (PLT-BILL-HO). Scoped linked identity display only.
 export const maskedBillIdentity = "Đã ẩn";
 export const unavailableBillCode = "Chưa có mã";
 
@@ -14,4 +14,9 @@ export function latestBillPayment(transactions: readonly {
     if (latest === null || at > latest) latest = at;
   }
   return latest;
+}
+
+import type {BillLinkedDisplay} from "./bo-bill-table-contract";
+export function billLinkedLabel(display:BillLinkedDisplay):string{
+ return display.state==="AVAILABLE"?display.label:maskedBillIdentity;
 }

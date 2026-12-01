@@ -94,3 +94,22 @@ test("PAP-1526 cap overflow fails explicitly; abort prevents stale A response af
  const source=readFileSync("app/bo/bills/BoBillsTdd.tsx","utf8");assert.match(source,/key=\{selected\}/);assert.match(source,/ctl.abort\(\);bound\?\.dispose\(\)/);
  assert.doesNotMatch(source,/<select|boApi\.centers/);
 });
+
+test("PAP-2477 authorized linked labels pass existing scoped BFF and BO table without expanding schema",async()=>{
+ const item={...row(),payerDisplay:{state:"AVAILABLE",label:"Synthetic payer",unexpected:"discard"},students:[{studentProfileId:bill,display:{state:"AVAILABLE",label:"Synthetic student",secret:"discard"}}],extra:"discard"};
+ const {env,calls}=setup(page([item]));const response=await handleBoBillTableRequest(req(),env);assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");assert.equal(calls.length,1);
+ const data=(await response.json()).data;const parsed=parseBillTablePage(data,center).items[0];
+ assert.deepEqual(parsed.payerDisplay,{state:"AVAILABLE",label:"Synthetic payer"});
+ assert.deepEqual(parsed.students[0].display,{state:"AVAILABLE",label:"Synthetic student"});
+ assert.equal(projectBillTable(parsed).parent,"Synthetic payer");assert.equal(projectBillTable(parsed).students,"Synthetic student");
+ assert.ok(!JSON.stringify(data).includes("discard"));
+ const old=projectBillTable(parseBillTablePage(page(),center).items[0]);assert.equal(old.parent,"Đã ẩn");assert.equal(old.students,"Đã ẩn");
+ const denied=await handleBoBillTableRequest(req(),setup(undefined,403).env);assert.equal(denied.status,403);
+});
+test("PAP-2477 malformed linked names, unauthorized states and foreign scope still fail closed",async()=>{
+ for(const display of [{state:"AVAILABLE",label:null},{state:"AVAILABLE",label:" "},{state:"AVAILABLE",label:42},{state:"AVAILABLE",label:"Synthetic\u0000name"},{state:"REDACTED",label:"Synthetic"},{state:"VISIBLE",label:"Synthetic"}]){
+  assert.throws(()=>parseBillTablePage(page([{...row(),payerDisplay:display}]),center));
+  assert.throws(()=>parseBillTablePage(page([{...row(),students:[{studentProfileId:bill,display}]}]),center));
+ }
+ assert.throws(()=>parseBillTablePage(page([{...row(),centerId:bill,payerDisplay:{state:"AVAILABLE",label:"Synthetic"}}]),center));
+});
