@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BO_STAGING_HOSTNAME, BO_HOSTNAME, HO_STAGING_HOSTNAME, TOS_STAGING_HOSTNAME, decideHostBoundary } from "./host-boundary";
-import { handleBoOperationalReadRequest, isOperationalReadPath, type BoReadEnv } from "./bo-read-handler";
+import { isOperationalReadPath } from "./bo-read-handler";
+import { handleStaffRegistrationEvidenceRead, type StaffRegistrationEvidenceEnv } from "./bo-staff-registration-evidence-handler";
 import { matchStaffRegistrationEvidencePath } from "./staff-registration-evidence-path";
 import type { BoAccessRequest } from "./bo-core";
 
@@ -19,7 +20,7 @@ const dossierBody = () => ({ ...selection, registrationId, submittedAt: AT, regi
 const cookie = "pino_staff_password_session=synthetic-dossier-test";
 function fixture(data: unknown, status = 200, appEnv = "staging") {
   const forwarded: BoAccessRequest[] = [];
-  const env: BoReadEnv = { APP_ENV: appEnv, PINO_BO_CORE: { async executeWithStaffPassword(request, token) {
+  const env: StaffRegistrationEvidenceEnv = { APP_ENV: appEnv, PINO_BO_CORE: { async executeWithStaffPassword(request, token) {
     assert.equal(token, "synthetic-dossier-test");
     forwarded.push(request);
     return { status, body: status === 200 ? { data } : { error: { message: "synthetic upstream detail" } }, requestId: "synthetic-request" };
@@ -33,7 +34,7 @@ function req(path: string, query = "?centerId=" + selection.selectedCenterId, ho
 test("PAP-2488 exact original-evidence paths admitted only to BO Staging GET", () => {
   for (const path of [link, dossier]) {
     assert.ok(matchStaffRegistrationEvidencePath(path));
-    assert.equal(isOperationalReadPath(path), true);
+    assert.equal(isOperationalReadPath(path), false);
     assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME, "/api/bo/" + path, "GET"), { action: "next" });
     for (const host of [BO_HOSTNAME, HO_STAGING_HOSTNAME, TOS_STAGING_HOSTNAME, "localhost", "join.pinohouse.art"])
       assert.deepEqual(decideHostBoundary(host, "/api/bo/" + path, "GET"), { action: "not_found" });
@@ -49,7 +50,7 @@ test("PAP-2488 exact original-evidence paths admitted only to BO Staging GET", (
 test("PAP-2488 BFF forwards exactly one Center and exact record with private no-store projection", async () => {
   for (const [path, data] of [[link, linkBody()], [dossier, dossierBody()]] as const) {
     const f = fixture(data);
-    const response = await handleBoOperationalReadRequest(req(path), f.env, path);
+    const response = await handleStaffRegistrationEvidenceRead(req(path), f.env);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.deepEqual(await response.json(), { data });
@@ -70,7 +71,7 @@ test("PAP-2488 BFF denies invalid context and claims before Core", async () => {
     [req(link, undefined, BO_STAGING_HOSTNAME, cookie, "POST"), "staging", 405],
   ] as const) {
     const f = fixture(linkBody(), 200, appEnv);
-    const response = await handleBoOperationalReadRequest(request, f.env, link);
+    const response = await handleStaffRegistrationEvidenceRead(request, f.env);
     assert.equal(response.status, expected);
     assert.equal(f.forwarded.length, 0);
   }
@@ -81,13 +82,13 @@ test("PAP-2488 BFF rejects unverified upstream identity and unexpected fields; p
     [link, { ...linkBody(), status: "AMBIGUOUS" }], [dossier, { ...dossierBody(), password: "synthetic" }],
     [dossier, { ...dossierBody(), registrationId: id(9) }]] as const) {
     const f = fixture(data);
-    const response = await handleBoOperationalReadRequest(req(path), f.env, path);
+    const response = await handleStaffRegistrationEvidenceRead(req(path), f.env);
     assert.equal(response.status, 502);
     assert.equal(Object.hasOwn(await response.json(), "data"), false);
     assert.equal(f.forwarded.length, 1);
   }
   const f = fixture(null, 403);
-  const response = await handleBoOperationalReadRequest(req(dossier), f.env, dossier);
+  const response = await handleStaffRegistrationEvidenceRead(req(dossier), f.env);
   assert.equal(response.status, 403);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.doesNotMatch(await response.text(), /synthetic upstream detail/);

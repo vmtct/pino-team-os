@@ -8,7 +8,7 @@ import {BoStaffDirectoryStageEntry} from "./StaffDirectoryStageReview";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { boSkeletonEnabled } from "@/lib/bo-skeleton";
 import { BO_STAGING_HOSTNAME, normalizeHostname } from "@/lib/host-boundary";
-import { BoRuntimeEntry } from "../../components/registration/BoRuntimeBoundary";
+import { StaffDirectoryLiveEntry } from "./StaffDirectoryLiveEntry";
 import { canonicalStaffDirectoryRoute } from "./staff-directory-route";
 /** PAP-2411 — reuse existing authorized BO shell and exact Staff module. */
 export const dynamic = "force-dynamic";
@@ -29,5 +29,7 @@ export default async function StaffDirectoryPage({searchParams}: {searchParams: 
   }
   if (!canonicalStaffDirectoryRoute(query)) notFound();
   const options = Object.fromEntries(["centerId","view"].flatMap(key => typeof query[key] === "string" ? [[key,query[key]]] : []));
-  return <BoRuntimeEntry moduleKey="staffs" options={options} />;
+  const actor = await authorizeBoShell(new Headers(incoming), env).catch(() => forbidden());
+  if (!actor.entitled || !actor.permissionKeys.includes("team.bo.access")) forbidden();
+  return <StaffDirectoryLiveEntry currentUser={{ displayName: actor.displayName }} actorId={actor.userId} options={options} />;
 }
