@@ -40,6 +40,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
  try{
   fs.mkdirSync(path.join(dir,"scripts"));
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2489-checklist-runtime-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2489-checklist-runtime-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1432-bo-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1432-bo-guarded-inputs.mjs"));
   fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
@@ -50,6 +51,12 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.unlinkSync(output);
   const enabled=run({...camera,...valid});assert.equal(enabled.status,0,enabled.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid}});
   fs.unlinkSync(output);
+  const checklistRuntime={CHECKLIST_M3_RUNTIME:"enabled",CHECKLIST_M3_CORE_VERSION_ID:"55555555-5555-4555-8555-555555555555"};
+  for(const key of Object.keys(checklistRuntime))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+  const liveChecklist=run({...camera,...valid,...checklistRuntime});assert.equal(liveChecklist.status,0,liveChecklist.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,CHECKLIST_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});
+  fs.unlinkSync(output);
+  for(const bad of [{...camera,...checklistRuntime},{...camera,...valid,CHECKLIST_M3_RUNTIME:"enabled"},{...camera,...valid,CHECKLIST_M3_CORE_VERSION_ID:checklistRuntime.CHECKLIST_M3_CORE_VERSION_ID},{...camera,...valid,...checklistRuntime,CHECKLIST_M3_CORE_VERSION_ID:"bad"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
   const runtime={TOS_SHIFT_RUNTIME_ADMISSION:"enabled",TOS_SHIFT_RUNTIME_ACTOR_ID:ids[2],TOS_SHIFT_RUNTIME_STAFF_ID:"44444444-4444-7444-8444-444444444444",TOS_SHIFT_RUNTIME_CENTER_ID:ids[0],TOS_SHIFT_RUNTIME_CORE_VERSION_ID:"55555555-5555-4555-8555-555555555555"};
   const activated=run({...camera,...valid,...runtime});assert.equal(activated.status,0,activated.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,TOS_CAMERA_M1_REVIEW:"disabled"}});
   assert.notEqual(run({...camera,...runtime}).status,0);fs.unlinkSync(output);

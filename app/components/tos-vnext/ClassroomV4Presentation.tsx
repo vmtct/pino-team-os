@@ -3,12 +3,16 @@ import {isTosChecklistLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {checklistTosStageLocation,type TosChecklistStageProof} from "@/lib/pap2451-tos-checklist-stage-client";
 
 import {useEffect,useMemo,useRef,useState} from "react";
-import {readClassOpening,confirmClassOpening,appendClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmissionKey,classOpeningAdmission,type ClassOpeningScope,type ClassOpeningSnapshot,type ClassOpeningCheck} from "@/lib/tos-class-opening-client";
+import {readClassOpeningForPresentation,confirmClassOpening,confirmChecklistClassOpening,presentChecklistClassOpening,appendClassOpening,appendChecklistClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmissionKey,classOpeningAdmission,type ClassOpeningScope,type ClassOpeningSnapshot,type ClassOpeningCheck} from "@/lib/tos-class-opening-client";
 import {FontAwesomeIcon,faArrowLeft,faBookOpen,faCalendarDays,faCamera,faCheck,faChevronRight,faCircleCheck,faClipboardList,faClock,faFlag,faGraduationCap,faInfoCircle,faLink,faMagnifyingGlass,faMusic,faPalette,faPlay,faPlus,faRotate,faStar,faTriangleExclamation,faUserPlus,faUsers,faXmark} from "./classroom-icons";
 import type {IconDefinition} from "./classroom-icons";
 import styles from "./classroom.module.css";
 import MissionAssignmentTab from "./MissionAssignmentTab";
 import {ClassOpeningChecklistPanel} from "./ClassOpeningChecklistPanel";
+import {RuntimeClassOpeningChecklistPanel} from "./RuntimeClassOpeningChecklistPanel";
+import {ChecklistCorrectionForm} from "./ChecklistCorrectionForm";
+import {newCorrectionDraft,correctionPresentationMode,beginCorrectionPhoto,finishCorrectionPhoto,removeCorrectionPhoto,correctionDraftView,correctionDraftPhotos,type CorrectionDraft} from "@/lib/tos-checklist-runtime-presentation";
+import type {ChecklistAnswer} from "@/lib/tos-checklist-opening-contract";
 import type {ChecklistFixture,OpeningContext} from "@/lib/pap2439-checklist-fixture";
 import {searchClassroomStudents,addClassroomStudent,type RosterCandidate} from "@/lib/tos-classroom-roster";
 import DiaryCapturePanel from "./DiaryCapturePanel";
@@ -61,7 +65,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  useEffect(()=>{
   if(localChecklistReview)return;
   const generation=++openingGeneration.current,controller=new AbortController();
-  for(const c of classes)void readClassOpening({centerId:model.centerId,runningClassId:c.runningClassId,localDate:model.today},controller.signal)
+  for(const c of classes)void readClassOpeningForPresentation({centerId:model.centerId,runningClassId:c.runningClassId,localDate:model.today},controller.signal)
    .then(snapshot=>{if(controller.signal.aborted||generation!==openingGeneration.current)return;
     setOpeningSnapshots(prev=>{
      if((prev[c.id]?.opening?.version??0)>(snapshot.opening?.version??0))return prev;
@@ -95,12 +99,13 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const openingRunningClassId=openedClass?.runningClassId??"";
  const openingKey=openingRunningClassId?classOpeningAdmissionKey({centerId:model.centerId,runningClassId:openingRunningClassId,localDate:model.today})+":"+openingRetry:"";
  const entryAdmission=classOpeningAdmission(openingCheck,openingKey);
+ const runtimeRequirements=entryAdmission.snapshot?.checklistContract?.requirements??null;
  useEffect(()=>{
   if(localChecklistReview||!openingKey||!openingRunningClassId)return;
   const scope={centerId:model.centerId,runningClassId:openingRunningClassId,localDate:model.today};
   const controller=new AbortController();
   setOpeningCheck({key:openingKey,state:"loading"});
-  void readClassOpening(scope,controller.signal).then(snapshot=>{
+  void readClassOpeningForPresentation(scope,controller.signal).then(snapshot=>{
    if(controller.signal.aborted)return;
    setOpeningCheck({key:openingKey,state:"ready",snapshot});
    setOpeningSnapshots(prev=>(prev[opening]?.opening?.version??0)>(snapshot.opening?.version??0)?prev:{...prev,[opening]:snapshot});
@@ -122,6 +127,8 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const [photoDiscard,setPhotoDiscard]=useState<""|"close"|"cancel">("");
  const photoDiscardFocus=useRef<HTMLElement|null>(null),photoAddRef=useRef<HTMLButtonElement|null>(null);
  const appendRetry=useRef<{signature:string;key:string}|null>(null);
+ const [correctionDraft,setCorrectionDraft]=useState<CorrectionDraft|null>(null);
+ const correctionGeneration=useRef(0);
  const [studentId,setStudentId]=useState(initialView?.studentId??model.data.students[0]?.id??"");const [addMode,setAddMode]=useState<"existing"|"lead">("existing");const [lookup,setLookup]=useState("");const [newName,setNewName]=useState("");const [newAge,setNewAge]=useState("");const [newGender,setNewGender]=useState<Gender>("Nữ");
  const [missionSearch,setMissionSearch]=useState("");const [chosenMission,setChosenMission]=useState("");const [replacingDiaryId,setReplacingDiaryId]=useState("");const [replacingMissionId,setReplacingMissionId]=useState("");const [appendDiaryId,setAppendDiaryId]=useState("");const [selectedMissionId,setSelectedMissionId]=useState(initialView?.missionId??"");
  const [selectedDiary,setSelectedDiary]=useState(initialView?.diaryId??"");const [missionResults,setMissionResults]=useState<Record<string,boolean|null>>({});const [interest,setInterest]=useState<number|null>(null);const [difficulty,setDifficulty]=useState("");const [notes,setNotes]=useState("");const [evidence,setEvidence]=useState<Evidence[]>([]);const [formErrors,setFormErrors]=useState<string[]>([]);const [uploading,setUploading]=useState(false);
@@ -144,6 +151,9 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const canWriteExistingDiary=diaryHostAdmitted&&skipConfirmed&&!readOnly;
  const proofClass=classes.find(c=>c.id===proofClassId);
  const proofOpening=proofClassId?data.openings[proofClassId]:undefined;
+ const proofChecklist=openingSnapshots[proofClassId]?.checklistContract?.checklist??null;
+ const correctionMode=correctionPresentationMode(proofClass?classScope(proofClass):undefined,openingSnapshots[proofClassId],proofOpening,correctionDraft,!readOnly&&!localChecklistReview);
+ const correctionAdmitted=correctionMode==="CHECKLIST"&&!!correctionDraft;
  const people=current?(data.participants[current.id]||[]).map(id=>data.students.find(s=>s.id===id)).filter((x):x is Student=>!!x):[];
  const currentDiaries=useMemo(()=>data.diaries.filter(d=>d.teachingContextKey===session).sort((a,b)=>b.at.localeCompare(a.at)),[data.diaries,session]);
  const student=data.students.find(s=>s.id===studentId);
@@ -165,13 +175,13 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
   return missingCodes(m,id).length===0;
  });
  const isDiaryDirty=overlay==="diary"&&data.diaries.find(d=>d.id===selectedDiary)?.status==="REGISTERED"&&diaryFormSignature(missionResults,interest,notes,difficulty,evidence)!==diaryInitialSnapshot;
- const isPhotoDirty=overlay==="photo"&&appendOpen&&(draftPhotos.length>0||draftNote.length>0);
+ const isPhotoDirty=overlay==="photo"&&appendOpen&&(draftPhotos.length>0||draftNote.length>0||Boolean(correctionDraft&&correctionDraftView(correctionDraft).dirty));
  const inScope=(m:Mission)=>(!replacingDiaryId||data.diaries.find(d=>d.id===replacingDiaryId)?.path===m.path)&&(!appendDiaryId||data.diaries.find(d=>d.id===appendDiaryId)?.path===m.path);
  const eligible=availableMission(studentId,replacingDiaryId||undefined,replacingMissionId||undefined).filter(inScope);
- const finishCloseOverlay=()=>{setOverlay("");setDiscardConfirm(false);setReplacingDiaryId("");setReplacingMissionId("");setAppendDiaryId("");setAppendOpen(false);setDraftPhotos([]);setDraftNote("")};
+ const finishCloseOverlay=()=>{setOverlay("");setDiscardConfirm(false);setReplacingDiaryId("");setReplacingMissionId("");setAppendDiaryId("");setAppendOpen(false);setDraftPhotos([]);setDraftNote("");setCorrectionDraft(null)};
  const requestPhotoDiscard=(action:"close"|"cancel")=>{photoDiscardFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPhotoDiscard(action)};
  const keepPhotoDraft=()=>{const focused=photoDiscardFocus.current;photoDiscardFocus.current=null;setPhotoDiscard("");requestAnimationFrame(()=>{if(focused?.isConnected)focused.focus()})};
- const clearPhotoDraft=()=>{setAppendOpen(false);setDraftPhotos([]);setDraftNote("");requestAnimationFrame(()=>photoAddRef.current?.focus())};
+ const clearPhotoDraft=()=>{setAppendOpen(false);setDraftPhotos([]);setDraftNote("");setCorrectionDraft(null);requestAnimationFrame(()=>photoAddRef.current?.focus())};
  const cancelPhotoDraft=()=>{if(appendBusy||appendWriteLock.current)return;if(isPhotoDirty){requestPhotoDiscard("cancel");return}clearPhotoDraft()};
  const confirmPhotoDiscard=()=>{if(appendBusy||appendWriteLock.current)return;const action=photoDiscard;photoDiscardFocus.current=null;setPhotoDiscard("");if(action==="close")finishCloseOverlay();else if(action==="cancel")clearPhotoDraft()};
  const closeOverlay=()=>{if(diaryWriteLock.current)return;if(photoDiscard){keepPhotoDraft();return}if(discardConfirm){setDiscardConfirm(false);return}if(overlay==="historyDetail"){setOverlay("student");return}if(overlay==="diary"&&isDiaryDirty){setDiscardConfirm(true);return}if(overlay==="photo"&&(appendBusy||appendWriteLock.current))return;if(isPhotoDirty){requestPhotoDiscard("close");return}finishCloseOverlay()};
@@ -181,11 +191,11 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  useEffect(()=>{if(photoDiscard)requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('[aria-label="Bỏ ảnh setup chưa gửi?"] button')?.focus())},[photoDiscard]);
  useEffect(()=>{if(!overlay)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeOverlay();return}if(e.key!=="Tab")return;const root=photoDiscard?document.querySelector('[aria-label="Bỏ ảnh setup chưa gửi?"]'):discardConfirm?document.querySelector('[aria-label="Bỏ thay đổi Nhật ký?"]'):sheetRef.current;if(!root)return;const controls=Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')).filter(el=>el.getBoundingClientRect().width>0&&getComputedStyle(el).visibility!=="hidden");if(!controls.length)return;const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}};document.addEventListener("keydown",onKey,true);return()=>document.removeEventListener("keydown",onKey,true)},[overlay,discardConfirm,isDiaryDirty,photoDiscard,isPhotoDirty,appendBusy]);
  const toLauncher=()=>{if(openingWriteLock.current||openingBusy||appendBusy)return;if(onLauncherNavigate?.())return;setMissionCreateRequest(null);setSession("");setOpening("");setConfirmedSkipClassId("");setOverlay("");setAppendOpen(false);setBypassConfirm(false);setTab("students")};
- const showProof=(id:string,append=false)=>{if(!data.openings[id])return;setProofClassId(id);setDraftPhotos([]);setDraftNote("");setAppendOpen(append);setOverlay("photo")};
+ const showProof=(id:string,append=false)=>{if(!data.openings[id]||appendWriteLock.current||appendBusy)return;if(isPhotoDirty){requestPhotoDiscard("close");return;}const c=classes.find(item=>item.id===id),snapshot=openingSnapshots[id],proof=snapshot?.checklistContract?.checklist,mode=correctionPresentationMode(c?classScope(c):undefined,snapshot,data.openings[id],null,!readOnly&&!localChecklistReview);setProofClassId(id);setDraftPhotos([]);setDraftNote("");setCorrectionDraft(append&&mode==="CHECKLIST"&&c&&proof?newCorrectionDraft(classScope(c),proof):null);setAppendOpen(append&&mode!=="UNAVAILABLE");setOverlay("photo")};
  const askOpen=(s:ScheduledClass)=>{if(openingWriteLock.current)return;if(onOpeningNavigate?.(s.id))return;setSession("");setConfirmedSkipClassId("");setOpeningCheck(null);setOpeningRetry(n=>n+1);setOpening(s.id);setOpeningImage("");setBypassConfirm(false);
  };
  const enter=(s:ScheduledClass)=>{if(data.openings[s.id]){setConfirmedSkipClassId("");setSession(s.id);setTab("students");setOverlay("")}else askOpen(s)};
- const confirmBypass=()=>{if(!opening||!classes.some(c=>c.id===opening))return;
+ const confirmBypass=()=>{if(!opening||!classes.some(c=>c.id===opening))return;if(!localChecklistReview&&(!entryAdmission.snapshot||entryAdmission.snapshot.checklistContract)){notify("Chưa xác minh được ghi nhận vào lớp không mở.");return;}
   if(localChecklistReview?.onBypass){
    const candidate=classes.find(c=>c.id===opening)!;
    if(data.openings[opening]){setConfirmedSkipClassId("");setSession(opening);setOpening("");setBypassConfirm(false);setOverlay("");setTab("students");return;}
@@ -199,7 +209,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
   if(entryAdmission.snapshot?.opening){
    setConfirmedSkipClassId("");setSession(c.id);setOpening("");setOpeningImage("");setBypassConfirm(false);setOverlay("");setTab("students");return;
   }
-  if(readOnly||!openingImage||!entryAdmission.snapshot?.canConfirm)return;
+  if(readOnly||runtimeRequirements||!openingImage||!entryAdmission.snapshot?.canConfirm)return;
   openingWriteLock.current=true;setOpeningBusy(true);
   try{
    const snapshot=await confirmClassOpening(classScope(c),openingImage);
@@ -207,6 +217,22 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
    setOpeningSnapshots(prev=>({...prev,[c.id]:snapshot}));
    setConfirmedSkipClassId("");setSession(c.id);setOpening("");setOpeningImage("");setBypassConfirm(false);setOverlay("");setTab("students");
   }catch(error){notify(error instanceof Error?error.message:"Chưa thể mở lớp.");retryOpeningAdmission();}
+  finally{openingWriteLock.current=false;setOpeningBusy(false);}
+ };
+ const confirmRuntimeChecklist=async(answers:readonly ChecklistAnswer[])=>{
+  const c=classes.find(item=>item.id===opening),prior=entryAdmission.snapshot,contract=prior?.checklistContract;
+  if(readOnly||localChecklistReview||openingWriteLock.current||openingBusy||!c||!prior?.canConfirm||prior.opening||!contract?.requirements||contract.checklist)return;
+  const scope=classScope(c),generation=openingGeneration.current;
+  if(contract.requirements.occurrenceKey!==c.runningClassId+":"+scope.localDate)return;
+  openingWriteLock.current=true;setOpeningBusy(true);
+  try{
+   const result=await confirmChecklistClassOpening(scope,{...prior,...contract},answers);
+   if(!result.opening||!result.checklist)throw Error("Core chưa xác nhận mở lớp.");
+   const snapshot=presentChecklistClassOpening(scope,result);
+   if(generation!==openingGeneration.current){retryOpeningAdmission();return;}
+   setOpeningSnapshots(prev=>({...prev,[c.id]:snapshot}));
+   setConfirmedSkipClassId("");setSession(c.id);setOpening("");setOpeningImage("");setBypassConfirm(false);setOverlay("");setTab("students");
+  }catch(error){notify(error instanceof Error?error.message:"Chưa thể xác minh mở lớp.");retryOpeningAdmission();}
   finally{openingWriteLock.current=false;setOpeningBusy(false);}
  };
  const openStudent=(id:string)=>{setStudentId(id);setOverlay("student")};
@@ -299,8 +325,36 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
   if(next.length)setDraftPhotos(prev=>[...prev,...next]);
   setAppendBusy(false);
  };
+ const chooseCorrectionPhoto=(itemId:string,file:File|undefined)=>{
+  if(!file||!correctionAdmitted||!correctionDraft||appendBusy||appendWriteLock.current)return;
+  const key=correctionDraft.key,generation=++correctionGeneration.current;
+  setCorrectionDraft(prev=>prev?.key===key?beginCorrectionPhoto(prev,itemId,generation):prev);
+  const finish=(data:string|null)=>setCorrectionDraft(prev=>prev?finishCorrectionPhoto(prev,key,itemId,generation,data):null);
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>2*1024*1024){finish(null);return;}
+  const reader=new FileReader();
+  reader.onerror=()=>finish(null);reader.onabort=()=>finish(null);
+  reader.onload=()=>{if(typeof reader.result!=="string"){finish(null);return;}const src=reader.result,image=new Image();image.onload=()=>finish(image.naturalWidth&&image.naturalHeight?src:null);image.onerror=()=>finish(null);image.src=src;};
+  reader.readAsDataURL(file);
+ };
+ const submitChecklistCorrection=async()=>{
+  if(!correctionAdmitted||!correctionDraft||!proofClass||!proofChecklist||!proofOpening||appendBusy||appendWriteLock.current||draftNote.trim().length>1000)return;
+  const scope=classScope(proofClass),prior=openingSnapshots[proofClass.id],contract=prior?.checklistContract;
+  if(!prior||!contract||contract.checklist!==proofChecklist)return;
+  try{
+   const photos=correctionDraftPhotos(correctionDraft,scope,proofChecklist);
+   const signature=JSON.stringify([correctionDraft.key,photos,draftNote.trim()]);
+   const key=appendRetry.current?.signature===signature?appendRetry.current.key:newOpeningRequestKey();
+   appendRetry.current={signature,key};appendWriteLock.current=true;setAppendBusy(true);
+   try{
+    const result=presentChecklistClassOpening(scope,await appendChecklistClassOpening(scope,{...prior,...contract},photos,key,draftNote));
+    setOpeningSnapshots(prev=>(prev[proofClass.id]?.opening?.version??0)>(result.opening?.version??0)?prev:{...prev,[proofClass.id]:result});
+    appendRetry.current=null;setCorrectionDraft(null);setDraftNote("");setAppendOpen(false);
+   }catch(error){notify(error instanceof Error?error.message:"Chưa thể gửi ảnh Checklist.");}
+   finally{appendWriteLock.current=false;setAppendBusy(false);}
+  }catch{notify("Checklist đã thay đổi hoặc ảnh chưa hợp lệ. Kiểm tra lại.");}
+ };
  const submitSupplement=async()=>{
-  if(readOnly||appendBusy||appendWriteLock.current||!proofClass||!proofOpening?.canAppend||draftPhotos.length<1||draftPhotos.length>10||draftNote.trim().length>1000)return;
+  if(readOnly||appendBusy||appendWriteLock.current||!proofClass||correctionDraft||correctionMode!=="LEGACY"||proofChecklist||!proofOpening?.canAppend||draftPhotos.length<1||draftPhotos.length>10||draftNote.trim().length>1000)return;
   const images=draftPhotos.map(photo=>photo.preview);
   if(images.some(image=>!image))return;
   const signature=JSON.stringify([proofOpening.receiptId,proofOpening.version,images,draftNote.trim()]);
@@ -343,8 +397,8 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const bypassControls=<div className={styles.bypassEntry} data-tos-slot={tosSlotKeys(styles.bypassEntry)}><button type="button" className={styles.bypassEntryButton} data-tos-slot={tosSlotKeys(styles.bypassEntryButton)} disabled={openingBusy} onClick={()=>setBypassConfirm(true)}>Vào lớp không mở ca</button>{bypassConfirm&&<div className={styles.bypassConfirm} data-tos-slot={tosSlotKeys(styles.bypassConfirm)} role="dialog" aria-label="Xác nhận vào lớp không mở ca"><strong>Bạn có chắc không mở ca vẫn vào lớp?</strong><p>Thông tin này sẽ được gửi đến Quản lý</p><div><button type="button" onClick={()=>setBypassConfirm(false)}>Hủy</button><button type="button" onClick={confirmBypass}>Vào lớp không mở ca</button></div></div>}</div>;
  return <main className={styles.shell} data-tos-slot={tosSlotKeys(styles.shell)}><div className={styles.phone} data-tos-slot={tosSlotKeys(styles.phone)}>
   {!session&&!opening&&<div className={styles.content} data-tos-slot={tosSlotKeys(styles.content)}>{classes.map(c=>{const o=data.openings[c.id];const last=lastRound(o);const rejected=needsAction(o);const hasEarlierReject=!!o&&evidenceRounds(o).some(r=>r.status==="REJECTED");return <article className={styles.classCard} data-tos-slot={tosSlotKeys(styles.classCard)} key={c.id}><div className={styles.classTop} data-tos-slot={tosSlotKeys(styles.classTop)}><div className={styles.classIcon} data-tos-slot={tosSlotKeys(styles.classIcon)}><FontAwesomeIcon icon={icon(c.subject)}/></div><div className={styles.classSummary} data-tos-slot={tosSlotKeys(styles.classSummary)}><strong>{c.name}</strong><span><FontAwesomeIcon icon={faClock}/> {c.time} {c.room&&"· "+c.room}</span><span><FontAwesomeIcon icon={faUsers}/> Dạy chung: {c.staff.join(" · ")||"Chưa có thông tin"}</span></div></div><div className={styles.classFooter} data-tos-slot={tosSlotKeys(styles.classFooter)}><div><span className={o?styles.badgeGood:styles.badgePending} data-tos-slot={tosSlotKeys(o?styles.badgeGood:styles.badgePending)}>{o?"Đã mở lớp":openingSnapshots[c.id]?"Chưa mở lớp":"Chưa xác minh mở lớp"}</span><small>{c.expected.length} học viên dự kiến</small>{o&&<small>Mở bởi {o.openedBy}</small>}{o&&<span className={reviewState(o)==="REJECTED"?styles.badgeBad:reviewState(o)==="APPROVED"?styles.badgeGood:styles.badgePending} data-tos-slot={tosSlotKeys(reviewState(o)==="REJECTED"?styles.badgeBad:reviewState(o)==="APPROVED"?styles.badgeGood:styles.badgePending)}>{hasEarlierReject&&last?.status==="PENDING"?"Đã bổ sung · chờ duyệt lại":"Ảnh: "+reviewText(reviewState(o))}</span>}</div><button className={styles.primaryButton} data-tos-slot={tosSlotKeys(styles.primaryButton)} onClick={()=>enter(c)}>{o?"Vào lớp":"Mở lớp"} <FontAwesomeIcon icon={faChevronRight}/></button></div>{rejected&&<div className={styles.classRejected} data-tos-slot={tosSlotKeys(styles.classRejected)} ><div role="status" aria-label={"Cần bổ sung ảnh setup - "+c.name}><strong><FontAwesomeIcon icon={faTriangleExclamation}/> Ảnh setup chưa được duyệt</strong><p>{last?.reason||"Cần bổ sung ảnh setup theo yêu cầu BO."}</p></div><button disabled={readOnly||!o?.canAppend} onClick={()=>showProof(c.id,true)}>Bổ sung ảnh <FontAwesomeIcon icon={faChevronRight}/></button></div>}</article>})}</div>}
-  {opening&&<div className={styles.content} data-tos-slot={tosSlotKeys(styles.content)}><section className={styles.prep} data-tos-slot={tosSlotKeys(styles.prep)}><span>BƯỚC MỞ LỚP</span><h2>{localChecklistReview?"Checklist mở lớp":"Kiểm tra setup phòng học"}</h2><p>{classes.find(c=>c.id===opening)?.name} · {classes.find(c=>c.id===opening)?.room}</p></section>{localChecklistReview&&openedClass&&openedClass.runningClassId===localChecklistReview.context.classId?<><ClassOpeningChecklistPanel key={openedClass.id} fixture={localChecklistReview.fixture} context={{...localChecklistReview.context,occurrenceId:openedClass.id}} onOpened={localOpened} onCancel={()=>{setOpening("");setOpeningImage("");setBypassConfirm(false)}}/>{bypassControls}</>:<div className={styles.openPanel} data-tos-slot={tosSlotKeys(styles.openPanel)}><div className={styles.step} data-tos-slot={tosSlotKeys(styles.step)}><span>1</span><div><strong>Chụp ảnh phòng đã setup</strong><p>Ghi lại hiện trạng trước giờ dạy. Chỉ người mở lớp đầu tiên thực hiện.</p></div></div><label className={styles.photoPicker} data-tos-slot={tosSlotKeys(styles.photoPicker)}><FontAwesomeIcon icon={faCamera}/> {openingImage?"Thay ảnh setup":"Chụp / chọn ảnh setup"}<input aria-label="Ảnh setup lớp" type="file" accept="image/*" capture="environment" onChange={e=>handlePhoto(e.target.files)}/></label>{openingImage?<img className={styles.openPreview} data-tos-slot={tosSlotKeys(styles.openPreview)} src={openingImage} alt="Ảnh setup lớp vừa chụp"/>:<div className={styles.photoPlaceholder} data-tos-slot={tosSlotKeys(styles.photoPlaceholder)}><FontAwesomeIcon icon={faCamera}/> Chưa có ảnh setup</div>}<div className={styles.step} data-tos-slot={tosSlotKeys(styles.step)}><span>2</span><div><strong>Xác nhận mở lớp</strong><p>Mở lớp cần được hệ thống xác nhận. Các thao tác ghi vẫn khóa đến khi đủ điều kiện.</p></div></div><button disabled={openingBusy||(!entryAdmission.snapshot?.opening&&(readOnly||!openingImage||!entryAdmission.snapshot?.canConfirm))} aria-describedby={entryAdmission.message?"class-opening-admission-status":undefined} className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} onClick={()=>void confirmOpen()}>{entryAdmission.snapshot?.opening?"Vào lớp":"Xác nhận mở lớp"} <FontAwesomeIcon icon={faCheck}/></button>{entryAdmission.message&&<div className={styles.step} data-tos-slot={tosSlotKeys(styles.step)}><div><p id="class-opening-admission-status" role="status">{entryAdmission.message}</p>{entryAdmission.retry&&<button type="button" className={styles.cancel} data-tos-slot={tosSlotKeys(styles.cancel)} disabled={openingBusy} onClick={retryOpeningAdmission}>Kiểm tra lại điều kiện mở lớp</button>}</div></div>}{bypassControls}<button className={styles.cancel} data-tos-slot={tosSlotKeys(styles.cancel)} disabled={openingBusy} onClick={()=>{if(onLauncherNavigate?.())return;setOpening("");setOpeningImage("")}}>Quay lại danh sách lớp</button></div>}</div>}
-  {session&&current&&(currentOpening||bypassActive)&&<><header className={styles.sessionBar} data-tos-slot={tosSlotKeys(styles.sessionBar)} data-tos-vnext="classroom-detail-header" aria-label={"Lớp đang truy cập: "+current.name}><button type="button" className={styles.sessionBack} data-tos-slot={tosSlotKeys(styles.sessionBack)} onClick={toLauncher} aria-label="Trở về danh sách lớp"><FontAwesomeIcon icon={faArrowLeft}/></button><div className={styles.sessionIcon} data-tos-slot={tosSlotKeys(styles.sessionIcon)}><FontAwesomeIcon icon={icon(current.subject)}/></div><div className={styles.sessionInfo} data-tos-slot={tosSlotKeys(styles.sessionInfo)}><h1 className={styles.sessionTitle} data-tos-slot={tosSlotKeys(styles.sessionTitle)}>{current.name}</h1><span>{current.time} {current.room&&"· "+current.room}</span></div><button type="button" className={styles.sessionPhoto} data-tos-slot={tosSlotKeys(styles.sessionPhoto)} disabled={!currentOpening} onClick={()=>showProof(current.id)} aria-label={localChecklistReview?"Xem Checklist mở lớp":currentOpening?"Xem ảnh setup":"Chưa xác minh ảnh setup"}><FontAwesomeIcon icon={faCamera}/></button></header><div ref={classContentRef} className={styles.content} data-tos-slot={tosSlotKeys(styles.content)}><p className={styles.sessionTeaching} data-tos-slot={tosSlotKeys(styles.sessionTeaching)}><FontAwesomeIcon icon={faUsers}/> Dạy chung: {current.staff.join(" · ")||"Chưa có thông tin"}<span>{currentOpening?"Mở bởi "+currentOpening.openedBy:skipConfirmed?"Chưa mở lớp":"Chỉ xem"}</span></p>
+  {opening&&<div className={styles.content} data-tos-slot={tosSlotKeys(styles.content)}><section className={styles.prep} data-tos-slot={tosSlotKeys(styles.prep)}><span>BƯỚC MỞ LỚP</span><h2>{localChecklistReview||runtimeRequirements?"Checklist mở lớp":"Kiểm tra setup phòng học"}</h2><p>{classes.find(c=>c.id===opening)?.name} · {classes.find(c=>c.id===opening)?.room}</p></section>{localChecklistReview&&openedClass&&openedClass.runningClassId===localChecklistReview.context.classId?<><ClassOpeningChecklistPanel key={openedClass.id} fixture={localChecklistReview.fixture} context={{...localChecklistReview.context,occurrenceId:openedClass.id}} onOpened={localOpened} onCancel={()=>{setOpening("");setOpeningImage("");setBypassConfirm(false)}}/>{bypassControls}</>:runtimeRequirements&&openedClass?<><RuntimeClassOpeningChecklistPanel key={openingKey+":"+runtimeRequirements.fingerprint} scope={classScope(openedClass)} requirements={runtimeRequirements} admitted={!readOnly&&entryAdmission.snapshot?.canConfirm===true} busy={openingBusy} error={entryAdmission.message} onConfirm={answers=>void confirmRuntimeChecklist(answers)} onCancel={()=>{if(onLauncherNavigate?.())return;setOpening("");setOpeningImage("");setBypassConfirm(false)}}/>{entryAdmission.retry&&<button type="button" className={styles.cancel} data-tos-slot={tosSlotKeys(styles.cancel)} disabled={openingBusy} onClick={retryOpeningAdmission}>Kiểm tra lại điều kiện mở lớp</button>}<p role="status">Chưa xác minh được ghi nhận vào lớp không mở.</p></>:<div className={styles.openPanel} data-tos-slot={tosSlotKeys(styles.openPanel)}><div className={styles.step} data-tos-slot={tosSlotKeys(styles.step)}><span>1</span><div><strong>Chụp ảnh phòng đã setup</strong><p>Ghi lại hiện trạng trước giờ dạy. Chỉ người mở lớp đầu tiên thực hiện.</p></div></div><label className={styles.photoPicker} data-tos-slot={tosSlotKeys(styles.photoPicker)}><FontAwesomeIcon icon={faCamera}/> {openingImage?"Thay ảnh setup":"Chụp / chọn ảnh setup"}<input aria-label="Ảnh setup lớp" type="file" accept="image/*" capture="environment" onChange={e=>handlePhoto(e.target.files)}/></label>{openingImage?<img className={styles.openPreview} data-tos-slot={tosSlotKeys(styles.openPreview)} src={openingImage} alt="Ảnh setup lớp vừa chụp"/>:<div className={styles.photoPlaceholder} data-tos-slot={tosSlotKeys(styles.photoPlaceholder)}><FontAwesomeIcon icon={faCamera}/> Chưa có ảnh setup</div>}<div className={styles.step} data-tos-slot={tosSlotKeys(styles.step)}><span>2</span><div><strong>Xác nhận mở lớp</strong><p>Mở lớp cần được hệ thống xác nhận. Các thao tác ghi vẫn khóa đến khi đủ điều kiện.</p></div></div><button disabled={openingBusy||(!entryAdmission.snapshot?.opening&&(readOnly||!openingImage||!entryAdmission.snapshot?.canConfirm))} aria-describedby={entryAdmission.message?"class-opening-admission-status":undefined} className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} onClick={()=>void confirmOpen()}>{entryAdmission.snapshot?.opening?"Vào lớp":"Xác nhận mở lớp"} <FontAwesomeIcon icon={faCheck}/></button>{entryAdmission.message&&<div className={styles.step} data-tos-slot={tosSlotKeys(styles.step)}><div><p id="class-opening-admission-status" role="status">{entryAdmission.message}</p>{entryAdmission.retry&&<button type="button" className={styles.cancel} data-tos-slot={tosSlotKeys(styles.cancel)} disabled={openingBusy} onClick={retryOpeningAdmission}>Kiểm tra lại điều kiện mở lớp</button>}</div></div>}{entryAdmission.snapshot&&!entryAdmission.snapshot.checklistContract&&bypassControls}<button className={styles.cancel} data-tos-slot={tosSlotKeys(styles.cancel)} disabled={openingBusy} onClick={()=>{if(onLauncherNavigate?.())return;setOpening("");setOpeningImage("")}}>Quay lại danh sách lớp</button></div>}</div>}
+  {session&&current&&(currentOpening||bypassActive)&&<><header className={styles.sessionBar} data-tos-slot={tosSlotKeys(styles.sessionBar)} data-tos-vnext="classroom-detail-header" aria-label={"Lớp đang truy cập: "+current.name}><button type="button" className={styles.sessionBack} data-tos-slot={tosSlotKeys(styles.sessionBack)} onClick={toLauncher} aria-label="Trở về danh sách lớp"><FontAwesomeIcon icon={faArrowLeft}/></button><div className={styles.sessionIcon} data-tos-slot={tosSlotKeys(styles.sessionIcon)}><FontAwesomeIcon icon={icon(current.subject)}/></div><div className={styles.sessionInfo} data-tos-slot={tosSlotKeys(styles.sessionInfo)}><h1 className={styles.sessionTitle} data-tos-slot={tosSlotKeys(styles.sessionTitle)}>{current.name}</h1><span>{current.time} {current.room&&"· "+current.room}</span></div><button type="button" className={styles.sessionPhoto} data-tos-slot={tosSlotKeys(styles.sessionPhoto)} disabled={!currentOpening} onClick={()=>showProof(current.id)} aria-label={localChecklistReview||openingSnapshots[current.id]?.checklistContract?.checklist?"Xem Checklist mở lớp":currentOpening?"Xem ảnh setup":"Chưa xác minh ảnh setup"}><FontAwesomeIcon icon={faCamera}/></button></header><div ref={classContentRef} className={styles.content} data-tos-slot={tosSlotKeys(styles.content)}><p className={styles.sessionTeaching} data-tos-slot={tosSlotKeys(styles.sessionTeaching)}><FontAwesomeIcon icon={faUsers}/> Dạy chung: {current.staff.join(" · ")||"Chưa có thông tin"}<span>{currentOpening?"Mở bởi "+currentOpening.openedBy:skipConfirmed?"Chưa mở lớp":"Chỉ xem"}</span></p>
     {tab==="students"&&<section role="tabpanel" id="tos-classroom-panel-students" aria-labelledby="tos-classroom-tab-students"><div className={styles.sectionHead} data-tos-slot={tosSlotKeys(styles.sectionHead)}><div><h2>Học viên trong buổi ({people.length})</h2></div><button disabled={readOnly} onClick={showAdd}>Thêm</button></div>{people.map(person)}{people.some(s=>model.conflictStudentIds.includes(s.id))&&<p role="alert">Danh sách có học viên xung đột. Cần kiểm tra trước khi ghi.</p>}</section>}
     {!localChecklistReview&&(tab==="students"||tab==="missions")&&<MissionAssignmentTab
       key={JSON.stringify([model.centerId,model.today,current.runningClassId,current.id])}
@@ -449,6 +503,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
       </>}
     </>})()}
 
+      {overlay==="photo"&&appendOpen&&correctionDraft&&(!proofOpening||!proofClass)&&<div className={styles.proofDetail} data-tos-slot={tosSlotKeys(styles.proofDetail)}><ChecklistCorrectionForm styles={styles} slot={tosSlotKeys} draft={correctionDraft} admitted={false} busy={appendBusy} note={draftNote} rejected={false} onPhoto={()=>{}} onRemove={itemId=>setCorrectionDraft(prev=>prev?removeCorrectionPhoto(prev,itemId):null)} onNote={()=>{}} onSubmit={()=>{}} onCancel={cancelPhotoDraft}/></div>}
       {overlay==="photo"&&proofOpening&&proofClass&&<div className={styles.proofDetail} data-tos-slot={tosSlotKeys(styles.proofDetail)}>
     <div className={styles.proofHeading} data-tos-slot={tosSlotKeys(styles.proofHeading)}>
      <div><strong>{proofClass.name}</strong><p>{proofClass.time} · {proofClass.room}</p><p>Mở bởi {proofOpening.openedBy} · {formatPinoDateTime(proofOpening.openedAt)}</p></div>
@@ -456,19 +511,20 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
     </div>
     <div className={styles.proofStatusRow} data-tos-slot={tosSlotKeys(styles.proofStatusRow)}><span className={reviewState(proofOpening)==="REJECTED"?styles.badgeBad:reviewState(proofOpening)==="APPROVED"?styles.badgeGood:styles.badgePending} data-tos-slot={tosSlotKeys(reviewState(proofOpening)==="REJECTED"?styles.badgeBad:reviewState(proofOpening)==="APPROVED"?styles.badgeGood:styles.badgePending)}>Bằng chứng: {reviewText(reviewState(proofOpening))}</span><span>{evidenceRounds(proofOpening).reduce((n,r)=>n+r.photos.length,0)} ảnh · {evidenceRounds(proofOpening).length} lượt gửi</span></div>
     {needsAction(proofOpening)&&<div className={styles.proofRejected} data-tos-slot={tosSlotKeys(styles.proofRejected)} role="status"><strong><FontAwesomeIcon icon={faTriangleExclamation}/> Ảnh setup không được duyệt</strong><p>{lastRound(proofOpening)?.reason}</p><p>Staff có thể bổ sung ảnh mà không phải mở lớp lại.</p></div>}
+    {proofChecklist&&<section className={styles.proofRound} data-tos-slot={tosSlotKeys(styles.proofRound)}><h3>Checklist mở lớp</h3>{proofChecklist.items.map(item=><p key={item.itemId}><FontAwesomeIcon icon={faCheck}/> {item.label}</p>)}{!proofChecklist.items.length&&<p>Buổi học này không có yêu cầu Checklist.</p>}</section>}
     <h3>Bằng chứng và lịch sử duyệt</h3>
     {evidenceRounds(proofOpening).slice().reverse().map((round,index)=><article className={styles.proofRound} data-tos-slot={tosSlotKeys(styles.proofRound)} key={round.id} data-review-round-id={round.id}>
-      <div className={styles.proofRoundHead} data-tos-slot={tosSlotKeys(styles.proofRoundHead)}><strong>{index===evidenceRounds(proofOpening).length-1?(localChecklistReview?"Checklist đã gửi":"Ảnh mở lớp ban đầu"):"Lượt bằng chứng #"+(evidenceRounds(proofOpening).length-index)}</strong><span className={round.status==="REJECTED"?styles.badgeBad:round.status==="APPROVED"?styles.badgeGood:styles.badgePending} data-tos-slot={tosSlotKeys(round.status==="REJECTED"?styles.badgeBad:round.status==="APPROVED"?styles.badgeGood:styles.badgePending)}>{reviewText(round.status)}</span></div>
+      <div className={styles.proofRoundHead} data-tos-slot={tosSlotKeys(styles.proofRoundHead)}><strong>{index===evidenceRounds(proofOpening).length-1?(localChecklistReview||proofChecklist?"Checklist đã gửi":"Ảnh mở lớp ban đầu"):"Lượt bằng chứng #"+(evidenceRounds(proofOpening).length-index)}</strong><span className={round.status==="REJECTED"?styles.badgeBad:round.status==="APPROVED"?styles.badgeGood:styles.badgePending} data-tos-slot={tosSlotKeys(round.status==="REJECTED"?styles.badgeBad:round.status==="APPROVED"?styles.badgeGood:styles.badgePending)}>{reviewText(round.status)}</span></div>
       <p>{formatPinoDateTime(round.submittedAt)} · Người gửi: {round.submittedBy}</p>
       {round.note&&<p>Ghi chú: {round.note}</p>}
       <div className={styles.proofGallery} data-tos-slot={tosSlotKeys(styles.proofGallery)}>
-      {round.photos.map((photo,index)=><figure key={photo.id}>{localChecklistReview&&photo.preview?<img src={photo.preview} alt={photo.fileName}/>:proofOpening.receiptId?<PrivateClassOpeningImage key={proofOpening.receiptId+":"+photo.id} scope={classScope(proofClass)} receiptId={proofOpening.receiptId} assetId={photo.id} alt={index===0&&round.id===evidenceRounds(proofOpening)[0].id?"Ảnh setup đã lưu":"Ảnh setup "+photo.fileName}/>:<p>Chưa xác minh ảnh.</p>}<figcaption>{photo.fileName}<small>{photo.uploadedBy} · {formatPinoDateTime(photo.uploadedAt)}</small></figcaption></figure>)}
+      {round.photos.map((photo,index)=><figure key={photo.id}>{localChecklistReview&&photo.preview?<img src={photo.preview} alt={photo.fileName}/>:proofOpening.receiptId?<PrivateClassOpeningImage key={proofOpening.receiptId+":"+photo.id} scope={classScope(proofClass)} receiptId={proofOpening.receiptId} assetId={photo.id} alt={proofChecklist?photo.fileName:index===0&&round.id===evidenceRounds(proofOpening)[0].id?"Ảnh setup đã lưu":"Ảnh setup "+photo.fileName}/>:<p>Chưa xác minh ảnh.</p>}<figcaption>{photo.fileName}<small>{photo.uploadedBy} · {formatPinoDateTime(photo.uploadedAt)}</small></figcaption></figure>)}
       </div>
       {round.reviewedAt&&<p className={styles.proofReviewNote} data-tos-slot={tosSlotKeys(styles.proofReviewNote)}>Duyệt bởi {round.reviewedBy} · {formatPinoDateTime(round.reviewedAt)}</p>}
       {round.status==="REJECTED"&&<div className={styles.proofReason} data-tos-slot={tosSlotKeys(styles.proofReason)}>Lý do từ chối: {round.reason||"Chưa cung cấp lý do"}</div>}
       {round.status==="APPROVED"&&round.reason&&<p className={styles.proofReviewNote} data-tos-slot={tosSlotKeys(styles.proofReviewNote)}>{round.reason}</p>}
     </article>)}
-    {!localChecklistReview&&(!appendOpen?<button ref={photoAddRef} className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} disabled={readOnly||!proofOpening.canAppend} onClick={()=>setAppendOpen(true)}><FontAwesomeIcon icon={faCamera}/> Thêm ảnh setup</button>:
+    {!localChecklistReview&&appendOpen&&correctionDraft&&<ChecklistCorrectionForm styles={styles} slot={tosSlotKeys} draft={correctionDraft} admitted={correctionAdmitted} busy={appendBusy} note={draftNote} rejected={needsAction(proofOpening)} onPhoto={chooseCorrectionPhoto} onRemove={itemId=>setCorrectionDraft(prev=>prev?removeCorrectionPhoto(prev,itemId):null)} onNote={setDraftNote} onSubmit={()=>void submitChecklistCorrection()} onCancel={cancelPhotoDraft}/>}{!localChecklistReview&&proofChecklist&&!correctionDraft&&<button ref={photoAddRef} className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} disabled={correctionMode!=="CHECKLIST"} onClick={()=>{if(correctionMode!=="CHECKLIST")return;setCorrectionDraft(newCorrectionDraft(classScope(proofClass),proofChecklist));setAppendOpen(true)}}><FontAwesomeIcon icon={faCamera}/> Bổ sung ảnh Checklist</button>}{!localChecklistReview&&!proofChecklist&&!correctionDraft&&correctionMode==="LEGACY"&&(!appendOpen?<button ref={photoAddRef} className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} disabled={readOnly||!proofOpening.canAppend} onClick={()=>setAppendOpen(true)}><FontAwesomeIcon icon={faCamera}/> Thêm ảnh setup</button>:
       <section className={styles.proofComposer} data-tos-slot={tosSlotKeys(styles.proofComposer)}>
        <h3>Thêm ảnh setup cho lớp đã mở</h3>
        <p>Ảnh ban đầu và lịch sử duyệt được giữ nguyên. Tối đa 10 ảnh mỗi lượt.</p>
@@ -481,6 +537,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
        <button disabled={readOnly||appendBusy||!proofOpening.canAppend||draftPhotos.length<1||draftPhotos.length>10||draftNote.trim().length>1000} className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} onClick={()=>void submitSupplement()}>{appendBusy?"Đang xử lý ảnh...":needsAction(proofOpening)?"Gửi bổ sung để duyệt lại":"Gửi ảnh setup bổ sung"}</button>
        <button className={styles.cancel} data-tos-slot={tosSlotKeys(styles.cancel)} disabled={appendBusy} onClick={cancelPhotoDraft}>Hủy bổ sung</button>
       </section>)}
+    {!localChecklistReview&&!correctionDraft&&correctionMode==="UNAVAILABLE"&&<p role="status">Chưa xác minh được điều kiện bổ sung ảnh.</p>}
     <p className={styles.smallMuted} data-tos-slot={tosSlotKeys(styles.smallMuted)}>{localChecklistReview?"Checklist mẫu chỉ được duyệt một lần cho toàn bộ buổi học.":"Thông tin bằng chứng chỉ hiển thị khi được Core xác minh. Ảnh mới chọn chưa được gửi."}</p>
    </div>}
 

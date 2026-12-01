@@ -7,6 +7,8 @@ import { safeHoReturnTo } from "@/lib/ho-routes";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {configuredChecklistStage,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
 import {ChecklistNavProvider} from "./checklist/ChecklistNavContext";
+import {configuredChecklistRuntime,type ChecklistRuntimeEnv} from "@/lib/checklist-runtime-ingress";
+import {readHoChecklistAdmissionForRender} from "@/lib/checklist-ho-render.server";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Head Office · PINO House" };
 export default async function HoLayout({ children }: { children: React.ReactNode }) {
@@ -20,6 +22,7 @@ export default async function HoLayout({ children }: { children: React.ReactNode
     if (error instanceof BoShellGateError && error.status === 401) redirect("/staff-login" + (returnTo ? "?returnTo=" + encodeURIComponent(returnTo) : ""));
     forbidden();
   }
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:ChecklistStageEnv};
-  return <ChecklistNavProvider enabled={Boolean(configuredChecklistStage(env))}>{children}</ChecklistNavProvider>;
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:ChecklistStageEnv&ChecklistRuntimeEnv};
+  const checklistVisible=configuredChecklistRuntime(env)?Boolean(await readHoChecklistAdmissionForRender()):Boolean(configuredChecklistStage(env));
+  return <ChecklistNavProvider enabled={checklistVisible}>{children}</ChecklistNavProvider>;
 }

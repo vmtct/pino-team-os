@@ -19,6 +19,8 @@ import { BoWorkforceRegistrationEditor } from "./BoWorkforceRegistrationEditor";
 import { BoStudentNameInlineCell } from "./BoStudentNameInlineCell";
 import { BoStudentBirthDateLocalField, BoStudentDetailLocalField, isStudentHouseMemberField, studentEditableKind } from "./BoStudentDetailLocalField";
 import { useBoCenterSelection } from "./BoCenterSelection";
+import {useBoChecklistAdmission} from "../../running-classes/useBoChecklistAdmission";
+const ChecklistAssignmentRuntimeBoundary=lazy(()=>import("../../running-classes/ChecklistAssignmentRuntimeBoundary").then(module=>({default:module.ChecklistAssignmentRuntimeBoundary})));
 const RunningClassChecklistTab = lazy(() => import("../../running-classes/RunningClassChecklistTab").then(module => ({default: module.RunningClassChecklistTab})));
 const BoStudentDiaryRelation = lazy(() => import("./BoStudentDiaryRelation").then(module => ({ default: module.BoStudentDiaryRelation })));
 const BoSubscriptionEnrollmentTab = lazy(async () => {
@@ -44,7 +46,7 @@ const BoStudentSpecialtyTab = lazy(async () => {
 import type { BoModule, BoRecord } from "@/lib/bo-registration";
 
 export function BoFullDetail({
-  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit,
+  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
 }: {
   module: BoModule;
   moduleKey: string;
@@ -60,6 +62,7 @@ export function BoFullDetail({
   staffDetailContent?: React.ReactNode;
   runningClassReview?: RunningClassReview;
   runningClassLive?: RunningClassProvider;
+  runningClassChecklistActorId?: string;
   runningClassLiveEditable?: boolean;
   onRunningClassLiveEdit?: (command:ClassEditCommand)=>Promise<void>;
   onRunningClassSaved?: (record:BoRecord)=>void;
@@ -73,10 +76,12 @@ export function BoFullDetail({
   const [diaryFullDetail,setDiaryFullDetail]=useState<{module:BoModule;record:BoRecord}|null>(null);
   useEffect(() => { setTab(initialTab ?? "Detail"); }, [initialTab]);
   const subjectType = moduleKey === "students" ? "student_profile" : moduleKey === "classes" ? "running_class" : moduleKey === "subscriptions" ? "subscription" : null;
+  const classRecord = moduleKey === "classes" ? (runningClassReview?.find(record.id) ?? runningClassLive?.find(record.id)) : undefined;
+  const liveChecklist=useBoChecklistAdmission(runningClassChecklistActorId,centerReady?centerId:"",!reviewOnly&&!runningClassReview&&runningClassLive?classRecord:undefined);
   // Shared BO V2.5 Detail/History stays universal; specialized tabs remain module-owned.
   const tabs = reviewOnly ? ["Detail"] : moduleKey === "workforce-shift-plans" ? ["Detail", "Lịch tuần", "Lịch Sử"]
     : moduleKey === "classes"
-    ? ["Detail", "Enrollment", ...(runningClassReview?.checklist?["Checklist"]:[]), "Lịch Sử"]
+    ? ["Detail", "Enrollment", ...((runningClassReview?.checklist||liveChecklist)?["Checklist"]:[]), "Lịch Sử"]
     : moduleKey === "payroll-periods"
     ? ["Detail", "Quyết Toán", "Lịch Sử"]
     : moduleKey === "staffs"
@@ -88,7 +93,7 @@ export function BoFullDetail({
     : moduleKey === "students"
     ? ["Detail", "Diary", "Lịch Sử"]
     : ["Detail", "Lịch Sử"];
-  const classRecord = moduleKey === "classes" ? (runningClassReview?.find(record.id) ?? runningClassLive?.find(record.id)) : undefined;
+
   const selectedTabIndex = tabs.indexOf(tab);
   const activeTab = selectedTabIndex >= 0 ? tab : "Detail";
 
@@ -171,6 +176,8 @@ export function BoFullDetail({
               ? <Suspense fallback={<p role="status">Đang tải Chuyên đề…</p>}>
                   <BoStudentSpecialtyTab items={undefined} currentCenterLocalDate="" readOnly />
                 </Suspense>
+              : activeTab === "Checklist" && liveChecklist
+                ? <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><ChecklistAssignmentRuntimeBoundary proof={liveChecklist.proof} ports={liveChecklist.ports} onVerified={liveChecklist.refresh}/></Suspense>
               : activeTab === "Checklist" && moduleKey === "classes" && runningClassReview?.checklist
                 ? <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><RunningClassChecklistTab key={record.id} classId={record.id} review={runningClassReview.checklist}/></Suspense>
             : activeTab === "Enrollment" && moduleKey === "classes"

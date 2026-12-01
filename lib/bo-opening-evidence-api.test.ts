@@ -52,3 +52,20 @@ void test("PAP-764 date filter is inclusive, bounded, and rejects mismatched Cor
  await assert.rejects(openingEvidenceApi.list({...base,startDate:"2026-11-15",endDate:"2026-11-14"}),/Khoảng ngày không hợp lệ/);
  assert.equal(calls.length,2);
 });
+
+void test("PAP-2439 BO zero-photo initial submission requires exact immutable CHECK-only proof",()=>{
+ const first={...detail.history[0],privateAssetId:null,privateAssetIds:[]};
+ const item={itemId:id(80),itemVersion:1,label:"Desk",mode:"CHECK",checked:true,privateAssetId:null};
+ const original={kind:"CHECKLIST",openingReceiptId:row.openingReceiptId,centerId:row.centerId,runningClassId:id(81),localDate:row.workDate,openedAt:at,roundId:first.roundId,runningClassVersion:1,assignmentVersion:1,items:[item]};
+ const checklist={kind:"CHECKLIST",original,version:1,history:[{eventId:first.eventId,roundId:first.roundId,version:1,kind:"SUBMISSION",occurredAt:at,staffId:id(82),userId:null,note:"",items:[]}]};
+ const value={row,history:[first],checklist};
+ assert.deepEqual(parseEvidenceDetail(value,row.centerId,"CLASS",row.openingReceiptId).history[0]?.privateAssetIds,[]);
+ assert.equal(parseEvidenceDetail(value,row.centerId,"CLASS",row.openingReceiptId).row.canReview,true);
+ assert.deepEqual(parseEvidenceDetail({...value,checklist:{...checklist,original:{...original,assignmentVersion:0,items:[]}}},row.centerId,"CLASS",row.openingReceiptId).history[0]?.privateAssetIds,[]);
+ for(const bad of [null,{...checklist,version:2},{...checklist,original:{...original,centerId:id(90)}},{...checklist,original:{...original,roundId:id(90)}},{...checklist,original:{...original,items:[{...item,mode:"CHECK_PHOTO"}]}},{...checklist,original:{...original,items:[{...item,checked:false}]}},{...checklist,original:{...original,items:[item,item]}},{...checklist,history:[{...checklist.history[0],items:[{privateAssetId:id(92)}]}]}]){
+  assert.throws(()=>parseEvidenceDetail({...value,checklist:bad},row.centerId,"CLASS",row.openingReceiptId),/không hợp lệ/);
+ }
+ assert.throws(()=>parseEvidenceDetail({...value,row:{...row,subjectType:"RECEPTION"}},row.centerId,"RECEPTION",row.openingReceiptId),/không hợp lệ/);
+ const second={...first,eventId:id(91),roundId:id(91),version:2};
+ assert.throws(()=>parseEvidenceDetail({...value,row:{...row,version:2,latestRoundId:second.roundId},history:[first,second],checklist:{...checklist,version:2,history:[...checklist.history,second]}},row.centerId,"CLASS",row.openingReceiptId),/không hợp lệ/);
+});
