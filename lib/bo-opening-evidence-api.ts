@@ -1,4 +1,5 @@
 import {validRecordedReviewAccount} from "./opening-review-actor-label";
+import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
 /** PAP-764 / PAP-759 draft Core contract. No optimistic UI or local fixtures. */
 export type SubjectType="CLASS"|"RECEPTION";
 export type EvidenceStatus="PENDING"|"APPROVED"|"REJECTED";
@@ -29,26 +30,28 @@ export function parseEvidenceRow(value:unknown,centerId:string):OpeningEvidenceR
   return r as OpeningEvidenceRow;
 }
 export function parseEvidenceDetail(value:unknown,centerId:string,subjectType:SubjectType,id:string):EvidenceDetail{
-  const p=value as Partial<EvidenceDetail>|null;
+  const p=value as (Partial<EvidenceDetail>&{checklist?:unknown})|null;
   const row=parseEvidenceRow(p?.row,centerId);
   if(row.subjectType!==subjectType||row.openingReceiptId!==id||!Array.isArray(p?.history)||p.history.length!==row.version)
     throw new Error("Chi tiết không đúng phạm vi.");
-  const history=p.history;
+  const history=p.history,first=history[0];
+  const zeroPhoto=subjectType==="CLASS"&&first?.kind==="SUBMISSION"&&first.privateAssetId===null&&Array.isArray(first.privateAssetIds)&&first.privateAssetIds.length===0&&first.occurredAt===row.openedAt&&hasZeroPhotoChecklistProof(p.checklist,{centerId,openingReceiptId:id,localDate:row.workDate,openedAt:row.openedAt,roundId:first.roundId,version:row.version});
   const events=new Set<string>(),assets=new Set<string>();
   for(let i=0;i<history.length;i++){
     const e=history[i];
     if(!e||events.has(e.eventId)||(e.privateAssetId&&assets.has(e.privateAssetId)))throw new Error("Lịch sử bằng chứng không hợp lệ.");
         events.add(e.eventId);
     const photoIds=e.privateAssetIds??(e.privateAssetId?[e.privateAssetId]:[]);
-    if(!Array.isArray(photoIds)||photoIds.length>10||
-       (e.kind==="SUBMISSION"&&(photoIds.length===0||photoIds[0]!==e.privateAssetId))||
+    const zeroInitial=zeroPhoto&&i===0;
+    if(!Array.isArray(photoIds)||photoIds.length>10||(zeroPhoto&&i>0&&e.kind==="SUBMISSION")||
+       (e.kind==="SUBMISSION"&&!zeroInitial&&(photoIds.length===0||photoIds[0]!==e.privateAssetId))||
        (e.kind==="REVIEW"&&photoIds.length!==0)||
        (e.note!==undefined&&(typeof e.note!=="string"||e.note.length>1000||(e.kind==="REVIEW"&&e.note!==""))))
       throw new Error("Lịch sử bằng chứng không hợp lệ.");
     for(const asset of photoIds){if(!uuid.test(asset)||assets.has(asset))throw new Error("Lịch sử bằng chứng không hợp lệ.");assets.add(asset);}
     e.privateAssetIds=photoIds;
     if(!e||e.version!==i+1||!uuid.test(e.eventId)||!uuid.test(e.roundId)||!name(e.actorLegalFullName)||!validRecordedReviewAccount(e.reviewAccountRecorded,e.kind,e.actorLegalFullName)||!instant(e.occurredAt)||
-       (e.kind==="SUBMISSION"?(!e.privateAssetId||!uuid.test(e.privateAssetId)||e.roundId!==e.eventId||e.verdict!==null||e.reason!==null):
+       (e.kind==="SUBMISSION"?((!zeroInitial&&(!e.privateAssetId||!uuid.test(e.privateAssetId)))||e.roundId!==e.eventId||e.verdict!==null||e.reason!==null):
        (e.kind!=="REVIEW"||e.privateAssetId!==null||!["APPROVED","REJECTED"].includes(e.verdict??"")||
        typeof e.reason!=="string"||history[i-1]?.kind!=="SUBMISSION"||history[i-1]?.roundId!==e.roundId)))
       throw new Error("Lịch sử bằng chứng không hợp lệ.");
