@@ -97,3 +97,19 @@ test("PAP-1814 exact BO Staging Parent PATCH host fence refuses unsupported host
     "/api/bo/identity/parents/no-uuid","/api/bo/identity/parents/"+parentId+"-extra"])
     assert.deepEqual(decideHostBoundary("bo.staging.pinohouse.art",malformed,"PATCH"),{action:"not_found"},malformed);
 });
+
+test("PAP-2476 scoped native Parent contact display is additive; legacy mask is not plaintext authority",async()=>{
+ const contactDisplay={state:"AVAILABLE",type:"PHONE",value:"+84000000000"};
+ const row={...record,contactDisplay};
+ assert.equal(projectNativeParent(row).maskedContact,contactDisplay.value);
+ const rows=await loadNativeParentDirectory(center,signal,async()=>data(directory(row)));
+ assert.equal(rows[0].maskedContact,contactDisplay.value);
+ await assert.rejects(()=>loadNativeParentDirectory(center,signal,async()=>data({...directory(row),scopeCenterId:other})));
+ for(const malformed of [null,{}, {state:"REDACTED",type:"PHONE",value:"+84000000000"},
+  {...contactDisplay,value:"0901234567"},{...contactDisplay,value:"+84••••"},
+  {...contactDisplay,value:"+84000000000\u0000"},{...contactDisplay,type:"EMAIL"},{...contactDisplay,secret:"discard"}]){
+  assert.throws(()=>projectNativeParent({...record,contactDisplay:malformed}));
+ }
+ assert.equal(projectNativeParent(record).maskedContact,"•••1234");
+ assert.throws(()=>projectNativeParent({...record,maskedContact:contactDisplay.value,contactDisplay}));
+});

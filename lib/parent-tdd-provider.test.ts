@@ -88,3 +88,19 @@ test("PAP-1248 picker uses the same Core-attested redacted Center directory as P
   assert.doesNotMatch(source, /boApi\.parents\(/);
   assert.match(source, /Hoàn tất xác minh Parent–Center/);
 });
+
+test("PAP-2476 legacy chooser receives only masked projection even with explicit authorized contact receipt",async()=>{
+ const display={state:"AVAILABLE",type:"PHONE",value:"+84000000000"};
+ const {fetcher}=api(center,center,{...item,contactDisplay:display});
+ const rows=await readScopedParentDirectory(center,fetcher,new AbortController().signal);
+ assert.equal(rows[0].maskedContact,item.maskedContact);
+ assert.ok(!JSON.stringify(rows).includes(display.value));
+ const fetchDetail:typeof fetch=async()=>new Response(JSON.stringify({data:{...detail,
+  contacts:[{...detail.contacts[0],contactDisplay:display}]}}),{status:200});
+ const read=await readScopedParentDetail(parent,scope,fetchDetail,new AbortController().signal);
+ assert.equal(read.contacts[0].maskedValue,detail.contacts[0].maskedValue);
+ assert.ok(!JSON.stringify(read).includes(display.value));
+ const mismatched:typeof fetch=async()=>new Response(JSON.stringify({data:{...detail,
+  contacts:[{...detail.contacts[0],contactDisplay:{state:"AVAILABLE",type:"EMAIL",value:"fixture@example.invalid"}}]}}),{status:200});
+ await assert.rejects(()=>readScopedParentDetail(parent,scope,mismatched,new AbortController().signal));
+});

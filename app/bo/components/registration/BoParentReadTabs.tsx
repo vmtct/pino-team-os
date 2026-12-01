@@ -4,6 +4,7 @@ import {useParentM1} from "@/app/bo/parents/parent-m1-context";
 import {PARENT_MOCK_CENTER} from "@/app/bo/parents/parent-m1-fixture";
 import {useParentLiveScope} from "@/app/bo/parents/parent-live-context";
 import {loadNativeParentLiveGrants,nativeParentUuid} from "@/app/bo/parents/parent-native-data";
+import {parseParentContactDisplay,type ParentContactDisplay} from "@/app/bo/parents/parent-contact-display";
 import { PropertySections } from "@/app/components/workspace-renderer/Properties";
 import { ParentCenterMultiSelect } from "@/app/bo/parents/ParentCenterMultiSelect";
 import { BoTypedEditor } from "./BoTypedEditor";
@@ -19,30 +20,30 @@ const tabs = [
 ] as const;
 type ParentTab = (typeof tabs)[number]["id"];
 type Student = { id: string; name: string; relationship: string; linkedAt: string };
-type Contact = { id: string; type: "PHONE" | "EMAIL"; maskedValue: string; primary: boolean; verified: boolean };
+type Contact = { id: string; type: "PHONE" | "EMAIL"; maskedValue: string; contactDisplay?:ParentContactDisplay; primary: boolean; verified: boolean };
 type Audit = { id: string; at: string; action: string; outcome: string; actorType: string };
-type Detail = { id: string; students: Student[]; contacts: Contact[]; audit: Audit[]; auditAuthorized: boolean };
+type Detail = { id: string; scopeCenterId?:string; students: Student[]; contacts: Contact[]; audit: Audit[]; auditAuthorized: boolean };
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const studentColumns: BoDataGridColumn<Student>[]=[
   {key:"name",header:"Học viên",render:r=>r.name},{key:"relationship",header:"Quan hệ",render:r=>r.relationship},
   {key:"linkedAt",header:"Liên kết từ",render:r=>r.linkedAt.slice(0,10)}
 ];
 const contactColumns: BoDataGridColumn<Contact>[]=[
-  {key:"type",header:"Loại",render:r=>r.type},{key:"maskedValue",header:"Liên hệ (đã che)",render:r=>r.maskedValue},
+  {key:"type",header:"Loại",render:r=>r.type},{key:"maskedValue",header:"Liên hệ",render:r=>r.contactDisplay?.value??r.maskedValue},
   {key:"primary",header:"Chính",render:r=>r.primary?"Có":"Không"},{key:"verified",header:"Xác minh",render:r=>r.verified?"Đã xác minh":"Chưa xác minh"}
 ];
 const auditColumns: BoDataGridColumn<Audit>[]=[
   {key:"at",header:"Thời điểm",render:r=>r.at},{key:"action",header:"Hành động",render:r=>r.action},
   {key:"actorType",header:"Tác nhân",render:r=>r.actorType},{key:"outcome",header:"Kết quả",render:r=>r.outcome}
 ];
-function valid(value: unknown, expectedId: string): value is Detail {
+function valid(value: unknown, expectedId: string, expectedCenter?:string): value is Detail {
  if(!value || typeof value!=="object")return false;
  const d=value as Record<string,unknown>;
- if(d.id!==expectedId||typeof d.auditAuthorized!=="boolean")return false;
+ if(d.id!==expectedId||typeof d.auditAuthorized!=="boolean"||(expectedCenter!==undefined&&d.scopeCenterId!==expectedCenter))return false;
  const students=d.students,contacts=d.contacts,audit=d.audit;
  if(!Array.isArray(students)||!Array.isArray(contacts)||!Array.isArray(audit)||[students,contacts,audit].some(a=>a.length>100))return false;
  return students.every(x=>x&&idPattern.test(x.id)&&typeof x.name==="string"&&typeof x.relationship==="string"&&typeof x.linkedAt==="string") &&
-   contacts.every(x=>x&&idPattern.test(x.id)&&["PHONE","EMAIL"].includes(x.type)&&typeof x.maskedValue==="string"&&/[•*]/.test(x.maskedValue)&&typeof x.primary==="boolean"&&typeof x.verified==="boolean") &&
+   contacts.every(x=>x&&idPattern.test(x.id)&&["PHONE","EMAIL"].includes(x.type)&&typeof x.maskedValue==="string"&&/[•*]/.test(x.maskedValue)&&(x.contactDisplay===undefined||Boolean(expectedCenter&&parseParentContactDisplay(x.contactDisplay,x.type)))&&typeof x.primary==="boolean"&&typeof x.verified==="boolean") &&
    audit.every(x=>x&&idPattern.test(x.id)&&typeof x.at==="string"&&typeof x.action==="string"&&typeof x.outcome==="string"&&typeof x.actorType==="string");
 }
 export function BoParentReadTabs({ module, record, fullDetail = false, canEditName = false, onSaveName, centerNames }: {
@@ -81,7 +82,7 @@ export function BoParentReadTabs({ module, record, fullDetail = false, canEditNa
       if(r.status===401||r.status===403||r.status===404){setDetail(null);setStatus("permission");return;}
       if(!r.ok)throw Error("Parent detail read failed");
       const envelope=await r.json() as {data?:unknown};
-      if(!valid(envelope.data,record.id))throw Error("Core Parent detail contract mismatch");
+      if(!valid(envelope.data,record.id,liveScope?.centerId))throw Error("Core Parent detail contract mismatch");
       if(!controller.signal.aborted){setDetail(envelope.data);setStatus("ready");}
     })().catch(()=>{if(!controller.signal.aborted){setDetail(null);setStatus("error");}});
     return ()=>controller.abort();
@@ -105,7 +106,7 @@ export function BoParentReadTabs({ module, record, fullDetail = false, canEditNa
       onClick={()=>setTab(item.id)} onKeyDown={event=>keydown(event,index)}>{item.label}</button>)}</div>;
   const panel = <section id="parent-tab-panel" role="tabpanel" aria-labelledby={"parent-tab-"+tab} className="v24-prop-section">
       <Suspense fallback={<div role="status">Đang tải bảng…</div>}>
-      {tab==="overview"?<>{overview}{fullDetail&&centerNames&&<ParentCenterMultiSelect fallbackCenterNames={centerNames}/>}</>:status!=="ready"||!detail?
+      {tab==="overview"?<>{overview}{fullDetail&&centerNames&&<ParentCenterMultiSelect fallbackCenterNames={centerNames}/>}</>:status!=="ready"||!detail||detail.id!==record.id||Boolean(liveScope&&detail.scopeCenterId!==liveScope.centerId)?
        <div className="v24-audit-empty" role="status">{status==="loading"?"Đang tải dữ liệu Core…":
          status==="permission"?"Không có quyền xem dữ liệu Parent này.":
          <>Không thể tải dữ liệu. <button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></>}</div>:
