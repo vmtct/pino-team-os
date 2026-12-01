@@ -29,3 +29,11 @@ test("PAP-2488 original dossier read retains selected actor/Center/record fencin
   assert.match(component, /row\.bankAccountNumber/);
   assert.doesNotMatch(component, /<input|<button|<img|<Image|localStorage|sessionStorage|StaffDossierInlineM1Fixture|method:\s*["'](?:POST|PATCH|PUT|DELETE)/);
 });
+
+test("PAP-2488 native Staff Detail mounts current and immutable original sections with independent selected-record keys", () => {
+  const entry = read("app/bo/workforce/staffs/StaffDirectoryLiveEntry.tsx");
+  assert.match(entry, /staffDetailLive:\s*\(record, requested\) => validCenter && requested\.centerId === selected/);
+  assert.match(entry, /<StaffCurrentProfileLiveRead key=\{JSON\.stringify\(\["current", actorId, selected, centerSource, record\.id\]\)\} actorId=\{actorId\} staffMemberId=\{record\.id\} centerId=\{selected\} centerSource=\{centerSource\}/);
+  assert.match(entry, /<StaffDossierLiveRead key=\{JSON\.stringify\(\[actorId, selected, centerSource, record\.id\]\)\} actorId=\{actorId\} staffMemberId=\{record\.id\} centerId=\{selected\} centerSource=\{centerSource\}/);
+  assert.ok(entry.indexOf("<StaffCurrentProfileLiveRead") < entry.indexOf("<StaffDossierLiveRead"));
+});
