@@ -99,6 +99,8 @@ jobs:
           CHECKLIST_M1_REVIEW_CENTER_ID: ${{ secrets.CHECKLIST_M1_REVIEW_CENTER_ID }}
           BO_CHECKLIST_M1_REVIEW_ACTOR_ID: ${{ secrets.BO_CHECKLIST_M1_REVIEW_ACTOR_ID }}
           TOS_CHECKLIST_M1_REVIEW_ACTOR_ID: ${{ secrets.TOS_CHECKLIST_M1_REVIEW_ACTOR_ID }}
+          CHECKLIST_M3_RUNTIME: ${{ secrets.CHECKLIST_M3_RUNTIME }}
+          CHECKLIST_M3_CORE_VERSION_ID: ${{ secrets.CHECKLIST_M3_CORE_VERSION_ID }}
           TOS_SHIFT_RUNTIME_ADMISSION: ${{ secrets.TOS_SHIFT_RUNTIME_ADMISSION }}
           TOS_SHIFT_RUNTIME_ACTOR_ID: ${{ secrets.TOS_SHIFT_RUNTIME_ACTOR_ID }}
           TOS_SHIFT_RUNTIME_STAFF_ID: ${{ secrets.TOS_SHIFT_RUNTIME_STAFF_ID }}
@@ -113,7 +115,7 @@ jobs:
           node --input-type=module - <<'NODE'
           import assert from 'node:assert/strict';
           import fs from 'node:fs';
-          import { resolveChecklistReviewBindings } from './scripts/pap2451-checklist-guarded-inputs.mjs';
+          import { resolveChecklistGuardedBindings as resolveChecklistReviewBindings } from './scripts/pap2489-checklist-runtime-guarded-inputs.mjs';
           import { resolveShiftRuntimeBindings } from './scripts/pap1431-shift-guarded-inputs.mjs';
           import { resolveBoEvidenceRuntimeBindings } from './scripts/pap1432-bo-guarded-inputs.mjs';
           import { resolvePostReviewBindings } from './scripts/pap2472-post-guarded-inputs.mjs';
@@ -145,6 +147,7 @@ jobs:
           npm run bo:contract:check
           node --test scripts/pap1472-guarded-staging-cd.test.mjs
           node --test scripts/pap2451-checklist-guarded-inputs.test.mjs scripts/pap1431-shift-guarded-inputs.test.mjs scripts/pap1432-bo-guarded-inputs.test.mjs scripts/pap2472-post-guarded-inputs.test.mjs
+          node --test scripts/pap2489-checklist-runtime-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
           npm run build
@@ -166,6 +169,7 @@ jobs:
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
           PREVIOUS="$(active "$WORKER")"
           CORE_VERSION="$(active pino-core-staging)"
+          node --input-type=module -e 'import fs from "node:fs";import {assertChecklistSupplierVersion} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";assertChecklistSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$WORKER/versions/$PREVIOUS" > previous-version.json
           jq -e '.success and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging"))' previous-version.json
           test "$(active "$WORKER")" = "$PREVIOUS"
@@ -193,6 +197,7 @@ jobs:
           # PAP-1475: version metadata may lag a 100%-serving deployment. Bound 404 retries,
           # require exact version ID, then retain the complete existing binding/ACL jq guard.
           node scripts/pap1475-staging-version-readback.mjs "$ACCOUNT" "$WORKER" "$deployed" version.json
+          node --input-type=module -e 'import fs from "node:fs";import {verifyChecklistDeployment} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";verifyChecklistDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
           origin='https://pino-team-os-staging.minhtri-van42.workers.dev'
           # PAP-938 staging V4 stays protected; diagnostic route remains unavailable.
