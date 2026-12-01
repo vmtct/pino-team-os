@@ -7,6 +7,7 @@ import { ownReceptionAssignments } from "@/lib/tos-vnext-reception";
 import ReceptionV4Presentation from "./ReceptionV4Presentation";
 import { OpenStudioReceptionPanel } from "./OpenStudioReceptionPanel";
 import { ReceptionHouseCheckIn } from "./ReceptionHouseCheckIn";
+import type {GuestHouseRuntimePort} from "@/lib/reception-guest-intent";
 import { tosReceptionHouseApi } from "@/lib/tos-reception-house-api";
 import {readReceptionWishCount} from "@/lib/tos-pls-wish-client";
 import {ReceptionHandoverPanel} from "./ReceptionHandoverPanel";
@@ -16,9 +17,10 @@ import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "",
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse,
 }: {
   centerId: string;
+  guestHouse?: GuestHouseRuntimePort;
   workDate: string;
   assignments: readonly Assignment[];
   currentSession?: TimekeepingSession|null;
@@ -90,7 +92,7 @@ export function TosVNextReception({
     }}
     showDayList
     visitLookup={<>
-      <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={tosReceptionHouseApi.recent} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} />
+      <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={tosReceptionHouseApi.recent} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} guestHouse={guestHouse} />
       <OpenStudioReceptionPanel
         key={centerId + ":" + workDate} centerId={centerId}
         workDate={workDate} assignments={assignments} session={currentSession}

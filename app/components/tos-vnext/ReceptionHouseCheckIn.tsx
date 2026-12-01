@@ -6,13 +6,16 @@ import {
   ReceptionHouseError, tosReceptionHouseApi, type ReceptionLearner,
 } from "@/lib/tos-reception-house-api";
 import {TosWishRuntime} from "./TosWishRuntime";
+import type {GuestHouseRow} from "@/lib/reception-guest-house-api";
+import {guestHouseIntent,guestIntentScope,validGuestActor,type GuestHouseIntent,type GuestHouseRuntimePort} from "@/lib/reception-guest-intent";
 import styles from "./reception-house.module.css";
 
 type Intent = { learnerId: string; centerId: string; key: string; checkedInAt: string };
 
 /** PAP-2131: optional read-only recent learner port; Core integration is a separate gate. */
-export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds }: {
+export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse }: {
   centerId: string;
+  guestHouse?: GuestHouseRuntimePort;
   onVisitChanged?: () => void;
   onWishCommitted?: () => void;
   visitRevision?: number;
@@ -67,14 +70,76 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     return () => { window.clearTimeout(timeout); controller.abort(); };
   }, [centerId, query, refresh, loadRecentLearners, visitRevision]);
 
+  const guestApi=guestHouse?.api;
+  const guestActor=guestHouse?.actorId??"";
+  const guestEnabled=Boolean(guestApi&&validGuestActor(guestActor));
+  const guestQueryKey=JSON.stringify([guestActor,centerId,query.trim(),refresh,visitRevision]);
+  const [guestSnapshot,setGuestSnapshot]=useState<{key:string;rows:GuestHouseRow[];error:string}|null>(null);
+  const [selectedGuestId,setSelectedGuestId]=useState<string|null>(null);
+  const [pendingGuests,setPendingGuests]=useState<Record<string,GuestHouseIntent>>({});
+  const [guestFeedback,setGuestFeedback]=useState<{key:string;error:string;notice:string}|null>(null);
+  const [guestSubmitting,setGuestSubmitting]=useState(false);
+  const guestSubmitLock=useRef(false);
+  const guests=guestEnabled&&guestSnapshot?.key===guestQueryKey?guestSnapshot.rows:[];
+  const guestLoading=guestEnabled&&(query.trim().length===0||query.trim().length>=2)&&guestSnapshot?.key!==guestQueryKey;
+  const guestError=guestEnabled&&guestSnapshot?.key===guestQueryKey?guestSnapshot.error:"";
+  const selectedGuest=guests.find(row=>row.guestProfileId===selectedGuestId);
+  const guestScopeKey=selectedGuest?guestIntentScope(guestActor,selectedGuest):"";
+  const guestPending=guestScopeKey?pendingGuests[guestScopeKey]:undefined;
+  const guestMessage=guestEnabled&&guestFeedback?.key===guestScopeKey?guestFeedback:null;
+  useEffect(()=>{
+    if(!guestApi||!validGuestActor(guestActor)||!centerId)return;
+    const term=query.trim(),c=new AbortController();
+    if(term.length===1)return;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const rows=term?await guestApi.search(centerId,term,c.signal):await guestApi.recent(centerId,c.signal);
+        if(!c.signal.aborted)setGuestSnapshot({key:guestQueryKey,rows,error:""});
+      }catch{
+        if(!c.signal.aborted)setGuestSnapshot({key:guestQueryKey,rows:[],error:"Chưa tải được khách từ Core."});
+      }
+    },term?250:0);
+    return()=>{window.clearTimeout(timer);c.abort();};
+  },[guestApi,guestActor,centerId,query,guestQueryKey]);
+
+  function chooseGuest(row:GuestHouseRow){
+    if(guestSubmitting||submitting)return;
+    setSelectedGuestId(row.guestProfileId);setSelectedId(null);setOptionsOpen(false);
+    setNotice("");setError("");setGuestFeedback(null);intent.current=null;
+  }
+  async function transitionGuest(){
+    if(!guestApi||!guestEnabled||!selectedGuest||guestLoading||submitting||guestSubmitting||guestSubmitLock.current)return;
+    const scope=guestIntentScope(guestActor,selectedGuest);
+    const current=guestHouseIntent(guestActor,centerId,selectedGuest,crypto.randomUUID(),selectedGuest.allowedAction==="CHECK_OUT",pendingGuests[scope]);
+    if(!current)return;
+    guestSubmitLock.current=true;setGuestSubmitting(true);
+    setPendingGuests(value=>({...value,[scope]:current}));
+    setGuestFeedback({key:scope,error:"",notice:""});
+    function clearPending(){setPendingGuests(value=>{const next={...value};delete next[scope];return next;});}
+    try{
+      await guestApi.transition(current.command,current.key);
+      clearPending();
+      setGuestFeedback({key:scope,error:"",notice:current.command.action==="CHECK_IN"?"Core đã xác nhận khách đến.":"Core đã xác nhận khách ra về."});
+      setGuestSnapshot(null);
+    }catch(reason){
+      if(reason instanceof ReceptionHouseError&&reason.status===409){
+        clearPending();
+        setGuestFeedback({key:scope,error:"Trạng thái đã thay đổi. Cần tải lại trước khi thao tác.",notice:""});
+      }else{
+        setGuestFeedback({key:scope,error:"Chưa xác minh được kết quả. Chỉ thử lại cùng giao dịch.",notice:""});
+      }
+    }finally{
+      guestSubmitLock.current=false;setGuestSubmitting(false);setRefresh(value=>value+1);onVisitChanged?.();
+    }
+  }
   const selected = learners.find(row => row.studentProfileId === selectedId);
   const wishVisit=selected?.openVisit&&activeVisitIds?.[selected.studentProfileId]===selected.openVisit.id?selected.openVisit:null;
   function choose(learner: ReceptionLearner) {
-    setSelectedId(learner.studentProfileId); setOptionsOpen(false);
+    setSelectedGuestId(null); setSelectedId(learner.studentProfileId); setOptionsOpen(false);
     setNotice(""); setError(""); intent.current = null;
   }
   async function checkIn() {
-    if (!selected || selected.openVisit || submitting || !centerId) return;
+    if (!selected || selected.openVisit || submitting || guestSubmitting || !centerId) return;
     const current = intent.current?.learnerId === selected.studentProfileId
       && intent.current.centerId === centerId ? intent.current : {
         learnerId: selected.studentProfileId,
@@ -108,9 +173,9 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     } finally { setSubmitting(false); onVisitChanged?.(); }
   }
 
-  return <><TosVNextCard className={styles.panel} aria-label="Check-in học viên PINO House">
+  return <><TosVNextCard className={styles.panel} aria-label={guestEnabled?"Check-in học viên và khách PINO House":"Check-in học viên PINO House"}>
     <div className={styles.heading}>
-      <strong>Check-in học viên</strong>
+      <strong>{guestEnabled?"Check-in học viên và khách":"Check-in học viên"}</strong>
 
     </div>
 
@@ -118,22 +183,29 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOptionsOpen(false); }}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); searchInput.current?.focus(); setOptionsOpen(false); } }}>
       <input ref={searchInput} className={styles.searchInput} type="search" value={query} autoComplete="off"
-        placeholder="Tìm Học Viên" aria-label="Tìm Học Viên" aria-controls={optionsOpen && learners.length > 0 ? "reception-learner-options" : undefined}
+        placeholder={guestEnabled?"Tìm học viên hoặc khách":"Tìm Học Viên"} aria-label={guestEnabled?"Tìm học viên hoặc khách":"Tìm Học Viên"} aria-controls={optionsOpen && (learners.length+guests.length)>0 ? "reception-learner-options" : undefined}
         onFocus={() => setOptionsOpen(true)} onClick={() => setOptionsOpen(true)}
-        onChange={event => { const value = event.target.value; setQuery(value); setOptionsOpen(true); setError(""); setNotice(""); intent.current = null; setLearners([]); setSelectedId(null); setLoading(false); }}
+        onChange={event => { const value = event.target.value; setQuery(value); setOptionsOpen(true); setError(""); setNotice(""); intent.current = null; setLearners([]); setSelectedId(null); setSelectedGuestId(null); setLoading(false); }}
         />
 
 
-    {optionsOpen && (query.trim().length >= 2 || (!query.trim() && loadRecentLearners)) && (loading || query.trim().length >= 2) &&
-      <div className={styles.summary}><span aria-live="polite">{loading ? "Đang tải…" : `${learners.length} học viên`}</span></div>}
-    {optionsOpen && learners.length > 0 && <div id="reception-learner-options" role="group" className={styles.list} aria-label={!query.trim() && loadRecentLearners ? "Học viên check-in gần đây" : "Học viên tìm thấy"}>
+    {optionsOpen && (query.trim().length >= 2 || (!query.trim() && (loadRecentLearners||guestEnabled))) && (loading||guestLoading||query.trim().length>=2) &&
+      <div className={styles.summary}><span aria-live="polite">{loading||guestLoading ? "Đang tải…" : guestEnabled?`${learners.length} học viên · ${guests.length} khách`:`${learners.length} học viên`}</span></div>}
+    {optionsOpen && (learners.length+guests.length)>0 && <div id="reception-learner-options" role="group" className={styles.list} aria-label={guestEnabled?"Học viên và khách":!query.trim()&&loadRecentLearners?"Học viên check-in gần đây":"Học viên tìm thấy"}>
       {learners.map(learner => <button type="button" key={learner.studentProfileId}
         className={styles.row} aria-pressed={learner.studentProfileId === selectedId}
-        onClick={() => choose(learner)} disabled={submitting}>
+        onClick={() => choose(learner)} disabled={submitting||guestSubmitting}>
         <span className={styles.avatar} aria-hidden="true">{learner.displayName.slice(0, 1)}</span>
         <span className={styles.identity}><strong>{learner.displayName}</strong>
           <small>{learner.openVisit ? "Đang ở House" : "Chưa check-in"}</small></span>
         <span className={styles.chooser}>{learner.studentProfileId === selectedId ? "Đã chọn" : "Chọn"}</span>
+      </button>)}
+      {guests.map(row=><button type="button" key={"guest:"+row.guestProfileId}
+        className={styles.row} aria-pressed={row.guestProfileId===selectedGuestId}
+        onClick={()=>chooseGuest(row)} disabled={submitting||guestSubmitting}>
+        <span className={styles.avatar} aria-hidden="true">{row.displayName.slice(0,1)}</span>
+        <span className={styles.identity}><strong>{row.displayName}</strong><small>Khách trưởng thành · {row.openVisit?"Đang ở House":"Chưa check-in"}</small></span>
+        <span className={styles.chooser}>{row.guestProfileId===selectedGuestId?"Đã chọn":"Chọn"}</span>
       </button>)}
     </div>}
     </div>
@@ -145,9 +217,20 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
         ? <><TosVNextStatus>Đang ở House</TosVNextStatus>
           <p className={styles.hint}>Đã đến lúc {new Date(selected.openVisit.checkedInAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}. Không tạo thêm StudentVisit.</p></>
         : <><p className={styles.help}>Chỉ xác nhận khi học viên đã có mặt tại quầy.</p>
-          <TosVNextButton type="button" onClick={() => void checkIn()} disabled={submitting || loading}>
+          <TosVNextButton type="button" onClick={() => void checkIn()} disabled={submitting || loading || guestSubmitting}>
             {submitting ? "Đang xác nhận…" : "Xác nhận đã đến"}
           </TosVNextButton></>}
+    </div>}
+    {guestError&&<p role="alert" className={styles.error}>{guestError}</p>}
+    {selectedGuest&&<div className={styles.confirm}>
+      <div className={styles.selected}><span>Khách được chọn</span><strong>{selectedGuest.displayName}</strong></div>
+      {selectedGuest.openVisit?<TosVNextStatus>Đang ở House</TosVNextStatus>:null}
+      {guestMessage?.error&&<p role="alert" className={styles.error}>{guestMessage.error}</p>}
+      {guestMessage?.notice&&<p role="status" className={styles.success}>{guestMessage.notice}</p>}
+      {selectedGuest.allowedAction!==null?<><p className={styles.help}>{guestPending?"Thử lại đúng giao dịch chưa xác minh.":selectedGuest.allowedAction==="CHECK_OUT"?"Chỉ xác nhận khi đã xác minh khách trưởng thành ra về.":"Chỉ xác nhận khi khách đã có mặt tại quầy."}</p>
+        <TosVNextButton type="button" onClick={()=>void transitionGuest()} disabled={guestSubmitting||submitting||guestLoading}>
+          {guestSubmitting?"Đang xác nhận…":guestPending?"Thử lại giao dịch":selectedGuest.allowedAction==="CHECK_OUT"?"Xác nhận khách ra về":"Xác nhận khách đã đến"}
+        </TosVNextButton></>:<p className={styles.help}>Tài khoản chưa có quyền thao tác khách tại trung tâm này.</p>}
     </div>}
   </TosVNextCard>{selected && wishVisit && <TosWishRuntime key={wishVisit.id} centerId={centerId} learnerId={selected.studentProfileId} legalName={selected.displayName} gender={null} onCommitted={onWishCommitted}/>}</>;
 }
