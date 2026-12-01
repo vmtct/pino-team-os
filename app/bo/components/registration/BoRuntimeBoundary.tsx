@@ -3,6 +3,7 @@ import { createContext, useContext, useMemo } from "react";
 import type { BoShellContext } from "@/lib/bo-shell-gate";
 import { BoRegistrationWorkspace, type BoWorkspaceSource } from "./BoRegistrationWorkspace";
 import { StaffDirectoryWorkspace } from "../../workforce/staffs/StaffDirectoryWorkspace";
+import { StaffDirectoryLiveEntry } from "../../workforce/staffs/StaffDirectoryLiveEntry";
 import { StaffRegistrationSection } from "../../staff/StaffRegistrationSection";
 import { unifiedBoWorkspaceSource } from "../../architecture/bo-unified-workspace-source";
 import { BoOperationalView } from "../../BoOperationalView";
@@ -85,7 +86,7 @@ function BoStaffsEntry({ currentUser, options }: {
   return <StaffDirectoryWorkspace currentUser={currentUser} options={options} centerId={center?.selected ?? ""} source={source} registration={<StaffRegistrationSection embedded />} />;
 }
 
-export function BoRuntimeEntry({ moduleKey, options }: { moduleKey: string; options: Record<string, string> }) {
+export function BoRuntimeEntry({ moduleKey, options, staffActorId }: { moduleKey: string; options: Record<string, string>; staffActorId?: string }) {
   const currentUser = useContext(RuntimeContext);
   if (moduleKey === "missions") return <MissionsTdd />;
   if (!currentUser) return <BoOperationalView view="overview" />;
@@ -94,7 +95,9 @@ export function BoRuntimeEntry({ moduleKey, options }: { moduleKey: string; opti
   if (moduleKey === "parents") return <BoRegistrationWorkspace currentUser={currentUser}
     source={unifiedBoWorkspaceSource} moduleKey="parents" options={options}
     content={<ParentDirectoryDsa />} />;
-  if (moduleKey === "staffs") return <BoStaffsEntry currentUser={currentUser} options={options} />;
+  if (moduleKey === "staffs") return staffActorId?.trim()
+    ? <StaffDirectoryLiveEntry currentUser={currentUser} actorId={staffActorId} options={options} />
+    : <BoStaffsEntry currentUser={currentUser} options={options} />;
   if (moduleKey === "audits") return <BoRegistrationWorkspace currentUser={currentUser}
     source={globalAuditWorkspaceSource} moduleKey="audits" options={options} />;
   // PAP-1334 / PAP-1491: real Center-scoped native read-only Subscription
