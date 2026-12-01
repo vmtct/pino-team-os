@@ -194,3 +194,19 @@ test("PAP-1422 latest collection uses confirmed PAYMENT occurrence only, never r
  assert.throws(()=>latestBillPayment([{...entries[0],occurredAt:"invalid"}]));
  assert.equal(latestBillPayment([]),null);
 });
+
+test("PAP-2477 HO issued receipt bound to current Bill and exact student set; extras discarded",()=>{
+ const receipt={draftId:other,billId:id,centerId:other,payerParentUserId:other,draftVersion:2,billVersion:1,
+  payerDisplay:{state:"AVAILABLE",label:"Synthetic payer",private:"discard"},students:[{studentProfileId:other,display:{state:"AVAILABLE",label:"Synthetic student"}}],
+  studentsTruncated:false,distinctStudentCount:1,secret:"discard"};
+ const parsed=parseHoBill({...sample(),linkedIdentity:receipt},true);
+ assert.equal(billRow(parsed).payer,"Synthetic payer");assert.equal(billRow(parsed).students,"Synthetic student");
+ assert.ok(!JSON.stringify(parsed).includes("discard"));assert.deepEqual(parseHoBill(parsed,true),parsed);
+ for(const patch of [{billId:other},{billVersion:2},{payerParentUserId:id},{draftVersion:0},{centerId:"bad"},
+  {studentsTruncated:true},{students:[]},{distinctStudentCount:2},{students:[{studentProfileId:id,display:{state:"AVAILABLE",label:"Wrong"}}]},
+  {payerDisplay:{state:"REDACTED",label:"Hidden"}}]){
+  const denied=parseHoBill({...sample(),linkedIdentity:{...receipt,...patch}},true);
+  assert.equal(denied.linkedIdentity,undefined);assert.equal(billRow(denied).payer,"Đã ẩn");
+ }
+ assert.equal(billRow(parseHoBill(sample())).payer,"Đã ẩn");
+});
