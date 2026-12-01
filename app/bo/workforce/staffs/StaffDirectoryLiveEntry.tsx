@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { StaffDirectoryWorkspace } from "./StaffDirectoryWorkspace";
+import { StaffDossierLiveRead } from "./StaffDossierLiveRead";
 import { StaffRegistrationSection } from "../../staff/StaffRegistrationSection";
 import { useBoCenterSelection } from "../../components/registration/BoCenterSelection";
 import type { BoWorkspaceSource } from "../../components/registration/BoRegistrationWorkspace";
@@ -19,6 +20,9 @@ export function StaffDirectoryLiveEntry({ currentUser, actorId, options }: {
   const centerName = validCenter ? center?.centers.find(c => c.id === selected)?.displayName ?? "" : "";
   const source = useMemo<BoWorkspaceSource>(() => ({
     ...unifiedBoWorkspaceSource,
+    staffDetailLive: (record, requested) => validCenter && requested.centerId === selected
+      ? <StaffDossierLiveRead key={JSON.stringify([actorId, selected, centerSource, record.id])} actorId={actorId} staffMemberId={record.id} centerId={selected} centerSource={centerSource}/>
+      : undefined,
     isModuleReadOnly: key => key === "staffs" || unifiedBoWorkspaceSource.isModuleReadOnly?.(key) === true,
     scopeLabel: (key, requested) => key === "staffs" ? centerName : unifiedBoWorkspaceSource.scopeLabel(key, requested),
     async load(key, fetcher, requested) {
