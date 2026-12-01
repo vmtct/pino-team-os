@@ -44,7 +44,8 @@ test("PAP-1543 / PAP-1316: canonical BO Parents never renders the unscoped direc
   assert.match(native, /liveScope.centerId!==centerId/);
   assert.match(native, /return loadNativeParentLiveGrants\(liveScope,signal\)/);
   assert.match(native, /return loadNativeParentContext\(centerId,signal\)/);
-  assert.match(native, /reattest\(ctl.signal\).then\(value=>\{ctl.signal.throwIfAborted\(\);setGrants\(value\);return loadNativeParentDirectory\(centerId,ctl.signal\)/);
+  assert.match(native, /readNativeParentWithProof\(ctl\.signal,reattest,\(\)=>\{return loadNativeParentDirectory\(centerId,ctl\.signal\);\}\)\.then\(\(\{value,grants\}\)=>\{ctl\.signal\.throwIfAborted\(\);setGrants\(grants\);return value;\}\)/);
+  assert.match(data, /signal\.throwIfAborted\(\);\s*await reattest\(signal\);\s*signal\.throwIfAborted\(\);\s*const value=await readValue\(\);\s*signal\.throwIfAborted\(\);\s*const grants=await reattest\(signal\);\s*signal\.throwIfAborted\(\);\s*return \{value,grants\};/);
   assert.match(data, /loadNativeParentContext\(scope.centerId,signal,fetcher,scope.actorId\)/);
   assert.match(data, /raw.userId !== expectedActorId/);
   assert.match(data, /scopes.centers.some\(c => c.id === centerId\)/);
