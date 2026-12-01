@@ -83,7 +83,7 @@ export function BoParentReadTabs({ module, record, fullDetail = false, canEditNa
       if(!r.ok)throw Error("Parent detail read failed");
       const envelope=await r.json() as {data?:unknown};
       if(!valid(envelope.data,record.id,liveScope?.centerId))throw Error("Core Parent detail contract mismatch");
-      if(!controller.signal.aborted){setDetail(envelope.data);setStatus("ready");}
+      if(liveScope){await loadNativeParentLiveGrants(liveScope,controller.signal);controller.signal.throwIfAborted();} if(!controller.signal.aborted){setDetail(envelope.data);setStatus("ready");}
     })().catch(()=>{if(!controller.signal.aborted){setDetail(null);setStatus("error");}});
     return ()=>controller.abort();
   },[record.id,retry,fixture,liveScope]);

@@ -23,7 +23,7 @@ import { DetailFrame } from "@/app/components/workspace-renderer/DetailFrame";
 import { defaultTable, type BoRecord, type BoTableState } from "@/lib/bo-registration";
 import { ParentCreateDrawer } from "./ParentCreateDrawer";
 import { parentNativeModule } from "./parent-native-model";
-import { loadNativeParentContext, loadNativeParentLiveGrants, loadNativeParentDirectory, nativeParentUuid,
+import { loadNativeParentContext, loadNativeParentLiveGrants, loadNativeParentDirectory, readNativeParentWithProof, nativeParentUuid,
   saveNativeParentName, type NativeParentRow } from "./parent-native-data";
 
 const initial = (): BoTableState => ({ ...defaultTable(parentNativeModule.fields), pageSize: 15 });
@@ -98,7 +98,7 @@ function ScopedParents({centerId,centerName,menu}:{centerId:string;centerName?:s
     if(!authorized)return;
     const ctl=new AbortController();
     queueMicrotask(()=>{if(!ctl.signal.aborted)setStatus("loading");});
-    void (fixture?Promise.resolve().then(()=>fixture.list(centerId)):reattest(ctl.signal).then(value=>{ctl.signal.throwIfAborted();setGrants(value);return loadNativeParentDirectory(centerId,ctl.signal);})).then(value=>{
+    void (fixture?Promise.resolve().then(()=>fixture.list(centerId)):readNativeParentWithProof(ctl.signal,reattest,()=>loadNativeParentDirectory(centerId,ctl.signal)).then(({value,grants})=>{ctl.signal.throwIfAborted();setGrants(grants);return value;})).then(value=>{
       if(ctl.signal.aborted)return;
       setRows(value);setStatus("ready");setError("");
       const target=new URL(window.location.href).searchParams.get("record");

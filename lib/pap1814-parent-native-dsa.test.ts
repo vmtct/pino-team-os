@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parentNativeModule } from "../app/bo/parents/parent-native-model";
-import { loadNativeParentContext, loadNativeParentDirectory,
+import { loadNativeParentContext, loadNativeParentDirectory, readNativeParentWithProof,
   projectNativeParent, saveNativeParentName } from "../app/bo/parents/parent-native-data";
 
 const center="01a0b29a-3acd-7a18-a0f2-cf6016548ab5";
@@ -112,4 +112,38 @@ test("PAP-2476 scoped native Parent contact display is additive; legacy mask is 
  }
  assert.equal(projectNativeParent(record).maskedContact,"•••1234");
  assert.throws(()=>projectNativeParent({...record,maskedContact:contactDisplay.value,contactDisplay}));
+});
+
+test("PAP-2476 native Parent read publishes only after a second current scope proof",async()=>{
+ const calls:string[]=[];
+ const grants=new Set(["identity.parent.edit"]);
+ let attempt=0;
+ const result=await readNativeParentWithProof(new AbortController().signal,async()=>{
+  calls.push("proof");return ++attempt===1?new Set<string>():grants;
+ },async()=>{calls.push("read");return projectNativeParent(record);});
+ assert.deepEqual(calls,["proof","read","proof"]);assert.equal(result.grants,grants);
+ assert.equal(result.value.id,parentId);
+});
+test("PAP-2476 native Parent read discards in-flight data when post-read scope is revoked",async()=>{
+ let calls=0,readCount=0;
+ await assert.rejects(readNativeParentWithProof(new AbortController().signal,async()=>{
+  if(++calls===2)throw Error("scope revoked");
+  return new Set<string>();
+ },async()=>{readCount++;return projectNativeParent(record);}),/scope revoked/);
+ assert.equal(calls,2);assert.equal(readCount,1);
+});
+test("PAP-2476 native Parent read aborts without publishing a late result",async()=>{
+ const ctl=new AbortController();let calls=0;
+ await assert.rejects(readNativeParentWithProof(ctl.signal,async()=>{calls++;return new Set<string>();},
+  async()=>{ctl.abort();return projectNativeParent(record);}));
+ assert.equal(calls,1);
+});
+test("PAP-2476 native Parent directory and detail retain post-read authorization fences",()=>{
+ const native=readFileSync("app/bo/parents/ParentDirectoryDsa.tsx","utf8");
+ assert.match(native,/readNativeParentWithProof\(ctl\.signal,reattest,\(\)=>loadNativeParentDirectory/);
+ const detail=readFileSync("app/bo/components/registration/BoParentReadTabs.tsx","utf8");
+ const validAt=detail.indexOf("if(!valid(envelope.data,record.id,liveScope?.centerId))");
+ const proofAt=detail.indexOf("await loadNativeParentLiveGrants(liveScope,controller.signal)",validAt);
+ const publishAt=detail.indexOf("setDetail(envelope.data)",validAt);
+ assert.ok(validAt>=0&&proofAt>validAt&&publishAt>proofAt);
 });
