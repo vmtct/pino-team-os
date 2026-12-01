@@ -6,7 +6,8 @@ import {canVoidBill,type HoBill,type BillItem,type BillTransaction} from "@/lib/
 import {BoApiError} from "@/lib/bo-api-error";
 import {billMoney} from "./schema";
 
-export function BillDomain({id,tab,onSaved}:{id:string;tab:string;onSaved:()=>void}) {
+export type BillLocalPreview={bill:HoBill;studentLabel:(id:string)=>string|null};
+export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;onSaved:()=>void;localPreview?:BillLocalPreview}) {
   const [bill,setBill]=useState<HoBill|null>(null);
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
@@ -20,14 +21,14 @@ export function BillDomain({id,tab,onSaved}:{id:string;tab:string;onSaved:()=>vo
   const formId=useId();
   useEffect(()=>{
     const c=new AbortController();
-    void loadBill(id,fetch,c.signal).then(b=>{if(!c.signal.aborted){setBill(b);setLocked(false);}})
+    void (localPreview?(localPreview.bill.bill.id===id?Promise.resolve(localPreview.bill):Promise.reject(Error("Không có Bill mẫu."))):loadBill(id,fetch,c.signal)).then(b=>{if(!c.signal.aborted){setBill(b);setLocked(false);}})
       .catch(e=>{if(!c.signal.aborted)setError(e instanceof Error?e.message:"Không thể tải Bill.");});
     return ()=>c.abort();
-  },[id,retry]);
+  },[id,retry,localPreview]);
   const reload=()=>{if(writing.current)return;setBill(null);setOpen(false);setError("");setRetry(n=>n+1);};
   const close=()=>{if(!writing.current)setOpen(false);};
   const submit=async()=>{
-    if(writing.current||locked||!bill||!canVoidBill(bill)||!confirmed||!reason.trim()||reason.trim().length>500)return;
+    if(localPreview||writing.current||locked||!bill||!canVoidBill(bill)||!confirmed||!reason.trim()||reason.trim().length>500)return;
     writing.current=true;setBusy(true);setError("");
     try {
       await voidBill(bill,reason,intent.current);
@@ -52,11 +53,11 @@ export function BillDomain({id,tab,onSaved}:{id:string;tab:string;onSaved:()=>vo
       <h3>Subscriptions</h3>
       <p>{bill.bill.voidedAt?"Bill đã Void; dữ liệu tài chính được giữ nguyên.":!canVoidBill(bill)?
         "Bill đã có giao dịch hoặc đã thanh toán. Không thể Void.":"HO chỉ xem hoặc Void Bill."}</p>
-      <TosButton type="button" variant="destructive" disabled={busy||locked||!canVoidBill(bill)} onClick={()=>{
+      <TosButton type="button" variant="destructive" disabled={Boolean(localPreview)||busy||locked||!canVoidBill(bill)} onClick={()=>{
         intent.current="bill-void-"+crypto.randomUUID();setReason("");setConfirmed(false);setError("");setOpen(true);
       }}>Void Bill</TosButton>
       <TableFrame<BillItem> surface="ho" caption="Subscriptions của Bill" rows={bill.items} rowKey={r=>r.id} columns={[
-        {key:"student",label:"Học viên",render:r=>r.studentProfileId},
+        {key:"student",label:"Học viên",render:r=>localPreview?(localPreview.studentLabel(r.studentProfileId)??"Chưa xác minh"):r.studentProfileId},
         {key:"subscription",label:"Subscription",render:r=><><strong>{r.descriptionSnapshot}</strong><p>{r.subscriptionId}</p></>},
         {key:"price",label:"Học phí",render:r=>money(r.unitPriceMinor)},
         {key:"discount",label:"Giảm giá",render:r=>money(r.discountAmountMinor)},

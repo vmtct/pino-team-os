@@ -8,8 +8,13 @@ import {TddRegistry} from "@/lib/workspace-schema";
 import {SurfaceWorkspace} from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import {HoWorkspace} from "@/app/ho/HoWorkspace";
 import {billDefinition,billFields,billProvider,billQuery,verifyBillExtension} from "./schema";
-import {BillDomain} from "./BillDomain";
+import {BillDomain,type BillLocalPreview} from "./BillDomain";
 type F=typeof billFields;
+type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
+export function HoBillsSurface({ready,onSaved,localPreview}:{ready:Ready;onSaved:()=>void;localPreview?:BillLocalPreview}){
+ return <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={billQuery}
+  detailApprovedExtension={(row,_context,tab)=><BillDomain key={row.id+":"+tab} id={row.id} tab={tab} onSaved={onSaved} localPreview={localPreview}/>}/>;
+}
 export function HoBillsTdd() {
   const [ready,setReady]=useState<{adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>}|null>(null);
   const [error,setError]=useState("");
@@ -25,8 +30,7 @@ export function HoBillsTdd() {
   },[retry]);
   return <HoWorkspace module="bills" content={<section aria-label="Bills">
     {error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={()=>{setError("");setReady(null);setRetry(n=>n+1);}}>Thử lại</button></p>
-      :ready?<SurfaceWorkspace key={revision} adapter={ready.adapter} navigation={ready.navigation} initialQuery={billQuery}
-        detailApprovedExtension={(row,_context,tab)=><BillDomain key={row.id+":"+tab} id={row.id} tab={tab} onSaved={()=>setRevision(n=>n+1)}/>}/>
+      :ready?<HoBillsSurface key={revision} ready={ready} onSaved={()=>setRevision(n=>n+1)}/>
       :<p role="status">Đang xác minh quyền HO…</p>}
   </section>}/>;
 }
