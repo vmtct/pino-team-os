@@ -52,6 +52,7 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allo
   return <>
     <p>Đưa khuôn mặt và một phần không gian PINO vào cùng khung hình. Chỉ chụp trực tiếp bằng camera trước.</p>
     <video ref={video} autoPlay muted playsInline aria-label="Camera trước trực tiếp" className={photo ? styles.hiddenVideo : styles.video} />
+    {/* eslint-disable-next-line @next/next/no-img-element -- device-only data URI preview must not use the image optimizer or network cache */}
     {photo && <img src={photo} alt="Ảnh vừa chụp" className={styles.preview} />}
     {error && <p role="alert">{error}</p>}
     <div className={styles.actions}>
