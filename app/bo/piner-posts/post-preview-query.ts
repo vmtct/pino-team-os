@@ -12,3 +12,9 @@ export function parsePostReviewQuery(input:URLSearchParams):{legacy:boolean;cano
  const out=new URLSearchParams();for(const k of ["centerId","record","tab"])if(p.has(k))out.set(k,p.get(k)!);
  return {legacy,canonical:out.toString()};
 }
+
+/** Exact initial canonical BO review, not a live authorization decision. */
+export function canonicalBoPostReview(origin:string,documentOrigin:string,path:string,search:string){
+ if(documentOrigin!=="null"||path!=="/bo/piner-posts"||!["http://desktop-isrdren:8800","http://desktop-isrdren.tail3ee007.ts.net:8800","http://192.168.1.6:8800"].includes(origin))return false;
+ return search===""||search==="?record=POST-MOCK-001";
+}
