@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState,useRef} from "react";
+import {useEffect,useState,useRef,type ReactNode} from "react";
 import {BoDataGrid,BoDataGridBadge,BoDrawer,type BoDataGridColumn} from "@/app/bo/components/data-grid";
 import {BoProperties} from "@/app/bo/components/BoProperties";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
@@ -8,10 +8,10 @@ import {StaffRegistrationIntakeToggle} from "./StaffRegistrationIntakeToggle";
 import {boApi,BoApiError} from "@/lib/bo-api";
 import styles from "../bo.module.css";
 
-type RequestRow={id:string;centerId:string;displayLabel:string;submittedAt:string;version:number};
-type RoleOption={id:string;displayName:string};
+export type RequestRow={id:string;centerId:string;displayLabel:string;submittedAt:string;version:number};
+export type RoleOption={id:string;displayName:string};
 
-type Mode="approve"|"reject";
+export type Mode="approve"|"reject";
 const time=(s:string)=>new Date(s).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"});
 const route="workforce/staff-registration-requests";
 const path=(p:string,c:string)=>"/api/bo/"+p+"?"+new URLSearchParams({centerId:c}).toString();
@@ -21,6 +21,23 @@ async function get<T>(url:string,signal:AbortSignal):Promise<T>{
   if(!r.ok||payload.data===undefined)throw new BoApiError(r.status,payload.error?.message??"Không thể tải hồ sơ.",r.headers.get("x-request-id"),!!payload.error?.message);
   return payload.data;
 }
+export interface StaffCenterReviewService {
+  list(centerId:string,signal:AbortSignal):Promise<RequestRow[]>;
+  roles(centerId:string,signal:AbortSignal):Promise<RoleOption[]>;
+  review(centerId:string,requestId:string,mode:Mode,body:unknown,key:string):Promise<{registrationRequestId:string;status:string}|undefined>;
+}
+const liveCenterReviewService:StaffCenterReviewService={
+  list:(centerId,signal)=>get<RequestRow[]>(path(route,centerId),signal),
+  roles:(centerId,signal)=>get<RoleOption[]>(path("workforce/staff-registration-eligible-roles",centerId),signal),
+  async review(centerId,requestId,mode,body,key){
+    const response=await fetch(path(route+"/"+encodeURIComponent(requestId)+"/"+mode,centerId),{
+      method:"POST",headers:{"content-type":"application/json","idempotency-key":key},body:JSON.stringify(body)
+    });
+    const payload=await response.json() as {data?:{registrationRequestId:string;status:string};error?:{message?:string}};
+    if(!response.ok)throw Error(payload.error?.message??"Ch\u01b0a x\u00e1c nh\u1eadn \u0111\u01b0\u1ee3c k\u1ebft qu\u1ea3. Th\u1eed l\u1ea1i c\u00f9ng y\u00eau c\u1ea7u.");
+    return payload.data;
+  },
+};
 const columns:BoDataGridColumn<RequestRow>[]=[
   {key:"displayLabel",header:"Họ và tên",render:r=>r.displayLabel,minWidth:180},
   {key:"submittedAt",header:"Ngày gửi",render:r=>time(r.submittedAt),minWidth:160},
@@ -53,7 +70,7 @@ function StaffCenterRegistrationReview({embedded}:{embedded:boolean}){
   if(scope.error||!center)return <p role="alert">Chọn cơ sở được cấp quyền.</p>;
   return <CenterReview key={center.id} centerId={center.id} centerName={center.displayName} embedded={embedded}/>;
 }
-function CenterReview({centerId,centerName,embedded}:{centerId:string;centerName:string;embedded:boolean}){
+export function CenterReview({centerId,centerName,embedded,service=liveCenterReviewService,newKey=()=>crypto.randomUUID(),dossierContent}:{centerId:string;centerName:string;embedded:boolean;service?:StaffCenterReviewService;newKey?:()=>string;dossierContent?:(row:RequestRow,onLabelChanged:(label:string)=>void)=>ReactNode}){
   const [rows,setRows]=useState<RequestRow[]>([]);
   const [roles,setRoles]=useState<RoleOption[]>([]);
   const [loading,setLoading]=useState(true);
@@ -71,16 +88,16 @@ function CenterReview({centerId,centerName,embedded}:{centerId:string;centerName
   const inFlight=useRef(false);
   useEffect(()=>{
     const ctl=new AbortController();
-    void get<RequestRow[]>(path(route,centerId),ctl.signal).then(next=>{
+    void service.list(centerId,ctl.signal).then(next=>{
       if(ctl.signal.aborted)return;
       if(!Array.isArray(next)||next.some(r=>r.centerId!==centerId||!Number.isSafeInteger(r.version)||r.version<1))throw Error("Dữ liệu cơ sở không hợp lệ.");
       setRows(next);setLoading(false);
     }).catch((cause:unknown)=>{if(!ctl.signal.aborted){setRows([]);setError(cause instanceof Error?cause.message:"Không thể tải hồ sơ.");setLoading(false)}});
-    void get<RoleOption[]>(path("workforce/staff-registration-eligible-roles",centerId),ctl.signal).then(next=>{
+    void service.roles(centerId,ctl.signal).then(next=>{
       if(!ctl.signal.aborted){setRoles(next);setReviewReady(true);}
     }).catch((cause:unknown)=>{if(!ctl.signal.aborted){setRoles([]);setReviewError(cause instanceof Error?cause.message:"Không có quyền duyệt.")}});
     return()=>ctl.abort();
-  },[centerId,revision]);
+  },[centerId,revision,service]);
   const canClose=()=>!inFlight.current&&(!roleId&&!reason.trim()||window.confirm("Hủy thay đổi chưa lưu?"));
   const resetSelection=()=>{setSelected(null);setRoleId("");setReason("");};
   const close=()=>{if(!inFlight.current)resetSelection();};
@@ -89,17 +106,14 @@ function CenterReview({centerId,centerName,embedded}:{centerId:string;centerName
     if(!selected||inFlight.current||!reviewReady||reviewError||(mode==="approve"&&!roles.some(r=>r.id===roleId))||(mode==="reject"&&!reason.trim()))return;
     const body=mode==="approve"?{expectedVersion:selected.version,assignments:[{roleId,scopeType:"CENTER",scopeId:centerId}],pinoriaIdentity:{mode:"CREATE_STAFF_ONLY_PERSON"}}:{expectedVersion:selected.version,reason:reason.trim()};
     const fingerprint=JSON.stringify([centerId,selected.id,mode,body]);
-    const key=attempts.current.get(fingerprint)??crypto.randomUUID();
+    const key=attempts.current.get(fingerprint)??newKey();
     attempts.current.set(fingerprint,key);
     inFlight.current=true;
     setBusy(true);setError("");setNotice("");
     try{
-      const response=await fetch(path(route+"/"+encodeURIComponent(selected.id)+"/"+mode,centerId),{
-        method:"POST",headers:{"content-type":"application/json","idempotency-key":key},body:JSON.stringify(body)
-      });
-      const payload=await response.json() as {data?:{registrationRequestId:string;status:string};error?:{message?:string}};
-      if(!response.ok||payload.data?.registrationRequestId!==selected.id||payload.data.status!==(mode==="approve"?"APPROVED":"REJECTED"))
-        throw Error(payload.error?.message??"Chưa xác nhận được kết quả. Thử lại cùng yêu cầu.");
+      const receipt=await service.review(centerId,selected.id,mode,body,key);
+      if(receipt?.registrationRequestId!==selected.id||receipt.status!==(mode==="approve"?"APPROVED":"REJECTED"))
+        throw Error("Ch\u01b0a x\u00e1c nh\u1eadn \u0111\u01b0\u1ee3c k\u1ebft qu\u1ea3. Th\u1eed l\u1ea1i c\u00f9ng y\u00eau c\u1ea7u.");
       setNotice(mode==="approve"?"Đã duyệt hồ sơ.":"Đã từ chối hồ sơ.");
       setRows(current=>current.filter(r=>r.id!==selected.id));
       attempts.current.delete(fingerprint);resetSelection();
@@ -107,6 +121,7 @@ function CenterReview({centerId,centerName,embedded}:{centerId:string;centerName
     }catch(cause){setError(cause instanceof Error?cause.message:"Chưa xác nhận được kết quả.");}
     finally{inFlight.current=false;setBusy(false)}
   }
+  const dossierView=selected?dossierContent?.(selected,label=>{setSelected(current=>current?.id===selected.id?{...current,displayLabel:label}:current);setRows(current=>current.map(row=>row.id===selected.id?{...row,displayLabel:label}:row));}):null;
   return <section id="staff-registration-review" aria-label="Hồ sơ nhân sự chờ duyệt">
     {embedded?<p className="settings-hint">{centerName} · Hồ sơ chờ duyệt</p>:<div className="page-heading"><div className="page-heading-left"><h1>Hồ sơ chờ duyệt</h1><p>{centerName}</p></div></div>}
     {notice?<p role="status">{notice}</p>:null}
@@ -120,7 +135,7 @@ function CenterReview({centerId,centerName,embedded}:{centerId:string;centerName
       toolbarActions={<button type="button" onClick={()=>{if(canClose()){close();setError("");setReviewError("");setReviewReady(false);setLoading(true);refresh(v=>v+1)}}} disabled={busy}>Tải lại</button>}/>
     {selected?<BoDrawer title={selected.displayLabel} eyebrow="Hồ sơ chờ duyệt" mode="view" busy={busy} canClose={canClose} onClose={close}
       footer={<button className={styles.secondaryButton} type="button" disabled={busy} onClick={requestClose}>Đóng</button>}>
-      <BoProperties compact items={[{key:"center",label:"Cơ sở",value:centerName},{key:"date",label:"Ngày gửi",value:time(selected.submittedAt)}]}/>
+      {dossierView??(<BoProperties compact items={[{key:"center",label:"Cơ sở",value:centerName},{key:"date",label:"Ngày gửi",value:time(selected.submittedAt)}]}/>)}
       <div className={styles.registrationReviewDetail}>
       <label className={styles.field}>Vai trò Staff<select aria-label="Vai trò Staff" value={roleId} disabled={busy||!reviewReady||!!reviewError} onChange={e=>setRoleId(e.target.value)}>
         <option value="">Chọn vai trò</option>{roles.map(r=><option value={r.id} key={r.id}>{r.displayName}</option>)}

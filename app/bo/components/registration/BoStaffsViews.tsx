@@ -44,12 +44,14 @@ export function staffsViewRows(rows: readonly BoRecord[], view: StaffsView): BoR
 export function BoStaffsViews({
   selected,
   onSelect,
+  includeRegistration = true,
 }: {
   selected: StaffsView;
   onSelect: (view: StaffsView) => void;
+  includeRegistration?: boolean;
 }) {
   return <nav className="tabs-left" aria-label="Trạng thái Staff">
-    {STAFFS_VIEWS.map(view =>
+    {STAFFS_VIEWS.filter(view => includeRegistration || view.key !== "register").map(view =>
       <button
         type="button"
         key={view.key}
