@@ -4,10 +4,10 @@ import {parsePayrollPiiStageLocation,parsePayrollPiiStageRoute,PAYROLL_PII_STAGE
 const A="0199f001-0000-7000-8000-000000000001",B="0199f001-0000-7000-8000-000000000002";
 const URL_ROOT="https://"+H+"/bo/payroll-periods";
 const ENV={APP_ENV:"staging",BO_UI_ONLY:"enabled",PAP2487_PAYROLL_PII_M1_FIXTURE:"1"};
-const make=(query:Record<string,string>={})=>new URL(URL_ROOT+"?"+new URLSearchParams(query));
+const make=(query:Readonly<Record<string,string|undefined>>={})=>new URL(URL_ROOT+"?"+new URLSearchParams(Object.entries(query).filter((entry):entry is [string,string]=>entry[1]!==undefined)));
 test("exact stage server mode and root or scoped synthetic navigation",()=>{
  for(const q of [{},{centerId:A},{centerId:A,record:P,tab:"overview"},{centerId:A,record:P,tab:"settlements",incomeDrawer:S},{centerId:A,record:P,incomeStaff:S,tab:"specialized",incomeDay:D,fromSettlement:"1"}]){
-  assert.ok(parsePayrollPiiStageRoute(make(q as Record<string,string>),H,ENV,A));
+  assert.ok(parsePayrollPiiStageRoute(make(q),H,ENV,A));
  }
 });
 test("default-off, Production, wrong shell mode, wrong request host",()=>{
@@ -29,6 +29,6 @@ test("duplicate keys, foreign IDs, unrecognized keys and invalid selected Center
 });
 test("mixed or incomplete subroute tuples rejected",()=>{
  for(const q of [{incomeStaff:S},{tab:"overview"},{record:P,incomeStaff:S,incomeDrawer:S},{record:P,incomeDrawer:S,tab:"overview"},{record:P,incomeDrawer:S,tab:"settlements",incomeDay:D},{record:P,incomeDay:D},{record:P,fromSettlement:"1"},{record:P,incomeStaff:S,incomeDay:"2026-11-21"},{record:P,incomeStaff:S,tab:"settlements"},{record:P,incomeStaff:S,incomeDay:D,fromSettlement:"0"}]){
-  assert.equal(parsePayrollPiiStageLocation(make(q as Record<string,string>),A),null,JSON.stringify(q));
+  assert.equal(parsePayrollPiiStageLocation(make(q),A),null,JSON.stringify(q));
  }
 });
