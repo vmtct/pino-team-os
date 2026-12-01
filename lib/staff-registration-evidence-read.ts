@@ -20,7 +20,7 @@ export type ApprovedRegistrationEvidence = RegistrationEvidenceSelection & {
   original: OriginalEvidence; documents: DocumentMetadata[];
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const REQUIRED = ["team.bo.access", "staff.record.private.view"] as const;
+const REQUIRED = ["team.bo.access", "staff.record.view", "staff.record.private.view"] as const;
 function fail(): never { throw adapterError(502); }
 function exact(value: unknown, keys: readonly string[]): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail();
@@ -114,4 +114,74 @@ export async function readApprovedRegistrationEvidence(input: {
   const evidence = decodeApprovedRegistrationEvidence(raw, selection);
   await verify();
   return evidence;
+}
+
+/** Selected Staff link; no implicit latest-registration fallback. */
+export type StaffEvidenceSelection = Readonly<Pick<RegistrationEvidenceSelection, "staffMemberId" | "selectedCenterId">>;
+export type RegistrationEvidenceLink = StaffEvidenceSelection & (
+  { status: "AVAILABLE"; registrationId: string; registrationVersion: number } |
+  { status: "UNAVAILABLE" | "AMBIGUOUS"; registrationId: null; registrationVersion: null }
+);
+export function decodeRegistrationEvidenceLink(value: unknown, selection: StaffEvidenceSelection): RegistrationEvidenceLink {
+  const row = exact(value, ["staffMemberId", "selectedCenterId", "status", "registrationId", "registrationVersion"]);
+  const staffMemberId = id(row.staffMemberId), selectedCenterId = id(row.selectedCenterId);
+  if (staffMemberId !== selection.staffMemberId || selectedCenterId !== selection.selectedCenterId) throw adapterError(403);
+  const identity = { staffMemberId, selectedCenterId };
+  if (row.status === "AVAILABLE") return {
+    ...identity, status: "AVAILABLE", registrationId: id(row.registrationId),
+    registrationVersion: integer(row.registrationVersion, 1),
+  };
+  if ((row.status === "UNAVAILABLE" || row.status === "AMBIGUOUS") && row.registrationId === null && row.registrationVersion === null)
+    return { ...identity, status: row.status, registrationId: null, registrationVersion: null };
+  return fail();
+}
+export type SelectedRegistrationDossier =
+  { status: "AVAILABLE"; evidence: ApprovedRegistrationEvidence } |
+  { status: "UNAVAILABLE" | "AMBIGUOUS"; evidence: null };
+
+/** Both ports remain injected until separately admitted BFF routes exist. */
+export async function readSelectedRegistrationDossier(input: {
+  session: SurfaceSession; actorId: string; selection: StaffEvidenceSelection;
+  isCurrentSelection: (selection: StaffEvidenceSelection) => boolean; signal: AbortSignal;
+  loadLink: (selection: StaffEvidenceSelection, signal: AbortSignal) => Promise<unknown>;
+  loadEvidence: (selection: RegistrationEvidenceSelection, signal: AbortSignal) => Promise<unknown>;
+}): Promise<SelectedRegistrationDossier> {
+  const { session, actorId, signal, isCurrentSelection, loadLink, loadEvidence } = input;
+  const selection = Object.freeze({ staffMemberId: input.selection.staffMemberId, selectedCenterId: input.selection.selectedCenterId });
+  const fence = () => {
+    signal.throwIfAborted();
+    if (!actorId.trim() || !Object.values(selection).every(value => UUID.test(value)) ||
+      session.origin !== "https://bo.staging.pinohouse.art" || session.scope.surface !== "BO" ||
+      !("centerId" in session.scope) || session.scope.centerId !== selection.selectedCenterId ||
+      !isCurrentSelection(selection)) throw adapterError(403);
+  };
+  const verify = async () => {
+    fence();
+    const actor = await session.refresh(signal);
+    fence();
+    if (actor.userId !== actorId || !REQUIRED.every(key => session.context.authorize(key))) throw adapterError(403);
+  };
+  const readLink = async () => {
+    await verify();
+    const raw = await loadLink(selection, signal);
+    fence();
+    const link = decodeRegistrationEvidenceLink(raw, selection);
+    await verify();
+    return link;
+  };
+  const link = await readLink();
+  if (link.status !== "AVAILABLE") return { status: link.status, evidence: null };
+  const target = { ...selection, registrationId: link.registrationId };
+  const evidence = await readApprovedRegistrationEvidence({
+    session, actorId, signal, selection: target,
+    isCurrentSelection: selected => selected.staffMemberId === target.staffMemberId &&
+      selected.selectedCenterId === target.selectedCenterId && selected.registrationId === target.registrationId &&
+      isCurrentSelection(selection),
+    load: loadEvidence,
+  });
+  if (evidence.registrationVersion !== link.registrationVersion) throw adapterError(409);
+  const confirmed = await readLink();
+  if (confirmed.status !== "AVAILABLE" || confirmed.registrationId !== link.registrationId ||
+    confirmed.registrationVersion !== link.registrationVersion) throw adapterError(409);
+  return { status: "AVAILABLE", evidence };
 }
