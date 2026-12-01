@@ -7,13 +7,13 @@ export function isTimekeepingLocalReview(origin:string,opaqueOrigin:string,path:
  return ["http://desktop-isrdren:8800","http://desktop-isrdren.tail3ee007.ts.net:8800","http://192.168.1.6:8800"].includes(origin)&&opaqueOrigin==="null"&&path===TIMEKEEPING_REVIEW_ROUTE&&!search&&!hash;
 }
 export function createTimekeepingCameraReview(){
- const evidence=createCheckInEvidenceFixture(), recorded={checkInAt:"2026-11-28T11:00:00.000Z",checkOutAt:null,durationSeconds:null};
- const session:BoTimekeepingSession={id:evidence.id,staff:{id:"PAYROLL-CAMERA-MOCK-STAFF",displayLabel:evidence.staffName},centerId:TIMEKEEPING_REVIEW_CENTER.id,workDate:TIMEKEEPING_REVIEW_DATE,assignmentId:"PAYROLL-CAMERA-MOCK-ASSIGNMENT",assignment:{id:"PAYROLL-CAMERA-MOCK-ASSIGNMENT",shiftTemplateId:"PAYROLL-CAMERA-MOCK-SHIFT",workDate:TIMEKEEPING_REVIEW_DATE,status:"ACTIVE",replacesAssignmentId:null,cancelledAt:null,shift:{displayLabel:evidence.assignment,startLocalTime:"18:00",endLocalTime:"21:00"}},...recorded,status:"OPEN",anomalyFlags:[],recorded,effective:{...recorded},latestCorrection:null};
+ const evidence=createCheckInEvidenceFixture(), recorded={checkInAt:"2026-11-28T11:00:00.000Z",checkOutAt:"2026-11-28T14:00:00.000Z",durationSeconds:10800};
+ const session:BoTimekeepingSession={id:evidence.id,staff:{id:"PAYROLL-CAMERA-MOCK-STAFF",displayLabel:evidence.staffName},centerId:TIMEKEEPING_REVIEW_CENTER.id,workDate:TIMEKEEPING_REVIEW_DATE,assignmentId:"PAYROLL-CAMERA-MOCK-ASSIGNMENT",assignment:{id:"PAYROLL-CAMERA-MOCK-ASSIGNMENT",shiftTemplateId:"PAYROLL-CAMERA-MOCK-SHIFT",workDate:TIMEKEEPING_REVIEW_DATE,status:"ACTIVE",replacesAssignmentId:null,cancelledAt:null,shift:{displayLabel:evidence.assignment,startLocalTime:"18:00",endLocalTime:"21:00"}},...recorded,status:"CLOSED",anomalyFlags:[],recorded,effective:{...recorded},latestCorrection:null};
  return {evidence,session};
 }
 export type TimekeepingCameraReview=ReturnType<typeof createTimekeepingCameraReview>;
 export function reviewTimekeepingPage(review:TimekeepingCameraReview,filter:{centerId:string;startDate:string;endDate:string;staffId:string;status:string}):BoTimekeepingPage{
  const row=review.session;
  const data=row.centerId===filter.centerId&&row.workDate>=filter.startDate&&row.workDate<=filter.endDate&&(!filter.staffId||filter.staffId===row.staff.id)&&(!filter.status||filter.status===row.status)?[row]:[];
- return {data,nextCursor:null,summary:{totalSessions:data.length,openSessions:data.length,closedSessions:0}};
+ return {data,nextCursor:null,summary:{totalSessions:data.length,openSessions:data.filter(s=>s.status==="OPEN").length,closedSessions:data.filter(s=>s.status==="CLOSED").length}};
 }
