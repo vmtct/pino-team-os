@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { surfaceSession } from "./workspace-adapters/session";
+import { decodeApprovedRegistrationEvidence, readApprovedRegistrationEvidence } from "./staff-registration-evidence-read";
+
+const id = (n: number) => "019d1000-0001-7000-8000-" + String(n).padStart(12, "0");
+const selection = { staffMemberId: id(1), registrationId: id(2), selectedCenterId: id(3) };
+const ACTOR = "synthetic-review-actor";
+const AT = "2026-12-01T08:00:00Z";
+const seed = () => ({
+  ...selection, submittedAt: AT, registrationVersion: 1, consentAccepted: null,
+  original: { legalName: "Synthetic original", email: "staff@example.invalid", mobile: null,
+    dateOfBirth: null, gender: null, currentAddress: null, governmentIdNumber: null,
+    bankName: null, bankAccountNumber: null, bankAccountHolder: null, bankBranch: null },
+  documents: [{ id: id(4), side: "front", mimeType: "image/png", byteSize: 1, createdAt: AT }],
+});
+test("PAP-2488 exact original evidence, unknown consent/gender and private document metadata", () => {
+  const data = seed();
+  const result = decodeApprovedRegistrationEvidence(data, selection);
+  assert.deepEqual(result, data);
+  assert.notEqual(result.original, data.original);
+  assert.notEqual(result.documents, data.documents);
+});
+test("PAP-2488 wrong Staff/registration/Center fails closed", () => {
+  for (const key of ["staffMemberId", "registrationId", "selectedCenterId"] as const)
+    assert.throws(() => decodeApprovedRegistrationEvidence({ ...seed(), [key]: id(9) }, selection));
+});
+test("PAP-2488 rejects extra fields, invalid metadata and invented historical facts", () => {
+  const data = seed();
+  for (const raw of [
+    { ...data, password: "synthetic-only" },
+    { ...data, consentAccepted: true },
+    { ...data, registrationVersion: 0 },
+    { ...data, original: { ...data.original, gender: "FEMALE" } },
+    { ...data, original: { ...data.original, extra: "synthetic" } },
+    { ...data, documents: [{ ...data.documents[0], objectKey: "synthetic" }] },
+    { ...data, documents: [{ ...data.documents[0], byteSize: 0 }] },
+    { ...data, documents: [{ ...data.documents[0], mimeType: "text/html" }] },
+    { ...data, documents: [...data.documents, { ...data.documents[0], id: id(5) }] },
+    { ...data, documents: [...data.documents, { ...data.documents[0], side: "back" }] },
+  ]) assert.throws(() => decodeApprovedRegistrationEvidence(raw, selection));
+});
+function fixture(options: { foreignActor?: boolean; foreignCenter?: boolean; noGrant?: boolean; route?: boolean;
+  revokeAfterRead?: boolean; swapAfterRead?: boolean; changeCenterAfterRead?: boolean;
+  routeDrift?: boolean; abortAfterRead?: boolean; foreignRecord?: boolean } = {}) {
+  let reads = 0, current = options.route !== false;
+  const controller = new AbortController(), calls: string[] = [];
+  const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    calls.push(path);
+    assert.equal(init?.credentials, "same-origin");
+    if (path === "/api/bo/context") return json({ surface: "BO", entitled: true,
+      userId: options.foreignActor || options.swapAfterRead && reads ? "other-synthetic-actor" : ACTOR,
+      permissionKeys: ["team.bo.access", ...(!options.noGrant && !(options.revokeAfterRead && reads) ? ["staff.record.private.view"] : [])] });
+    assert.equal(path, "/api/bo/centers");
+    return json([{ id: options.foreignCenter || options.changeCenterAfterRead && reads ? id(9) : selection.selectedCenterId }]);
+  }) as typeof fetch;
+  const session = surfaceSession("BO", "https://bo.staging.pinohouse.art", fetcher, { id: selection.selectedCenterId, source: "centers" });
+  const run = () => readApprovedRegistrationEvidence({ session, actorId: ACTOR, selection,
+    signal: controller.signal, isCurrentSelection: target => current && target.staffMemberId === selection.staffMemberId,
+    load: async (target, signal) => {
+      assert.deepEqual(target, selection); assert.equal(signal, controller.signal);
+      reads++;
+      if (options.routeDrift) current = false;
+      if (options.abortAfterRead) controller.abort();
+      return options.foreignRecord ? { ...seed(), registrationId: id(9) } : seed();
+    },
+  });
+  return { run, reads: () => reads, calls, session };
+}
+test("PAP-2488 verifies existing actor and Center both sides of exact injected read", async () => {
+  const f = fixture();
+  assert.deepEqual(await f.run(), seed());
+  assert.deepEqual(f.calls, ["/api/bo/context", "/api/bo/centers", "/api/bo/context", "/api/bo/centers"]);
+  assert.equal(f.reads(), 1);
+  f.session.dispose();
+});
+test("PAP-2488 no authorized selection or grant means no dossier read", async () => {
+  for (const options of [{ foreignActor: true }, { foreignCenter: true }, { noGrant: true }, { route: false }]) {
+    const f = fixture(options); await assert.rejects(f.run()); assert.equal(f.reads(), 0); f.session.dispose();
+  }
+});
+test("PAP-2488 rejects late identity, Center, grant, selection or abort changes", async () => {
+  for (const options of [{ revokeAfterRead: true }, { swapAfterRead: true }, { changeCenterAfterRead: true },
+    { routeDrift: true }, { abortAfterRead: true }, { foreignRecord: true }]) {
+    const f = fixture(options); await assert.rejects(f.run()); assert.equal(f.reads(), 1); f.session.dispose();
+  }
+});
