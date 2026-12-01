@@ -15,3 +15,26 @@ for(const [n,edit] of [["prod",x=>x.vars.APP_ENV="production"],["wrong worker",x
 test("reject invalid and incomplete inputs",()=>{for(const x of [{[M]:"enabled",[P]:pin},{[M]:true,[P]:pin},{[M]:"GUEST_V1"},{[M]:"GUEST_V1",[P]:"wrong"},{[P]:pin}])assert.throws(()=>resolve(base,x));});
 for(const [n,edit] of [["wrong ID",x=>x.result.id=version],["failed API",x=>x.success=false],["missing mode",x=>x.result.resources.bindings=x.result.resources.bindings.filter(b=>b.name!=="GUEST_HOUSE_VISIT_MODE")],["HOLD",x=>x.result.resources.bindings.find(b=>b.name==="GUEST_HOUSE_VISIT_MODE").text="HOLD"],["foreign DB",x=>x.result.resources.bindings.find(b=>b.name==="DB").id=pin],["production",x=>x.result.resources.bindings.find(b=>b.name==="APP_ENV").text="production"],["missing secret",x=>x.result.resources.bindings=x.result.resources.bindings.filter(b=>b.name!=="STAFF_PASSWORD_PEPPER")],["duplicate",x=>x.result.resources.bindings.push(t("APP_ENV","staging"))],["auth test",x=>x.result.resources.bindings.push(t("AUTH_TEST_MODE","true"))],["email",x=>x.result.resources.bindings.push({name:"EMAIL",type:"send_email"})]])test("reject Core metadata "+n,()=>{const x=core();edit(x);assert.throws(()=>supplier(on(),pin,x));});
 for(const [n,edit] of [["wrong ID",x=>x.result.id=pin],["missing flag",x=>x.result.resources.bindings=x.result.resources.bindings.filter(b=>b.name!==M)],["wrong mode",x=>x.result.resources.bindings.find(b=>b.name===M).text="HOLD"],["wrong pin",x=>x.result.resources.bindings.find(b=>b.name===P).text=version],["foreign service",x=>x.result.resources.bindings.find(b=>b.name==="PINO_TOS_LEARNING_CORE").service="pino-core"],["unsafe",x=>x.result.resources.bindings.push(t("AUTH_BYPASS","true"))],["wrong env",x=>x.result.resources.bindings.find(b=>b.name==="APP_ENV").text="production"],["Core flag",x=>x.result.resources.bindings.push(t("GUEST_HOUSE_VISIT_MODE","GUEST_V1"))]])test("reject Team metadata "+n,()=>{const x=team();edit(x);assert.throws(()=>verify(on(),version,x));});
+test("first activation exact current pin; steady admitted pin follows verified supplier",()=>{
+ const newer="cccccccc-cccc-4ccc-8ccc-cccccccccccc",updated=core();updated.result.id=newer;
+ assert.throws(()=>supplier(on(),newer,updated,version,team(false)));
+ assert.doesNotThrow(()=>supplier(on(),newer,updated,version,team()));
+ assert.throws(()=>supplier(on(),newer,updated,pin,team()));
+ const stale=team();stale.result.resources.bindings.find(b=>b.name===P).text=newer;
+ assert.throws(()=>supplier(on(),newer,updated,version,stale));
+ const malformed=team(false);malformed.result.resources.bindings.push(t(P,pin));
+ assert.throws(()=>supplier(on(),newer,updated,version,malformed));
+ const hold=structuredClone(updated);hold.result.resources.bindings.find(b=>b.name==="GUEST_HOUSE_VISIT_MODE").text="HOLD";
+ assert.throws(()=>supplier(on(),newer,hold,version,team()));
+});
+test("guarded workflow retains resolver chain and proves supplier before deploy and consumer after",()=>{
+ const w=fs.readFileSync(new URL("../.github/workflows/candidate-staging-deploy.yml",import.meta.url),"utf8");
+ const ci=fs.readFileSync(new URL("../.github/workflows/pr-validation.yml",import.meta.url),"utf8");
+ assert.ok(w.includes("resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings("));
+ assert.ok(w.includes("TOS_GUEST_HOUSE_MODE: ${{ secrets.TOS_GUEST_HOUSE_MODE }}"));
+ assert.ok(w.includes("TOS_GUEST_HOUSE_CORE_VERSION_ID: ${{ secrets.TOS_GUEST_HOUSE_CORE_VERSION_ID }}"));
+ const p=w.indexOf("assertGuestSupplierVersion(read("),d=w.indexOf("deploy_attempted=1"),v=w.indexOf("verifyGuestDeployment(JSON.parse");
+ assert.ok(p>=0&&p<d&&d<v);
+ assert.ok(w.includes('test "$(active pino-core-staging)" = "$CORE_VERSION"'));
+ for(const x of [w,ci])assert.ok(x.includes("node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs"));
+});

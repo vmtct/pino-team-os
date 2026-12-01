@@ -34,9 +34,24 @@ function one(b,name,type,expected){
  const r=b.filter(x=>x.name===name);
  assert.ok(r.length===1&&r[0].type===type&&Object.entries(expected).every(([k,v])=>r[0][k]===v),"Guest binding mismatch: "+name);
 }
-export function assertGuestSupplierVersion(c,version,response){
+export function assertGuestSupplierVersion(c,version,response,previousVersion,previousResponse){
  if(!active(c))return;
- assert.equal(version,c.vars[guestSupplierPin]);
+ // Initial or changed activation pin must match the independently admitted
+ // serving supplier. An unchanged previously admitted pin can follow newer
+ // serving versions only while the exact supplier safety contract holds.
+ if(previousVersion!==undefined||previousResponse!==undefined){
+  const prior=bindings(previousResponse,previousVersion);
+  one(prior,"APP_ENV","plain_text",{text:"staging"});
+  for(const s of services)one(prior,s.binding,"service",{service:s.service,entrypoint:s.entrypoint});
+  assert.ok(!prior.some(x=>x.name==="GUEST_HOUSE_VISIT_MODE"||x.type==="send_email"||/BYPASS|INGRESS/i.test(x.name)||(x.type==="service"&&x.service!=="pino-core-staging")));
+  const priorMode=prior.find(x=>x.name===guestMode),priorPin=prior.find(x=>x.name===guestSupplierPin);
+  if(!priorMode)assert.ok(!priorPin,"Unexpected dormant Guest pin");
+  else {
+   assert.equal(priorMode.type,"plain_text");assert.equal(priorMode.text,"GUEST_V1");
+   assert.ok(priorPin?.type==="plain_text"&&uuid.test(priorPin.text??""),"Previous activation proof missing");
+  }
+  assert.ok(version===c.vars[guestSupplierPin]||(priorMode?.text==="GUEST_V1"&&priorPin?.text===c.vars[guestSupplierPin]),"Guest activation requires current pin or unchanged admitted pin");
+ }else assert.equal(version,c.vars[guestSupplierPin]);
  const b=bindings(response,version);
  one(b,"APP_ENV","plain_text",{text:"staging"});one(b,"DB","d1",{id:db});
  one(b,"GUEST_HOUSE_VISIT_MODE","plain_text",{text:"GUEST_V1"});one(b,"STAFF_PASSWORD_PEPPER","secret_text",{});

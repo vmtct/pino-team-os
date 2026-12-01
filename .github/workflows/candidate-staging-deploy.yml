@@ -110,6 +110,8 @@ jobs:
           BO_POST_DIRECT_M1_REVIEW: ${{ secrets.BO_POST_DIRECT_M1_REVIEW }}
           BO_POST_DIRECT_M1_ACTOR_ID: ${{ secrets.BO_POST_DIRECT_M1_ACTOR_ID }}
           BO_POST_DIRECT_M1_CENTER_ID: ${{ secrets.BO_POST_DIRECT_M1_CENTER_ID }}
+          TOS_GUEST_HOUSE_MODE: ${{ secrets.TOS_GUEST_HOUSE_MODE }}
+          TOS_GUEST_HOUSE_CORE_VERSION_ID: ${{ secrets.TOS_GUEST_HOUSE_CORE_VERSION_ID }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'NODE'
@@ -119,6 +121,7 @@ jobs:
           import { resolveShiftRuntimeBindings } from './scripts/pap1431-shift-guarded-inputs.mjs';
           import { resolveBoEvidenceRuntimeBindings } from './scripts/pap1432-bo-guarded-inputs.mjs';
           import { resolvePostReviewBindings } from './scripts/pap2472-post-guarded-inputs.mjs';
+          import { resolveGuestHouseBindings } from './scripts/pap1568-guest-house-guarded-inputs.mjs';
           const config = JSON.parse(fs.readFileSync('./wrangler.ho-staging.json', 'utf8'));
           const keys = [
             'CAMERA_M1_REVIEW_CENTER_ID',
@@ -134,7 +137,7 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
@@ -148,6 +151,7 @@ jobs:
           node --test scripts/pap1472-guarded-staging-cd.test.mjs
           node --test scripts/pap2451-checklist-guarded-inputs.test.mjs scripts/pap1431-shift-guarded-inputs.test.mjs scripts/pap1432-bo-guarded-inputs.test.mjs scripts/pap2472-post-guarded-inputs.test.mjs
           node --test scripts/pap2489-checklist-runtime-guarded-inputs.test.mjs
+          node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
           npm run build
@@ -171,6 +175,13 @@ jobs:
           CORE_VERSION="$(active pino-core-staging)"
           node --input-type=module -e 'import fs from "node:fs";import {assertChecklistSupplierVersion} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";assertChecklistSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$WORKER/versions/$PREVIOUS" > previous-version.json
+          # PAP-1568: exact supplier metadata, before any Worker mutation.
+          guest_mode="$(node --input-type=module -e 'import fs from "node:fs";import {guestMode} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";const v=JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")).vars[guestMode];if(v!==undefined&&v!=="GUEST_V1")throw Error("Invalid Guest mode");process.stdout.write(v??"");')"
+          if [ "$guest_mode" = "GUEST_V1" ]; then
+            (umask 077; curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/pino-core-staging/versions/$CORE_VERSION" > guest-core-version.json)
+            node --input-type=module -e 'import fs from "node:fs";import {assertGuestSupplierVersion} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";const read=p=>JSON.parse(fs.readFileSync(p,"utf8"));assertGuestSupplierVersion(read(".wrangler.guarded-staging.generated.json"),process.argv[1],read("guest-core-version.json"),process.argv[2],read("previous-version.json"));' "$CORE_VERSION" "$PREVIOUS"
+            rm -f guest-core-version.json
+          fi
           jq -e '.success and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging"))' previous-version.json
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
@@ -198,6 +209,7 @@ jobs:
           # require exact version ID, then retain the complete existing binding/ACL jq guard.
           node scripts/pap1475-staging-version-readback.mjs "$ACCOUNT" "$WORKER" "$deployed" version.json
           node --input-type=module -e 'import fs from "node:fs";import {verifyChecklistDeployment} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";verifyChecklistDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
+          node --input-type=module -e 'import fs from "node:fs";import {verifyGuestDeployment} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";verifyGuestDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1],JSON.parse(fs.readFileSync("version.json","utf8")));' "$deployed"
           jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
           origin='https://pino-team-os-staging.minhtri-van42.workers.dev'
           # PAP-938 staging V4 stays protected; diagnostic route remains unavailable.
