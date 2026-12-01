@@ -8,7 +8,7 @@ import {RecordState,TddPreferencePolicy} from "@/app/components/workspace-render
 import {surfaceSession,adapterError} from "@/lib/workspace-adapters/session";
 import {createPayrollPiiM1Fixture,type PayrollPiiReviewPort} from "@/lib/payroll-pii-m1-fixture";
 import {parsePayrollPiiStageLocation} from "@/lib/payroll-pii-stage-route";
-import {verifyPayrollPiiStageRead} from "@/lib/payroll-pii-stage-proof";
+import {createPayrollPiiStageFence,verifyPayrollPiiStageRead} from "@/lib/payroll-pii-stage-proof";
 import {PayrollPiiReviewProvider} from "./PayrollPiiReviewContext";
 export function PayrollPiiStagingEntry({actorId,children}:{actorId:string;children:ReactNode}){
  const scope=useBoCenterSelection(),path=usePathname(),query=useSearchParams().toString();
@@ -20,7 +20,9 @@ export function PayrollPiiStagingEntry({actorId,children}:{actorId:string;childr
   const ctl=new AbortController();
   const isCurrentRoute=()=>{const url=new URL(location.href);return url.pathname===path&&url.searchParams.toString()===query&&parsePayrollPiiStageLocation(url,selected)!==null;};
   let active:ReturnType<typeof surfaceSession>|undefined,port:PayrollPiiReviewPort|undefined,checking=false;
-  const verify=async()=>{if(!active)throw adapterError(403);return verifyPayrollPiiStageRead({session:active,actorId,centerId:selected,isCurrentRoute,signal:ctl.signal});};
+  const verify=createPayrollPiiStageFence(async()=>{if(!active)throw adapterError(403);return verifyPayrollPiiStageRead({session:active,actorId,centerId:selected,isCurrentRoute,signal:ctl.signal});},()=>{
+   if(!ctl.signal.aborted){setState({key,port:null});ctl.abort();active?.dispose();active=undefined;port=undefined;}
+  });
   const check=async()=>{
    if(checking||ctl.signal.aborted)return;
    checking=true;
@@ -36,7 +38,7 @@ export function PayrollPiiStagingEntry({actorId,children}:{actorId:string;childr
    }finally{checking=false;}
   };
   void check();
-  const recheck=()=>{if(!document.hidden){setState(null);void check();}};
+  const recheck=()=>{if(!document.hidden&&!ctl.signal.aborted){setState(null);void check();}};
   window.addEventListener("focus",recheck);window.addEventListener("hashchange",recheck);document.addEventListener("visibilitychange",recheck);
   return()=>{ctl.abort();active?.dispose();window.removeEventListener("focus",recheck);window.removeEventListener("hashchange",recheck);document.removeEventListener("visibilitychange",recheck);};
  },[actorId,selected,source,path,query,key]);

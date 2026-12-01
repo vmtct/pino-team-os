@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {surfaceSession} from "./workspace-adapters/session";
-import {verifyPayrollPiiStageRead} from "./payroll-pii-stage-proof";
+import {createPayrollPiiStageFence,verifyPayrollPiiStageRead} from "./payroll-pii-stage-proof";
 const A="0199f001-0000-7000-8000-000000000001";
 const B="0199f001-0000-7000-8000-000000000002";
 const ACTOR="synthetic-payroll-review-actor";
@@ -47,4 +47,30 @@ test("actor swap, grant revocation, navigation and abort during read fail closed
  for(const opts of [{swapAfterRead:true},{revokeAfterRead:true},{routeDrift:true},{abortAfterRead:true}]){
   const s=setup(opts);await assert.rejects(s.run());assert.equal(s.reads(),1);
  }
+});
+
+test("mounted review fence revokes once, denies pending and future reads",async()=>{
+ let calls=0,revocations=0,resolvePending!:(value:boolean)=>void;
+ const pending=new Promise<boolean>(resolve=>{resolvePending=resolve;});
+ const fence=createPayrollPiiStageFence(async()=>{
+  calls++;
+  if(calls===1)return false;
+  if(calls===2)return pending;
+  throw Error("read grant lost");
+ },()=>{revocations++;});
+ assert.equal(await fence(),false);
+ const late=fence();const lateRejected=assert.rejects(late);
+ await assert.rejects(fence(),/read grant lost/);
+ resolvePending(true);await lateRejected;
+ await assert.rejects(fence());
+ assert.equal(revocations,1);assert.equal(calls,3);
+});
+test("private-rate downgrade revokes mounted preview without treating initial missing private grant as denial",async()=>{
+ let privateRead=false,revocations=0;
+ const fence=createPayrollPiiStageFence(async()=>privateRead,()=>{revocations++;});
+ assert.equal(await fence(),false);
+ privateRead=true;assert.equal(await fence(),true);
+ privateRead=false;await assert.rejects(fence());
+ privateRead=true;await assert.rejects(fence());
+ assert.equal(revocations,1);
 });

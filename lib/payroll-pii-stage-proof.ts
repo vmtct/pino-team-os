@@ -49,3 +49,22 @@ export async function verifyPayrollPiiStageRead(input:{
  await checkActor();
  return session.context.authorize("staff.record.private.view");
 }
+
+/** One mount owns one proof epoch. A revoked proof cannot authorize another
+ * in-flight result or leave cached synthetic descendants mounted. A missing
+ * private-rate grant at admission is valid ordinary payroll read authority. */
+export function createPayrollPiiStageFence(verify:()=>Promise<boolean>,onRevoke:()=>void):()=>Promise<boolean>{
+ let revoked=false,privateSeen=false;
+ return async()=>{
+  if(revoked)throw adapterError(403);
+  try{
+   const allowed=await verify();
+   if(revoked||privateSeen&&!allowed)throw adapterError(403);
+   if(allowed)privateSeen=true;
+   return allowed;
+  }catch(error){
+   if(!revoked){revoked=true;onRevoke();}
+   throw error;
+  }
+ };
+}
