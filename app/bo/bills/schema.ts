@@ -3,7 +3,7 @@ import type { SurfaceDefinition, SurfaceProvider } from "@/lib/workspace-adapter
 import {createBillsApi,type BillDraft} from "@/lib/bo-bills-api";
 import {loadBoBillTable} from "@/lib/bo-bill-table-client";
 import type {BillTableItem} from "@/lib/bo-bill-table-contract";
-import {billLinkedLabel,latestBillPayment,maskedBillIdentity,unavailableBillCode} from "@/lib/bill-table-presentation";
+import {billLinkedLabel,billLinkedNames,parseBillLinkedIdentity,latestBillPayment,maskedBillIdentity,unavailableBillCode} from "@/lib/bill-table-presentation";
 import type {BoBillSummary,BoSubscriptionDirectoryItem} from "@/lib/bo-model";
 
 type Choice = Pick<BoSubscriptionDirectoryItem,"studentDisplayName"|"pathDisplayName"|"listPriceMinor">;
@@ -69,10 +69,18 @@ export function projectBillTable(d:BillTableItem):BillRow {
  status:d.status==="DRAFT"?"Bản nháp":d.status,latestPaymentAt:d.latestConfirmedPaymentAt,createdAt:d.createdAt,
  due:null,note:null,lines:"Mở chi tiết để xem Subscriptions.",payments:d.status==="DRAFT"?"Bill chưa phát hành.":"Mở chi tiết để tải sổ thanh toán."};
 }
-export function projectBill(d:BillDraft,summary?:BoBillSummary):BillRow {
+export function projectBill(d:BillDraft,summary?:(BoBillSummary&{linkedIdentity?:unknown})):BillRow {
+ const studentProfileIds=d.items.map(item=>item.studentProfileId);
+ const expected={draftId:d.id,centerId:d.centerId,payerParentUserId:d.payerParentUserId,draftVersion:d.version,studentProfileIds};
+ const actual=Array.isArray(summary?.items)?new Set(summary.items.map(item=>item.studentProfileId)):null;
+ const sameStudents=actual!==null&&actual.size===new Set(studentProfileIds).size&&studentProfileIds.every(id=>actual.has(id));
+ const identity=d.status==="DRAFT"?parseBillLinkedIdentity(d.linkedIdentity,{...expected,billId:null,billVersion:null}):
+  summary&&d.issuedBillId&&summary.bill.id===d.issuedBillId&&summary.bill.payerParentUserId===d.payerParentUserId&&sameStudents?
+   parseBillLinkedIdentity(summary.linkedIdentity,{...expected,billId:d.issuedBillId,billVersion:summary.bill.version}):null;
+ const names=billLinkedNames(identity);
  // The list contract is Draft-only. Issued finance/count/creation must never fall back to that snapshot.
  return {id:d.id,code:unavailableBillCode,status:d.status==="DRAFT"?"Bản nháp":summary?.paymentState??"Đã phát hành",
- parent:maskedBillIdentity,students:maskedBillIdentity,center:d.centerId,
+ parent:names.payer,students:names.students,center:d.centerId,
  subscriptionCount:d.status==="DRAFT"?d.items.length:summary?.items.length??null,
  total:summary?.netAmountMinor??null,collected:summary?.collectedAmountMinor??null,balance:summary?.balanceMinor??null,
  latestPaymentAt:summary?latestBillPayment(summary.transactions):null,

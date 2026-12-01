@@ -2,7 +2,7 @@
 import { BoApiError } from "./bo-api-error";
 export const billUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type BillDraftLine = {id:string;subscriptionId:string;studentProfileId:string;productPlanId:string;quantity:1;unitPriceMinor:number;discountAmountMinor:number;descriptionSnapshot:string};
-export type BillDraft = {id:string;centerId:string;payerParentUserId:string;status:"DRAFT"|"ISSUED";currency:"VND";billDiscountMinor:number;dueOn:string|null;note:string;issuedBillId:string|null;createdAt:string;updatedAt:string;version:number;items:BillDraftLine[]};
+export type BillDraft = {id:string;centerId:string;payerParentUserId:string;status:"DRAFT"|"ISSUED";currency:"VND";billDiscountMinor:number;dueOn:string|null;note:string;issuedBillId:string|null;createdAt:string;updatedAt:string;version:number;items:BillDraftLine[];linkedIdentity?:unknown};
 export type DraftTerms = {billDiscountMinor:number;dueOn:string|null;note:string};
 export type DraftLineInput = Pick<BillDraftLine,"unitPriceMinor"|"discountAmountMinor"|"descriptionSnapshot">;
 export type IssuePreview = {draftId:string;centerId:string;expectedVersion:number;subtotalMinor:number;billDiscountMinor:number;netAmountMinor:number;lineCount:number;preflightPass:boolean;blockers:string[]};

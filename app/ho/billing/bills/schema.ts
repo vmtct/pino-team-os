@@ -2,7 +2,7 @@ import { TddRegistry, type Approval, type FieldSchema, type ModuleRow, type Tabl
 import type { SurfaceDefinition, SurfaceProvider } from "@/lib/workspace-adapters/contracts";
 import { loadBill, loadBills } from "@/lib/ho-bills-client";
 import type { HoBill } from "@/lib/ho-bills-contract";
-import {latestBillPayment,maskedBillIdentity,unavailableBillCode} from "@/lib/bill-table-presentation";
+import {billLinkedNames,latestBillPayment,unavailableBillCode} from "@/lib/bill-table-presentation";
 // Shell presentation permission only. Every financial request requires live Founder authorization in Core.
 const permission = "team.bo.access";
 const read = {display:true, search:true, filter:true, sort:true, group:true, inlineEdit:false} as const;
@@ -38,7 +38,8 @@ export const billDefinition = {
 } as const satisfies SurfaceDefinition<F>;
 export const billMoney = (amount: number, currency: string) => new Intl.NumberFormat("vi-VN",{style:"currency",currency}).format(amount);
 export function billRow(b: HoBill): ModuleRow<F> {
-  return {id:b.bill.id,name:unavailableBillCode,payer:maskedBillIdentity,students:maskedBillIdentity,center:null,subscriptionCount:String(b.items.length),
+  const names=billLinkedNames(b.linkedIdentity);
+  return {id:b.bill.id,name:unavailableBillCode,payer:names.payer,students:names.students,center:null,subscriptionCount:String(b.items.length),
     totalView:billMoney(b.netAmountMinor,b.bill.currency),paidView:billMoney(b.collectedAmountMinor,b.bill.currency),
     balanceView:billMoney(b.balanceMinor,b.bill.currency),status:b.paymentState,latestPaymentAt:latestBillPayment(b.transactions),createdAt:b.bill.createdAt};
 }

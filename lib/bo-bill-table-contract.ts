@@ -1,20 +1,12 @@
 // PAP-1526 / PAP-1362 / PLT-BILL-HO: bill-table-read-projection.
 import {BoApiError} from "./bo-api-error";
-import type {BillLinkedDisplay} from "./bill-table-presentation";
+import {parseBillLinkedDisplay,type BillLinkedDisplay} from "./bill-table-presentation";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const id=(v:unknown):v is string=>typeof v==="string"&&uuid.test(v);
 const count=(v:unknown):v is number=>Number.isSafeInteger(v)&&Number(v)>=0;
 const time=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const invalid=():never=>{throw new BoApiError(502,"Dữ liệu bảng Bill không hợp lệ hoặc không đúng cơ sở.",null);};
-/** Only the authenticated scoped Bill response supplies labels; never derive names from IDs. */
-
-function linkedDisplay(value:unknown):BillLinkedDisplay|null{
- const v=obj(value);
- if(v.state==="REDACTED"&&v.label===null)return {state:"REDACTED",label:null};
- if(v.state==="AVAILABLE"&&typeof v.label==="string"&&v.label.trim()&&![...v.label].some(c=>{const n=c.charCodeAt(0);return n<32||n===127;}))return {state:"AVAILABLE",label:v.label};
- return null;
-}
 export const billTableRoot="/api/bo/billing/bill-table";
 export function billTableCenter(path:string):string|null {
  const prefix=billTableRoot+"/center/",value=path.startsWith(prefix)?path.slice(prefix.length):"";
@@ -48,7 +40,7 @@ export function parseBillTablePage(value:unknown,center:string,limit=100):BillTa
   !Array.isArray(p.items)||p.items.length>limit||typeof p.hasMore!=="boolean"||
   (p.hasMore?(!billTableCursor(p.nextCursor)||p.items.length!==limit):p.nextCursor!==null))return invalid();
  const items=p.items.map(raw=>{
-  const r=obj(raw),f=obj(r.freshness),draft=r.status==="DRAFT",available=r.financialState==="AVAILABLE",payerDisplay=linkedDisplay(r.payerDisplay);
+  const r=obj(raw),f=obj(r.freshness),draft=r.status==="DRAFT",available=r.financialState==="AVAILABLE",payerDisplay=parseBillLinkedDisplay(r.payerDisplay);
   if(!id(r.draftId)||r.centerId!==center||!id(r.payerParentUserId)||r.billCode!==null||r.billCodeState!=="UNAVAILABLE"||!payerDisplay||
    typeof r.status!=="string"||!["DRAFT","OPEN","PAID","PARTIALLY_PAID","VOID"].includes(r.status)||
    (draft?r.billId!==null:!id(r.billId))||r.currency!=="VND"||r.creationSource!=="BILL_DRAFT"||!time(r.createdAt)||
@@ -68,7 +60,7 @@ export function parseBillTablePage(value:unknown,center:string,limit=100):BillTa
     (r.status==="PARTIALLY_PAID"&&(r.collectedAmountMinor===0||r.balanceMinor===0))||
     (r.collectedAmountMinor>0&&r.latestConfirmedPaymentAt===null))return invalid();
   }else if(!draft||r.netAmountMinor!==null||r.collectedAmountMinor!==null||r.balanceMinor!==null)return invalid();
-  const students=r.students.map(rawStudent=>{const s=obj(rawStudent),display=linkedDisplay(s.display);if(!id(s.studentProfileId)||!display)return invalid();return {studentProfileId:s.studentProfileId,display};});
+  const students=r.students.map(rawStudent=>{const s=obj(rawStudent),display=parseBillLinkedDisplay(s.display);if(!id(s.studentProfileId)||!display)return invalid();return {studentProfileId:s.studentProfileId,display};});
   if(new Set(students.map(s=>s.studentProfileId)).size!==students.length)return invalid();
   // Explicit allowlist: only scoped linked labels, never upstream extras.
   return {draftId:r.draftId,billId:r.billId,centerId:center,billCode:null,billCodeState:"UNAVAILABLE",payerParentUserId:r.payerParentUserId,

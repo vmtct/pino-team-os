@@ -5,7 +5,8 @@ import {billTableRoot as root,billTableCenter,billTableQuery,parseBillTablePage}
 import {handleBoBillTableRequest} from "./bo-bill-table-handler";
 import {loadBoBillTable} from "./bo-bill-table-client";
 import {decideHostBoundary} from "./host-boundary";
-import {billProvider,billQuery,billTableColumns,projectBillTable} from "../app/bo/bills/schema";
+import {billProvider,billQuery,billTableColumns,projectBillTable,projectBill} from "../app/bo/bills/schema";
+import type {BillDraft} from "./bo-bills-api";
 const center="01900000-0000-7000-8000-000000000001",draft="01900000-0000-7000-8000-000000000002",bill="01900000-0000-7000-8000-000000000003";
 const at="2026-11-05T01:00:00.000Z",host="bo.staging.pinohouse.art",path=root+"/center/"+center;
 const cursor="ISSUED~"+at+"~"+draft;
@@ -112,4 +113,21 @@ test("PAP-2477 malformed linked names, unauthorized states and foreign scope sti
   assert.throws(()=>parseBillTablePage(page([{...row(),students:[{studentProfileId:bill,display}]}]),center));
  }
  assert.throws(()=>parseBillTablePage(page([{...row(),centerId:bill,payerDisplay:{state:"AVAILABLE",label:"Synthetic"}}]),center));
+});
+
+test("PAP-2477 exact fresh BO Draft Detail linked receipt only, without list label reuse",()=>{
+ const draftRecord:BillDraft={id:draft,centerId:center,payerParentUserId:bill,status:"DRAFT",currency:"VND",
+  billDiscountMinor:0,dueOn:null,note:"",issuedBillId:null,createdAt:at,updatedAt:at,version:2,
+  items:[{id:bill,subscriptionId:bill,studentProfileId:bill,productPlanId:bill,quantity:1,unitPriceMinor:100,discountAmountMinor:0,descriptionSnapshot:"Synthetic"}]};
+ const receipt={draftId:draft,billId:null,centerId:center,payerParentUserId:bill,draftVersion:2,billVersion:null,
+  payerDisplay:{state:"AVAILABLE",label:"Synthetic payer",private:"strip"},students:[{studentProfileId:bill,display:{state:"AVAILABLE",label:"Synthetic student"}}],
+  studentsTruncated:false,distinctStudentCount:1};
+ assert.equal(projectBill({...draftRecord,linkedIdentity:receipt}).parent,"Synthetic payer");
+ assert.equal(projectBill({...draftRecord,linkedIdentity:receipt}).students,"Synthetic student");
+ assert.equal(projectBill(draftRecord).parent,"Đã ẩn");
+ for(const patch of [{centerId:bill},{draftVersion:1},{draftId:bill},{payerParentUserId:center},{studentsTruncated:true},
+  {distinctStudentCount:2},{students:[{studentProfileId:center,display:{state:"AVAILABLE",label:"Wrong student"}}]},
+  {payerDisplay:{state:"AVAILABLE",label:"Bad\u0000label"}},{billVersion:1}]){
+  assert.equal(projectBill({...draftRecord,linkedIdentity:{...receipt,...patch}}).parent,"Đã ẩn");
+ }
 });
