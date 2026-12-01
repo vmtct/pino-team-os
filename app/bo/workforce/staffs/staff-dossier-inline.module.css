@@ -1,0 +1,5 @@
+/* PAP-2491: canonical PINO direct fields; layout only. */
+.editor { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-width:0; width:100%; }
+.photo { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-width:0; max-width:100%; }
+.photoImage { max-width:100%; height:auto; }
+.history { min-width:0; width:100%; }
