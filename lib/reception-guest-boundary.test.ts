@@ -30,7 +30,7 @@ test("unrelated Student and learning routes are not altered",()=>{
 });
 test("authenticated facade invokes Guest boundary before generic normalization, preserves Core and TOS credential",()=>{
  const route=readFileSync(new URL("../app/api/tos-learning/[...path]/route.ts",import.meta.url),"utf8");
- const call=route.indexOf("receptionGuestBoundary(request.method,normalizedPath,url.searchParams)");
+ const call=route.indexOf("if(isReceptionGuestPath(normalizedPath))");
  assert.ok(call>=0&&call<route.indexOf("for (const [key, value] of url.searchParams)"));
  assert.ok(route.includes("await teamCredential(request, env, \"TOS\")"));
  assert.ok(route.includes("await callTosLearningCoreWithCredential("));
