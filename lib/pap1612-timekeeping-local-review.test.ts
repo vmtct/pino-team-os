@@ -8,10 +8,10 @@ test("PAP-1612 exact Timekeeping local opaque route only",()=>{
  for(const [index,value] of [[0,"https://bo.staging.pinohouse.art"],[1,"http://desktop-isrdren:8800"],[2,"/bo/payroll-daily"],[3,"?centerId=other"],[4,"#other"]] as const){const next=[...args] as string[];next[index]=value;assert.equal(isTimekeepingLocalReview(next[0],next[1],next[2],next[3],next[4]),false);}
 });
 test("PAP-1612 synthetic session and evidence same identity; local bounded filters",()=>{
- const review=createTimekeepingCameraReview();assert.equal(review.session.id,review.evidence.id);assert.equal(review.session.staff.displayLabel,review.evidence.staffName);assert.equal(review.session.effective.durationSeconds,null);assert.equal(review.session.latestCorrection,null);assert.equal(review.session.status,"OPEN");
+ const review=createTimekeepingCameraReview();assert.equal(review.session.id,review.evidence.id);assert.equal(review.session.staff.displayLabel,review.evidence.staffName);assert.equal(review.session.effective.durationSeconds,10800);assert.equal(review.session.latestCorrection,null);assert.equal(review.session.status,"CLOSED");assert.equal(review.evidence.checkoutEvidence?.state,"BOUND");assert.equal(review.evidence.state,"BOUND");
  const filter={centerId:TIMEKEEPING_REVIEW_CENTER.id,startDate:TIMEKEEPING_REVIEW_DATE,endDate:TIMEKEEPING_REVIEW_DATE,staffId:"",status:""};
- assert.equal(reviewTimekeepingPage(review,filter).data.length,1);
- for(const patch of [{centerId:"other"},{startDate:"2026-11-29"},{status:"CLOSED"},{staffId:"other"}])assert.equal(reviewTimekeepingPage(review,{...filter,...patch}).data.length,0);
+ assert.equal(reviewTimekeepingPage(review,filter).data.length,1);assert.deepEqual(reviewTimekeepingPage(review,filter).summary,{totalSessions:1,openSessions:0,closedSessions:1});
+ for(const patch of [{centerId:"other"},{startDate:"2026-11-29"},{status:"OPEN"},{staffId:"other"}])assert.equal(reviewTimekeepingPage(review,{...filter,...patch}).data.length,0);
 });
 test("PAP-1612 local view excludes live transport and payroll coupling",()=>{
  const view=readFileSync("app/bo/workforce/timekeeping/TimekeepingView.tsx","utf8");
