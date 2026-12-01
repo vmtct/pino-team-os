@@ -16,11 +16,16 @@ import {BillDraftEditor} from "./BillDraftEditor";
 
 type F=typeof billFields;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
-const source={...unifiedBoWorkspaceSource,modules:{...unifiedBoWorkspaceSource.modules,bills:{label:"Bills",group:"TÀI CHÍNH",fields:billFields.map(f=>({key:f.key,label:f.label,type:f.type,icon:f.icon,w:f.width,readonly:true}))}}};
+export const boBillWorkspaceSource={...unifiedBoWorkspaceSource,modules:{...unifiedBoWorkspaceSource.modules,bills:{label:"Bills",group:"TÀI CHÍNH",fields:billFields.map(f=>({key:f.key,label:f.label,type:f.type,icon:f.icon,w:f.width,readonly:true}))}}};
+export function BoBillsSurface({ready,onCreate,onEdit}:{ready:Ready;onCreate?:()=>void;onEdit?:(id:string)=>void}){
+ return <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={billQuery}
+  actionBindings={onCreate?{"bill.create":{kind:"navigation",run:onCreate}}:undefined}
+  detailOverview={row=>row.status==="Bản nháp"&&onEdit&&ready.adapter.context.authorize("billing.manage")?<button className="primary-btn" type="button" onClick={()=>onEdit(row.id)}>Sửa Draft / Phát hành</button>:null}/>;
+}
 export function BoBillsTdd(){
  const center=useBoCenterSelection(),user=useBoStagingUser();
  const selected=center?.selected??"";
- return <BoRegistrationWorkspace source={source} moduleKey="bills" currentUser={{displayName:user?.displayName??null}} content={
+ return <BoRegistrationWorkspace source={boBillWorkspaceSource} moduleKey="bills" currentUser={{displayName:user?.displayName??null}} content={
   center&&!center.loading&&!center.error&&selected?<BillsAtCenter key={selected} centerId={selected} centerSource={center.source}/>:<p role={center?.error?"alert":"status"}>{center?.error||"Chọn cơ sở để xem Bills."}</p>
  }/>;
 }
@@ -32,9 +37,7 @@ function BillsAtCenter({centerId,centerSource}:{centerId:string;centerSource:"ce
  },[centerId,centerSource,revision]);
  const refresh=()=>{setReady(null);setError("");setRevision(n=>n+1);};
  return <section aria-label="Bills tại Center">
-  {error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={refresh}>Thử lại</button></p>:ready?<><SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={billQuery}
-   actionBindings={{"bill.create":{kind:"navigation",run:()=>setEditor({})}}}
-   detailOverview={row=>row.status==="Bản nháp"&&ready.adapter.context.authorize("billing.manage")?<button className="primary-btn" type="button" onClick={()=>setEditor({id:row.id})}>Sửa Draft / Phát hành</button>:null}/>
+  {error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={refresh}>Thử lại</button></p>:ready?<><BoBillsSurface ready={ready} onCreate={()=>setEditor({})} onEdit={id=>setEditor({id})}/>
    </>:<p role="status">Đang xác minh quyền và tải Bills…</p>}
   {editor?<BillDraftEditor centerId={centerId} id={editor.id} onClose={()=>{setEditor(null);refresh();}} onSaved={()=>{}}/>:null}
  </section>;
