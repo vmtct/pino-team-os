@@ -5,7 +5,7 @@ import styles from "./OpeningEvidencePresentation.module.css";
 import {OpeningEvidencePhotoViewer} from "./OpeningEvidencePhotoViewer";
 import {openingEvidenceApi,type OpeningEvidenceRow,type EvidenceDetail} from "@/lib/bo-opening-evidence-api";
 
-function PhotoPreview({row,assetId}:{row:OpeningEvidenceRow;assetId:string}){
+export function PhotoPreview({row,assetId,label="Ảnh setup",compact=false}:{row:OpeningEvidenceRow;assetId:string;label?:string;compact?:boolean}){
   const [url,setUrl]=useState(""),[error,setError]=useState("");
   useEffect(()=>{
     const controller=new AbortController();let objectUrl="";
@@ -15,7 +15,7 @@ function PhotoPreview({row,assetId}:{row:OpeningEvidenceRow;assetId:string}){
     return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
   },[row,assetId]);
   // Private object URL from a checked same-origin response, never a public bucket URL.
-  return url?<div className={styles.photoPreview}><OpeningEvidencePhotoViewer key={url} src={url} label="Ảnh setup"/></div>:<p role="status">{error||"Đang tải ảnh…"}</p>;
+  return url?<div className={styles.photoPreview}><OpeningEvidencePhotoViewer key={url} src={url} label={label} compact={compact}/></div>:<p role="status">{error||"Đang tải ảnh…"}</p>;
 }
 export function EvidenceStatusPill({status}:{status:"PENDING"|"APPROVED"|"REJECTED"}){
   const labels={PENDING:"Chờ duyệt",APPROVED:"Đã duyệt",REJECTED:"Từ chối"};
