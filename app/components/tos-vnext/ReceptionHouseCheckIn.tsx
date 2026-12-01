@@ -8,6 +8,7 @@ import {
 import {TosWishRuntime} from "./TosWishRuntime";
 import type {GuestHouseRow} from "@/lib/reception-guest-house-api";
 import {guestHouseIntent,guestIntentScope,validGuestActor,type GuestHouseIntent,type GuestHouseRuntimePort} from "@/lib/reception-guest-intent";
+import {parseGuestAttempt,reserveGuestAttempt} from "@/lib/reception-guest-journal";
 import styles from "./reception-house.module.css";
 
 type Intent = { learnerId: string; centerId: string; key: string; checkedInAt: string };
@@ -76,7 +77,24 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   const guestQueryKey=JSON.stringify([guestActor,centerId,query.trim(),refresh,visitRevision]);
   const [guestSnapshot,setGuestSnapshot]=useState<{key:string;rows:GuestHouseRow[];error:string}|null>(null);
   const [selectedGuestId,setSelectedGuestId]=useState<string|null>(null);
-  const [pendingGuests,setPendingGuests]=useState<Record<string,GuestHouseIntent>>({});
+  const guestJournal=guestHouse?.journal;
+  const [guestJournalState,setGuestJournalState]=useState<{actor:string;pending:GuestHouseIntent|null;error:string}|null>(null);
+  const journalState=guestJournalState?.actor===guestActor?guestJournalState:null;
+  useEffect(()=>{
+    if(!guestHouse||!guestEnabled||!guestJournal)return;
+    const c=new AbortController();
+    void (async()=>{
+      try{
+        if(!await guestHouse.verifyActor())throw Error("Guest actor changed");
+        const saved=await guestJournal.read();
+        const pending=saved?parseGuestAttempt(saved,guestActor):null;
+        if(!c.signal.aborted)setGuestJournalState({actor:guestActor,pending,error:""});
+      }catch{
+        if(!c.signal.aborted)setGuestJournalState({actor:guestActor,pending:null,error:"Không thể đối soát giao dịch khách. Chưa cho phép ghi."});
+      }
+    })();
+    return()=>c.abort();
+  },[guestHouse,guestEnabled,guestJournal,guestActor,refresh]);
   const [guestFeedback,setGuestFeedback]=useState<{key:string;error:string;notice:string}|null>(null);
   const [guestSubmitting,setGuestSubmitting]=useState(false);
   const guestSubmitLock=useRef(false);
@@ -85,14 +103,17 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   const guestError=guestEnabled&&guestSnapshot?.key===guestQueryKey?guestSnapshot.error:"";
   const selectedGuest=guests.find(row=>row.guestProfileId===selectedGuestId);
   const guestScopeKey=selectedGuest?guestIntentScope(guestActor,selectedGuest):"";
-  const guestPending=guestScopeKey?pendingGuests[guestScopeKey]:undefined;
+  const journalPending=journalState?.pending;
+  const guestPending=journalPending&&selectedGuest&&journalPending.command.centerId===selectedGuest.centerId&&journalPending.command.personId===selectedGuest.personId&&journalPending.command.guestId===selectedGuest.guestProfileId?journalPending:undefined;
+  const guestJournalBlocked=!journalState||!!journalState.error||!!(journalPending&&!guestPending);
   const guestMessage=guestEnabled&&guestFeedback?.key===guestScopeKey?guestFeedback:null;
   useEffect(()=>{
-    if(!guestApi||!validGuestActor(guestActor)||!centerId)return;
+    if(!guestHouse||!guestApi||!validGuestActor(guestActor)||!centerId)return;
     const term=query.trim(),c=new AbortController();
     if(term.length===1)return;
     const timer=window.setTimeout(async()=>{
       try{
+        if(!await guestHouse.verifyActor())throw Error("Guest actor changed");
         const rows=term?await guestApi.search(centerId,term,c.signal):await guestApi.recent(centerId,c.signal);
         if(!c.signal.aborted)setGuestSnapshot({key:guestQueryKey,rows,error:""});
       }catch{
@@ -100,7 +121,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       }
     },term?250:0);
     return()=>{window.clearTimeout(timer);c.abort();};
-  },[guestApi,guestActor,centerId,query,guestQueryKey]);
+  },[guestHouse,guestApi,guestActor,centerId,query,guestQueryKey]);
 
   function chooseGuest(row:GuestHouseRow){
     if(guestSubmitting||submitting)return;
@@ -108,26 +129,27 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     setNotice("");setError("");setGuestFeedback(null);intent.current=null;
   }
   async function transitionGuest(){
-    if(!guestApi||!guestEnabled||!selectedGuest||guestLoading||submitting||guestSubmitting||guestSubmitLock.current)return;
+    if(!guestHouse||!guestApi||!guestJournal||!guestEnabled||!selectedGuest||guestLoading||guestJournalBlocked||submitting||guestSubmitting||guestSubmitLock.current)return;
     const scope=guestIntentScope(guestActor,selectedGuest);
-    const current=guestHouseIntent(guestActor,centerId,selectedGuest,crypto.randomUUID(),selectedGuest.allowedAction==="CHECK_OUT",pendingGuests[scope]);
-    if(!current)return;
     guestSubmitLock.current=true;setGuestSubmitting(true);
-    setPendingGuests(value=>({...value,[scope]:current}));
     setGuestFeedback({key:scope,error:"",notice:""});
-    function clearPending(){setPendingGuests(value=>{const next={...value};delete next[scope];return next;});}
     try{
+      if(!await guestHouse.verifyActor())throw Error("Guest actor changed");
+      const saved=await guestJournal.read();
+      const pending=saved?parseGuestAttempt(saved,guestActor):undefined;
+      const current=guestHouseIntent(guestActor,centerId,selectedGuest,crypto.randomUUID(),selectedGuest.allowedAction==="CHECK_OUT",pending);
+      if(!current)throw Error("Guest attempt scope changed");
+      await reserveGuestAttempt(guestJournal,current);
+      setGuestJournalState({actor:guestActor,pending:current,error:""});
+      if(!await guestHouse.verifyActor())throw Error("Guest actor changed");
       await guestApi.transition(current.command,current.key);
-      clearPending();
+      await guestJournal.complete(current);
+      setGuestJournalState({actor:guestActor,pending:null,error:""});
       setGuestFeedback({key:scope,error:"",notice:current.command.action==="CHECK_IN"?"Core đã xác nhận khách đến.":"Core đã xác nhận khách ra về."});
       setGuestSnapshot(null);
-    }catch(reason){
-      if(reason instanceof ReceptionHouseError&&reason.status===409){
-        clearPending();
-        setGuestFeedback({key:scope,error:"Trạng thái đã thay đổi. Cần tải lại trước khi thao tác.",notice:""});
-      }else{
-        setGuestFeedback({key:scope,error:"Chưa xác minh được kết quả. Chỉ thử lại cùng giao dịch.",notice:""});
-      }
+    }catch{
+      // No failed response or blind retry clears a durable attempt.
+      setGuestFeedback({key:scope,error:"Chưa xác minh được giao dịch. Cần đối soát đúng lần thao tác trước.",notice:""});
     }finally{
       guestSubmitLock.current=false;setGuestSubmitting(false);setRefresh(value=>value+1);onVisitChanged?.();
     }
@@ -222,13 +244,15 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
           </TosVNextButton></>}
     </div>}
     {guestError&&<p role="alert" className={styles.error}>{guestError}</p>}
+    {guestEnabled&&journalState?.error&&<p role="alert" className={styles.error}>{journalState.error}</p>}
+    {guestEnabled&&journalPending&&!guestPending&&<p role="status" className={styles.hint}>Có giao dịch khách chưa đối soát. Chọn đúng khách và cơ sở để thử lại.</p>}
     {selectedGuest&&<div className={styles.confirm}>
       <div className={styles.selected}><span>Khách được chọn</span><strong>{selectedGuest.displayName}</strong></div>
       {selectedGuest.openVisit?<TosVNextStatus>Đang ở House</TosVNextStatus>:null}
       {guestMessage?.error&&<p role="alert" className={styles.error}>{guestMessage.error}</p>}
       {guestMessage?.notice&&<p role="status" className={styles.success}>{guestMessage.notice}</p>}
       {selectedGuest.allowedAction!==null?<><p className={styles.help}>{guestPending?"Thử lại đúng giao dịch chưa xác minh.":selectedGuest.allowedAction==="CHECK_OUT"?"Chỉ xác nhận khi đã xác minh khách trưởng thành ra về.":"Chỉ xác nhận khi khách đã có mặt tại quầy."}</p>
-        <TosVNextButton type="button" onClick={()=>void transitionGuest()} disabled={guestSubmitting||submitting||guestLoading}>
+        <TosVNextButton type="button" onClick={()=>void transitionGuest()} disabled={guestSubmitting||submitting||guestLoading||guestJournalBlocked}>
           {guestSubmitting?"Đang xác nhận…":guestPending?"Thử lại giao dịch":selectedGuest.allowedAction==="CHECK_OUT"?"Xác nhận khách ra về":"Xác nhận khách đã đến"}
         </TosVNextButton></>:<p className={styles.help}>Tài khoản chưa có quyền thao tác khách tại trung tâm này.</p>}
     </div>}
