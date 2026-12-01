@@ -46,7 +46,7 @@ const BoStudentSpecialtyTab = lazy(async () => {
 import type { BoModule, BoRecord } from "@/lib/bo-registration";
 
 export function BoFullDetail({
-  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
+  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, staffDetailLiveContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
 }: {
   module: BoModule;
   moduleKey: string;
@@ -60,6 +60,7 @@ export function BoFullDetail({
   reviewOnly?: boolean;
   staffReviewOnly?: boolean;
   staffDetailContent?: React.ReactNode;
+  staffDetailLiveContent?: React.ReactNode;
   runningClassReview?: RunningClassReview;
   runningClassLive?: RunningClassProvider;
   runningClassChecklistActorId?: string;
@@ -191,5 +192,6 @@ export function BoFullDetail({
               : subjectType
                   ? <BoRegistrationHistory fixtureEmpty={Boolean(runningClassReview)} key={record.id} subjectType={subjectType} subjectId={record.id} />
                   : <div className="v24-audit-empty" role="status">Lịch sử chưa khả dụng.</div>}
+    {activeTab === "Detail" && moduleKey === "staffs" && !staffReviewOnly ? staffDetailLiveContent : null}
   </DetailFrame>;
 }
