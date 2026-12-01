@@ -3,6 +3,7 @@ import { callTosLearningCoreWithCredential, type TosLearningCoreBinding } from "
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "@/lib/team-auth";
 import { tosQueryParamValue } from "@/lib/tos-query-params";
 import {receptionHandoverBoundary} from "@/lib/tos-reception-handover-boundary";
+import {handleTosReceptionGuest,isReceptionGuestPath} from "@/lib/tos-reception-guest-handler";
 import { tosLearningCoreTarget } from "@/lib/tos-completion-get-bridge";
 
 export const runtime = "nodejs";
@@ -15,6 +16,7 @@ async function handle(request: Request, context: Context) {
     const { env } = await getCloudflareContext({ async: true }) as unknown as { env: TosLearningEnv };
     const { path } = await context.params;
     const normalizedPath = path.join("/");
+    if(isReceptionGuestPath(normalizedPath))return handleTosReceptionGuest(request,env,normalizedPath);
     if (request.method === "POST" && /^tv\/displays\/[0-9a-f-]{36}\/launch$/.test(normalizedPath)) {
       return Response.json({ error: { code: "PLATFORM_NOT_FOUND", message: "TOS learning operation not found" } }, { status: 404, headers: { "cache-control": "no-store" } });
     }
