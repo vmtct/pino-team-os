@@ -19,15 +19,26 @@ export function renderMemberDestinationLinks() {
  return '<div class="destination-links"><a href="#my-profile">Hồ sơ của tôi</a><a href="#pinoria-avatar">Pinoria</a></div>';
 }
 
-export function renderMemberDestinations({person, worldAvatarHtml, wardrobe, banners, houseRuntime = false}, backPath) {
+export function renderMemberDestinations({person, worldAvatarHtml, wardrobe, banners, houseRuntime = false, ownProfile = null}, backPath) {
  const back = '<a class="destination-back" href="'+escape(backPath)+'" data-destination-back aria-label="Quay lại chương trình">‹</a>';
  const header = title => '<header class="destination-header">'+back+'<h1 tabindex="-1">'+title+'</h1></header>';
+ const liveProfile=ownProfile!==null;
+ const profileName=liveProfile?(ownProfile.person?.displayName??"Chưa có thông tin"):person.displayName;
+ const profileCode=liveProfile?(ownProfile.person?.code??"Chưa có mã"):person.code;
+ const profileLabel=liveProfile
+  ?(ownProfile.state==="ready"?"":'<p role="status">Chưa tải được hồ sơ. Vui lòng thử lại.</p>')
+  :'<p class="destination-fixture">Hồ sơ mẫu</p>';
+ const pinPanel=liveProfile
+  ?'<section class="destination-card"><h2>Đổi PIN</h2><p id="runtime-pin-note">Đổi PIN chưa khả dụng.</p><form aria-describedby="runtime-pin-note" autocomplete="off">'+
+    pinLabels.map(label=>'<label>'+label+'<input type="password" disabled autocomplete="off"></label>').join("")+
+    '<button type="button" disabled>Đổi PIN</button></form></section>'
+  :'<section class="destination-card"><h2>Đổi PIN</h2><p id="demo-pin-note">Mô phỏng. Chỉ nhập mã PIN mẫu.</p><form data-demo-pin aria-describedby="demo-pin-note" autocomplete="off">'+
+    pinLabels.map(label=>'<label>'+label+'<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required></label>').join("")+
+    '<button type="button" data-demo-pin-action>Mô phỏng đổi PIN</button><p role="status" data-pin-result></p></form></section>';
  const profile = '<section class="destination-screen" data-destination="my-profile" hidden>'+header("Hồ sơ của tôi")+
-  '<div class="destination-content"><section class="destination-card"><p class="destination-fixture">Hồ sơ mẫu</p>'+
-  '<dl class="destination-properties"><div><dt>Họ và tên</dt><dd>'+escape(person.displayName)+'</dd></div><div><dt>Mã hồ sơ</dt><dd>'+escape(person.code)+'</dd></div></dl></section>'+
-  '<section class="destination-card"><h2>Đổi PIN</h2><p id="demo-pin-note">Mô phỏng. Chỉ nhập mã PIN mẫu.</p><form data-demo-pin aria-describedby="demo-pin-note" autocomplete="off">'+
-  pinLabels.map(label=>'<label>'+label+'<input type="password" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required></label>').join("")+
-  '<button type="button" data-demo-pin-action>Mô phỏng đổi PIN</button><p role="status" data-pin-result></p></form></section>'+
+  '<div class="destination-content"><section class="destination-card">'+profileLabel+
+  '<dl class="destination-properties"><div><dt>Họ và tên</dt><dd>'+escape(profileName)+'</dd></div><div><dt>Mã hồ sơ</dt><dd>'+escape(profileCode)+'</dd></div></dl></section>'+
+  pinPanel+
   '<a class="destination-card destination-support" href="'+PINO_ZALO_CHAT_URL+'" rel="noreferrer">Chat với PINO <span aria-hidden="true">↗</span></a></div></section>';
  const nav = sections.map(({id,label,icon,href})=>'<a href="'+(href??"#pinoria-"+id)+'" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg></a>').join("");
  const owned = wardrobe.map((item,index)=>'<li><button type="button" class="ward-tile" data-ward-item="'+index+'" aria-label="'+escape(item.name)+'"><img src="'+escape(item.image)+'" alt=""></button><dialog class="ward-detail" aria-labelledby="ward-title-'+index+'"><div class="ward-detail-heading"><h2 id="ward-title-'+index+'">'+escape(item.name)+'</h2><button type="button" data-ward-close aria-label="Đóng">×</button></div><img src="'+escape(item.image)+'" alt=""><p>'+escape(item.slot)+'</p></dialog></li>').join("");
