@@ -1,4 +1,5 @@
 import { BoApiError } from "@/lib/bo-api-error";
+import {parseParentContactDisplay} from "./parent-contact-display";
 import { readData } from "@/lib/workspace-adapters/providers";
 import type { SurfaceProvider, SurfaceScope } from "@/lib/workspace-adapters";
 import type { ModuleRow } from "@/lib/workspace-schema";
@@ -26,10 +27,11 @@ function receipt(value: unknown, centerId: string): Json {
 }
 function row(value: unknown): VersionedRow {
   const item = asObject(value);
-  if (Object.keys(item).some(key => !["id","displayName","version","maskedContact","linkedStudentCount","centers","createdAt","createdBy","updatedAt","updatedBy","attention"].includes(key))) return invalid();
+  if (Object.keys(item).some(key => !["id","displayName","version","maskedContact","contactDisplay","linkedStudentCount","centers","createdAt","createdBy","updatedAt","updatedBy","attention"].includes(key))) return invalid();
   if (typeof item.id !== "string" || !UUID.test(item.id) ||
       (item.version !== undefined && (!Number.isSafeInteger(item.version) || Number(item.version) < 1)) ||
       (item.displayName !== null && typeof item.displayName !== "string") ||
+      (item.contactDisplay!==undefined&&!parseParentContactDisplay(item.contactDisplay)) ||
       (item.maskedContact !== null && (typeof item.maskedContact !== "string" || !/[•*]/.test(item.maskedContact))) ||
       !Number.isSafeInteger(item.linkedStudentCount) || Number(item.linkedStudentCount) < 0 ||
       !Array.isArray(item.centers) || item.centers.some(x => typeof x !== "string" || !x.trim()) ||
@@ -99,10 +101,10 @@ export async function readScopedParentDetail(
   });
   const contacts = data.contacts.map(raw => {
     const contact = asObject(raw);
-    if (Object.keys(contact).some(key => !["id","type","maskedValue","primary","verified"].includes(key)) ||
+    if (Object.keys(contact).some(key => !["id","type","maskedValue","contactDisplay","primary","verified"].includes(key)) ||
         typeof contact.id !== "string" || !UUID.test(contact.id) ||
         !["PHONE","EMAIL"].includes(String(contact.type)) || typeof contact.maskedValue !== "string" ||
-        !/[•*]/.test(contact.maskedValue) || typeof contact.primary !== "boolean" ||
+        !/[•*]/.test(contact.maskedValue) || (contact.contactDisplay!==undefined&&!parseParentContactDisplay(contact.contactDisplay,contact.type)) || typeof contact.primary !== "boolean" ||
         typeof contact.verified !== "boolean") return invalid();
     return { id: contact.id, type: contact.type, maskedValue: contact.maskedValue, primary: contact.primary, verified: contact.verified };
   });
