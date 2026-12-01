@@ -11,7 +11,8 @@ test("PAP-1612 approved 11 read-only fields retain exact order",()=>{
 });
 test("PAP-1612 fixture and unknown audit facts remain isolated and truthful",()=>{
  const a=createCheckInEvidenceFixture(),b=createCheckInEvidenceFixture();a.staffName="changed";assert.equal(b.staffName,"Nhân viên mẫu");
- const missing=evidenceRecord(b);assert.equal(missing.evidence,"Thiếu ảnh");assert.equal(missing.missingReason,"Chưa ghi nhận ảnh");
- for(const key of ["createdAt","createdBy","updatedAt","updatedBy","checkOutAt"])assert.equal(display(missing[key]),"—");
- for(const state of ["BOUND","DELETED"] as const){const row=evidenceRecord({...b,state});assert.equal(row.evidence,state==="BOUND"?"Đã có ảnh":"Đã xóa ảnh");assert.equal(row.missingReason,null);assert.equal("photoUrl" in row,false);}
+ const both=evidenceRecord(b);assert.equal(both.evidence,"Vào: Đã có ảnh · Ra: Đã có ảnh");assert.equal(both.missingReason,null);assert.equal(both.checkOutAt,"28/11/2026 · 21:00");
+ const missing=evidenceRecord({...b,state:"MISSING_EVIDENCE",missingReason:"Camera vào ca lỗi",checkoutEvidence:{state:"MISSING_EVIDENCE",capturedAt:null,missingReason:"Camera ra ca lỗi"}});assert.equal(missing.evidence,"Vào: Thiếu ảnh · Ra: Thiếu ảnh");assert.equal(missing.missingReason,"Vào: Camera vào ca lỗi · Ra: Camera ra ca lỗi");
+ for(const key of ["createdAt","createdBy","updatedAt","updatedBy"])assert.equal(display(missing[key]),"—");
+ for(const state of ["BOUND","DELETED"] as const){const row=evidenceRecord({...b,state,checkoutEvidence:undefined});assert.equal(row.evidence,state==="BOUND"?"Đã có ảnh":"Đã xóa ảnh");assert.equal(row.missingReason,null);assert.equal("photoUrl" in row,false);}
 });

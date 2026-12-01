@@ -12,7 +12,7 @@ test("PAP-1612 review skips live week request, availability and extra-time navig
  assert.match(s,/if\(localCameraReview\)return;\s*void workforceApi.schedule/);
  assert.match(s,/localCameraReview\?<p role="status">Đăng ký ca/);
  assert.match(s,/label==="Làm thêm giờ"&&!localCameraReview/);
- assert.match(s,/localCameraReview\?<CameraReviewContent\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>/);
+ assert.match(s,/localCameraReview\?<TosShiftCameraClockReview phase="CHECK_IN"[^\n]*?\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>/);
  assert.match(s,/runtimeCameraAdmission\?:true/);
  assert.match(s,/export function TosCameraReviewContent/);
  assert.match(s,/isTosCameraLocalReview\(location.origin,self.origin,location.pathname,location.search,location.hash\)/);
