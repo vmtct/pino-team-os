@@ -40,7 +40,7 @@ export function indexedNativeWishReversalJournal(scope:Scope,verify:()=>Promise<
   },
   async reserve(event:PersonWishBoDetail,pending:NativeWishAttempt){
    await verify();
-   return transaction<void>("readwrite",(s,finish,failTx)=>{const r=s.get(key);r.onsuccess=()=>{try{const decision=reserveNativeReversalSlot(scope,event,r.result,pending);if(decision.write)s.add(decision.attempt,key);finish(undefined);}catch(e){failTx(e);}};});
+   return transaction<boolean>("readwrite",(s,finish,failTx)=>{const r=s.get(key);r.onsuccess=()=>{try{const decision=reserveNativeReversalSlot(scope,event,r.result,pending);if(decision.write)s.add(decision.attempt,key);finish(decision.write);}catch(e){failTx(e);}};});
   },
   async complete(event:PersonWishBoDetail,pending:NativeWishAttempt,raw:unknown){
    await verify();
