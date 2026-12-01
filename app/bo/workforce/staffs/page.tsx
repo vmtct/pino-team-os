@@ -29,5 +29,7 @@ export default async function StaffDirectoryPage({searchParams}: {searchParams: 
   }
   if (!canonicalStaffDirectoryRoute(query)) notFound();
   const options = Object.fromEntries(["centerId","view"].flatMap(key => typeof query[key] === "string" ? [[key,query[key]]] : []));
-  return <BoRuntimeEntry moduleKey="staffs" options={options} />;
+  const actor = await authorizeBoShell(new Headers(incoming), env).catch(() => forbidden());
+  if (!actor.entitled || !actor.permissionKeys.includes("team.bo.access")) forbidden();
+  return <BoRuntimeEntry moduleKey="staffs" options={options} staffActorId={actor.userId} />;
 }
