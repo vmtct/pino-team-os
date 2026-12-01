@@ -8,8 +8,8 @@ test("native Post expansion reuses typed schema and one seed across list/detail"
 test("native Media slot reserves Diary per Post, reorders and releases provenance",async()=>{
  const s=createPostPreviewSession();try{const id="POST-MOCK-001",composer=s.composer!(id);assert.equal(composer.snapshot().media.length,1);await assert.rejects(composer.toggle("DIARY-MOCK-003",signal()));await composer.toggle("DIARY-MOCK-002",signal());const second=composer.snapshot().media[1];assert.equal(second.diaryId,"DIARY-MOCK-002");await composer.reorder(second.id,-1,signal());assert.equal(composer.snapshot().media[0].id,second.id);const other=await s.controller.createDraft("PERSON-MOCK-002","MYTIME","New",signal());assert.equal(s.composer!(other.id).snapshot().diaries[1].used,true);await assert.rejects(s.composer!(other.id).toggle("DIARY-MOCK-002",signal()));await composer.toggle("DIARY-MOCK-002",signal());assert.equal(s.composer!(other.id).snapshot().diaries[1].used,false);assert.equal((await s.controller.detail(id,signal())).mediaCount,1);}finally{s.dispose();}
 });
-test("preview submit locks caption, media and Diary mutations",async()=>{
- const s=createPostPreviewSession();try{const id="POST-MOCK-001",before=await s.controller.detail(id,signal()),submitted=await s.submitPreview!(id,before.version,signal());assert.equal(submitted.status,"Chờ duyệt");assert.equal(submitted.version,before.version+1);await assert.rejects(s.controller.editCaption(id,submitted.version,"changed",signal()));await assert.rejects(s.composer!(id).toggle("DIARY-MOCK-002",signal()));await assert.rejects(s.mediaController(id).remove("MEDIA-MOCK-001",signal()));assert.equal((await s.controller.detail(id,signal())).caption,before.caption);const list=await s.schema.data.list({} as never,s.context,signal());assert.equal(list.rows[0].status,"Chờ duyệt");}finally{s.dispose();}
+test("preview direct publication locks caption, media and Diary mutations",async()=>{
+ const s=createPostPreviewSession();try{const id="POST-MOCK-001",before=await s.controller.detail(id,signal()),submitted=await s.publishPreview!(id,before.version,signal());assert.equal(submitted.status,"Đã đăng riêng tư");assert.equal(submitted.version,before.version+1);await assert.rejects(s.controller.editCaption(id,submitted.version,"changed",signal()));await assert.rejects(s.composer!(id).toggle("DIARY-MOCK-002",signal()));await assert.rejects(s.mediaController(id).remove("MEDIA-MOCK-001",signal()));assert.equal((await s.controller.detail(id,signal())).caption,before.caption);const list=await s.schema.data.list({} as never,s.context,signal());assert.equal(list.rows[0].status,"Đã đăng riêng tư");}finally{s.dispose();}
 });
 test("preview rejects invalid program/person and real IDs; dispose revokes local presentation",async()=>{
  const s=createPostPreviewSession();await assert.rejects(s.controller.createDraft("PERSON-MOCK-002","AFTERSCHOOL","x",signal()));await assert.rejects(s.controller.detail("123e4567-e89b-12d3-a456-426614174000",signal()));s.dispose();await assert.rejects(s.controller.list(signal()));
@@ -32,4 +32,20 @@ test("PAP-2405 canonical BO Post runtime uses only real session; local M1 artifa
  assert.doesNotMatch(page,/BoPostSubmitShell|createPostPreviewSession|previewMode/);
  assert.match(local,/import \{BoPostSubmitShell\}/);
  assert.match(local,/<BoPostSubmitShell\/>/);
+});
+
+test("PAP-2472 isolated direct preview refuses incomplete and stale publication",async()=>{
+ const s=createPostPreviewSession();try{
+  const id="POST-MOCK-001",row=await s.controller.detail(id,signal());
+  await assert.rejects(s.publishPreview!(id,row.version+1,signal()));
+  const empty=await s.controller.createDraft("PERSON-MOCK-002","MYTIME","Caption",signal());
+  await assert.rejects(s.publishPreview!(empty.id,empty.version,signal()));
+  const blank=await s.controller.editCaption(id,row.version," ",signal());
+  await assert.rejects(s.publishPreview!(id,blank.version,signal()));
+  const valid=await s.controller.editCaption(id,blank.version,"Complete",signal());
+  const published=await s.publishPreview!(id,valid.version,signal());
+  assert.equal(published.status,"Đã đăng riêng tư");
+  await assert.rejects(s.publishPreview!(id,valid.version,signal()));
+  assert.equal((await s.controller.detail(id,signal())).status,"Đã đăng riêng tư");
+ }finally{s.dispose();}
 });
