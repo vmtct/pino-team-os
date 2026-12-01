@@ -27,3 +27,13 @@ test("existing server proof and fresh client check remain before staged syntheti
  assert.match(stage,/proof\.centerId===selected&&candidate===selected/);
  assert.doesNotMatch(entry,/fetch\(|localStorage|sessionStorage/);
 });
+test("native underline dossier fields, no Save/Cancel blocks, blur/Enter and Escape",()=>{
+ const editor=readFileSync("app/bo/workforce/staffs/StaffDossierInlineSection.tsx","utf8");
+ assert.match(editor,/className:"pds-direct-field","data-pds-appearance":"underline"/);
+ assert.match(editor,/data-tdd-direct-field=\{field\}/);
+ assert.match(editor,/onBlur=\{\(\)=>\{if\(cancelled.current\)/);
+ assert.match(editor,/e.key==="Enter"/);assert.match(editor,/e.key==="Escape"/);
+ assert.match(editor,/onChange=\{e=>commit\(e.target.value/);
+ assert.match(editor,/fixture\.edit\(centerId,recordId,version,field,value\)/);
+ assert.doesNotMatch(editor,/<button|primary-btn|secondary-btn|edit-input/);
+});

@@ -26,6 +26,6 @@ test("PAP-2423/PAP-2488 Staff profile/rate stay read-only; approved local dossie
  assert.match(view,/<\/section>\{dossier&&centerId&&<StaffDossierInlineSection/);
  assert.match(entry,/staffDetailReview:/);assert.match(entry,/<CenterReview[^>]+service=\{review\}/);
  assert.match(entry,/stageProof\?\.surface==="BO"&&stageProof\.centerId===centerId/);assert.match(entry,/createStaffDossierInlineM1Fixture\(centerId\):undefined/);
- assert.match(editor,/fixture\.edit\(centerId,recordId,row\.version,field,draft\)/);
+ assert.match(editor,/fixture\.edit\(centerId,recordId,version,field,value\)/);
  assert.doesNotMatch(editor,/fetch\(|boApi\.|localStorage|sessionStorage/);
 });
