@@ -17,6 +17,8 @@ import {nativePeriodRow,nativePeriodHistory,type NativePeriodRow} from "@/lib/bo
 import {staffWithWorkEvidence,periodSummaries} from "@/lib/bo-payroll-read-model";
 
 import {payrollVerifiedName} from "@/lib/bo-payroll-safe-read-metadata";
+import {assertPayrollPiiReviewRoute,type PayrollPiiReviewPort} from "@/lib/payroll-pii-m1-fixture";
+import {usePayrollPiiReview} from "./PayrollPiiReviewContext";
 
 const ROOT="/bo/payroll-periods";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -26,10 +28,12 @@ const detailUrl=(center:string,id:string)=>ROOT+"?"+new URLSearchParams({centerI
 
 function errorText(e:unknown){return e instanceof Error?e.message:"Không thể tải kỳ lương Core.";}
 export default function BoNativePayrollPeriods(){
+ const localReview=usePayrollPiiReview();
  const scope=useBoCenterSelection(),query=useSearchParams();
  const center=scope?.centers.find(c=>c.id===scope.selected);
  const allowed=Boolean(scope&&!scope.loading&&!scope.error&&center&&(!query.has("centerId")||(query.getAll("centerId").length===1&&query.get("centerId")===center.id)));
  const record=query.get("record");
+ if(localReview&&center)assertPayrollPiiReviewRoute(localReview,center.id,record??undefined);
  if(!allowed||!center)return scope?.loading?<p role="status">Đang xác thực cơ sở…</p>:<p role="alert">{scope?.error||"Chọn cơ sở được cấp quyền."}</p>;
  if(query.getAll("record").length>1||(query.has("record")&&(!record||!uuid.test(record))))return <p role="alert">Kỳ lương không hợp lệ.</p>;
  const incomeStaff=query.get("incomeStaff");
@@ -39,15 +43,16 @@ export default function BoNativePayrollPeriods(){
  if(query.has("incomeDrawer")&&(!record||!incomeDrawer||!uuid.test(incomeDrawer)||query.getAll("incomeDrawer").length!==1||query.has("incomeStaff")||query.get("tab")!=="settlements"))return <p role="alert">PTE không hợp lệ.</p>;
  if(query.has("incomeStaff")){
   if(!record||!incomeStaff||query.getAll("incomeStaff").length!==1||!uuid.test(incomeStaff))return <p role="alert">PTE không hợp lệ.</p>;
-  if(incomeException)return <SettlementExceptionDetail key={JSON.stringify([center.id,record,incomeStaff,incomeException])} centerId={center.id} periodId={record} staffId={incomeStaff} requestId={incomeException} tab={query.get("tab")}/>;
+  if(incomeException&&localReview)return <p role="alert">Không có ngoại lệ mẫu.</p>;if(incomeException)return <SettlementExceptionDetail key={JSON.stringify([center.id,record,incomeStaff,incomeException])} centerId={center.id} periodId={record} staffId={incomeStaff} requestId={incomeException} tab={query.get("tab")}/>;
   const incomeDay=query.get("incomeDay");
   if(query.has("incomeDay")&&(query.getAll("incomeDay").length!==1||!incomeDay||!/^\d{4}-\d{2}-\d{2}$/.test(incomeDay)))return <p role="alert">Ngày công không hợp lệ.</p>;
-  return <PayrollIncomeDetail dayDate={incomeDay} key={JSON.stringify([center.id,record,incomeStaff,incomeDay])} centerId={center.id} centerName={center.displayName} id={record} staffId={incomeStaff} tab={query.get("tab")} fromSettlement={query.getAll("fromSettlement").length===1&&query.get("fromSettlement")==="1"}/>;
+  return <PayrollIncomeDetail localReview={localReview} dayDate={incomeDay} key={JSON.stringify([center.id,record,incomeStaff,incomeDay])} centerId={center.id} centerName={center.displayName} id={record} staffId={incomeStaff} tab={query.get("tab")} fromSettlement={query.getAll("fromSettlement").length===1&&query.get("fromSettlement")==="1"}/>;
  }
- if(record)return <PeriodDetail key={JSON.stringify([center.id,record])} centerId={center.id} centerName={center.displayName} id={record} tab={query.get("tab")} incomeDrawer={incomeDrawer}/>;
- return <PeriodTable key={center.id} centerId={center.id} centerName={center.displayName}/>;
+ if(record)return <PeriodDetail localReview={localReview} key={JSON.stringify([center.id,record])} centerId={center.id} centerName={center.displayName} id={record} tab={query.get("tab")} incomeDrawer={incomeDrawer}/>;
+ return <PeriodTable localReview={localReview} key={center.id} centerId={center.id} centerName={center.displayName}/>;
 }
-function PeriodTable({centerId,centerName}:{centerId:string;centerName:string}){
+function PeriodTable({centerId,centerName,localReview}:{centerId:string;centerName:string;localReview?:PayrollPiiReviewPort}){
+ const read=localReview?.periodApi??periodApi;
  const [offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0);
  const [selected,setSelected]=useState<string|null>(null),[creating,setCreating]=useState(false);
  const retryRef=useRef<{payload:string;key:string}|null>(null);
@@ -60,16 +65,16 @@ function PeriodTable({centerId,centerName}:{centerId:string;centerName:string}){
  const key=JSON.stringify([centerId,offset,refresh]);
  useEffect(()=>{
   let live=true;
-  void periodApi.list(centerId,offset).then(async reply=>{
+  void read.list(centerId,offset).then(async reply=>{
    const periods=reply.data.data;
    if(!Number.isSafeInteger(reply.data.total)||reply.data.total<offset+periods.length||
     periods.length>50||new Set(periods.map(p=>p.id)).size!==periods.length||
     periods.some(p=>p.centerId!==centerId||!uuid.test(p.id)))throw Error("PAYROLL_PERIOD_LIST_SCOPE_MISMATCH");
-   const rows=await Promise.all(periods.map(async p=>nativePeriodRow(p,(await periodApi.staff(centerId,p.id)).data,centerId,centerName)));
+   const rows=await Promise.all(periods.map(async p=>nativePeriodRow(p,(await read.staff(centerId,p.id)).data,centerId,centerName)));
    if(live)setResult({key,rows,total:reply.data.total,error:"",canCreate:reply.data.centerId===centerId&&reply.data.canCreate===true});
   }).catch(e=>{if(live)setResult({key,rows:[],total:0,error:errorText(e),canCreate:false});});
   return()=>{live=false;};
- },[centerId,centerName,offset,key]);
+ },[centerId,centerName,offset,key,read]);
  const current=result?.key===key?result:null;
  const rows=current?.rows??[];
  const row=rows.find(r=>r.id===selected);
@@ -79,34 +84,35 @@ function PeriodTable({centerId,centerName}:{centerId:string;centerName:string}){
    onOpen={r=>{setCreating(false);setSelected(r.id);}} selected={selected}
    page={Math.floor(offset/50)+1} total={current?.total??0}
    onPageChange={n=>{setSelected(null);setOffset((n-1)*50);}}/>
-  {creating&&current?.canCreate?<CreatePeriod centerId={centerId} centerName={centerName} keyForPayload={keyForPayload} onClose={()=>setCreating(false)} onSaved={refreshAfterWrite}/>:null}
+  {!localReview&&creating&&current?.canCreate?<CreatePeriod centerId={centerId} centerName={centerName} keyForPayload={keyForPayload} onClose={()=>setCreating(false)} onSaved={refreshAfterWrite}/>:null}
   {row&&!creating?<DrawerFrame title={row.name} path="Kỳ lương" onClose={()=>setSelected(null)}
    footer={<Link className="primary-btn" href={detailUrl(centerId,row.id)}>Full Detail</Link>}>
    <PeriodProperties key={row.id+":"+row.version} row={row} variant="drawer" onSaved={refreshAfterWrite}/>
   </DrawerFrame>:null}
  </section>;
 }
-function PeriodDetail({centerId,centerName,id,tab,incomeDrawer}:{centerId:string;centerName:string;id:string;tab:string|null;incomeDrawer:string|null}){
+function PeriodDetail({centerId,centerName,id,tab,incomeDrawer,localReview}:{centerId:string;centerName:string;id:string;tab:string|null;incomeDrawer:string|null;localReview?:PayrollPiiReviewPort}){
+ const read=localReview?.periodApi??periodApi;
  const [data,setData]=useState<{row:NativePeriodRow;rollup:PeriodStaffPage;refresh:number}|null>(null);
  const [refresh,setRefresh]=useState(0);
  const [error,setError]=useState("");
  useEffect(()=>{
   let live=true;
-  void Promise.all([periodApi.get(centerId,id),periodApi.staff(centerId,id)]).then(([p,r])=>{
+  void Promise.all([read.get(centerId,id),read.staff(centerId,id)]).then(([p,r])=>{
    if(p.data.id!==id)throw Error("PAYROLL_PERIOD_RECORD_MISMATCH");
    const row=nativePeriodRow(p.data,r.data,centerId,centerName);
    if(live)setData({row,rollup:r.data,refresh});
   }).catch(e=>{if(live)setError(errorText(e));});
   return()=>{live=false;};
- },[centerId,centerName,id,refresh]);
+ },[centerId,centerName,id,refresh,read]);
  if(error)return <p role="alert">{error}</p>;
  if(!data||data.refresh!==refresh)return <p role="status">Đang tải kỳ lương…</p>;
  const {row,rollup}=data;
  return <BoFullDetail designVariant="business-v25" title={row.name} description={"Kỳ lương · "+centerName} currentUrl={detailUrl(centerId,id)} returnTo={tableUrl(centerId)} activeTab={tab}
   tabs={[
    {id:"overview",label:"Tổng quan",content:<PeriodProperties key={row.id+":"+row.version} row={row} variant="detail" onSaved={()=>setRefresh(r=>r+1)}/>},
-   {id:"settlements",label:"Quyết Toán",content:<Settlements key={id+":"+refresh} centerId={centerId} id={id} initial={rollup} incomeDrawer={incomeDrawer} onFinalized={()=>setRefresh(r=>r+1)}/>},
-   {id:"history",label:"Lịch sử",content:<PeriodHistory key={centerId+":"+id+":"+row.version} centerId={centerId} id={id}/>},
+   {id:"settlements",label:"Quyết Toán",content:<Settlements localReview={localReview} key={id+":"+refresh} centerId={centerId} id={id} initial={rollup} incomeDrawer={incomeDrawer} onFinalized={()=>setRefresh(r=>r+1)}/>},
+   {id:"history",label:"Lịch sử",content:<PeriodHistory localReview={localReview} key={centerId+":"+id+":"+row.version} centerId={centerId} id={id}/>},
   ]}/>;
 }
 function settlementStatus(status:PeriodStaffPage["rows"][number]["status"]){
@@ -119,7 +125,8 @@ function settlementStatus(status:PeriodStaffPage["rows"][number]["status"]){
   default:return {text:"Không đủ dữ liệu",color:"gray"};
  }
 }
-function Settlements({centerId,id,initial,incomeDrawer,onFinalized}:{centerId:string;id:string;initial:PeriodStaffPage;incomeDrawer:string|null;onFinalized:()=>void}){
+function Settlements({centerId,id,initial,incomeDrawer,onFinalized,localReview}:{centerId:string;id:string;initial:PeriodStaffPage;incomeDrawer:string|null;onFinalized:()=>void;localReview?:PayrollPiiReviewPort}){
+ const read=localReview?.periodApi??periodApi;
  const router=useRouter();
  const [page,setPage]=useState(initial),[rows,setRows]=useState(initial.rows);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -131,7 +138,7 @@ function Settlements({centerId,id,initial,incomeDrawer,onFinalized}:{centerId:st
   if(busy||page.nextOffset===null)return;
   setBusy(true);setError("");
   try{
-   const next=(await periodApi.staff(centerId,id,page.nextOffset)).data;
+   const next=(await read.staff(centerId,id,page.nextOffset)).data;
    if(next.period.id!==id||next.period.startDate!==initial.period.startDate||
      next.period.endDate!==initial.period.endDate||next.period.status!==initial.period.status||
      next.totalsScope!=="FULL_PERIOD"||next.offset!==page.nextOffset||
@@ -157,21 +164,22 @@ function Settlements({centerId,id,initial,incomeDrawer,onFinalized}:{centerId:st
    loadState="ready" selected={incomeDrawer} onOpen={r=>router.push(detailUrl(centerId,id)+"&tab=settlements&incomeDrawer="+encodeURIComponent(r.id))}/>
   {page.nextOffset!==null?<button type="button" disabled={busy} onClick={()=>void more()}>Tải thêm PTE</button>:null}
   {error?<p role="alert">{error}</p>:null}
-  {incomeDrawer?<SettlementIncomeDrawer key={JSON.stringify([centerId,id,initial.period.startDate,initial.period.endDate,initial.period.status,incomeDrawer])} centerId={centerId} period={initial.period} staffId={incomeDrawer} submitAdjustment={canSubmitPayrollAdjustmentScope(centerId,id,incomeDrawer)?submitPayrollAdjustment:undefined} onAdjusted={onFinalized} onClose={()=>router.replace(detailUrl(centerId,id)+"&tab=settlements")} onFinalized={()=>{router.replace(detailUrl(centerId,id)+"&tab=settlements");onFinalized();}}/>:null}
+  {incomeDrawer?<SettlementIncomeDrawer localReview={localReview} key={JSON.stringify([centerId,id,initial.period.startDate,initial.period.endDate,initial.period.status,incomeDrawer])} centerId={centerId} period={initial.period} staffId={incomeDrawer} submitAdjustment={!localReview&&canSubmitPayrollAdjustmentScope(centerId,id,incomeDrawer)?submitPayrollAdjustment:undefined} onAdjusted={onFinalized} onClose={()=>router.replace(detailUrl(centerId,id)+"&tab=settlements")} onFinalized={()=>{router.replace(detailUrl(centerId,id)+"&tab=settlements");onFinalized();}}/>:null}
  </section></>;
 }
 
-function PeriodHistory({centerId,id}:{centerId:string;id:string}){
+function PeriodHistory({centerId,id,localReview}:{centerId:string;id:string;localReview?:PayrollPiiReviewPort}){
+ const read=localReview?.periodApi??periodApi;
  const [offset,setOffset]=useState(0);
  const [result,setResult]=useState<{offset:number;rows:ReturnType<typeof nativePeriodHistory>;nextOffset:number|null;error:string}|null>(null);
  useEffect(()=>{
   let live=true;
-  void periodApi.history(centerId,id,offset).then(({data})=>{
+  void read.history(centerId,id,offset).then(({data})=>{
    const rows=nativePeriodHistory(data,centerId,id,offset);
    if(live)setResult({offset,rows,nextOffset:data.nextOffset,error:""});
   }).catch(e=>{if(live)setResult({offset,rows:[],nextOffset:null,error:errorText(e)});});
   return()=>{live=false;};
- },[centerId,id,offset]);
+ },[centerId,id,offset,read]);
  const page=result?.offset===offset?result:null;
  if(!page)return <p role="status">Đang tải lịch sử…</p>;
  if(page.error)return <p role="alert">{page.error}</p>;

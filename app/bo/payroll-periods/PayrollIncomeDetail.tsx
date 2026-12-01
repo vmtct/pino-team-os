@@ -10,6 +10,7 @@ import {BoPill} from "@/app/bo/components/registration/BoValue";
 import {loadIncomeHistory,scopedIncomeDay,historicalDayRate,verifiedCompensationRows,type IncomePeriod} from "@/lib/bo-payroll-income-read";
 import {money} from "@/lib/bo-payroll-period-api";
 import {payrollVerifiedName} from "@/lib/bo-payroll-safe-read-metadata";
+import {assertPayrollPiiReviewRoute,type PayrollPiiReviewPort} from "@/lib/payroll-pii-m1-fixture";
 const ROOT="/bo/payroll-periods";
 const periodHref=(centerId:string,id:string)=>ROOT+"?"+new URLSearchParams({centerId,record:id,tab:"settlements"});
 const date=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("/"):"—";
@@ -17,10 +18,11 @@ const incomeHref=(centerId:string,id:string,staffId:string)=>ROOT+"?"+new URLSea
 const instant=(v:string|null|undefined)=>v&&Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",dateStyle:"short",timeStyle:"short"}).format(new Date(v)):"—";
 const dayLabel=(status:string)=>({READY:"Đã tính",NO_ATTENDANCE:"Chưa chấm công",NO_ASSIGNMENT:"Thiếu phân công",PENDING_CHECKOUT:"Chưa checkout",RATE_MISSING:"Thiếu Rate HO",RECONCILIATION_REQUIRED:"Cần đối soát"} as Record<string,string>)[status]??"—";
 const statuses={DRAFT:{text:"Bản nháp",color:"gray"},PENDING:{text:"Chờ duyệt",color:"orange"},FINALIZED:{text:"Đã chốt",color:"blue"},PAID:{text:"Đã thanh toán",color:"green"},ARCHIVED_UNAVAILABLE:{text:"Không đủ dữ liệu",color:"gray"}} as const;
-export function PayrollIncomeDetail({centerId,centerName,id,staffId,tab,dayDate,fromSettlement=false}:{centerId:string;centerName:string;id:string;staffId:string;tab:string|null;dayDate:string|null;fromSettlement?:boolean}){
+export function PayrollIncomeDetail({centerId,centerName,id,staffId,tab,dayDate,fromSettlement=false,localReview}:{centerId:string;centerName:string;id:string;staffId:string;tab:string|null;dayDate:string|null;fromSettlement?:boolean;localReview?:PayrollPiiReviewPort}){
+ if(localReview)assertPayrollPiiReviewRoute(localReview,centerId,id,staffId);
  const router=useRouter();
  const [result,setResult]=useState<{rows:IncomePeriod[];error:string;nextOffset:number|null}|null>(null);
- useEffect(()=>{let live=true;void loadIncomeHistory(centerId,id,staffId).then(page=>{if(live)setResult({rows:[page.current,...page.rows],error:"",nextOffset:page.nextOffset});}).catch(()=>{if(live)setResult({rows:[],error:"Không thể tải thu nhập từ Core.",nextOffset:null});});return()=>{live=false;};},[centerId,id,staffId]);
+ useEffect(()=>{let live=true;void (localReview?loadIncomeHistory(centerId,id,staffId,0,localReview.periodApi):loadIncomeHistory(centerId,id,staffId)).then(page=>{if(live)setResult({rows:[page.current,...page.rows],error:"",nextOffset:page.nextOffset});}).catch(()=>{if(live)setResult({rows:[],error:"Không thể tải thu nhập từ Core.",nextOffset:null});});return()=>{live=false;};},[centerId,id,staffId,localReview]);
  const incomeVerified=!!result&&!result.error&&result.rows[0]?.staff.staffMemberId===staffId;
  const [role,setRole]=useState<string|null>(null);
  const [rates,setRates]=useState<BoStaffCompensationEntry[]|null>(null);
@@ -28,14 +30,15 @@ export function PayrollIncomeDetail({centerId,centerName,id,staffId,tab,dayDate,
  const generation=useRef(0);
  const invalidate=useCallback(()=>{generation.current++;},[]);
  const conceal=useCallback(()=>{invalidate();setRates(null);setRateStatus("hidden");},[invalidate]);
- useEffect(()=>{if(!incomeVerified||dayDate)return;let live=true;void boApi.staffRecord(staffId).then(r=>{if(live&&r.id===staffId)setRole(r.roleLabel);}).catch(()=>{});return()=>{live=false;};},[staffId,incomeVerified,dayDate]);
+ useEffect(()=>{if(!incomeVerified||dayDate)return;let live=true;void (localReview?localReview.staffRole(centerId,staffId):boApi.staffRecord(staffId)).then(r=>{if(live&&r.id===staffId)setRole(r.roleLabel);}).catch(()=>{});return()=>{live=false;};},[staffId,incomeVerified,dayDate,centerId,localReview]);
  useEffect(()=>{const hide=()=>{if(document.hidden)conceal();};const pageHide=()=>conceal();document.addEventListener("visibilitychange",hide);window.addEventListener("pagehide",pageHide);return()=>{invalidate();document.removeEventListener("visibilitychange",hide);window.removeEventListener("pagehide",pageHide);};},[conceal,invalidate]);
- async function reveal(){const run=++generation.current;setRates(null);setRateStatus("loading");try{const data=await boApi.staffCompensation(staffId,centerId);if(run!==generation.current)return;setRates(verifiedCompensationRows(data,staffId));setRateStatus("ready");}catch{if(run===generation.current){setRates(null);setRateStatus("denied");}}}
+ const reveal=useCallback(async()=>{if(localReview&&(!incomeVerified||document.hidden))return;const run=++generation.current;setRates(null);setRateStatus("loading");try{const data=localReview?await localReview.compensation(staffId,centerId):await boApi.staffCompensation(staffId,centerId);if(run!==generation.current)return;setRates(verifiedCompensationRows(data,staffId));setRateStatus("ready");}catch{if(run===generation.current){setRates(null);setRateStatus("denied");}}},[localReview,incomeVerified,staffId,centerId]);
+ useEffect(()=>{if(!localReview||!incomeVerified)return;const show=()=>{if(!document.hidden)void reveal();};show();document.addEventListener("visibilitychange",show);return()=>document.removeEventListener("visibilitychange",show);},[localReview,incomeVerified,reveal]);
  const currentRates=rates?.filter(r=>r.state==="CURRENT")??[];
  const rate=currentRates.length===1?currentRates[0]:null;
- const rateControl=rateStatus==="ready"?<button type="button" className="secondary-btn" onClick={conceal}>Ẩn thông tin lương</button>:<button type="button" className="secondary-btn" disabled={rateStatus==="loading"} onClick={()=>void reveal()}>Hiện lịch sử lương</button>;
+ const rateControl=localReview?(rateStatus==="loading"||rateStatus==="hidden"?<p role="status">Đang xác minh quyền xem mức lương…</p>:rateStatus==="denied"?<button type="button" className="secondary-btn" onClick={()=>void reveal()}>Thử lại</button>:null):rateStatus==="ready"?<button type="button" className="secondary-btn" onClick={conceal}>Ẩn thông tin lương</button>:<button type="button" className="secondary-btn" disabled={rateStatus==="loading"} onClick={()=>void reveal()}>Hiện lịch sử lương</button>;
  const [busy,setBusy]=useState(false),[pageError,setPageError]=useState("");
- async function more(){if(busy||!result||result.nextOffset===null)return;setBusy(true);setPageError("");try{const p=await loadIncomeHistory(centerId,id,staffId,result.nextOffset);if(p.rows.some(r=>result.rows.some(old=>old.period.id===r.period.id)))throw Error("Duplicate period");setResult({rows:[...result.rows,...p.rows],error:"",nextOffset:p.nextOffset});}catch{setPageError("Không thể tải thêm kỳ lương.");}finally{setBusy(false);}}
+ async function more(){if(busy||!result||result.nextOffset===null)return;setBusy(true);setPageError("");try{const p=localReview?await loadIncomeHistory(centerId,id,staffId,result.nextOffset,localReview.periodApi):await loadIncomeHistory(centerId,id,staffId,result.nextOffset);if(p.rows.some(r=>result.rows.some(old=>old.period.id===r.period.id)))throw Error("Duplicate period");setResult({rows:[...result.rows,...p.rows],error:"",nextOffset:p.nextOffset});}catch{setPageError("Không thể tải thêm kỳ lương.");}finally{setBusy(false);}}
  const back=periodHref(centerId,id);
  if(!result)return <p role="status">Đang tải thu nhập…</p>;
  if(result.error)return <><Link href={back}>Quay lại kỳ lương</Link><p role="alert">{result.error}</p></>;
