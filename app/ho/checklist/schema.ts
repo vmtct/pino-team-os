@@ -12,8 +12,8 @@ const base = {display:true,search:false,filter:false,sort:false,group:false,inli
 const searchable = {...base,search:true,filter:true,sort:true};
 const editable = {...searchable,inlineEdit:true};
 const choice = {...base,filter:true,sort:true,group:true};
-const ro = {permission:CHECKLIST_PREVIEW,readOnly:true} as const;
-const rw = {permission:CHECKLIST_PREVIEW,readOnly:false} as const;
+const ro = {permission:CHECKLIST_PREVIEW as string,readOnly:true} as const;
+const rw = {permission:CHECKLIST_PREVIEW as string,readOnly:false} as const;
 export const checklistFields = [
  {key:"name",label:"Checklist Item",type:"text",icon:"Aa",width:270,...rw,required:true,validation:{minLength:1,maxLength:200},capabilities:editable},
  {key:"mode",label:"Yêu cầu thực hiện",type:"select",icon:"◉",width:170,...rw,required:true,options:modes,capabilities:{...choice,inlineEdit:true}},
@@ -53,3 +53,11 @@ export const checklistSchema=checklistRegistry.register(checklistDefinition);
 export function projectChecklist(item:ChecklistItem):ModuleRow<ChecklistFields>{
  return {id:item.id,name:item.label,mode:displayMode(item.mode),status:displayStatus(item.status),itemId:item.id,version:item.version,createdAt:null,createdBy:null,updatedAt:null,updatedBy:null};
 }
+
+/** Runtime permissions are the existing Core catalog identities, not the
+ * local-preview capability. Both schemas retain the same native TDD fields. */
+export const CHECKLIST_HO_VIEW="delivery.checklist.ho_view";
+export const CHECKLIST_HO_MANAGE="delivery.checklist.ho_manage";
+const runtimeFields=checklistFields.map(field=>({...field,permission:CHECKLIST_HO_VIEW})) as unknown as ChecklistFields;
+export const runtimeChecklistRegistry=new TddRegistry();
+export const runtimeChecklistSchema=runtimeChecklistRegistry.register({...checklistDefinition,fields:runtimeFields,capabilities:{read:CHECKLIST_HO_VIEW,create:CHECKLIST_HO_MANAGE,edit:CHECKLIST_HO_MANAGE},detail:{...checklistDefinition.detail,history:{kind:"unavailable",reason:"Chưa có dữ liệu lịch sử từ Core."}},data:{...checklistDefinition.data,id:"pap2439-verified-catalog-presentation"}});
