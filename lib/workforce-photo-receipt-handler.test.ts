@@ -17,7 +17,7 @@ function fixture(){
 }
 test("PAP-2495 exact receipt routes preserve legacy omission and forward explicit phase under Staff credential",async()=>{
  for(const phase of [undefined,"CHECK_IN","CHECK_OUT"] as const){
-  const {env,calls}=fixture(),extra=phase===undefined?{}:{phase};
+  const {env,calls}=fixture(),extra:Record<string,string>=phase===undefined?{}:{phase};
   const status=await handleWorkforcePhotoReceipt(get("?"+new URLSearchParams({sessionId:id,...extra})),env,"status");
   const missing=await handleWorkforcePhotoReceipt(post(JSON.stringify({...base,...extra})),env,"missing");
   assert.equal(status.status,200);assert.equal(missing.status,201);
