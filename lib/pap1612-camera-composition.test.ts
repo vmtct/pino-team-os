@@ -53,3 +53,21 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(panel,/Thử lại camera/);
  assert.doesNotMatch(panel,/type="file"|workforceApi\./);
 });
+
+test("PAP-2495 admitted checkout mounts camera first and keeps exact attempt until verified finish",()=>{
+ const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
+ const checkout=readFileSync("app/components/tos-vnext/TosShiftCheckout.tsx","utf8");
+ const panel=readFileSync("app/check-in/FrontCameraEvidence.tsx","utf8");
+ const bo=readFileSync("app/bo/workforce/timekeeping/BoCheckInEvidenceRuntime.tsx","utf8");
+ assert.match(shift,/cameraAdmission=\{runtimeCameraAdmission\}/);
+ assert.match(checkout,/cameraAdmission\?<CameraCheckout/);
+ assert.match(checkout,/<FrontCameraEvidenceContent[^>]*phase="CHECK_OUT" onChoice=\{choose\}/);
+ assert.match(checkout,/attempt.current\?\?=new CameraCheckoutAttempt/);
+ assert.match(checkout,/const next=await attempt.current.submit\(\)/);
+ assert.match(checkout,/result.status==="AUDIT_PENDING"\)return/);
+ assert.match(checkout,/onClosed\(result.closed\)/);
+ assert.match(panel,/phase==="CHECK_OUT"\?"Check-out":"Check-in"/);
+ assert.match(bo,/<PhotoPhase[^>]*phase="CHECK_IN"/);
+ assert.match(bo,/<PhotoPhase[^>]*phase="CHECK_OUT"/);
+ assert.match(bo,/runtimeEvidenceMediaPath\(row,centerId,phase\)/);
+});
