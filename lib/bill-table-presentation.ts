@@ -16,7 +16,7 @@ export function latestBillPayment(transactions: readonly {
   return latest;
 }
 
-import type {BillLinkedDisplay} from "./bo-bill-table-contract";
+export type BillLinkedDisplay={state:"REDACTED";label:null}|{state:"AVAILABLE";label:string};
 export function billLinkedLabel(display:BillLinkedDisplay):string{
  return display.state==="AVAILABLE"?display.label:maskedBillIdentity;
 }

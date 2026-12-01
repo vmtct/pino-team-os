@@ -1,5 +1,6 @@
 // PAP-1526 / PAP-1362 / PLT-BILL-HO: bill-table-read-projection.
 import {BoApiError} from "./bo-api-error";
+import type {BillLinkedDisplay} from "./bill-table-presentation";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const id=(v:unknown):v is string=>typeof v==="string"&&uuid.test(v);
 const count=(v:unknown):v is number=>Number.isSafeInteger(v)&&Number(v)>=0;
@@ -7,7 +8,7 @@ const time=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{
 const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const invalid=():never=>{throw new BoApiError(502,"Dữ liệu bảng Bill không hợp lệ hoặc không đúng cơ sở.",null);};
 /** Only the authenticated scoped Bill response supplies labels; never derive names from IDs. */
-export type BillLinkedDisplay={state:"REDACTED";label:null}|{state:"AVAILABLE";label:string};
+
 function linkedDisplay(value:unknown):BillLinkedDisplay|null{
  const v=obj(value);
  if(v.state==="REDACTED"&&v.label===null)return {state:"REDACTED",label:null};
