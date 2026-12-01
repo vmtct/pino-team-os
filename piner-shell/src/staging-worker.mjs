@@ -4,6 +4,7 @@ import base from "./worker.mjs";
 import {parseRoute} from "./adapter.mjs";
 import {readMemberChrome} from "./member-session.mjs";
 import {readMemberDestinationsReview} from "./member-destinations-review.mjs";
+import {readOwnProfileRuntime} from "./own-profile-runtime.mjs";
 import {fixture as memberDestinationsFixture, stylesheet as destinationsCss, script as destinationsJs} from "./member-destinations-staging.generated.mjs";
 import {readStaticReviewPortfolio} from "./static-review-portfolio.mjs";
 import {isPortfolioPrefix,handlePrivatePortfolio,portfolioAdmitted,portfolioReaderPage,readPortfolioSubjects} from "./private-portfolio-gateway.mjs";
@@ -91,7 +92,11 @@ export default {
       const destinationsAdmitted = destinationsReview?.allowed === true;
       const houseRuntime = destinationsAdmitted && route?.space === "house" && url.origin === "https://app.staging.pinohouse.art"
         && env?.PINER_HOUSE_PINORIA_READ_ENABLED === "true";
-      const destinations = houseRuntime ? {...memberDestinationsFixture, houseRuntime:true, worldAvatarHtml:"", wardrobe:[]} : memberDestinationsFixture;
+      const reviewed = houseRuntime ? {...memberDestinationsFixture, houseRuntime:true, worldAvatarHtml:"", wardrobe:[]} : memberDestinationsFixture;
+      const ownProfile = destinationsAdmitted ? await readOwnProfileRuntime(request,env,memberChrome,destinationsReview) : null;
+      // The runtime profile never falls back to the fixture account or selected learner.
+      const destinations = ownProfile && ownProfile.state !== "disabled"
+        ? {...reviewed, ownProfile, person:ownProfile.person ?? {displayName:null,code:null}} : reviewed;
       response = allowedMethods
         ? await forwardAfterschoolPin(forwarded, env?.AFTERSCHOOL_PIN_WORKER, allowedMethods)
         : isPinRoute ? new Response(null, { status: 404 }) : await base.fetch(request, env, ctx, { afterschoolLoginAvailable: typeof env?.AFTERSCHOOL_PIN_WORKER?.fetch === "function", memberChrome, portfolio, privatePortfolio:admitted, memberDestinationsAdmitted:destinationsAdmitted, memberDestinations:destinationsAdmitted?destinations:null });
