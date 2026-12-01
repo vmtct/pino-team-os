@@ -6,6 +6,7 @@ import {TosShiftCameraClockReview,type ReviewCameraOutcome} from "./TosShiftCame
 import {TosShiftCameraCheckin} from "./TosShiftCameraCheckin";
 import {uniqueCameraAssignment,type CameraCheckinScope} from "@/lib/workforce-camera-checkin-readiness";
 import {TosShiftCameraRecovery} from "./TosShiftCameraRecovery";
+import {selectCheckoutRecovery} from "@/lib/workforce-camera-checkout-recovery";
 import {TosShiftCheckout} from "./TosShiftCheckout";
 import {isTosCameraLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
@@ -42,6 +43,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const [checkoutSession,setCheckoutSession]=useState<TimekeepingSession|null>(null);
  const [checkinScope,setCheckinScope]=useState<CameraCheckinScope|null>(null);
  const [lockedRecovery,setLockedRecovery]=useState<TimekeepingSession|null>(null);
+ const [selectedCheckoutHistory,setSelectedCheckoutHistory]=useState<string|null>(null);
  const [verifiedCurrent,setVerifiedCurrent]=useState<TimekeepingSession|null>(null);
  const [verifiedClosed,setVerifiedClosed]=useState<TimekeepingSession|null>(null);
  const reportedCurrent=data.current??(verifiedCurrent?.centerId===centerId&&verifiedCurrent.workDate===localDate?verifiedCurrent:null);
@@ -50,6 +52,12 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const checkoutReady=runtimeCheckoutAdmission&&!localCameraReview&&current?.status==="OPEN"&&current.centerId===centerId;
  const staleAfterClose=!!recentlyClosed&&!current;
  const recoverySession=lockedRecovery??(runtimeCameraAdmission&&!localCameraReview&&!data.warnings.timekeeping&&current?.status==="OPEN"&&current.centerId===centerId&&current.workDate===localDate&&current.assignmentId&&sheet!=="camera"&&sheet!=="checkout"?current:null);
+ const closedRecoveryRows=data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history;
+ const checkoutRecoveryAllowed=!!runtimeCameraAdmission&&!localCameraReview&&!data.warnings.history&&!data.warnings.timekeeping&&sheet===null;
+ const todayCheckoutRecovery=checkoutRecoveryAllowed&&!current&&!lockedRecovery?selectCheckoutRecovery(closedRecoveryRows,centerId,{workDate:localDate}):null;
+ const historyCheckoutRecovery=checkoutRecoveryAllowed&&selectedCheckoutHistory?selectCheckoutRecovery(closedRecoveryRows,centerId,{id:selectedCheckoutHistory}):null;
+ const historyRecovery=lockedRecovery?.status==="CLOSED"?lockedRecovery:historyCheckoutRecovery;
+ const todayRecovery=recoverySession??todayCheckoutRecovery;
  const track=useRef<HTMLDivElement>(null);
  const [weekResult,setWeekResult]=useState<{centerId:string;start:string;assignments:Assignment[]}|null>(null);
  const [weekError,setWeekError]=useState<{centerId:string;start:string;message:string}|null>(null);
@@ -102,7 +110,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
      {localCameraReview&&mockCheckout&&<p role="status">Ảnh Check-out: {mockCheckout==="PHOTO"?"Đã xác nhận mẫu":"Thiếu ảnh · mẫu"}</p>}
      {data.warnings.timekeeping&&<p role="alert">{data.warnings.timekeeping}</p>}
      {ambiguousAssignment&&<p role="alert">Có nhiều ca đang hiệu lực. Cần xác minh ca trước khi check-in.</p>}
-     {recoverySession&&<TosShiftCameraRecovery key={recoverySession.id} session={recoverySession} onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?recoverySession:null);setCameraLocked(locked)}}/>}
+     {todayRecovery&&<TosShiftCameraRecovery key={todayRecovery.id+":"+todayRecovery.status} session={todayRecovery} phase={todayRecovery.status==="CLOSED"?"CHECK_OUT":"CHECK_IN"} onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?todayRecovery:null);setCameraLocked(locked)}}/>}
     </section>
     <div className={styles.stats}><article><span>Giờ công kỳ gần nhất</span><strong>{paidMinutes==null?"—":new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(paidMinutes/60)+" giờ"}</strong></article><article><span>Ca tiếp theo</span><strong>{data.assignments.filter(x=>x.workDate>localDate&&x.status==="ACTIVE").sort((a,b)=>a.workDate.localeCompare(b.workDate))[0]?.workDate??"—"}</strong></article></div>
     <AppCard className={styles.card}><h3>Lưu ý trong ca</h3><p>Kiểm tra thông tin ca trước khi bắt đầu. Nếu có sai lệch, gửi yêu cầu điều chỉnh trong Giờ công.</p></AppCard>
@@ -127,7 +135,8 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
    {tab==="hours"&&<>
     <div className={styles.intro}><span>GIỜ CÔNG</span><h2>Lịch sử chấm công</h2><p>Từ đầu tháng đến hiện tại · {monthHistory.seconds===null?"Chưa đủ dữ liệu tổng giờ công":formatHistoryHours(monthHistory.seconds)}</p></div>
     <AppCard className={styles.card}><h3>Ca gần đây</h3>{data.warnings.history&&<p role="alert">{data.warnings.history}</p>}
-     {monthHistory.rows?.map(row=><div className={styles.history} key={row.id}><div><strong>{row.workDate}</strong><p>{row.effective?.checkInAt??row.checkInAt} – {row.effective?.checkOutAt??row.checkOutAt??"Chưa check-out"}</p></div><span className={styles.smallStatus}>{row.status==="OPEN"?"Đang trong ca":formatHistoryHours(effectiveHistorySeconds(row))}{row.corrected?" · Đã điều chỉnh":""}</span></div>)}
+     {monthHistory.rows?.map(row=><div key={row.id}><div className={styles.history}><div><strong>{row.workDate}</strong><p>{row.effective?.checkInAt??row.checkInAt} – {row.effective?.checkOutAt??row.checkOutAt??"Chưa check-out"}</p></div><span className={styles.smallStatus}>{row.status==="OPEN"?"Đang trong ca":formatHistoryHours(effectiveHistorySeconds(row))}{row.corrected?" · Đã điều chỉnh":""}</span></div>{checkoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton>}</div>)}
+     {historyRecovery&&<section aria-label={"Bằng chứng Check-out "+historyRecovery.workDate}><TosShiftCameraRecovery key={historyRecovery.id+":CHECK_OUT"} session={historyRecovery} phase="CHECK_OUT" onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?historyRecovery:null);setCameraLocked(locked)}}/></section>}
      {monthHistory.rows?.length===0&&<p>Chưa có phiên chấm công trong khoảng này.</p>}
     </AppCard><AppCard className={styles.card}><h3>Có sai lệch giờ công?</h3><button type="button" className={styles.secondary} onClick={()=>setSheet("adjust")}>Yêu cầu điều chỉnh</button></AppCard>
    </>}

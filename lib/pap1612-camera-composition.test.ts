@@ -22,7 +22,7 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(shift,/sheet==="checkout"&&checkoutSession&&<AppSheet/);
  assert.match(shift,/key=\{checkoutSession.id\} session=\{checkoutSession\}/);
  assert.match(shift,/const recoverySession=lockedRecovery\?\?/);
- assert.match(shift,/setLockedRecovery\(locked\?recoverySession:null\)/);
+ assert.match(shift,/setLockedRecovery\(locked\?todayRecovery:null\)/);
  assert.match(shift,/setVerifiedClosed\(row\)/);
  assert.match(shift,/setCheckinScope\(\{centerId,workDate:localDate,assignmentId:currentAssignment.id\}\)/);
  assert.match(shift,/scope=\{checkinScope\}/);
@@ -70,4 +70,18 @@ test("PAP-2495 admitted checkout mounts camera first and keeps exact attempt unt
  assert.match(bo,/<PhotoPhase[^>]*phase="CHECK_IN"/);
  assert.match(bo,/<PhotoPhase[^>]*phase="CHECK_OUT"/);
  assert.match(bo,/runtimeEvidenceMediaPath\(row,centerId,phase\)/);
+});
+
+test("PAP-2495 recovery after reload selects exact closed history, existing admission and evidence-only UI",()=>{
+ const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
+ const recovery=readFileSync("app/components/tos-vnext/TosShiftCameraRecovery.tsx","utf8");
+ const attempt=readFileSync("lib/workforce-camera-checkout-recovery.ts","utf8");
+ assert.match(shift,/selectCheckoutRecovery\(closedRecoveryRows,centerId,\{workDate:localDate\}\)/);
+ assert.match(shift,/selectCheckoutRecovery\(closedRecoveryRows,centerId,\{id:selectedCheckoutHistory\}\)/);
+ assert.match(shift,/checkoutRecoveryAllowed=!!runtimeCameraAdmission&&!localCameraReview/);
+ assert.match(shift,/const todayRecovery=recoverySession\?\?todayCheckoutRecovery/);
+ assert.match(shift,/setLockedRecovery\(locked\?historyRecovery:null\)/);
+ assert.match(recovery,/new CameraCheckoutRecapture\(session,choice/);
+ assert.match(recovery,/allowFallback=\{false\} phase=\{phase\}/);
+ assert.doesNotMatch(attempt,/workforceApi\.check(In|Out)\(/);
 });
