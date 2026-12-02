@@ -92,7 +92,7 @@ function AdmittedTraining({host}:{host:StaffTrainingHost}){
   catch{if(!c.signal.aborted){
    let data:Data|null=null;
    try{const pending=await host.commands.read(c.signal);data={...current,pending};}catch{/* no verified journal, deny fresh writes */}
-   if(!c.signal.aborted)setLoaded({host,version,data,error:"Chưa xác minh được yêu cầu Training. Kiểm tra trạng thái trước khi gửi lại."});
+   if(!c.signal.aborted){setSelected(null);setLoaded({host,version,data,error:"Chưa xác minh được yêu cầu Training. Kiểm tra trạng thái trước khi gửi lại."});}
   }}
   finally{if(flight.current===c){flight.current=null;if(!c.signal.aborted)setSendingHost(null);}}
  }
