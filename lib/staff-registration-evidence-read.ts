@@ -16,7 +16,7 @@ type DocumentMetadata = {
   id: string; side: "front" | "back"; mimeType: string; byteSize: number; createdAt: string;
 };
 export type ApprovedRegistrationEvidence = RegistrationEvidenceSelection & {
-  submittedAt: string; registrationVersion: number; consentAccepted: null;
+  submittedAt: string; registrationVersion: number; consentAccepted: true | null;
   original: OriginalEvidence; documents: DocumentMetadata[];
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -53,6 +53,10 @@ function unknownEvidence(value: unknown): null {
   if (value !== null) fail();
   return null;
 }
+function affirmativeConsent(value: unknown): true | null {
+  if (value === true || value === null) return value;
+  return fail();
+}
 export function decodeApprovedRegistrationEvidence(value: unknown, selection: RegistrationEvidenceSelection): ApprovedRegistrationEvidence {
   const row = exact(value, ["registrationId", "staffMemberId", "selectedCenterId", "submittedAt",
     "registrationVersion", "consentAccepted", "original", "documents"]);
@@ -72,7 +76,7 @@ export function decodeApprovedRegistrationEvidence(value: unknown, selection: Re
   });
   return {
     staffMemberId, registrationId, selectedCenterId, submittedAt: timestamp(row.submittedAt),
-    registrationVersion: integer(row.registrationVersion, 1), consentAccepted: unknownEvidence(row.consentAccepted),
+    registrationVersion: integer(row.registrationVersion, 1), consentAccepted: affirmativeConsent(row.consentAccepted),
     original: {
       legalName: requiredText(original.legalName), email: requiredText(original.email),
       mobile: optionalText(original.mobile), dateOfBirth: optionalText(original.dateOfBirth),
