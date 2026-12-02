@@ -150,3 +150,10 @@ test("PAP-2476 native Parent directory and detail retain post-read authorization
  const publishAt=detail.indexOf("setDetail(envelope.data)",validAt);
  assert.ok(helperAt>=0&&preReadAt>helperAt&&fetchAt>preReadAt&&validAt>fetchAt&&proofAt>validAt&&publishAt>proofAt);
 });
+
+test("PAP-2476 Parent contact tab caption is neutral and preserves masked fallback",()=>{
+ const source=readFileSync("app/bo/components/registration/BoParentReadTabs.tsx","utf8");
+ assert.ok(source.includes('caption="Li\u00ean h\u1ec7"'));
+ assert.ok(!source.includes('caption="Li\u00ean h\u1ec7 \u0111\u00e3 che"'));
+ assert.ok(source.includes("r.contactDisplay?.value??r.maskedValue"));
+});
