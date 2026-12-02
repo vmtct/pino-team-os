@@ -1,5 +1,5 @@
 /** PAP-2147 / MT-GUEST — native BO scoped Core projection. No fixture/network fallback. */
-import {categoryLabel,categoryValue,guardianProjection,guardianRef,relationshipLabel} from "@/lib/guest-intake-contract";
+import {categoryLabel,categoryValue,guardianProjection,guardianDetailProjection,guardianRef,relationshipLabel} from "@/lib/guest-intake-contract";
 import {BoApiError} from "@/lib/bo-api-error";
 import {readData} from "@/lib/workspace-adapters/providers";
 import type {SurfaceProvider,SurfaceScope,ProviderRecord} from "@/lib/workspace-adapters";
@@ -19,16 +19,16 @@ function uid(v:unknown):string{if(typeof v!=="string"||!UUID.test(v))return fail
 function text(v:unknown):string|null{if(v===null||typeof v==="string")return v;return failure();}
 function stamp(v:unknown):string{if(typeof v!=="string"||!Number.isFinite(Date.parse(v)))return failure();return v;}
 function url(centerId:string,id?:string,history=false){return BASE+(id?"/"+uid(id):"")+(history?"/history":"")+"?"+new URLSearchParams({centerId});}
-export function mapGuest(value:unknown,centerId:string):ProviderRecord<GuestFields>{
+export function mapGuest(value:unknown,centerId:string,detail=false):ProviderRecord<GuestFields>{
  const v=object(value),id=uid(v.id);uid(v.personId);
  if(v.centerId!==centerId)return failure(403);
  if(typeof v.centerName!=="string"||!v.centerName.trim()||!Number.isSafeInteger(v.version)||Number(v.version)<1)return failure();
  if(v.gender!==null&&v.gender!=="MALE"&&v.gender!=="FEMALE")return failure();
  const birthDate=text(v.birthDate);if(birthDate!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(birthDate))return failure();
  const category=categoryLabel(v.category);if(!category)return failure();
- if(v.guardian!==undefined&&v.guardian!==null&&(!guardianProjection(v.guardian)||category!=="Trẻ em"))return failure();
- const guardian=guardianProjection(v.guardian)?v.guardian:null;
- const row:Row={id,category,guardianName:guardian?.displayName??null,guardianPhone:guardian?.maskedPhone??null,guardianRelation:guardian?relationshipLabel(guardian.relationship):null,name:text(v.name),gender:v.gender==="MALE"?"Nam":v.gender==="FEMALE"?"Nữ":null,phone:text(v.phone),birthDate,email:text(v.email),note:text(v.note),center:v.centerName,createdAt:stamp(v.createdAt),createdBy:text(v.createdBy),updatedAt:stamp(v.updatedAt),updatedBy:text(v.updatedBy)};
+ if(v.guardian!==undefined&&v.guardian!==null&&(!(detail?guardianDetailProjection(v.guardian):guardianProjection(v.guardian))||category!=="Trẻ em"))return failure();
+ const guardian=guardianDetailProjection(v.guardian)?v.guardian:null;
+ const row:Row={id,category,guardianName:guardian?.displayName??null,guardianPhone:(detail?guardian?.phoneDisplay:undefined)??guardian?.maskedPhone??null,guardianRelation:guardian?relationshipLabel(guardian.relationship):null,name:text(v.name),gender:v.gender==="MALE"?"Nam":v.gender==="FEMALE"?"Nữ":null,phone:text(v.phone),birthDate,email:text(v.email),note:text(v.note),center:v.centerName,createdAt:stamp(v.createdAt),createdBy:text(v.createdBy),updatedAt:stamp(v.updatedAt),updatedBy:text(v.updatedBy)};
  return {row,centerId,version:String(v.version)};
 }
 function encodeFields(input:Json):Json{
@@ -69,7 +69,7 @@ export function guestProvider():SurfaceProvider<GuestFields>{
     const next=uid(data.nextBeforeId);if(data.guests.length!==100||next!==records.at(-1)?.row.id||(before&&next>=before))return failure();before=next;
    }return failure();
   },
-  detail:async(id,scope,fetcher,signal)=>{const c=center(scope);try{const row=mapGuest(await readData(fetcher,url(c,id),signal),c);if(row.row.id!==id)return failure();return row;}catch(e){if(e instanceof BoApiError&&e.status===404)return null;throw e;}},
+  detail:async(id,scope,fetcher,signal)=>{const c=center(scope);try{const row=mapGuest(await readData(fetcher,url(c,id),signal),c,true);if(row.row.id!==id)return failure();return row;}catch(e){if(e instanceof BoApiError&&e.status===404)return null;throw e;}},
   mutationCenter:row=>(row as SavedRow).mutationCenterId??"",
   mutation:(fetcher,scope)=>({update:async(id,patch,version,context,signal)=>{
    if(!context.authorize(READ)||!context.authorize(EDIT))return {status:"denied"};
