@@ -4,6 +4,7 @@ const mode="/api/bo/pinoria/pls-wish/economy-mode",native="/api/bo/pinoria/perso
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export function boPlsWishHostDecision(host:string,path:string,method:string):"next"|"not_found"|null{
  if(path==="/bo/pinoria-wish-events"||path.startsWith("/bo/pinoria-wish-events/"))return host==="bo.staging.pinohouse.art"&&path==="/bo/pinoria-wish-events"&&(method==="GET"||method==="HEAD")?"next":"not_found";
+ if(path.startsWith(native+"/")&&method==="POST"){const parts=path.slice(native.length+1).split("/");return host==="bo.staging.pinohouse.art"&&parts.length===2&&uuid.test(parts[0]!)&&parts[1]==="invalidate"?"next":"not_found";}
  if(path===mode||path.startsWith(mode+"/")||path===native||path.startsWith(native+"/")){
   if(host!=="bo.staging.pinohouse.art"||method!=="GET")return "not_found";
   if(path===mode||path===native)return "next";

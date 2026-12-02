@@ -71,3 +71,12 @@ test("native media denies actor change before or after read and never returns st
  let details=0;await assert.rejects(executeNativeWishFacade(mediaPlan(),async r=>r.path==="context"?context():r.path.endsWith("economy-mode")?modeResponse():r.path.includes("/reward-media/")?response(media):response(++details===1?detail:{...detail,sourceId:id(99)})));
  const abort=new AbortController();abort.abort();await assert.rejects(executeNativeWishFacade(mediaPlan(),async()=>{throw Error("unexpected read");},abort.signal));
 });
+
+test("native invalidation admits only exact POST perimeter; read plans stay read-only",()=>{
+ const action=native+"/"+event+"/invalidate";
+ assert.equal(boPlsWishHostDecision("bo.staging.pinohouse.art",action,"POST"),"next");
+ for(const h of ["ho.staging.pinohouse.art","tos.staging.pinohouse.art","bo.pinohouse.art","unknown.invalid"])assert.equal(boPlsWishHostDecision(h,action,"POST"),"not_found");
+ for(const m of ["GET","HEAD","PUT","PATCH","DELETE"])assert.equal(boPlsWishHostDecision("bo.staging.pinohouse.art",action,m),"not_found");
+ for(const path of [action+"/",action.toUpperCase().replace("/API/","/api/"),native+"/bad/invalidate",native+"/"+event+"/reward-media/1",native+"/"+event+"/complete"])assert.notEqual(boPlsWishHostDecision("bo.staging.pinohouse.art",path,"POST"),"next");
+ assert.throws(()=>plan(action+q));
+});

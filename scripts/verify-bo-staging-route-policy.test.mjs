@@ -321,7 +321,7 @@ test("PAP-2134 native Posts requires exact TDD manifest, schema and explicit sta
 }));
 
 test("PAP-2032 native Wish Events requires exact authorized runtime and Center/actor fences",()=>fixture(({root,read,write})=>{
- const files=["app/bo/pinoria-wish-events/page.tsx","app/bo/pinoria-wish-events/BoWishRuntime.tsx","app/bo/pinoria-wish/BoWishEventCatalog.tsx","app/bo/pinoria-wish/BoWishEventDetail.tsx","lib/bo-pls-wish-handler.ts","lib/bo-pls-wish-host-contract.ts","lib/host-boundary.ts","lib/bo-pls-wish-handler.test.ts","app/api/bo/pinoria/pls-wish/events/[[...path]]/route.ts","lib/person-pls-wish-bo-facade.ts","app/api/bo/pinoria/person-pls-wish/events/[[...path]]/route.ts","app/api/bo/pinoria/pls-wish/economy-mode/route.ts","lib/person-pls-wish-bo-economy-consumer.ts","lib/person-pls-wish-bo-facade.test.ts"];
+ const files=["app/bo/pinoria-wish-events/page.tsx","app/bo/pinoria-wish-events/BoWishRuntime.tsx","app/bo/pinoria-wish/BoWishEventCatalog.tsx","app/bo/pinoria-wish/BoWishEventDetail.tsx","lib/bo-pls-wish-handler.ts","lib/bo-pls-wish-host-contract.ts","lib/host-boundary.ts","lib/bo-pls-wish-handler.test.ts","app/api/bo/pinoria/pls-wish/events/[[...path]]/route.ts","lib/person-pls-wish-bo-facade.ts","app/api/bo/pinoria/person-pls-wish/events/[[...path]]/route.ts","app/api/bo/pinoria/pls-wish/economy-mode/route.ts","lib/person-pls-wish-bo-economy-consumer.ts","lib/person-pls-wish-bo-facade.test.ts","app/api/bo/pinoria/person-pls-wish/events/[eventId]/invalidate/route.ts","lib/person-pls-wish-bo-reversal-ingress-candidate.ts"];
  for(const f of files)write(f,fs.readFileSync(path.join(repo,f),"utf8"));
  write(policy,read(policy).replace('  "/bo/payroll-periods",','  "/bo/payroll-periods",\n  "/bo/pinoria-wish-events",'));
  assert.deepEqual(verifyBoStagingRoutePolicy(root).issues,[]);
@@ -343,6 +343,7 @@ test("PAP-2032 native Wish Events requires exact authorized runtime and Center/a
  for(const index of [10,11]){
   const f=files[index],original=read(f);write(f,original+'\nexport async function POST(r:Request){return GET(r);}\n');assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/Wish Events: invalid native scoped route contract/);write(f,original);
  }
+ for(const [index,needle] of [[14,"return handleNativeWishReversalIngressCandidate(r,env"],[15,'env.BO_PERSON_WISH_REVERSAL_ADMISSION!=="enabled"'],[15,'credential.kind!=="password"'],[15,"executeNativeWishReversalFacadeCandidate(attempt,call,r.signal)"]]){const f=files[index],original=read(f);assert.ok(original.includes(needle));write(f,original.replace(needle,"BROKEN_CONTRACT"));assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/Wish Events: invalid native scoped route contract/);write(f,original);}
  fs.unlinkSync(path.join(root,files[8]));assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/Wish Events: missing native scoped route contract/);
 }));
 
