@@ -59,5 +59,5 @@ export function createStaffTrainingMissionCommandCandidate(input:Scope,ports:Por
    return Object.freeze({attempt:a,assignment:detail});
   }finally{flight=false;}
  }
- return Object.freeze({prepareRegister,prepareCancel,execute});
+ return Object.freeze({prepareRegister,prepareCancel,parseAttempt,execute});
 }
