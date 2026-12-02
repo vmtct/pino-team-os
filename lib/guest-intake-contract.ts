@@ -11,6 +11,14 @@ export function guardianRef(v:unknown):v is GuestGuardianRef{
 export function guardianProjection(v:unknown):v is GuestGuardianProjection{
  return object(v)&&Object.keys(v).length===5&&guardianRef({parentUserId:v.parentUserId,relationship:v.relationship})&&(v.displayName===null||typeof v.displayName==="string")&&typeof v.maskedPhone==="string"&&/[•*]/.test(v.maskedPhone)&&typeof v.phoneVerified==="boolean";
 }
+/** PAP-2515: only the existing authorized Guest Detail read may carry the additive display. */
+export type GuestGuardianDetailProjection=GuestGuardianProjection&{phoneDisplay?:string};
+export function guardianDetailProjection(v:unknown):v is GuestGuardianDetailProjection{
+ if(guardianProjection(v))return true;
+ if(!object(v)||Object.keys(v).length!==6||typeof v.phoneDisplay!=="string"||!/^\+[1-9]\d{6,14}$/.test(v.phoneDisplay))return false;
+ const {phoneDisplay,...base}=v;
+ return guardianProjection(base)&&base.maskedPhone===phoneDisplay.slice(0,2)+"\u2022\u2022\u2022\u2022"+phoneDisplay.slice(-2);
+}
 export function categoryLabel(v:unknown):string|null{
  if(v===undefined||v===null||v==="UNKNOWN")return "Chưa xác định";
  if(v==="ADULT")return "Người lớn";if(v==="MINOR")return "Trẻ em";return null;

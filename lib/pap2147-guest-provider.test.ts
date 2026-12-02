@@ -54,3 +54,19 @@ test("PAP-2202 minor sends only canonical guardian ID, masked readback, no child
  await assert.rejects(createGuest(c,{...profile,guardian:null},"test-guest-minor-00002",async()=>{throw Error("must not call");},signal()));
  assert.equal(mapGuest(guest,c).row.category,"Chưa xác định");
 });
+
+test("PAP-2515 scoped Detail accepts only matching typed guardian display; list and command remain legacy",async()=>{
+ const guardian={parentUserId:p,relationship:"PARENT",displayName:"QA Guardian",maskedPhone:"+8\u2022\u2022\u2022\u202201",phoneVerified:false};
+ const detail={...guest,category:"MINOR",phone:null,guardian:{...guardian,phoneDisplay:"+84900000001"}};
+ const provider=guestProvider();
+ const result=await provider.detail(g,scope,async()=>reply(detail),signal());
+ assert.equal(result?.row.guardianPhone,"+84900000001");
+ assert.equal((await provider.detail(g,scope,async()=>reply({...detail,guardian}),signal()))?.row.guardianPhone,guardian.maskedPhone);
+ assert.throws(()=>mapGuest(detail,c));
+ await assert.rejects(provider.list(queryDefault,scope,async()=>reply({scopeCenterId:c,guests:[detail],nextBeforeId:null}),signal()));
+ for(const patch of [{phoneDisplay:"+84900000002"},{phoneDisplay:"bad"},{phoneDisplay:"+84900000001",unexpected:true}]){
+  await assert.rejects(provider.detail(g,scope,async()=>reply({...detail,guardian:{...guardian,...patch}}),signal()));
+ }
+ await assert.rejects(provider.detail(g,scope,async()=>reply({...detail,centerId:b}),signal()));
+ await assert.rejects(provider.detail(g,scope,async()=>reply({...detail,id:p}),signal()));
+});
