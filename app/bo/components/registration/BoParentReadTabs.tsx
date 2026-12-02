@@ -113,7 +113,7 @@ export function BoParentReadTabs({ module, record, fullDetail = false, canEditNa
          <>Không thể tải dữ liệu. <button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></>}</div>:
        tab==="students"?<BoDataGrid rows={detail.students} columns={studentColumns} rowKey={r=>r.id} caption="Học viên liên kết hiện tại"
           emptyTitle="Chưa có liên kết" emptyMessage="Không có học viên liên kết trong phạm vi cơ sở được cấp quyền."/>:
-       tab==="contacts"?<BoDataGrid rows={detail.contacts} columns={contactColumns} rowKey={r=>r.id} caption="Liên hệ đã che"
+       tab==="contacts"?<BoDataGrid rows={detail.contacts} columns={contactColumns} rowKey={r=>r.id} caption="Liên hệ"
           emptyTitle="Không có liên hệ" emptyMessage="Không có liên hệ đang hoạt động."/>:
        detail.auditAuthorized?<BoDataGrid rows={detail.audit} columns={auditColumns} rowKey={r=>r.id} caption="Lịch sử Audit"
           emptyTitle="Chưa có Audit" emptyMessage="Chưa có sự kiện audit liên quan được phép xem."/>:
