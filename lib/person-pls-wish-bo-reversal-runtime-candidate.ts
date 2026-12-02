@@ -11,18 +11,28 @@ const fail=():never=>{throw Error("PERSON_WISH_RUNTIME_UNAVAILABLE");};
 type Scope=NativeWishReversalCompositionOptions["scope"];
 type Fetch=(path:string,init:RequestInit)=>Promise<{status:number;json:()=>Promise<unknown>}>;
 type Journal=NativeWishReversalCompositionOptions["journal"];
+export type NativeWishReversalHost=ReturnType<typeof createNativeWishReversalRuntimeCandidate>;
+export function nativeWishReversalNonce(){
+ const b=crypto.getRandomValues(new Uint8Array(16));let ms=Date.now();
+ for(let i=5;i>=0;i--){b[i]=ms%256;ms=Math.floor(ms/256);}
+ b[6]=(b[6]!&15)|112;b[8]=(b[8]!&63)|128;
+ const h=Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
+ return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join("-");
+}
 export function createNativeWishReversalRuntimeCandidate(input:Scope,fetcher:Fetch,makeJournal:(scope:Scope,verify:()=>Promise<void>)=>Journal=indexedNativeWishReversalJournal){
  const scope=Object.freeze({...input});
  if(scope.mode!=="PERSON"||scope.epoch!==3||!uuid.test(scope.actorId)||!uuid.test(scope.centerId))return fail();
  const q="?"+new URLSearchParams({centerId:scope.centerId});
- const get=async(path:string,signal:AbortSignal)=>{
+ const get=async(path:string,signal:AbortSignal,centerScoped=true)=>{
   signal.throwIfAborted();
-  const response=await fetcher(path+q,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal});
+  const response=await fetcher(path+(centerScoped?q:""),{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal});
   const body=await response.json();signal.throwIfAborted();
   if(response.status!==200)return fail();
   return {status:response.status,body};
  };
  const verify=async(signal:AbortSignal=AbortSignal.timeout(15000))=>{
+  const staff=(await get("/api/staff-auth/status",signal,false)).body as {data?:{authenticated?:unknown;userId?:unknown;passwordChangeRequired?:unknown}};
+  if(staff?.data?.authenticated!==true||staff.data.userId!==scope.actorId||staff.data.passwordChangeRequired!==false)return fail();
   const state=parseWishEconomyMode(await get("/api/bo/pinoria/pls-wish/economy-mode",signal),scope.centerId);
   if(state.mode!=="PERSON"||state.epoch!==scope.epoch)return fail();
   const ctx=await get("/api/bo/context",signal);

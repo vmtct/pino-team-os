@@ -10,6 +10,8 @@ import {defaultTable} from "@/lib/bo-registration";
 import {confirmWishInvalidation,prepareWishInvalidation,type BoWishDetail,type BoWishEvent} from "@/lib/pls-wish-bo-contract";
 import {BoWishRewardSurface,BoPersonWishRewardSurface,type RewardSurfaceMode,type BoWishRewardSource,type BoPersonWishRewardSource} from "./BoWishRewardSurface";
 import {wishEventModule,wishEventRow,wishOutcomeModule,wishOutcomeRows} from "./wish-event-view";
+import {BoPersonWishInvalidateCandidate} from "./BoPersonWishInvalidateCandidate";
+import type {NativeWishReversalHost} from "@/lib/person-pls-wish-bo-reversal-runtime-candidate";
 import type {PersonWishBoDetail,PersonWishBoEvent} from "@/lib/person-pls-wish-bo-contract";
 import {personWishEventModule,personWishEventRow,personWishOutcomeModule,personWishOutcomeRows,personWishDetailProperties,personWishHistory} from "./person-wish-event-view";
 export type WishInvalidationAttempt=ReturnType<typeof prepareWishInvalidation>;
@@ -59,12 +61,13 @@ export function BoWishEventDetail({event,onBack,onVerified,onReload,invalidate,m
 }
 
 // Same existing DetailFrame and table renderer; native read-only until provider admission.
-type NativeWishDetailProps={event:PersonWishBoDetail;detailTab:WishDetailTab;onDetailTab:(tab:WishDetailTab)=>void;mobileMenu?:ReactNode;onBack:()=>void;loadNativeRewardPreview?:BoPersonWishRewardSource;rewardRoute?:WishRewardRef|null;onRewardRoute?:(reward:WishRewardRef|null)=>void};
+export type NativeWishReversalBinding={host:NativeWishReversalHost;scopeKey:string;nonce:()=>string};
+type NativeWishDetailProps={event:PersonWishBoDetail;detailTab:WishDetailTab;onDetailTab:(tab:WishDetailTab)=>void;mobileMenu?:ReactNode;onBack:()=>void;loadNativeRewardPreview?:BoPersonWishRewardSource;rewardRoute?:WishRewardRef|null;onRewardRoute?:(reward:WishRewardRef|null)=>void;personReversal?:NativeWishReversalBinding;onVerified?:(next:PersonWishBoDetail)=>void;onReload?:()=>void};
 export function BoPersonWishReadOnlyDetail(props:NativeWishDetailProps){
  // A change in capability or selected event must discard any in-flight local preview state.
  return <PersonWishDetail key={props.event.centerId+":"+props.event.eventId+":"+(props.loadNativeRewardPreview?"preview":"readonly")} {...props}/>;
 }
-function PersonWishDetail({event,detailTab,onDetailTab,mobileMenu,onBack,loadNativeRewardPreview,rewardRoute,onRewardRoute}:NativeWishDetailProps){
+function PersonWishDetail({event,detailTab,onDetailTab,mobileMenu,onBack,loadNativeRewardPreview,rewardRoute,onRewardRoute,personReversal,onVerified,onReload}:NativeWishDetailProps){
  const [table,setTable]=useState(()=>defaultTable(personWishOutcomeModule.fields)),[page,setPage]=useState(1);
  const row=personWishEventRow(event);
  const [localReward,setReward]=useState<(WishRewardRef&{mode:RewardSurfaceMode})|null>(null),rewardOpener=useRef<HTMLElement|null>(null);
@@ -77,7 +80,7 @@ function PersonWishDetail({event,detailTab,onDetailTab,mobileMenu,onBack,loadNat
  const rewardSurface=reward&&detailTab==="items"&&loadNativeRewardPreview?<BoPersonWishRewardSurface event={event} ordinal={reward.ordinal} mode={reward.mode} setMode={changeRewardMode} load={loadNativeRewardPreview} onClose={closeReward}/>:null;
  if(rewardRoute&&(!pinned||!loadNativeRewardPreview||detailTab!=="items"))return <section role="alert">{"Item kh\u00f4ng thu\u1ed9c Wish Event ho\u1eb7c ch\u01b0a \u0111\u01b0\u1ee3c c\u1ea5p quy\u1ec1n xem."} <button className="secondary-btn" type="button" onClick={closeReward}>{"Quay l\u1ea1i Wish Event"}</button></section>;
  if(rewardSurface&&(reward?.mode==="detail"||reward?.mode==="detail-preview"))return rewardSurface;
- return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"T\u1ed5ng quan"},{id:"items",label:"Item"},{id:"history",label:"L\u1ecbch s\u1eed"}]} selected={detailTab} onSelect={tab=>{if(!reward&&(tab==="overview"||tab==="items"||tab==="history"))onDetailTab(tab);}} onBack={()=>{if(!reward)onBack();}}>
+ return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"T\u1ed5ng quan"},{id:"items",label:"Item"},{id:"history",label:"L\u1ecbch s\u1eed"}]} selected={detailTab} onSelect={tab=>{if(!reward&&(tab==="overview"||tab==="items"||tab==="history"))onDetailTab(tab);}} onBack={()=>{if(!reward)onBack();}} actions={personReversal&&onVerified&&onReload&&!reward?<BoPersonWishInvalidateCandidate event={event} host={personReversal.host} scopeKey={personReversal.scopeKey} nonce={personReversal.nonce} onVerified={onVerified} onReload={onReload}/>:undefined}>
   {detailTab==="items"?<BoDataTable module={personWishOutcomeModule} rows={personWishOutcomeRows(event)} loadState="ready" value={table} update={p=>setTable(s=>({...s,...p}))} page={page} setPage={setPage} onOpen={r=>{if(!loadNativeRewardPreview||reward)return;const o=event.outcomes.find(o=>r.id===event.eventId+":"+o.ordinal);if(o){rewardOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReward({ordinal:o.ordinal,itemId:o.itemId,revision:o.itemRevision,mode:"view"});}}} onSettings={()=>{}} filterOpen={false} setFilterOpen={()=>{}} views={[]} changeViews={()=>{}} activeView={null} applyView={()=>{}} reset={()=>setTable(defaultTable(personWishOutcomeModule.fields))} undo={()=>{}} canUndo={false} showChrome={false} openEnabled={!!loadNativeRewardPreview}/>:<div className="v24-prop-grid">
    {detailTab==="overview"&&personWishEventModule.fields.map(f=><div className="v24-prop-item" key={f.key}><span>{f.label}</span><BoValue field={f} value={row[f.key]}/></div>)}
    {(detailTab==="overview"?personWishDetailProperties(event):personWishHistory(event)).map(p=><div className="v24-prop-item" key={p.label}><span>{p.label}</span><span>{p.value===null||p.value===undefined?"\u2014":String(p.value)}</span></div>)}

@@ -11,6 +11,7 @@ import {scopedWishInvalidationJournal} from "@/lib/pls-wish-bo-journal-scope";
 import {indexedWishInvalidationJournal} from "@/lib/pls-wish-invalidation-journal";
 import type {BoWishRewardSource} from "@/app/bo/pinoria-wish/BoWishRewardSurface";
 import {loadBoWishReward} from "@/lib/bo-pls-wish-reward-client";
+import {createNativeWishReversalRuntimeCandidate,nativeWishReversalNonce} from "@/lib/person-pls-wish-bo-reversal-runtime-candidate";
 import {parseBoWishDetail} from "@/lib/pls-wish-bo-contract";
 const root="/api/bo/pinoria/pls-wish/events";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -36,11 +37,11 @@ async function capability(centerId:string,signal:AbortSignal):Promise<Cap>{
  if(r.surface!=="BO"||r.entitled!==true||typeof r.userId!=="string"||!uuid.test(r.userId)||!Array.isArray(r.permissionKeys)||!r.permissionKeys.includes("pinoria.wish_event.view"))throw Error("Không có quyền xem Wish trong Center này.");
  return {actor:r.userId,invalidate:r.permissionKeys.includes("pinoria.wish_event.invalidate")};
 }
-export function BoWishRuntime(){
+export function BoWishRuntime({personReversalAdmitted=false}:{personReversalAdmitted?:boolean}){
  const s=useBoCenterSelection(),menu=useContext(TddHostMenu),center=s&&!s.loading&&!s.error&&s.centers.some(c=>c.id===s.selected)?s.selected:"";
- return center?<Scope key={center} centerId={center}/>:<section>{menu("wish-center-menu")}<p role={s?.error?"alert":"status"}>{s?.error??"Chọn Center được cấp quyền."}</p></section>;
+ return center?<Scope key={center} centerId={center} personReversalAdmitted={personReversalAdmitted}/>:<section>{menu("wish-center-menu")}<p role={s?.error?"alert":"status"}>{s?.error??"Chọn Center được cấp quyền."}</p></section>;
 }
-function Scope({centerId}:{centerId:string}){
+function Scope({centerId,personReversalAdmitted}:{centerId:string;personReversalAdmitted:boolean}){
  const menu=useContext(TddHostMenu),[cap,setCap]=useState<Cap|null>(null),[economy,setEconomy]=useState<WishEconomyMode|null>(null),[error,setError]=useState(""),[epoch,setEpoch]=useState(0);
  useEffect(()=>{const ctl=new AbortController();void (async()=>{const c=await capability(centerId,ctl.signal),state=parseWishEconomyMode(await readEnvelope(wishEconomyModeUrl(centerId),{signal:ctl.signal}),centerId);return {c,state};})().then(({c,state})=>{if(!ctl.signal.aborted){setCap(c);setEconomy(state);}}).catch(e=>{if(!ctl.signal.aborted){setCap(null);setEconomy(null);setError(e instanceof Error?e.message:"Không thể xác thực Wish.");}});return()=>ctl.abort();},[centerId,epoch]);
  const retry=()=>{setError("");setCap(null);setEconomy(null);setEpoch(x=>x+1);};
@@ -62,8 +63,12 @@ function Scope({centerId}:{centerId:string}){
    return {receipt:raw.receipt,readback:raw.readback};
   }};
  },[cap,centerId]);
+ const personReversal=useMemo(()=>{if(!personReversalAdmitted||!cap?.invalidate||economy?.mode!=="PERSON"||typeof indexedDB==="undefined")return undefined;
+  const scope={actorId:cap.actor,centerId,mode:economy.mode,epoch:economy.epoch} as const;
+  return {scopeKey:cap.actor+":"+centerId+":"+economy.epoch,host:createNativeWishReversalRuntimeCandidate(scope,(path,init)=>fetch(path,{...init,signal:AbortSignal.any([AbortSignal.timeout(15000),...(init.signal?[init.signal]:[])])})),nonce:nativeWishReversalNonce};
+ },[personReversalAdmitted,cap,centerId,economy]);
  const reward=useMemo<BoWishRewardSource|undefined>(()=>cap?async(event,ordinal,target,signal)=>{const current=await capability(centerId,signal);if(current.actor!==cap.actor)throw Error("Phiên hoặc quyền đã thay đổi.");return loadBoWishReward((path,init)=>data(root+"/"+path,init),event,ordinal,target,centerId,cap.actor,signal);}:undefined,[cap,centerId]);
  if(!cap||!economy)return <section>{menu("wish-center-menu")}{error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={retry}>Thử lại</button></p>:<p role="status">Đang xác thực Wish…</p>}</section>;
  if(economy.mode==="DRAIN")return <section>{menu("wish-center-menu")}<p role="status">{"\u0110ang chuy\u1ec3n \u0111\u1ed5i Wish."} <button type="button" className="secondary-btn" onClick={retry}>{"Th\u1eed l\u1ea1i"}</button></p></section>;
- return <BoWishEconomyReadOnlyCatalog key={cap.actor+":"+centerId+":"+economy.epoch} centerId={centerId} state={economy} readMode={readMode} read={readNative} mobileMenu={menu("wish-center-menu")} legacy={<BoWishEventCatalog key={cap.actor+":"+centerId} centerId={centerId} load={load} loadDetail={detail} invalidate={host} loadRewardPreview={reward} mobileMenu={menu("wish-center-menu")}/>}/>;
+ return <BoWishEconomyReadOnlyCatalog key={cap.actor+":"+centerId+":"+economy.epoch} centerId={centerId} state={economy} readMode={readMode} read={readNative} personReversal={personReversal} mobileMenu={menu("wish-center-menu")} legacy={<BoWishEventCatalog key={cap.actor+":"+centerId} centerId={centerId} load={load} loadDetail={detail} invalidate={host} loadRewardPreview={reward} mobileMenu={menu("wish-center-menu")}/>}/>;
 }
