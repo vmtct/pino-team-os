@@ -22,6 +22,6 @@ test("PAP-2153 staging admission requires actual actor, exact Center and World v
 test("PAP-2153 flag is only in the guarded staging config, never production",()=>{
  const config=JSON.parse(readFileSync("wrangler.ho-staging.json","utf8"));
  assert.equal(config.name,"pino-team-os-staging");assert.equal(config.vars.APP_ENV,"staging");assert.equal(config.vars.PAP2153_AVATAR_WORLD_FIXTURE,"1");
- assert.equal(config.vars.PAP1523_PERSON_SUPPORT_FIXTURE,"1");
+ assert.equal(config.vars.PAP1523_PERSON_SUPPORT_FIXTURE,"0");
  for(const name of ["wrangler.jsonc","wrangler.staging.jsonc","wrangler.bo-school-staging.json","wrangler.bo-skeleton-staging.json"])assert.ok(!readFileSync(name,"utf8").includes("PAP2153_AVATAR_WORLD_FIXTURE"));
 });

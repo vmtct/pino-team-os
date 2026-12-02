@@ -48,7 +48,7 @@ test("PAP-2488 exact original-evidence paths admitted only to BO Staging GET", (
 });
 
 test("PAP-2488 BFF forwards exactly one Center and exact record with private no-store projection", async () => {
-  for (const [path, data] of [[link, linkBody()], [dossier, dossierBody()]] as const) {
+  for (const [path, data] of [[link, linkBody()], [dossier, dossierBody()], [dossier, {...dossierBody(),consentAccepted:true}]] as const) {
     const f = fixture(data);
     const response = await handleStaffRegistrationEvidenceRead(req(path), f.env);
     assert.equal(response.status, 200);

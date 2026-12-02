@@ -56,7 +56,7 @@ test("PAP-1523 fixture flag exists only in guarded HO staging configuration",()=
  const staging=JSON.parse(readFileSync("wrangler.ho-staging.json","utf8"));
  assert.equal(staging.name,"pino-team-os-staging");
  assert.equal(staging.vars.APP_ENV,"staging");
- assert.equal(staging.vars.PAP1523_PERSON_SUPPORT_FIXTURE,"1");
+ assert.equal(staging.vars.PAP1523_PERSON_SUPPORT_FIXTURE,"0");
  assert.equal(staging.keep_vars,false);
  assert.equal(staging.services.every((s:{service:string})=>s.service==="pino-core-staging"),true);
  for(const file of ["wrangler.jsonc","wrangler.staging.jsonc","wrangler.greenfield-preview.json"]){

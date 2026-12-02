@@ -18,6 +18,8 @@ test("PAP-2488 exact original evidence, unknown consent/gender and private docum
   const data = seed();
   const result = decodeApprovedRegistrationEvidence(data, selection);
   assert.deepEqual(result, data);
+  const affirmative = { ...data, consentAccepted: true };
+  assert.deepEqual(decodeApprovedRegistrationEvidence(affirmative, selection), affirmative);
   assert.notEqual(result.original, data.original);
   assert.notEqual(result.documents, data.documents);
 });
@@ -29,7 +31,9 @@ test("PAP-2488 rejects extra fields, invalid metadata and invented historical fa
   const data = seed();
   for (const raw of [
     { ...data, password: "synthetic-only" },
-    { ...data, consentAccepted: true },
+    { ...data, consentAccepted: false },
+    { ...data, consentAccepted: "true" },
+    { ...data, consentAccepted: 1 },
     { ...data, registrationVersion: 0 },
     { ...data, original: { ...data.original, gender: "FEMALE" } },
     { ...data, original: { ...data.original, extra: "synthetic" } },
