@@ -27,13 +27,13 @@ test("PAP-2488 current properties use canonical Person and Staff fields only, ne
     { fullName: null, email: profile.email, mobile: null, birthDate: null, gender: null, currentAddress: profile.currentAddress });
   assert.equal(currentStaffProperties({ ...profile, person: { ...person, gender: "MALE" } }).find(item => item.key === "gender")?.value, "Nam");
 });
-test("PAP-2488 native current read uses PINO properties and scoped read lifecycle, no invented write", () => {
+test("PAP-2488 native current read uses PINO properties and scoped read lifecycle and only the admitted contact command", () => {
   const source = readFileSync(new URL("../app/bo/workforce/staffs/StaffCurrentProfileLiveRead.tsx", import.meta.url), "utf8");
   assert.match(source, /readNativeCurrentStaffProfile\(/);
-  assert.match(source, /result\?\.key === selectionKey/);
+  assert.match(source, /<CurrentProfile key=\{selectionKey\}/);
   assert.match(source, /candidate\.staffMemberId === selection\.staffMemberId && candidate\.selectedCenterId === selection\.selectedCenterId/);
-  assert.match(source, /active = false; controller\.abort\(\); session\?\.dispose\(\)/);
-  assert.match(source, /<BoProperties authority items=\{currentStaffProperties\(state\.profile\)\}/);
+  assert.match(source, /active = false; command\.current = null; controller\.abort\(\); session\?\.dispose\(\)/);
+  assert.match(source, /<BoProperties authority items=\{currentStaffProperties\(state\.profile\)\.map/);
   assert.match(source, /state\.profile\.person === null/);
-  assert.doesNotMatch(source, /<input|<button|localStorage|sessionStorage|readNativeStaffDossier|method:\s*["'](?:POST|PATCH|PUT|DELETE)/);
+  assert.doesNotMatch(source, /<button|localStorage|sessionStorage|readNativeStaffDossier|method:\s*["'](?:POST|PATCH|PUT|DELETE)/);
 });
