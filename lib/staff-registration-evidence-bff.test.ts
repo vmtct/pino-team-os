@@ -48,7 +48,7 @@ test("PAP-2488 exact original-evidence paths admitted only to BO Staging GET", (
 });
 
 test("PAP-2488 BFF forwards exactly one Center and exact record with private no-store projection", async () => {
-  for (const [path, data] of [[link, linkBody()], [dossier, dossierBody()], [dossier, {...dossierBody(),consentAccepted:true}]] as const) {
+  for (const [path, data] of [[link, linkBody()], [dossier, dossierBody()], [dossier, {...dossierBody(),consentAccepted:true}], [dossier, {...dossierBody(),documentMetadataAuthorized:true}], [dossier, {...dossierBody(),documents:[],documentMetadataAuthorized:false}]] as const) {
     const f = fixture(data);
     const response = await handleStaffRegistrationEvidenceRead(req(path), f.env);
     assert.equal(response.status, 200);
@@ -80,7 +80,7 @@ test("PAP-2488 BFF denies invalid context and claims before Core", async () => {
 test("PAP-2488 BFF rejects unverified upstream identity and unexpected fields; preserves denied status", async () => {
   for (const [path, data] of [[link, { ...linkBody(), staffMemberId: id(9) }],
     [link, { ...linkBody(), status: "AMBIGUOUS" }], [dossier, { ...dossierBody(), password: "synthetic" }],
-    [dossier, { ...dossierBody(), registrationId: id(9) }]] as const) {
+    [dossier, { ...dossierBody(), registrationId: id(9) }], [dossier, { ...dossierBody(), documentMetadataAuthorized:false }], [dossier, { ...dossierBody(), documentMetadataAuthorized:"false" }]] as const) {
     const f = fixture(data);
     const response = await handleStaffRegistrationEvidenceRead(req(path), f.env);
     assert.equal(response.status, 502);
