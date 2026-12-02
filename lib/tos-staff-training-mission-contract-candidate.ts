@@ -31,7 +31,7 @@ function page<T extends {id:string}>(v:unknown,parse:(r:unknown)=>T,limit:number
  if(nextCursor!==null&&(items.length!==limit||nextCursor!==items.at(-1)?.id))return fail();
  return Object.freeze({items:Object.freeze(items),nextCursor});
 }
-type Request={method:"GET";path:string;body:{centerId:string;limit:number;afterId?:string}};
+type Request={method:"GET";path:string;body:{centerId:string;limit?:number;afterId?:string}};
 type Read=(request:Request,signal:AbortSignal)=>Promise<{status:number;body:unknown}>;
 // Scope is resolved by the existing authenticated TOS owner, never by a row or
 // by caller-supplied Staff ID on the wire. Core independently authorizes it.
@@ -45,7 +45,16 @@ export function createStaffTrainingMissionReaderCandidate(input:StaffTrainingSco
   const result=page(r.body,parse,limit,afterId);
   await verify();signal.throwIfAborted();return result;
  }
+ async function detail(assignmentId:string,signal:AbortSignal){
+  const target=id(assignmentId);signal.throwIfAborted();await verify();signal.throwIfAborted();
+  const r=await read({method:"GET",path:"learning/staff-mission-assignments/"+target,body:{centerId:scope.centerId}},signal);
+  signal.throwIfAborted();if(r.status!==200)return fail();
+  const result=page(r.body,v=>assignment(v,scope),1,null);
+  if(result.nextCursor!==null||result.items.length!==1||result.items[0]?.id!==target)return fail();
+  await verify();signal.throwIfAborted();return result.items[0]!;
+ }
  return Object.freeze({
+  detail,
   catalog:(signal:AbortSignal,limit?:number,afterId?:string|null)=>load("learning/staff-mission-catalog",catalog,signal,limit,afterId),
   assignments:(signal:AbortSignal,limit?:number,afterId?:string|null)=>load("learning/staff-mission-assignments",r=>assignment(r,scope),signal,limit,afterId)
  });

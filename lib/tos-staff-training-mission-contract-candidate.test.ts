@@ -28,3 +28,14 @@ test("strict cursor, page ordering and scope recheck",async()=>{
  const c=createStaffTrainingMissionReaderCandidate(scope,async()=>response([mission]),async()=>{if(++checks===2)throw Error("scope changed");});
  await assert.rejects(c.catalog(signal()),/scope changed/);
 });
+
+test("exact own assignment readback uses only Center and canonical assignment path",async()=>{
+ const requests:unknown[]=[];
+ const c=createStaffTrainingMissionReaderCandidate(scope,async r=>{requests.push(r);return response([a]);},async()=>{});
+ assert.deepEqual(await c.detail(a.id,signal()),a);
+ assert.deepEqual(requests,[{method:"GET",path:"learning/staff-mission-assignments/"+a.id,body:{centerId:scope.centerId}}]);
+ for(const rows of [[],[{...a,id:id(8)}],[{...a,staffMemberId:id(9)}]]){
+  const bad=createStaffTrainingMissionReaderCandidate(scope,async()=>response(rows),async()=>{});
+  await assert.rejects(bad.detail(a.id,signal()));
+ }
+});
