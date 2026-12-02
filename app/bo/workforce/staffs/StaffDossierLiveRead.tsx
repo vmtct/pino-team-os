@@ -21,7 +21,7 @@ function OriginalEvidence({ evidence }: { evidence: ApprovedRegistrationEvidence
   return <>
     <BoProperties authority items={[
       { key: "submittedAt", label: "Ngày gửi", value: formatPinoDateTime(evidence.submittedAt) },
-      { key: "consent", label: "Xác nhận thông tin và đồng ý sử dụng", value: "Chưa có dữ liệu xác nhận" },
+      { key: "consent", label: "Xác nhận thông tin và đồng ý sử dụng", value: evidence.consentAccepted === true ? "\u0110\u00e3 x\u00e1c nh\u1eadn" : "Ch\u01b0a c\u00f3 d\u1eef li\u1ec7u x\u00e1c nh\u1eadn" },
       { key: "registrationId", label: "Hồ sơ gốc", value: evidence.registrationId },
     ]}/>
     <div className="v24-section-heading"><h4>Thông tin cá nhân đã gửi</h4></div>
