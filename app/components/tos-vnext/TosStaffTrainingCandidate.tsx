@@ -59,14 +59,14 @@ async function all<T extends {id:string}>(load:(signal:AbortSignal,limit:number,
  for(let page=0;page<20;page++){const result=await load(signal,50,cursor);rows.push(...result.items);if(result.nextCursor===null)return rows;cursor=result.nextCursor;}
  throw Error("TRAINING_PAGE_LIMIT");
 }
-export function TosStaffTrainingCandidate({host,scopeKey}:{host?:StaffTrainingHost;scopeKey:string}){
- return host?<AdmittedTraining key={scopeKey} host={host}/>:null;
+export function TosStaffTrainingCandidate({host,scopeKey,initialTab="progress",onTabChange}:{host?:StaffTrainingHost;scopeKey:string;initialTab?:Tab;onTabChange?:(tab:Tab)=>void}){
+ return host?<AdmittedTraining key={scopeKey} host={host} initialTab={initialTab} onTabChange={onTabChange}/>:null;
 }
 type Data={missions:StaffTrainingMission[];assignments:StaffTrainingAssignment[];pending:Pending|null};
 type Loaded={host:StaffTrainingHost;version:number;data:Data|null;error:string};
 type CertLoaded={host:StaffTrainingHost;version:number;rows:readonly StaffQualification[];error:string};
-function AdmittedTraining({host}:{host:StaffTrainingHost}){
- const [tab,setTab]=useState<Tab>("progress"),[search,setSearch]=useState(""),[filter,setFilter]=useState<Filter>("Tất cả"),[selected,setSelected]=useState<Target|null>(null);
+function AdmittedTraining({host,initialTab,onTabChange}:{host:StaffTrainingHost;initialTab:Tab;onTabChange?:(tab:Tab)=>void}){
+ const [tab,setTab]=useState<Tab>(initialTab),[search,setSearch]=useState(""),[filter,setFilter]=useState<Filter>("Tất cả"),[selected,setSelected]=useState<Target|null>(null);
  const [loaded,setLoaded]=useState<Loaded|null>(null),[certLoaded,setCertLoaded]=useState<CertLoaded|null>(null);
  const [version,setVersion]=useState(0),[certVersion,setCertVersion]=useState(0),[sendingHost,setSendingHost]=useState<StaffTrainingHost|null>(null);
  const flight=useRef<AbortController|null>(null);
@@ -96,6 +96,6 @@ function AdmittedTraining({host}:{host:StaffTrainingHost}){
   }}
   finally{if(flight.current===c){flight.current=null;if(!c.signal.aborted)setSendingHost(null);}}
  }
- return <StaffTrainingCandidateView tab={tab} onTab={setTab} search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} missions={current?.missions??[]} assignments={current?.assignments??[]} certificates={cert?.rows??[]} selected={current?selected:null} onSelect={setSelected} busy={busy} error={error} certBusy={!cert} certError={cert?.error??""} pending={current?.pending??null} commandReady={!!current&&!busy} sending={sending} onRetry={reload} onCertRetry={()=>setCertVersion(v=>v+1)} onRegister={m=>{if(current&&!current.pending&&!error)void send(signal=>host.commands.register(m.id,host.nonce(),signal));}} onCancel={a=>{if(current&&!current.pending&&!error)void send(signal=>host.commands.cancel(a,host.nonce(),signal));}} onReconcile={()=>{if(current?.pending)void send(signal=>host.commands.reconcile(current.pending!,signal));}}/>;
+ return <StaffTrainingCandidateView tab={tab} onTab={next=>{if(next!==tab){if(onTabChange)onTabChange(next);else setTab(next);}}} search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} missions={current?.missions??[]} assignments={current?.assignments??[]} certificates={cert?.rows??[]} selected={current?selected:null} onSelect={setSelected} busy={busy} error={error} certBusy={!cert} certError={cert?.error??""} pending={current?.pending??null} commandReady={!!current&&!busy} sending={sending} onRetry={reload} onCertRetry={()=>setCertVersion(v=>v+1)} onRegister={m=>{if(current&&!current.pending&&!error)void send(signal=>host.commands.register(m.id,host.nonce(),signal));}} onCancel={a=>{if(current&&!current.pending&&!error)void send(signal=>host.commands.cancel(a,host.nonce(),signal));}} onReconcile={()=>{if(current?.pending)void send(signal=>host.commands.reconcile(current.pending!,signal));}}/>;
 }
 export default StaffTrainingCandidateView;
