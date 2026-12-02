@@ -1,5 +1,6 @@
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
 import {matchStaffCurrentProfilePath} from "./staff-current-profile-path";
+import {matchStaffContactCorrectionPath} from "./staff-current-contact-correction";
 import {HO_LEARNING_SPACE_API,learningSpaceRoute} from "./ho-learning-space-contract";
 import {planRequest} from "../app/ho/billing/product-plans/product-plan-http-contract";
 import {catalogPath} from "../app/ho/billing/product-plans/product-plan-native-contract";
@@ -45,6 +46,9 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  if (/^\/api\/bo\/workforce\/staff-records\/[^/]*\/current-contact-correction(?:\/|$)/i.test(pathname)) {
+    return { action: hostname === BO_STAGING_HOSTNAME && method === "POST" && matchStaffContactCorrectionPath(pathname.slice("/api/bo/".length)) ? "next" : "not_found" };
+  }
   if (pathname.startsWith("/api/bo/") && (matchStaffRegistrationEvidencePath(pathname.slice("/api/bo/".length)) || matchStaffCurrentProfilePath(pathname.slice("/api/bo/".length)))) {
     return { action: hostname === BO_STAGING_HOSTNAME && method === "GET" ? "next" : "not_found" };
   }
