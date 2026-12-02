@@ -15,6 +15,7 @@ type Props = { actorId: string; staffMemberId: string; centerId: string; centerS
 function OriginalEvidence({ evidence }: { evidence: ApprovedRegistrationEvidence }) {
   const row = evidence.original;
   const document = (side: "front" | "back") => {
+    if (evidence.documentMetadataAuthorized === false) return "Kh\u00f4ng c\u00f3 quy\u1ec1n xem t\u00e0i li\u1ec7u";
     const item = evidence.documents.find(doc => doc.side === side);
     return item ? `Đã lưu · ${item.mimeType} · ${item.byteSize} bytes` : "Chưa có thông tin";
   };

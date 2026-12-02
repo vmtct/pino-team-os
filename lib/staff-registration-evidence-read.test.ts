@@ -22,6 +22,9 @@ test("PAP-2488 exact original evidence, unknown consent/gender and private docum
   assert.deepEqual(decodeApprovedRegistrationEvidence(affirmative, selection), affirmative);
   assert.notEqual(result.original, data.original);
   assert.notEqual(result.documents, data.documents);
+  assert.deepEqual(decodeApprovedRegistrationEvidence({ ...data, documentMetadataAuthorized: true }, selection), { ...data, documentMetadataAuthorized: true });
+  const scalar = { ...data, documents: [], documentMetadataAuthorized: false };
+  assert.deepEqual(decodeApprovedRegistrationEvidence(scalar, selection), scalar);
 });
 test("PAP-2488 wrong Staff/registration/Center fails closed", () => {
   for (const key of ["staffMemberId", "registrationId", "selectedCenterId"] as const)
@@ -31,6 +34,8 @@ test("PAP-2488 rejects extra fields, invalid metadata and invented historical fa
   const data = seed();
   for (const raw of [
     { ...data, password: "synthetic-only" },
+    { ...data, documentMetadataAuthorized: "false" },
+    { ...data, documentMetadataAuthorized: false },
     { ...data, consentAccepted: false },
     { ...data, consentAccepted: "true" },
     { ...data, consentAccepted: 1 },
@@ -45,7 +50,7 @@ test("PAP-2488 rejects extra fields, invalid metadata and invented historical fa
   ]) assert.throws(() => decodeApprovedRegistrationEvidence(raw, selection));
 });
 function fixture(options: { foreignActor?: boolean; foreignCenter?: boolean; noGrant?: boolean; noRecordGrant?: boolean; route?: boolean;
-  revokeAfterRead?: boolean; swapAfterRead?: boolean; changeCenterAfterRead?: boolean;
+  revokeAfterRead?: boolean; revokeRecordAfterRead?: boolean; swapAfterRead?: boolean; changeCenterAfterRead?: boolean;
   routeDrift?: boolean; abortAfterRead?: boolean; foreignRecord?: boolean } = {}) {
   let reads = 0, current = options.route !== false;
   const controller = new AbortController(), calls: string[] = [];
@@ -56,7 +61,7 @@ function fixture(options: { foreignActor?: boolean; foreignCenter?: boolean; noG
     assert.equal(init?.credentials, "same-origin");
     if (path === "/api/bo/context") return json({ surface: "BO", entitled: true,
       userId: options.foreignActor || options.swapAfterRead && reads ? "other-synthetic-actor" : ACTOR,
-      permissionKeys: ["team.bo.access", ...(!options.noRecordGrant ? ["staff.record.view"] : []), ...(!options.noGrant && !(options.revokeAfterRead && reads) ? ["staff.record.private.view"] : [])] });
+      permissionKeys: ["team.bo.access", ...(!options.noRecordGrant && !(options.revokeRecordAfterRead && reads) ? ["staff.record.view"] : []), ...(!options.noGrant && !(options.revokeAfterRead && reads) ? ["staff.record.private.view"] : [])] });
     assert.equal(path, "/api/bo/centers");
     return json([{ id: options.foreignCenter || options.changeCenterAfterRead && reads ? id(9) : selection.selectedCenterId }]);
   }) as typeof fetch;
@@ -81,17 +86,26 @@ test("PAP-2488 verifies existing actor and Center both sides of exact injected r
   f.session.dispose();
 });
 test("PAP-2488 no authorized selection or grant means no dossier read", async () => {
-  for (const options of [{ foreignActor: true }, { foreignCenter: true }, { noGrant: true }, { noRecordGrant: true }, { route: false }]) {
+  for (const options of [{ foreignActor: true }, { foreignCenter: true }, { noRecordGrant: true }, { route: false }]) {
     const f = fixture(options); await assert.rejects(f.run()); assert.equal(f.reads(), 0); f.session.dispose();
   }
 });
 test("PAP-2488 rejects late identity, Center, grant, selection or abort changes", async () => {
-  for (const options of [{ revokeAfterRead: true }, { swapAfterRead: true }, { changeCenterAfterRead: true },
+  for (const options of [{ revokeRecordAfterRead: true }, { swapAfterRead: true }, { changeCenterAfterRead: true },
     { routeDrift: true }, { abortAfterRead: true }, { foreignRecord: true }]) {
     const f = fixture(options); await assert.rejects(f.run()); assert.equal(f.reads(), 1); f.session.dispose();
   }
 });
 
+test("PAP-2486 ordinary Staff reader retains scalar original evidence and late document revocation removes metadata", async () => {
+  for (const options of [{ noGrant: true }, { revokeAfterRead: true }]) {
+    const f = fixture(options);
+    try {
+      assert.deepEqual(await f.run(), { ...seed(), documentMetadataAuthorized: false, documents: [] });
+      assert.equal(f.reads(), 1);
+    } finally { f.session.dispose(); }
+  }
+});
 const selectedStaff = { staffMemberId: selection.staffMemberId, selectedCenterId: selection.selectedCenterId };
 const linkSeed = () => ({ ...selectedStaff, status: "AVAILABLE", registrationId: selection.registrationId, registrationVersion: 1 });
 test("PAP-2488 canonical link only returns an exact uniquely bound identifier", () => {
@@ -119,8 +133,8 @@ test("PAP-2488 unavailable or ambiguous link never invokes original evidence por
   }
 });
 test("PAP-2488 selected dossier rechecks exact link version and ambiguity before returning", async () => {
-  for (const mode of ["stable", "version-drift", "link-drift", "ambiguous", "missing-ordinary"] as const) {
-    const f = fixture({ noRecordGrant: mode === "missing-ordinary" });
+  for (const mode of ["stable", "ordinary-only", "version-drift", "link-drift", "ambiguous", "missing-ordinary"] as const) {
+    const f = fixture({ noRecordGrant: mode === "missing-ordinary", noGrant: mode === "ordinary-only" });
     let linkReads = 0, evidenceReads = 0;
     try {
       const run = readSelectedRegistrationDossier({
@@ -137,8 +151,9 @@ test("PAP-2488 selected dossier rechecks exact link version and ambiguity before
           return { ...seed(), registrationVersion: mode === "version-drift" ? 2 : 1 };
         },
       });
-      if (mode === "stable") {
-        assert.deepEqual(await run, { status: "AVAILABLE", evidence: seed() });
+      if (mode === "stable" || mode === "ordinary-only") {
+        const expected = mode === "ordinary-only" ? { ...seed(), documentMetadataAuthorized: false, documents: [] } : seed();
+        assert.deepEqual(await run, { status: "AVAILABLE", evidence: expected });
         assert.equal(linkReads, 2); assert.equal(evidenceReads, 1);
       } else {
         await assert.rejects(run);
