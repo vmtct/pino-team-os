@@ -25,7 +25,7 @@ export function StaffTrainingCandidateView(p:ViewProps){
  const visible=p.missions.filter(m=>!query||(m.code+" "+m.name).toLocaleLowerCase().includes(query));
  const locked=!p.commandReady||p.busy||p.sending||!!p.error||!!p.pending||activeForMission.length>1;
  return <><div className={css.bodyScroll}>
- {p.pending&&<div role="status"><p>Yêu cầu Training chưa đối soát. Không gửi yêu cầu mới.</p><AppButton variant="secondary" disabled={!p.commandReady||p.sending} onClick={p.onReconcile}>Đối soát yêu cầu</AppButton></div>}
+ {p.pending&&<div><p role="status">Yêu cầu Training chưa đối soát. Không gửi yêu cầu mới.</p><AppButton variant="secondary" disabled={!p.commandReady||p.sending} onClick={p.onReconcile}>Đối soát yêu cầu</AppButton></div>}
  {p.error&&<div role="alert"><p>{p.error}</p><AppButton variant="secondary" disabled={p.sending} onClick={p.onRetry}>Thử tải lại</AppButton></div>}
  {p.busy&&<p role="status">Đang tải Training…</p>}
  {p.tab==="progress"?<>
