@@ -41,6 +41,18 @@ test("same credential verifies actor, forwards exact CAS once, returns typed no-
   assert.deepEqual(await result.json(), { data: receipt });
   assert.deepEqual(f.calls, [{ method: "GET", path: "context" }, { method: "POST", path, resource: { centerId: selectedCenterId }, body: input }]);
 });
+test("PAP-2534 mobile command normalizes syntax and forwards a single exact scoped CAS", async () => {
+  const mobile={...input,field:"mobile" as const,value:"+84901234567"};
+  const mobileReceipt={...receipt,field:"mobile"};
+  assert.deepEqual(parseStaffPersonCorrection({...mobile,value:"090 123 4567"}),mobile);
+  assert.deepEqual(parseStaffPersonCorrection({...mobile,value:""}),{...mobile,value:null});
+  for(const value of ["123","09abc","0901234567\n","() -",42])assert.throws(()=>parseStaffPersonCorrection({...mobile,value}));
+  const f=fixture(mobileReceipt);
+  const result=await handleStaffCurrentPersonCorrection(req({},url,{...mobile,value:"090 123 4567"}),f.env);
+  assert.equal(result.status,200);assert.deepEqual(await result.json(),{data:mobileReceipt});
+  assert.deepEqual(f.calls,[{method:"GET",path:"context"},{method:"POST",path,resource:{centerId:selectedCenterId},body:mobile}]);
+});
+
 test("denied host, scope, origin, support, unexpected fields, wrong actor and method do not mutate", async () => {
   const denied = [req({ origin: "https://other.invalid" }), req({ "sec-fetch-site": "cross-site" }),
     req({ cookie: headers.cookie + "; pino_support_session=synthetic" }), req({ "x-pino-expected-actor": "bad" }),
