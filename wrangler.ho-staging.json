@@ -20,6 +20,7 @@
   },
   "vars": {
     "APP_ENV": "staging",
+    "HO_MISSION_MEDIA_STAGE_REVIEW": "1",
     "PAP1523_PERSON_SUPPORT_FIXTURE": "0",
     "PAP2487_GUEST_PII_M1_FIXTURE": "1",
     "PAP2487_BILLS_PII_M1_FIXTURE": "1",
