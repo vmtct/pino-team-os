@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleHoProductionWorkerRequest, type HoProductionWorkerEnv } from "./ho-production-worker-routing";
+import { handleHoProductionWorkerRequest, preserveProductionAssetFirst, type HoProductionWorkerEnv } from "./ho-production-worker-routing";
 
 const host = "ho.pinohouse.art";
 const enabled = { APP_ENV: "production", HO_PRODUCTION_ADMISSION: "enabled", HO_PRODUCTION_FOUNDER_USER_IDS: "synthetic-founder" };
@@ -68,4 +68,46 @@ test("PAP-1017 all non-HO hosts delegate exactly once, without using the HO app 
     }
   }
   assert.deepEqual(f.calls, Array(25).fill("legacy"));
+});
+
+test("PAP-1017 non-HO asset-first restores hits, redirects, conditional and method responses", async () => {
+  for (const status of [200, 206, 301, 304, 405, 500]) {
+    let appCalls = 0;
+    const env: HoProductionWorkerEnv = { ASSETS: { fetch: async r => {
+      assert.equal(r.method, "POST");
+      return new Response(null, { status, headers: {"x-fixture":"preserved"} });
+    } } };
+    const r = new Request("https://bo.pinohouse.art/fixture.js", {method:"POST",body:"fixture"});
+    const response = await preserveProductionAssetFirst(r, env, async () => {
+      appCalls++;
+      return new Response("unreachable");
+    });
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get("x-fixture"),"preserved");
+    assert.equal(appCalls,0);
+  }
+});
+test("PAP-1017 non-HO asset miss delegates once with untouched original method and body", async () => {
+  const request = new Request("https://tos.pinohouse.art/api/fixture", {method:"POST",body:"synthetic-body"});
+  let appCalls=0;
+  const env: HoProductionWorkerEnv = { ASSETS: { fetch: async copy => {
+    assert.notEqual(copy,request);
+    assert.equal(await copy.text(),"synthetic-body");
+    return new Response(null,{status:404});
+  } } };
+  const response = await preserveProductionAssetFirst(request,env,async()=>{
+    appCalls++;
+    assert.equal(request.method,"POST");
+    assert.equal(await request.text(),"synthetic-body");
+    return new Response("application",{status:202});
+  });
+  assert.equal(response.status,202);
+  assert.equal(appCalls,1);
+});
+test("PAP-1017 asset binding exception is not swallowed into application fallback", async () => {
+  let appCalls=0;
+  await assert.rejects(preserveProductionAssetFirst(req("/fixture","GET","bo.pinohouse.art"),
+    {ASSETS:{fetch:async()=>{throw Error("fixture asset unavailable");}}},
+    async()=>{appCalls++;return new Response("unreachable");}),/fixture asset unavailable/);
+  assert.equal(appCalls,0);
 });

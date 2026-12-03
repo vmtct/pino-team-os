@@ -34,3 +34,18 @@ export async function handleHoProductionWorkerRequest(
       return legacyAssetFirst();
   }
 }
+
+/** Restore the existing default asset-first behavior on non-HO hosts.
+ * The Production asset configuration must retain not_found_handling=none.
+ * Preserve even redirects and non-GET 405 responses. Clone so a miss cannot
+ * consume the application's request body. Never turn asset errors into a grant.
+ */
+export async function preserveProductionAssetFirst(
+  request: Request,
+  env: HoProductionWorkerEnv,
+  application: () => Promise<Response>,
+): Promise<Response> {
+  const asset = await env.ASSETS.fetch(request.clone());
+  if (asset.status !== 404) return asset;
+  return application();
+}
