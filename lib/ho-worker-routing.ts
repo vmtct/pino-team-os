@@ -28,8 +28,9 @@ export async function handleHoStagingRequest(request: Request, env: HoStagingAss
     if(!incoming.has("host"))incoming.set("host",url.hostname);
     try{await authorizeStaffRegistrationStage(incoming,env);}catch{return new Response("Forbidden",{status:403,headers:{"cache-control":"no-store"}});}
     const response=await application(),headers=new Headers(response.headers);
-    headers.set("cache-control","no-store");headers.set("x-robots-tag","noindex, nofollow");
-    headers.append("content-security-policy","form-action 'none'; frame-ancestors 'none'; base-uri 'self'");
+    // PAP-2550: prevent edge analytics HTML injection on the authenticated synthetic review only.
+    headers.set("cache-control","no-store, no-transform");headers.set("x-robots-tag","noindex, nofollow");
+    headers.append("content-security-policy","form-action 'none'; frame-ancestors 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'");
     return new Response(request.method==="HEAD"?null:response.body,{status:response.status,statusText:response.statusText,headers});
   }
   const frameworkStatic = url.pathname.startsWith("/_next/static/");
