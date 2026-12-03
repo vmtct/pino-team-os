@@ -20,14 +20,16 @@ test("PAP-2488 current contact command serializes saves, verifies readback, disc
   assert.match(source, /active = false; command\.current = null; controller\.abort\(\); session\?\.dispose\(\)/);
   assert.match(source, /key=\{field \+ state\.profile\.staffUpdatedAt\}/);
 });
-test("PAP-2517 only explicit linked Person rows get native controls; partial DOB remains visible and untouched until edited", () => {
+test("PAP-2517/PAP-2534 only explicit linked Person rows get native controls; partial DOB remains visible and untouched until edited", () => {
   assert.match(source, /if \(!state\.editable\) return item/);
-  assert.match(source, /state\.profile\.person && \(field === "fullName" \|\| field === "gender" \|\| field === "birthDate"\)/);
+  assert.match(source, /state\.profile\.person && \(field === "fullName" \|\| field === "gender" \|\| field === "birthDate" \|\| field === "mobile"\)/);
+  assert.match(source, /field === "mobile" \? "tel" : "text"/);
+  assert.match(source, /field === "mobile" \? 30 : undefined/);
   assert.match(source, /snapshot = await saveNativeStaffPerson/);
   assert.match(source, /key=\{field \+ state\.profile\.person\.personId \+ state\.profile\.person\.version\}/);
   assert.match(source, /className: "pds-direct-field", "data-pds-appearance": "underline"/);
   assert.match(source, /STAFF_GENDER_OPTIONS\.map/);
   assert.match(source, /field === "birthDate" && value === null && display !== null/);
   assert.match(source, /if \(busy \|\| draft === \(value \?\? ""\)\) return/);
-  assert.match(source, /normalizeStaffPersonValue\(field, field === "birthDate" && !draft \? null : draft\)/);
+  assert.match(source, /normalizeStaffPersonValue\(field, \(field === "birthDate" \|\| field === "mobile"\) && !draft \? null : draft\)/);
 });
