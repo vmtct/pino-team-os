@@ -30,3 +30,17 @@ export function nativeWishFacadeUrl(request:PersonWishReadPlan["request"]){
  planPersonWishRead({url:origin+url,method:"GET",environment:"staging",mode:"PERSON"});
  return url;
 }
+// PAP-2032: the PERSON reward reader accepts only the exact historical event
+// detail and ordinal media descriptors. Never forward arbitrary provider paths.
+export function nativeWishRewardFacadeRequest(request:Readonly<{method:"GET";path:string;resource:Readonly<{centerId:string}>}>,actorId:string){
+ if(Object.keys(request).length!==3||request.method!=="GET"||Object.keys(request.resource).length!==1||!uuid.test(request.resource.centerId)||!uuid.test(actorId)||!request.path.startsWith(prefix+"/"))return fail();
+ const parts=request.path.slice(prefix.length+1).split("/");
+ if(!uuid.test(parts[0]??""))return fail();
+ let url:string;
+ if(parts.length===1)url=nativeWishFacadeUrl(request);
+ else{
+  if(parts.length!==3||parts[1]!=="reward-media"||!/^(?:[1-9]|10)$/.test(parts[2]??""))return fail();
+  url=root+"/"+parts.join("/")+"?"+new URLSearchParams({centerId:request.resource.centerId});
+ }
+ return {url,init:{method:"GET" as const,redirect:"error" as const,headers:{"x-pino-expected-actor":actorId}}};
+}

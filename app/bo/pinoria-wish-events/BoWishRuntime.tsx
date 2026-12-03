@@ -5,11 +5,12 @@ import {TddHostMenu} from "@/app/components/workspace-adapters/SurfaceWorkspace"
 import {BoWishEventCatalog} from "@/app/bo/pinoria-wish/BoWishEventCatalog";
 import {BoWishEconomyReadOnlyCatalog} from "@/app/bo/pinoria-wish/BoWishEconomyReadOnlyCatalog";
 import {parseWishEconomyMode,type WishEconomyMode,type ModeReader,type NativeRead} from "@/lib/person-pls-wish-bo-economy-consumer";
-import {nativeWishFacadeUrl,wishEconomyModeUrl} from "@/lib/person-pls-wish-bo-runtime-url";
+import {nativeWishFacadeUrl,wishEconomyModeUrl,nativeWishRewardFacadeRequest} from "@/lib/person-pls-wish-bo-runtime-url";
 import type {WishInvalidationHost} from "@/app/bo/pinoria-wish/BoWishEventDetail";
 import {scopedWishInvalidationJournal} from "@/lib/pls-wish-bo-journal-scope";
 import {indexedWishInvalidationJournal} from "@/lib/pls-wish-invalidation-journal";
-import type {BoWishRewardSource} from "@/app/bo/pinoria-wish/BoWishRewardSurface";
+import type {BoWishRewardSource,BoPersonWishRewardSource} from "@/app/bo/pinoria-wish/BoWishRewardSurface";
+import {loadNativeWishReward} from "@/lib/person-pls-wish-bo-reward-client";
 import {loadBoWishReward} from "@/lib/bo-pls-wish-reward-client";
 import {createNativeWishReversalRuntimeCandidate,nativeWishReversalNonce} from "@/lib/person-pls-wish-bo-reversal-runtime-candidate";
 import {parseBoWishDetail} from "@/lib/pls-wish-bo-contract";
@@ -68,7 +69,19 @@ function Scope({centerId,personReversalAdmitted}:{centerId:string;personReversal
   return {scopeKey:cap.actor+":"+centerId+":"+economy.epoch,host:createNativeWishReversalRuntimeCandidate(scope,(path,init)=>fetch(path,{...init,signal:AbortSignal.any([AbortSignal.timeout(15000),...(init.signal?[init.signal]:[])])})),nonce:nativeWishReversalNonce};
  },[personReversalAdmitted,cap,centerId,economy]);
  const reward=useMemo<BoWishRewardSource|undefined>(()=>cap?async(event,ordinal,target,signal)=>{const current=await capability(centerId,signal);if(current.actor!==cap.actor)throw Error("Phiên hoặc quyền đã thay đổi.");return loadBoWishReward((path,init)=>data(root+"/"+path,init),event,ordinal,target,centerId,cap.actor,signal);}:undefined,[cap,centerId]);
+ const nativeReward=useMemo<BoPersonWishRewardSource|undefined>(()=>{if(!cap||economy?.mode!=="PERSON"||economy.epoch!==3)return undefined;
+  const scope={actorId:cap.actor,centerId,mode:"PERSON",epoch:3} as const;
+  const verify=async(signal:AbortSignal)=>{const state=parseWishEconomyMode(await readMode({centerId},signal),centerId);
+   const current=await capability(centerId,signal);
+   if(state.mode!=="PERSON"||state.epoch!==scope.epoch||current.actor!==scope.actorId)throw Error("WISH_SCOPE_CHANGED");
+   return scope;
+  };
+  return (event,ordinal,target,signal)=>loadNativeWishReward(async(request,readSignal)=>{
+   const {url,init}=nativeWishRewardFacadeRequest(request,scope.actorId);
+   return readEnvelope(url,{...init,signal:readSignal});
+  },verify,scope,event,ordinal,target,signal);
+ },[cap,centerId,economy,readMode]);
  if(!cap||!economy)return <section>{menu("wish-center-menu")}{error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={retry}>Thử lại</button></p>:<p role="status">Đang xác thực Wish…</p>}</section>;
  if(economy.mode==="DRAIN")return <section>{menu("wish-center-menu")}<p role="status">{"\u0110ang chuy\u1ec3n \u0111\u1ed5i Wish."} <button type="button" className="secondary-btn" onClick={retry}>{"Th\u1eed l\u1ea1i"}</button></p></section>;
- return <BoWishEconomyReadOnlyCatalog key={cap.actor+":"+centerId+":"+economy.epoch} centerId={centerId} state={economy} readMode={readMode} read={readNative} personReversal={personReversal} mobileMenu={menu("wish-center-menu")} legacy={<BoWishEventCatalog key={cap.actor+":"+centerId} centerId={centerId} load={load} loadDetail={detail} invalidate={host} loadRewardPreview={reward} mobileMenu={menu("wish-center-menu")}/>}/>;
+ return <BoWishEconomyReadOnlyCatalog key={cap.actor+":"+centerId+":"+economy.epoch} centerId={centerId} state={economy} readMode={readMode} read={readNative} loadNativeRewardPreview={nativeReward} personReversal={personReversal} mobileMenu={menu("wish-center-menu")} legacy={<BoWishEventCatalog key={cap.actor+":"+centerId} centerId={centerId} load={load} loadDetail={detail} invalidate={host} loadRewardPreview={reward} mobileMenu={menu("wish-center-menu")}/>}/>;
 }
