@@ -4,7 +4,7 @@ import {useEffect,useRef,useState,type ReactNode} from "react";
 import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
 import {BoDataTable} from "@/app/bo/components/registration/BoDataTable";
 import {BoValue} from "@/app/bo/components/registration/BoValue";
-import {DetailFrame} from "@/app/components/workspace-renderer/DetailFrame";
+import {DetailFrame,type DetailFrameProps} from "@/app/components/workspace-renderer/DetailFrame";
 import {DrawerFrame} from "@/app/components/workspace-renderer/DrawerFrame";
 import {defaultTable} from "@/lib/bo-registration";
 import {confirmWishInvalidation,prepareWishInvalidation,type BoWishDetail,type BoWishEvent} from "@/lib/pls-wish-bo-contract";
@@ -18,6 +18,11 @@ export type WishInvalidationAttempt=ReturnType<typeof prepareWishInvalidation>;
 import type {WishDetailTab,WishRewardRef} from "@/lib/pls-wish-detail-route";
 import type {WishInvalidationJournal} from "@/lib/pls-wish-invalidation-journal";
 export type WishInvalidationHost={execute:(attempt:WishInvalidationAttempt)=>Promise<{receipt:unknown;readback:unknown}>;journal:WishInvalidationJournal};
+// Both economy modes retain the same registered DetailFrame, tabs and semantics.
+type WishEventFrameProps=Pick<DetailFrameProps,"title"|"mobileMenu"|"selected"|"onSelect"|"onBack"|"actions"|"children">;
+function WishEventFrame({title,mobileMenu,selected,onSelect,onBack,actions,children}:WishEventFrameProps){
+ return <DetailFrame title={title} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"Tổng quan"},{id:"items",label:"Item"},{id:"history",label:"Lịch sử"}]} selected={selected} onSelect={onSelect} onBack={onBack} actions={actions}>{children}</DetailFrame>;
+}
 export function BoWishEventView({event,onClose,onDetail}:{event:BoWishEvent|PersonWishBoEvent;onClose:()=>void;onDetail:()=>void}){
  return <BoQuickView moduleKey="wish-events" module={"personId" in event?personWishEventModule:wishEventModule} record={"personId" in event?personWishEventRow(event):wishEventRow(event)} onClose={onClose} onDetail={onDetail}/>;
 }
@@ -45,7 +50,7 @@ export function BoWishEventDetail({event,onBack,onVerified,onReload,invalidate,m
  if(rewardRoute&&(!pinnedOutcome||!loadRewardPreview))return <section role="alert">Item không thuộc Wish Event hoặc chưa được cấp quyền xem. <button className="secondary-btn" type="button" onClick={closeReward}>Quay lại Wish Event</button></section>;
  if(rewardSurface&&reward?.mode==="detail")return rewardSurface;
  if(rewardSurface&&reward?.mode==="detail-preview")return <>{rewardSurface}</>;
- return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"Tổng quan"},{id:"items",label:"Item"},{id:"history",label:"Lịch sử"}]} selected={tab} onSelect={setTab} onBack={()=>{if(!flight.current&&!uncertain&&!confirm&&!reward)onBack();}} actions={invalidate&&event.status==="COMMITTED"?<button type="button" className="secondary-btn" disabled={confirm||busy||checking||!!journalError||!!uncertain||!!reward} onClick={()=>{setError("");setReason("");setConfirm(true);}}>Invalidate</button>:undefined}>
+ return <WishEventFrame title={row.name} mobileMenu={mobileMenu} selected={tab} onSelect={setTab} onBack={()=>{if(!flight.current&&!uncertain&&!confirm&&!reward)onBack();}} actions={invalidate&&event.status==="COMMITTED"?<button type="button" className="secondary-btn" disabled={confirm||busy||checking||!!journalError||!!uncertain||!!reward} onClick={()=>{setError("");setReason("");setConfirm(true);}}>Invalidate</button>:undefined}>
  {tab==="overview"?<div className="v24-prop-grid">
  {wishEventModule.fields.map(f=><div className="v24-prop-item" key={f.key}><span>{f.label}</span><BoValue field={f} value={row[f.key]}/></div>)}
  {([["Event ID",event.eventId],["Self ID",event.selfId],["Visit ID",event.visitId],["Policy revision",event.policyRevisionId],["Banner revision",event.bannerRevisionId],["Family",event.familyId],["PLS / Wish",event.unitCost],["Số dư trước",event.balanceBefore],["Số dư sau",event.balanceAfter]] as const).map(([label,value])=><div className="v24-prop-item" key={label}><span>{label}</span><span>{value}</span></div>)}
@@ -57,7 +62,7 @@ export function BoWishEventDetail({event,onBack,onVerified,onReload,invalidate,m
  <label className="v24-prop-item">Lý do<textarea className="edit-input" maxLength={1000} disabled={busy||!!uncertain} value={reason} onChange={e=>setReason(e.target.value)}/></label>
  {error&&<p role="alert">{error}</p>}{journalError&&<p role="alert">{journalError} <button type="button" className="secondary-btn" disabled={busy||checking} onClick={()=>{setChecking(true);setEpoch(x=>x+1);}}>Kiểm tra journal</button></p>}{uncertain&&<button type="button" className="secondary-btn" disabled={busy||checking} onClick={onReload}>Tải lại để đối soát</button>}
  </DrawerFrame>}
- </DetailFrame>;
+ </WishEventFrame>;
 }
 
 // Same existing DetailFrame and table renderer; native read-only until provider admission.
@@ -80,11 +85,11 @@ function PersonWishDetail({event,detailTab,onDetailTab,mobileMenu,onBack,loadNat
  const rewardSurface=reward&&detailTab==="items"&&loadNativeRewardPreview?<BoPersonWishRewardSurface event={event} ordinal={reward.ordinal} mode={reward.mode} setMode={changeRewardMode} load={loadNativeRewardPreview} onClose={closeReward}/>:null;
  if(rewardRoute&&(!pinned||!loadNativeRewardPreview||detailTab!=="items"))return <section role="alert">{"Item kh\u00f4ng thu\u1ed9c Wish Event ho\u1eb7c ch\u01b0a \u0111\u01b0\u1ee3c c\u1ea5p quy\u1ec1n xem."} <button className="secondary-btn" type="button" onClick={closeReward}>{"Quay l\u1ea1i Wish Event"}</button></section>;
  if(rewardSurface&&(reward?.mode==="detail"||reward?.mode==="detail-preview"))return rewardSurface;
- return <DetailFrame title={row.name} subtitle="Wish Event" mobileMenu={mobileMenu} tabs={[{id:"overview",label:"T\u1ed5ng quan"},{id:"items",label:"Item"},{id:"history",label:"L\u1ecbch s\u1eed"}]} selected={detailTab} onSelect={tab=>{if(!reward&&(tab==="overview"||tab==="items"||tab==="history"))onDetailTab(tab);}} onBack={()=>{if(!reward)onBack();}} actions={personReversal&&onVerified&&onReload&&!reward?<BoPersonWishInvalidateCandidate event={event} host={personReversal.host} scopeKey={personReversal.scopeKey} nonce={personReversal.nonce} onVerified={onVerified} onReload={onReload}/>:undefined}>
+ return <WishEventFrame title={row.name} mobileMenu={mobileMenu} selected={detailTab} onSelect={tab=>{if(!reward&&(tab==="overview"||tab==="items"||tab==="history"))onDetailTab(tab);}} onBack={()=>{if(!reward)onBack();}} actions={personReversal&&onVerified&&onReload&&!reward?<BoPersonWishInvalidateCandidate event={event} host={personReversal.host} scopeKey={personReversal.scopeKey} nonce={personReversal.nonce} onVerified={onVerified} onReload={onReload}/>:undefined}>
   {detailTab==="items"?<BoDataTable module={personWishOutcomeModule} rows={personWishOutcomeRows(event)} loadState="ready" value={table} update={p=>setTable(s=>({...s,...p}))} page={page} setPage={setPage} onOpen={r=>{if(!loadNativeRewardPreview||reward)return;const o=event.outcomes.find(o=>r.id===event.eventId+":"+o.ordinal);if(o){rewardOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReward({ordinal:o.ordinal,itemId:o.itemId,revision:o.itemRevision,mode:"view"});}}} onSettings={()=>{}} filterOpen={false} setFilterOpen={()=>{}} views={[]} changeViews={()=>{}} activeView={null} applyView={()=>{}} reset={()=>setTable(defaultTable(personWishOutcomeModule.fields))} undo={()=>{}} canUndo={false} showChrome={false} openEnabled={!!loadNativeRewardPreview}/>:<div className="v24-prop-grid">
    {detailTab==="overview"&&personWishEventModule.fields.map(f=><div className="v24-prop-item" key={f.key}><span>{f.label}</span><BoValue field={f} value={row[f.key]}/></div>)}
    {(detailTab==="overview"?personWishDetailProperties(event):personWishHistory(event)).map(p=><div className="v24-prop-item" key={p.label}><span>{p.label}</span><span>{p.value===null||p.value===undefined?"\u2014":String(p.value)}</span></div>)}
   </div>}
   {rewardSurface}
- </DetailFrame>;
+ </WishEventFrame>;
 }
