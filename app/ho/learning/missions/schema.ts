@@ -1,3 +1,4 @@
+import type { ApprovalVerifier } from "@/lib/workspace-schema/registry";
 import { TddRegistry, type FieldSchema, type ModuleRow, type TableQuery } from "@/lib/workspace-schema";
 import type { SurfaceDefinition, SurfaceProvider } from "@/lib/workspace-adapters/contracts";
 import { loadHoA1, mapHoMissions } from "@/lib/ho-a1";
@@ -237,3 +238,9 @@ export const missionSchema = missionRegistry.register({ ...missionDefinition, da
   list: async () => { throw new Error("Requires authenticated HO mission adapter"); },
   detail: async () => { throw new Error("Requires authenticated HO mission adapter"); },
 } });
+
+/** PAP-2532: scoped review, separate Gate1A waived by Founder. */
+export const missionMediaReviewDefinition:SurfaceDefinition<F>={
+ ...missionCategoryDefinition,detail:{...missionCategoryDefinition.detail,businessTabs:[{id:"media",label:"Media",kind:"approved-extension",source:{adapter:"ho.mission-media-review",permission:"catalog.learning.view"},extensionId:"ho.learning.mission-media",approval:{jira:"PAP-2532",owner:"Mission Explorer",designAuthority:"Founder",files:["app/ho/learning/missions/MissionMediaReview.tsx"],tests:["lib/pap2532-mission-media-review.test.ts"],reviewBy:"2026-12-31T00:00:00+07:00"}}]}
+};
+export const verifyMissionMediaExtension:ApprovalVerifier=(approval,scope)=>scope.surface==="HO"&&scope.key==="missions"&&scope.extensionId==="ho.learning.mission-media"&&approval.jira==="PAP-2532"&&approval.owner==="Mission Explorer"&&approval.designAuthority==="Founder"&&approval.files.includes("app/ho/learning/missions/MissionMediaReview.tsx");
