@@ -676,6 +676,12 @@
       "file": "app/ho/learning/missions/page.tsx",
       "files": [
         "app/ho/learning/missions/page.tsx",
+        "app/ho/learning/missions/MissionMediaReview.tsx",
+        "app/ho/learning/missions/MissionMediaReview.module.css",
+        "app/ho/learning/missions/MissionMediaStageReview.tsx",
+        "app/ho/learning/missions/mission-media-review-model.ts",
+        "app/ho/learning/missions/mission-media-stage-admission.ts",
+        "app/ho/learning/missions/mission-local-query.ts",
         "app/ho/learning/missions/HoMissionsTdd.tsx",
         "app/ho/learning/missions/schema.ts",
         "app/ho/learning/missions/command.ts",
@@ -694,6 +700,14 @@
         "lib/mission-history.ts",
         "lib/bo-registration.ts"
       ],
+      "businessStyles": [
+        {
+          "file": "app/ho/learning/missions/MissionMediaReview.module.css",
+          "owner": "PAP-2532",
+          "consumer": "app/ho/learning/missions/MissionMediaReview.tsx",
+          "classes": ["root","heading","hero","picture","image","notice","empty","grid","controls"]
+        }
+      ],
       "schema": {
         "file": "app/ho/learning/missions/schema.ts",
         "export": "missionSchema"
@@ -703,6 +717,7 @@
         "file": "app/ho/learning/missions/HoMissionsTdd.tsx"
       },
       "tests": [
+        "lib/pap2532-mission-media-review.test.ts",
         "lib/pap1207-ho-missions-tdd.test.ts",
         "lib/pap1207-ho-mission-write.test.ts",
         "lib/pap1207-ho-mission-command.test.ts",

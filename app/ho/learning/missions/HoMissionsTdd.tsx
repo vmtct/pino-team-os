@@ -8,13 +8,14 @@ import type { TableQuery } from "@/lib/workspace-schema";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
 import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
 import { TddRegistry, type TddActionBindings } from "@/lib/workspace-schema";
-import { SurfaceWorkspace } from "@/app/components/workspace-adapters/SurfaceWorkspace";
+import { SurfaceWorkspace, type SurfaceWorkspaceProps } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { TddRenderer } from "@/app/components/workspace-renderer/Renderer";
 import { HoWorkspace } from "@/app/ho/HoWorkspace";
 import { missionDefinition, missionFields, missionProvider, missionQuery, missionIntegratedDefinition, missionIntegratedProvider, missionCategoryQuery } from "./schema";
 import { submitHoMission, type MissionInput } from "./command";
 import { loadMissionForEdit } from "./read-edit";
 import { createMissionMetadataBinding } from "./mission-metadata-binding";
+import type { ReviewMediaStore } from "./mission-media-review-model";
 import { MissionMetadataPropertyHost } from "./MissionMetadataPropertyHost";
 import { MISSION_METADATA_COMMAND, type MissionMetadataPresentation } from "./mission-inline-presentation";
 import { emptyMission, MissionCreateFields, validateMissionCreate } from "./MissionCreateFields";
@@ -25,6 +26,7 @@ type Ready = { adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavig
 type EditTarget = { id: string; version: number; status: MissionInput["status"]; originalCategory: MissionInput["category"] };
 export type MissionBoundary = {
   readonly preview: boolean;
+  readonly mediaReview?: ReviewMediaStore;
   readonly integratedMetadata?: true;
   readonly query: TableQuery<F>;
   readonly open: (signal: AbortSignal) => Promise<Ready>;
@@ -56,7 +58,7 @@ type PathState =
   | { state: "idle" | "loading" | "error"; message?: string }
   | { state: "ready"; choices: readonly MissionPathChoice[] };
 /** PAP-1207: Create/Edit/Archive use canonical TDD Action Host; no local mutation buttons. */
-export function HoMissionsContent({boundary=liveBoundary}:{boundary?:MissionBoundary} = {}) {
+export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension}:{boundary?:MissionBoundary;detailApprovedExtension?:SurfaceWorkspaceProps<F>["detailApprovedExtension"]} = {}) {
   const [scopedReady, setReady] = useState<(Ready & {boundary:MissionBoundary}) | null>(null);
   const ready=scopedReady?.boundary===boundary?scopedReady:null;
   const [error, setError] = useState("");
@@ -285,7 +287,7 @@ export function HoMissionsContent({boundary=liveBoundary}:{boundary?:MissionBoun
     {uncertain ? <p role="alert">Lệnh ghi chưa được xác minh. Không gửi lại thao tác hoặc mở form mới trước khi đối chiếu Mission trên Core.</p> : null}
     {error ? <p role="alert">{error} <button type="button" onClick={() => { setReady(null); setError(""); setRetry(n => n + 1); }}>Thử lại</button></p> :
       ready ? <>
-        <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} />
+        <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />
         {mode ? <TddRenderer view={{ kind: "form", props: {
           registry: ready.adapter.registry, schema: ready.adapter.schema, context: ready.adapter.context,
           mode, ...(mode === "edit" ? { recordId: editTarget?.id } : {}),

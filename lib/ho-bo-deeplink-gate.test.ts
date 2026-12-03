@@ -222,3 +222,21 @@ test("PAP-2288 native Lead pre-stream query guard, only canonical or retired syn
  }
  assert.equal(middleware(new NextRequest("https://"+bo+path+"?lead="+id+"&_rsc=abc",{headers:{...headers,rsc:"1"}})).headers.get("x-middleware-next"),"1");
 });
+
+
+test("PAP-2532 exact Mission Media review navigation reaches authenticated Staging page; no real-record substitution",()=>{
+ const path="/ho/learning/missions",headers={cookie:"pino_staff_password_session=fixture-only"};
+ const review=path+"?mediaReview=1";
+ assert.equal(parse(ho,review),review);
+ checkFlow(ho,review,review);
+ for(const method of ["GET","HEAD"]) {
+  const response=middleware(new NextRequest("https://"+ho+review,{headers,method}));
+  assert.equal(response.headers.get("x-middleware-next"),"1");
+  for(const q of ["record=MISSION-MOCK-001","mediaReview=0","mediaReview=1&record="+id,"mediaReview=1&record=MISSION-MOCK-001","mediaReview=1&mediaReview=1","mediaReview=1&returnTo=//evil.example","mediaReview=1&tab=history"]){
+   assert.equal(parse(ho,path+"?"+q),null,q);
+   assert.equal(middleware(new NextRequest("https://"+ho+path+"?"+q,{headers,method})).status,404,q);
+  }
+ }
+ assert.equal(parse(bo,review),null);
+ assert.equal(middleware(new NextRequest("https://"+ho+review+"&_rsc=abc",{headers:{...headers,rsc:"1"}})).headers.get("x-middleware-next"),"1");
+});
