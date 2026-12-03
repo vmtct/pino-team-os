@@ -4,7 +4,7 @@ import {parseLiveSpaceQuery} from "./ho-learning-space-contract";
 import {parseNativeRoleQuery} from "../app/ho/system/roles/native-role-query";
 import {parseProductPlanNavigation} from "../app/ho/billing/product-plans/product-plan-stage-admission";
 import {nativePlanUrl} from "../app/ho/billing/product-plans/product-plan-native-binding";
-import {parseMissionIntegratedQuery} from "../app/ho/learning/missions/mission-m1-query";
+import {parseMissionIntegratedQuery,isMissionMediaReviewQuery} from "../app/ho/learning/missions/mission-m1-query";
 import {readWishDetailRoute,wishDetailUrl} from "./pls-wish-detail-route";
 import {validateAttributeDirectoryParams} from "./pap1841-attribute-directory-query";
 import {attributeModule} from "./ho-attribute-model";
@@ -73,8 +73,10 @@ export function safeHoReturnTo(raw: string | null | undefined): string | null {
       if(!state)return null;
       return parsed.pathname+(state.record?"?record="+encodeURIComponent(state.record):"");
     }
-    // PAP-2394: Mission M3 uses only canonical real UUIDv7 record links.
+    // PAP-2394: integrated Mission M3 accepts real UUIDv7 records only.
+    // PAP-2532: a distinct exact review selector is navigation, never authorization.
     if(parsed.pathname===HO_PAGE_PATHS.missions){
+      if(isMissionMediaReviewQuery(parsed.searchParams))return parsed.pathname+"?mediaReview=1";
       const state=parseMissionIntegratedQuery(parsed.searchParams);
       if(!state)return null;
       return parsed.pathname+(state.record?"?record="+encodeURIComponent(state.record):"");
