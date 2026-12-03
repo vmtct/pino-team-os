@@ -45,7 +45,7 @@ export function MissionHeroOverview({store,canManage}:{store:ReviewMediaStore;ca
  const {media,open,editor,message}=useInlineMedia(store,canManage);
  const field=urlField("hero","CDN visual");
  return <section className={styles.root} aria-label="CDN visual Mission" data-testid="mission-hero-overview" data-pino-ds="bo" data-pds-surface="ho">
- <div className={"pds-properties "+styles.overviewRow}><div className="pds-property-grid"><PropertyRow field={field} value={media.hero?.src??null} editable={canManage} onEdit={(f,a)=>open("hero",f,a,media.hero?.src??null)}/></div></div>
+ <div className="pds-properties"><div className="pds-property-grid"><PropertyRow field={field} value={media.hero?.src??null} editable={canManage} onEdit={(f,a)=>open("hero",f,a,media.hero?.src??null)}/></div></div>
  {message&&<p role="status">{message}</p>}{editor}
  </section>;
 }
