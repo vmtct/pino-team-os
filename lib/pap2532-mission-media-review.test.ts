@@ -57,3 +57,14 @@ test("inline Hero and Support commit share one versioned reference; cancel is no
  const abort=new AbortController();assert.equal((await commitReviewMediaProperty(s,n,"hero",a.src,async()=>{abort.abort();return true;},allow,abort.signal)).status,"denied");assert.equal(s.read().version,n);
  off();
 });
+
+test("Hero draft stays separate from saved state, shares across views and retains its version fence",async()=>{
+ const s=createReviewMediaStore(),ctl=new AbortController(),allow=()=>true,verify=async()=>true;
+ s.setHeroDraft(a.src);assert.equal(s.getSnapshot().heroDraft?.value,a.src);assert.equal(s.read().hero,null);assert.equal(s.read().version,0);
+ s.setHeroDraft(c.src);assert.equal(s.getSnapshot().heroDraft?.version,0);
+ assert.ok(s.save(0,null,[b]).ok);assert.equal(s.getSnapshot().heroDraft?.version,0);
+ assert.equal((await commitReviewMediaProperty(s,0,"hero",c.src,verify,allow,ctl.signal)).status,"conflict");
+ s.discardHeroDraft();assert.equal(s.getSnapshot().heroDraft,null);assert.equal(s.read().version,1);
+ s.setHeroDraft(a.src);assert.equal((await commitReviewMediaProperty(s,1,"hero",a.src,verify,allow,ctl.signal)).status,"saved");
+ s.discardHeroDraft();assert.equal(s.read().hero?.src,a.src);assert.deepEqual(s.read().support,[b]);assert.equal(s.read().version,2);
+});

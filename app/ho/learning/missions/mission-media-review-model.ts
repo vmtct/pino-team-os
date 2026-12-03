@@ -31,13 +31,18 @@ export function moveSupport(support:readonly ReviewImage[],from:number,to:number
 export type ReviewMediaTarget="hero"|"add-support"|Readonly<{supportId:string}>;
 export type ReviewPropertyResult={status:"saved";value:string|null}|{status:"error"|"conflict"|"denied"};
 export function createReviewMediaStore(){
- let current:ReviewMedia={version:0,hero:null,support:[]};
+ type HeroDraft=Readonly<{value:string;version:number}>;
+ let current:ReviewMedia&{heroDraft:HeroDraft|null}={version:0,hero:null,support:[],heroDraft:null};
  const listeners=new Set<()=>void>();
  const read=():ReviewMedia=>({version:current.version,hero:current.hero?{...current.hero}:null,support:current.support.map(i=>({...i}))});
- return {read,getSnapshot:()=>current,subscribe(listener:()=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};},save(expected:number,hero:ReviewImage|null,support:readonly ReviewImage[]){
+ const notify=()=>listeners.forEach(listener=>listener());
+ return {read,getSnapshot:()=>current,subscribe(listener:()=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};},setHeroDraft(value:string){
+  if(current.heroDraft?.value===value)return;
+  current={...current,heroDraft:{value,version:current.heroDraft?.version??current.version}};notify();
+ },discardHeroDraft(){if(current.heroDraft){current={...current,heroDraft:null};notify();}},save(expected:number,hero:ReviewImage|null,support:readonly ReviewImage[]){
   if(expected!==current.version)return {ok:false as const,message:"Media mẫu đã thay đổi. Đọc lại trước khi lưu."};
   const invalid=validateReviewMedia(hero,support);if(invalid)return {ok:false as const,message:invalid};
-  current={version:current.version+1,hero:hero?{...hero}:null,support:support.map(i=>({...i}))};
+  current={version:current.version+1,hero:hero?{...hero}:null,support:support.map(i=>({...i})),heroDraft:current.heroDraft};
   listeners.forEach(listener=>listener());
   return {ok:true as const,media:read()};
  }};
