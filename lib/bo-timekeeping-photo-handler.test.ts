@@ -13,3 +13,19 @@ test("exact authenticated private image with cache protection",async()=>{const f
 test("default-off host/method/query/auth/cross-site deny before Core",async()=>{const f=fixture();const cases:[Request,typeof f.env,number][]=[[req(),{...f.env,APP_ENV:"production"},404],[req(url.replace(BO_STAGING_HOSTNAME,"bo.pinohouse.art")),f.env,404],[req(url+"&centerId="+centerId),f.env,400],[req(url+"&objectKey=x"),f.env,400],[req(url,{}),f.env,401],[req(url,{cookie:"pino_staff_password_session=x; pino_support_session=y"}),f.env,403],[req(url,{cookie:"pino_staff_password_session=x","sec-fetch-site":"cross-site"}),f.env,403],[req(url,{cookie:"pino_staff_password_session=x"},"POST"),f.env,405]];for(const [r,e,s] of cases)assert.equal((await handleBoTimekeepingPhoto(r,e)).status,s);assert.equal(f.calls.length,0);});
 test("invalid Core evidence envelope, type and bytes never served",async()=>{for(const v of [{...data,sessionId:staffId},{...data,mimeType:"image/svg+xml"},{...data,byteSize:129},{...data,bytesBase64:"A".repeat(172)},{...data,bytesBase64:btoa("x".repeat(128))}]){const f=fixture({data:v});const r=await handleBoTimekeepingPhoto(req(),f.env);assert.equal(r.status,502);assert.match(r.headers.get("content-type")??"",/json/);}});
 test("Core denial propagates status without exposing sensitive upstream payload",async()=>{const f=fixture({error:{message:"private object key"}},403);const r=await handleBoTimekeepingPhoto(req(),f.env);assert.equal(r.status,403);assert.equal((await r.text()).includes("private object key"),false);});
+
+test("PAP-2495 BO exact phase selects Core media receipt and preserves protected binary response",async()=>{
+ for(const phase of ["CHECK_IN","CHECK_OUT"] as const){
+  const f=fixture();const response=await handleBoTimekeepingPhoto(req(url+"&phase="+phase),f.env);
+  assert.equal(response.status,200);assert.deepEqual(new Uint8Array(await response.arrayBuffer()),bytes);
+  assert.deepEqual(f.calls,[{request:{method:"GET",path:path+"?phase="+phase,resource:{centerId}},token:"synthetic-test"}]);
+  assert.equal(response.headers.get("cache-control"),"private, no-store, no-transform");
+ }
+});
+test("PAP-2495 BO rejects ambiguous, unknown and foreign phase scope before Core",async()=>{
+ const f=fixture();
+ for(const suffix of ["&phase=","&phase=check_out","&phase=CHECK_OUT&phase=CHECK_IN","&phase=CHECK_IN&phase=CHECK_IN","&phase=CHECK_OUT&objectKey=x","&phase=CHECKOUT"]){
+  assert.equal((await handleBoTimekeepingPhoto(req(url+suffix),f.env)).status,400);
+ }
+ assert.equal(f.calls.length,0);
+});

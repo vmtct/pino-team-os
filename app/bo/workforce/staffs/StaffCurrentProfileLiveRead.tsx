@@ -7,14 +7,18 @@ import { currentStaffProperties } from "@/lib/staff-current-profile-presentation
 import { readNativeCurrentStaffProfile, type StaffCurrentProfile } from "@/lib/staff-current-profile-read";
 import { normalizeNativeContact, saveNativeStaffContact } from "@/lib/staff-current-contact-native-edit";
 import type { StaffContactField } from "@/lib/staff-current-contact-correction";
+import { normalizeStaffPersonValue, type StaffPersonField } from "@/lib/staff-current-person-correction";
+import { nativePersonValue, saveNativeStaffPerson } from "@/lib/staff-current-person-native-edit";
+import { STAFF_GENDER_OPTIONS } from "@/lib/staff-registration-gender";
 import { surfaceSession, type CenterSource, type SurfaceSession } from "@/lib/workspace-adapters/session";
 import styles from "./staff-dossier-inline.module.css";
 
 type Props = { actorId: string; staffMemberId: string; centerId: string; centerSource: CenterSource };
 type ReadState = { kind: "ready"; profile: StaffCurrentProfile; editable: boolean } | { kind: "denied" } | { kind: "error" } | { kind: "unverified" };
-type Save = (field: StaffContactField, raw: string) => void;
+type Save = (field: StaffContactField | StaffPersonField, raw: string | null) => void;
+type SaveContact = (field: StaffContactField, raw: string) => void;
 
-function ContactField({ field, label, value, busy, save }: { field: StaffContactField; label: string; value: string | null; busy: boolean; save: Save }) {
+function ContactField({ field, label, value, busy, save }: { field: StaffContactField; label: string; value: string | null; busy: boolean; save: SaveContact }) {
   const [draft, setDraft] = useState(value ?? "");
   const [invalid, setInvalid] = useState(false);
   const cancelled = useRef(false);
@@ -39,6 +43,41 @@ function ContactField({ field, label, value, busy, save }: { field: StaffContact
           setDraft(value ?? ""); setInvalid(false); e.currentTarget.blur();
         }
       }}/>
+    {invalid && <span role="alert" className="pds-field-error">Giá trị không hợp lệ.</span>}
+  </div>;
+}
+
+function PersonField({ field, label, person, display, busy, save }: {
+  field: StaffPersonField; label: string; person: NonNullable<StaffCurrentProfile["person"]>; display: string | null; busy: boolean; save: Save;
+}) {
+  const value = nativePersonValue(person, field);
+  const [draft, setDraft] = useState(value ?? "");
+  const [invalid, setInvalid] = useState(false);
+  const cancelled = useRef(false);
+  const direct = { className: "pds-direct-field", "data-pds-appearance": "underline", "aria-label": label, "aria-invalid": invalid || undefined, disabled: busy };
+  return <div className={styles.editor} data-tdd-direct-field={field} data-pino-ds="bo">
+    {field === "gender" ? <select {...direct} value={value ?? ""} onChange={e => {
+      const next = e.target.value || null;
+      if (next !== value) save(field, next);
+    }}><option value="">Chưa cung cấp</option>{STAFF_GENDER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+    : <>
+      {field === "birthDate" && value === null && display !== null && <span className="settings-hint">{display}</span>}
+      <input {...direct} type={field === "birthDate" ? "date" : field === "mobile" ? "tel" : "text"} maxLength={field === "fullName" ? 160 : field === "mobile" ? 30 : undefined} value={draft}
+        onChange={e => { setDraft(e.target.value); setInvalid(false); }}
+        onBlur={() => {
+          if (cancelled.current) { cancelled.current = false; return; }
+          if (busy || draft === (value ?? "")) return;
+          try {
+            const normalized = normalizeStaffPersonValue(field, (field === "birthDate" || field === "mobile") && !draft ? null : draft);
+            if (normalized === value) { setDraft(value ?? ""); return; }
+            save(field, normalized);
+          } catch { setInvalid(true); }
+        }}
+        onKeyDown={e => {
+          if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
+          else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelled.current = true; setDraft(value ?? ""); setInvalid(false); e.currentTarget.blur(); }
+        }}/>
+    </>}
     {invalid && <span role="alert" className="pds-field-error">Giá trị không hợp lệ.</span>}
   </div>;
 }
@@ -81,7 +120,11 @@ function CurrentProfile({ actorId, staffMemberId, centerId, centerSource }: Prop
       const saveSession = session, before = snapshot;
       void (async () => {
         try {
-          snapshot = await saveNativeStaffContact({ session: saveSession, actorId, snapshot: before, field, rawValue, signal: controller.signal, isCurrentSelection });
+          if (field === "email" || field === "currentAddress") {
+            snapshot = await saveNativeStaffContact({ session: saveSession, actorId, snapshot: before, field, rawValue: rawValue ?? "", signal: controller.signal, isCurrentSelection });
+          } else {
+            snapshot = await saveNativeStaffPerson({ session: saveSession, actorId, snapshot: before, field, rawValue, signal: controller.signal, isCurrentSelection });
+          }
           publish({ kind: "ready", profile: snapshot, editable: editable() });
         } catch (error: unknown) {
           snapshot = undefined;
@@ -105,13 +148,17 @@ function CurrentProfile({ actorId, staffMemberId, centerId, centerSource }: Prop
       : <>
         <BoProperties authority items={currentStaffProperties(state.profile).map(item => {
           const field = item.key;
-          if (!state.editable || (field !== "email" && field !== "currentAddress")) return item;
-          return { ...item, value: <ContactField key={field + state.profile.staffUpdatedAt} field={field} label={item.label}
+          if (!state.editable) return item;
+          if (field === "email" || field === "currentAddress") return { ...item, value: <ContactField key={field + state.profile.staffUpdatedAt} field={field} label={item.label}
             value={state.profile[field]} busy={busy} save={(f, v) => command.current?.(f, v)}/> };
+          if (state.profile.person && (field === "fullName" || field === "gender" || field === "birthDate" || field === "mobile")) return { ...item, value:
+            <PersonField key={field + state.profile.person.personId + state.profile.person.version} field={field} label={item.label}
+              person={state.profile.person} display={item.value} busy={busy} save={(f, v) => command.current?.(f, v)}/> };
+          return item;
         })}/>
         {busy && <p role="status">Đang xác nhận chỉnh sửa…</p>}
         {state.profile.person === null && <p role="status">Chưa có liên kết Person được xác nhận.</p>}
-        <p className="settings-hint">{state.editable ? "Chỉnh sửa email và địa chỉ hiện tại; không thay đổi hồ sơ đã đăng ký." : "Thông tin hiện tại chỉ đọc; không thay đổi hồ sơ đã đăng ký."}</p>
+        <p className="settings-hint">{state.editable ? "Chỉnh sửa thông tin hiện tại được cấp quyền; không thay đổi hồ sơ đã đăng ký." : "Thông tin hiện tại chỉ đọc; không thay đổi hồ sơ đã đăng ký."}</p>
       </>}
   </section>;
 }

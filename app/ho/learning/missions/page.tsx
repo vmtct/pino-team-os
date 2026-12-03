@@ -3,6 +3,8 @@ import {headers} from "next/headers";
 import {forbidden,notFound} from "next/navigation";
 import {authorizeHoShell,type HoEnv} from "@/lib/ho-auth";
 import {HO_STAGING_HOSTNAME,normalizeHostname} from "@/lib/host-boundary";
+import {MissionMediaStageReview} from "./MissionMediaStageReview";
+import {isMissionMediaReviewQuery,isMissionMediaReviewLocation,missionMediaReviewAllowed} from "./mission-media-stage-admission";
 import {HoMissionsTdd} from "./HoMissionsTdd";
 import {parseMissionIntegratedQuery,hasMissionM1Permissions} from "./mission-m1-query";
 export const dynamic="force-dynamic";
@@ -13,11 +15,18 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
   if(typeof value==="string")params.append(key,value);
   else if(Array.isArray(value))for(const item of value)params.append(key,item);
  }
- if(!parseMissionIntegratedQuery(params))notFound();
+ const mediaReview=isMissionMediaReviewQuery(params);
+ if(!mediaReview&&!parseMissionIntegratedQuery(params))notFound();
  const incoming=new Headers(await headers());
- const {env}=await getCloudflareContext({async:true}) as unknown as {env:HoEnv};
+ const {env}=await getCloudflareContext({async:true}) as unknown as {env:HoEnv&{HO_MISSION_MEDIA_STAGE_REVIEW?:string}};
  if(env.APP_ENV!=="staging"||normalizeHostname(incoming.get("host")||"")!==HO_STAGING_HOSTNAME)notFound();
  const actor=await authorizeHoShell(incoming,env);
  if(!actor.entitled||!hasMissionM1Permissions(actor.permissionKeys))forbidden();
+ // PAP-2532: trusted Staging config selects the isolated native module fixture.
+ // Compatibility link opens the same fixture Detail; real UUIDv7 links stay live.
+ if(mediaReview||(env.HO_MISSION_MEDIA_STAGE_REVIEW==="1"&&isMissionMediaReviewLocation(params))){
+  if(!missionMediaReviewAllowed(env.APP_ENV,normalizeHostname(incoming.get("host")||""),env.HO_MISSION_MEDIA_STAGE_REVIEW,params,actor))notFound();
+  return <MissionMediaStageReview key={actor.userId+(mediaReview?":detail":":table")} actorId={actor.userId} openDetail={mediaReview}/>;
+ }
  return <HoMissionsTdd key={actor.userId}/>;
 }

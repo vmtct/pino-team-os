@@ -50,8 +50,10 @@ export async function handleWorkforcePhotoUpload(request:Request,env:WorkforcePh
   const url=new URL(request.url);
   const sessionId=url.searchParams.get("sessionId");
   const clientUploadKey=url.searchParams.get("clientUploadKey");
-  if(url.searchParams.getAll("sessionId").length!==1||url.searchParams.getAll("clientUploadKey").length!==1||[...url.searchParams.keys()].some(k=>k!=="sessionId"&&k!=="clientUploadKey")||!sessionId||!uuidPattern.test(sessionId)||!clientUploadKey||!keyPattern.test(clientUploadKey))
+  const phase=url.searchParams.get("phase");
+  if(url.searchParams.getAll("sessionId").length!==1||url.searchParams.getAll("clientUploadKey").length!==1||url.searchParams.getAll("phase").length>1||[...url.searchParams.keys()].some(k=>k!=="sessionId"&&k!=="clientUploadKey"&&k!=="phase")||!sessionId||!uuidPattern.test(sessionId)||!clientUploadKey||!keyPattern.test(clientUploadKey))
    return badInput("Invalid session or photo retry context.");
+  if(phase!==null&&phase!=="CHECK_IN"&&phase!=="CHECK_OUT")return badInput("Invalid camera evidence phase.");
   let bytes:ArrayBuffer;
   try { bytes=await readCameraPhotoBytes(request); }
   catch {return badInput("Invalid or oversized camera image (max 350 KB).");}
@@ -59,7 +61,7 @@ export async function handleWorkforcePhotoUpload(request:Request,env:WorkforcePh
   const credential=await teamCredential(request,env,"TOS");
   const response=await callWorkforceCoreWithCredential(env.PINO_WORKFORCE_CORE,{
    method:"POST",path:"/timekeeping/photo/upload",
-   body:{sessionId,clientUploadKey,mimeType:mime,bytes},
+   body:{sessionId,clientUploadKey,mimeType:mime,bytes,...(phase===null?{}:{phase})},
   },credential,workforceTransportContextFromRequest(request));
   return Response.json(response.body,{status:response.status,headers:{
    "cache-control":"private, no-store","x-content-type-options":"nosniff","x-request-id":response.requestId,

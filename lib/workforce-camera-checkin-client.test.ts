@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {cameraCheckinDependencies} from "./workforce-camera-checkin-client";
+import {cameraCheckinDependencies,cameraEvidenceDependencies} from "./workforce-camera-checkin-client";
+import {readCameraPhotoState} from "./workforce-camera-recapture";
 import {CameraCheckinAttempt} from "./workforce-camera-checkin-attempt";
 import type {TimekeepingSession} from "./workforce-api";
 const center="019d9881-1025-7000-8000-000000000001",assignment="019d9881-1025-7000-8000-000000000002",session="019d9881-1025-7000-8000-000000000003";
@@ -31,4 +32,39 @@ test("PAP-1431 wrong or malformed Core receipt is never accepted",async()=>{
   const deps=cameraCheckinDependencies(undefined,async()=>Response.json({data}));
   await assert.rejects(deps.missing(session,"CAMERA_DENIED",keys.missing),/receipt/i);
  }
+});
+
+test("PAP-2495 evidence-only checkout adapter sends explicit phase without invoking clock",async()=>{
+ const calls:string[]=[];
+ const send:typeof fetch=async(input,init)=>{
+  const u=new URL(String(input),"https://tos.example");
+  calls.push(u.pathname);assert.equal(init?.credentials,"same-origin");assert.equal(init.cache,"no-store");
+  if(u.pathname.endsWith("/upload")){
+   assert.deepEqual(Object.fromEntries(u.searchParams),{sessionId:session,clientUploadKey:keys.upload,phase:"CHECK_OUT"});
+   return Response.json({data:{sessionId:session,status:"BOUND"}});
+  }
+  if(u.pathname.endsWith("/missing")){
+   assert.deepEqual(JSON.parse(String(init.body)),{sessionId:session,reason:"CAMERA_DENIED",clientEventKey:keys.missing,phase:"CHECK_OUT"});
+   return Response.json({data:{sessionId:session,status:"MISSING_EVIDENCE"}});
+  }
+  assert.equal(u.pathname,"/api/workforce/timekeeping/photo/status");
+  assert.deepEqual(Object.fromEntries(u.searchParams),{sessionId:session,phase:"CHECK_OUT"});
+  return Response.json({data:{sessionId:session,photoEvidenceStatus:"MISSING_EVIDENCE",missingReason:"CAMERA_DENIED"}});
+ };
+ const deps=cameraEvidenceDependencies("CHECK_OUT",send);
+ assert.equal((await deps.upload(session,{kind:"photo",bytes:new ArrayBuffer(128),mimeType:"image/jpeg"},keys.upload)).status,"BOUND");
+ assert.equal((await deps.missing(session,"CAMERA_DENIED",keys.missing)).status,"MISSING_EVIDENCE");
+ assert.equal((await readCameraPhotoState(session,send,"CHECK_OUT")).photoEvidenceStatus,"MISSING_EVIDENCE");
+ assert.deepEqual(calls,["/api/workforce/timekeeping/photo/upload","/api/workforce/timekeeping/photo/missing","/api/workforce/timekeeping/photo/status"]);
+});
+test("PAP-2495 explicit CHECK_IN remains supported; legacy status omits phase; invalid phase fails before fetch",async()=>{
+ const seen:string[]=[];
+ const send:typeof fetch=async(input)=>{seen.push(String(input));return Response.json({data:{sessionId:session,photoEvidenceStatus:"BOUND",missingReason:null}})};
+ await readCameraPhotoState(session,send);
+ await readCameraPhotoState(session,send,"CHECK_IN");
+ assert.equal(seen[0],"/api/workforce/timekeeping/photo/status?sessionId="+session);
+ assert.equal(seen[1],"/api/workforce/timekeeping/photo/status?sessionId="+session+"&phase=CHECK_IN");
+ assert.throws(()=>cameraEvidenceDependencies("unknown" as never,send),/phase/);
+ await assert.rejects(readCameraPhotoState(session,send,"unknown" as never),/phase/);
+ assert.equal(seen.length,2);
 });

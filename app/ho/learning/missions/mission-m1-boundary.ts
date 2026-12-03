@@ -9,7 +9,8 @@ import type { MissionInput } from "./command";
 import { emptyMission, validateMissionCreate } from "./MissionCreateFields";
 import { isMissionCategory } from "./mission-category";
 import { normalizeMissionSupplementalUrl } from "./mission-supplemental-url";
-import { missionCategoryDefinition, missionCategoryQuery, missionInlineFields, type missionFields } from "./schema";
+import { createReviewMediaStore } from "./mission-media-review-model";
+import { missionMediaReviewDefinition, verifyMissionMediaExtension, missionCategoryDefinition, missionCategoryQuery, missionInlineFields, type missionFields } from "./schema";
 import { validateMissionSelectedPath, type MissionPathChoice } from "./mission-path-options";
 type F = typeof missionFields;
 type Draft = MissionInput & {readonly category: NonNullable<MissionInput["category"]>};
@@ -30,7 +31,7 @@ function project(r:Record):ModuleRow<F>{
   paperSize:d.paperSize,path:paths.find(p=>p.id===d.pathProgramId)?.label??"—",prerequisite:d.prerequisiteCodeSnapshot,
   description:d.description,guideline:d.guideline,supplementalUrl:d.supplementalUrl??null,createdAt:"—",createdBy:"—",updatedAt:"—",updatedBy:"—"};
 }
-export function createMissionM1Boundary(initialRecord?:string,admission?:Admission):MissionBoundary{
+export function createMissionM1Boundary(initialRecord?:string,admission?:Admission,mediaReview=false):MissionBoundary{
  if(initialRecord!==undefined&&initialRecord!==MISSION_M1_ID)throw Error("Unknown Mission M1 fixture");
  if(admission&&(!admission.userId.trim()||!hasMissionM1Permissions(admission.permissionKeys)))throw Error("Mission M1 admission denied");
  const permissions=new Set(admission?.permissionKeys??[READ,EDIT]);
@@ -42,10 +43,10 @@ export function createMissionM1Boundary(initialRecord?:string,admission?:Admissi
   capture:()=>{focus=typeof document!=="undefined"&&document.activeElement instanceof HTMLElement?document.activeElement:null;},
   restore:()=>{if(focus?.isConnected)focus.focus({preventScroll:true});}};
  const context:AuthorizationContext=Object.freeze({surface:"HO",authorize:(key:string)=>(key===READ||key===EDIT)&&permissions.has(key)});
- const registry=new TddRegistry();
+ const registry=new TddRegistry(mediaReview?verifyMissionMediaExtension:undefined);
  const list=async (_query:typeof missionCategoryQuery,signal:AbortSignal)=>{signal.throwIfAborted();return {rows:records.map(project),total:records.length,versions:Object.fromEntries(records.map(r=>[r.id,String(r.version)]))};};
  const detail=async (id:string,signal:AbortSignal)=>{signal.throwIfAborted();const r=records.find(v=>v.id===id);return r?{row:project(r),version:String(r.version)}:null;};
- const schema=registry.register<F>({...missionCategoryDefinition,data:{id:"pap2394-m1-synthetic-only",list:async (q,c,s)=>{if(c!==context)throw Error("Preview context mismatch");return list(q,s);},detail:async(id,c,s)=>{if(c!==context)throw Error("Preview context mismatch");return (await detail(id,s))?.row??null;}}});
+ const schema=registry.register<F>({...(mediaReview?missionMediaReviewDefinition:missionCategoryDefinition),data:{id:"pap2394-m1-synthetic-only",list:async (q,c,s)=>{if(c!==context)throw Error("Preview context mismatch");return list(q,s);},detail:async(id,c,s)=>{if(c!==context)throw Error("Preview context mismatch");return (await detail(id,s))?.row??null;}}});
  const replace=(next:Record)=>{records=records.map(r=>r.id===next.id?next:r);};
  const adapter:AuthenticatedSurfaceAdapter<F>={
    registry,schema,scope:{surface:"HO"},userId:admission?.userId??"PAP2394_SYNTHETIC_ONLY",context,
@@ -94,7 +95,7 @@ export function createMissionM1Boundary(initialRecord?:string,admission?:Admissi
    }},
    views:async()=>({unavailable:[]}),subject:id=>({type:"learning_mission",id}),history:async()=>({status:"unavailable",reason:"M1 · Chưa kết nối lịch sử thật."}),dispose:()=>{},
  };
- return {preview:true,query:missionCategoryQuery,open:async signal=>{signal.throwIfAborted();return {adapter,navigation};},
+ return {preview:true,...(mediaReview?{mediaReview:createReviewMediaStore()}:{}),query:missionCategoryQuery,open:async signal=>{signal.throwIfAborted();return {adapter,navigation};},
   key:prefix=>prefix+"M1-"+(++keySerial),paths:async signal=>{signal?.throwIfAborted();return paths;},
   load:async id=>{const r=records.find(v=>v.id===id);return r?{state:"ready",id:r.id,version:r.version,data:{...r.draft}}:{state:"unavailable",message:"Không tìm thấy Mission mẫu."};},
   submit:async command=>{
