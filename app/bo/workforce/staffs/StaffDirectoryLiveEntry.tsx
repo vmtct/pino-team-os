@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { StaffDirectoryWorkspace } from "./StaffDirectoryWorkspace";
 import { StaffDossierLiveRead } from "./StaffDossierLiveRead";
 import { StaffCurrentProfileLiveRead } from "./StaffCurrentProfileLiveRead";
+import { StaffCurrentBankLiveRead } from "./StaffCurrentBankLiveRead";
 import { StaffRegistrationSection } from "../../staff/StaffRegistrationSection";
 import { useBoCenterSelection } from "../../components/registration/BoCenterSelection";
 import type { BoWorkspaceSource } from "../../components/registration/BoRegistrationWorkspace";
@@ -24,6 +25,7 @@ export function StaffDirectoryLiveEntry({ currentUser, actorId, options }: {
     staffDetailLive: (record, requested) => validCenter && requested.centerId === selected
       ? <>
         <StaffCurrentProfileLiveRead key={JSON.stringify(["current", actorId, selected, centerSource, record.id])} actorId={actorId} staffMemberId={record.id} centerId={selected} centerSource={centerSource}/>
+        <StaffCurrentBankLiveRead key={JSON.stringify(["bank", actorId, selected, centerSource, record.id])} actorId={actorId} staffMemberId={record.id} centerId={selected} centerSource={centerSource}/>
         <StaffDossierLiveRead key={JSON.stringify([actorId, selected, centerSource, record.id])} actorId={actorId} staffMemberId={record.id} centerId={selected} centerSource={centerSource}/>
       </>
       : undefined,
