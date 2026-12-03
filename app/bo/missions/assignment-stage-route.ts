@@ -3,7 +3,7 @@ import {parseAssignmentStageReview} from "./assignment-stage-admission";
 import {ASSIGNMENT_M1_ROUTE} from "./assignment-m1-fixture";
 
 export const ASSIGNMENT_STAGE_ORIGIN="https://bo.staging.pinohouse.art";
-export type AssignmentStageReviewEnv={APP_ENV?:string;BO_UI_ONLY?:string;BO_MISSION_ASSIGNMENT_M1_REVIEW?:string};
+export type AssignmentStageReviewEnv={APP_ENV?:string;BO_UI_ONLY?:string;BO_MISSION_ASSIGNMENT_M1_REVIEW?:string;BO_MISSION_ASSIGNMENT_M2_RUNTIME?:string};
 export function assignmentStageReviewEnabled(env:AssignmentStageReviewEnv,host:string){
  return env.APP_ENV==="staging"&&env.BO_UI_ONLY==="enabled"&&env.BO_MISSION_ASSIGNMENT_M1_REVIEW==="enabled"&&host==="bo.staging.pinohouse.art";
 }
@@ -30,4 +30,17 @@ export function assignmentStageReviewUrl(input:URLSearchParams,legacy=false):URL
  if(params.size===0)return url;
  url.search=params.toString();
  return parseAssignmentStageReview(url)?url:null;
+}
+/** Default-off M2 activation; never overrides M1 review, never enables Production. */
+export function assignmentRuntimeEnabled(env:AssignmentStageReviewEnv,host:string){
+ return env.APP_ENV==="staging"&&host==="bo.staging.pinohouse.art"&&env.BO_MISSION_ASSIGNMENT_M2_RUNTIME==="enabled"&&!assignmentStageReviewEnabled(env,host);
+}
+export function assignmentRuntimeAlias(query:URLSearchParams){
+ if(query.getAll("module").length!==1||query.get("module")!=="missions")return null;
+ const p=new URLSearchParams(query);p.delete("module");
+ for(const k of p.keys())if(!["centerId","record"].includes(k)||p.getAll(k).length!==1||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.get(k)??""))return null;
+ return ASSIGNMENT_M1_ROUTE+(p.size?"?"+p.toString():"");
+}
+export function hasAssignmentRuntimeView(keys:readonly string[]){
+ return keys.includes("team.bo.access")&&(keys.includes("student.mission_assignment.view")||keys.includes("staff.mission_assignment.view"));
 }
