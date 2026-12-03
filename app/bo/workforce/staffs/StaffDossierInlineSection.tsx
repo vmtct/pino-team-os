@@ -3,6 +3,8 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Image from "next/image";
 import {BoProperties} from "@/app/bo/components/BoProperties";
+import {StaffCurrentBankFields} from "./StaffCurrentBankFields";
+import {normalizeStaffBankValue,STAFF_BANK_FIELDS} from "@/lib/staff-current-bank-contract";
 import {VIETNAM_REGISTRATION_BANKS} from "@/lib/vietnam-registration-banks";
 import {STAFF_GENDER_OPTIONS,staffGenderLabel} from "@/lib/staff-registration-gender";
 import {formatPinoDateTime,formatPinoDateOnly} from "@/lib/pino-datetime";
@@ -75,7 +77,7 @@ export function StaffDossierInlineSection({fixture,centerId,recordId,onSaved,reg
   <BoProperties authority items={[...(!registrationCenterInHistory?[registrationCenter]:[]),{key:"submittedAt",label:"Ngày gửi",value:formatPinoDateTime(row.submittedAt)},{key:"consent",label:"Xác nhận thông tin và đồng ý sử dụng",value:"Đã xác nhận"},{key:"registrationId",label:"Hồ sơ gốc",value:row.registrationId}]}/>
   <div className="v24-section-heading"><h4>Thông tin cá nhân</h4></div><BoProperties authority items={propsFor(personal)}/>
   <div className="v24-section-heading"><h4>Xác minh CCCD</h4></div><BoProperties authority items={propsFor(documents)}/>
-  <div className="v24-section-heading"><h4>Thông tin nhận lương</h4></div><BoProperties authority items={propsFor(bank)}/>
+  {row.status==="APPROVED"?<StaffCurrentBankFields recordKey={JSON.stringify([centerId,recordId,row.registrationId])} values={{bankName:row.current.bankName,bankAccountNumber:row.current.bankAccountNumber,bankAccountHolder:row.current.bankAccountHolder,bankBranch:row.current.bankBranch}} canEdit={key=>STAFF_BANK_FIELDS.some(field=>field===key)} onCommit={async(key,value,{signal})=>{const field=STAFF_BANK_FIELDS.find(item=>item===key);if(!field||signal.aborted)return {status:"denied"};let normalized:string|null;try{normalized=normalizeStaffBankValue(field,value);}catch{return {status:"error"};}if(current.current.version!==row.version)return {status:"conflict"};const failure=save(field,normalized,row.version);return failure?{status:"error"}:{status:"saved",value:normalized};}}/>:<><div className="v24-section-heading"><h4>Thông tin nhận lương</h4></div><BoProperties authority items={propsFor(bank)}/></>}
   <details className={"property-section "+styles.history}><summary>Thông tin gốc đã submit · Lịch sử chỉnh sửa ({row.changes.length})</summary>
    <BoProperties authority items={[...(registrationCenterInHistory?[registrationCenter]:[]),...propsFor(changedFields,true)]}/>
    {changedFields.length===0&&<p>Thông tin hiện tại trùng với bản đăng ký gốc.</p>}

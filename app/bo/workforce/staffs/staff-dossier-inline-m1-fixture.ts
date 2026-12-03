@@ -2,9 +2,10 @@
 import {STAFF_DIRECTORY_MOCK_ID} from "./staff-directory-m1-fixture";
 import {VIETNAM_REGISTRATION_BANKS} from "@/lib/vietnam-registration-banks";
 import {isStaffGender,type StaffGender} from "@/lib/staff-registration-gender";
+import {normalizeStaffBankValue,STAFF_BANK_FIELDS} from "@/lib/staff-current-bank-contract";
 export const STAFF_PENDING_DOSSIER_MOCK_ID="STAFF-DOSSIER-MOCK-001",STAFF_DOSSIER_CENTER="STAFF-MOCK-CENTER";
 export type DossierPhoto={fileName:string;src:string};
-export type DossierFields={legalName:string;email:string;mobile:string;dateOfBirth:string;gender:StaffGender;currentAddress:string;governmentIdNumber:string;governmentIdFront:DossierPhoto|null;governmentIdBack:DossierPhoto|null;bankName:string;bankAccountNumber:string;bankAccountHolder:string;bankBranch:string|null};
+export type DossierFields={legalName:string;email:string;mobile:string;dateOfBirth:string;gender:StaffGender;currentAddress:string;governmentIdNumber:string;governmentIdFront:DossierPhoto|null;governmentIdBack:DossierPhoto|null;bankName:string|null;bankAccountNumber:string|null;bankAccountHolder:string|null;bankBranch:string|null};
 export type DossierField=keyof DossierFields;
 export type DossierSnapshot={id:string;registrationId:string;centerId:string;centerName:string;status:"PENDING"|"APPROVED";submittedAt:string;consentAccepted:true;original:DossierFields;current:DossierFields;version:number;changes:{field:DossierField;version:number;before:DossierFields[DossierField];after:DossierFields[DossierField];actor:string;at:string}[]};
 function samplePhoto(side:"front"|"back"){
@@ -44,7 +45,8 @@ export function createStaffDossierInlineM1Fixture(admittedCenterId=STAFF_DOSSIER
  return {read(centerId:string,id:string){return structuredClone(get(centerId,id));},edit(centerId:string,id:string,expectedVersion:number,field:DossierField,value:unknown){
   const row=get(centerId,id);
   if(row.version!==expectedVersion)throw Error("Hồ sơ đã thay đổi; tải lại trước khi lưu");
-  const next=validateDossierField(field,value),before=row.current[field];
+  const bankField=STAFF_BANK_FIELDS.find(key=>key===field);
+  const next=row.status==="APPROVED"&&bankField?normalizeStaffBankValue(bankField,value):validateDossierField(field,value),before=row.current[field];
   if(JSON.stringify(before)===JSON.stringify(next))return structuredClone(row);
   const version=row.version+1,current={...row.current,[field]:next} as DossierFields;
   const updated:DossierSnapshot={...row,version,current,changes:[...row.changes,{field,version,before:structuredClone(before),after:structuredClone(next),actor:"M1 Manager · Mẫu",at:new Date(Date.parse(row.submittedAt)+version*60000).toISOString()}]};
