@@ -14,7 +14,26 @@ export function reservedStaffTrainingGenericPath(path:string):boolean{
  }
  return false;
 }
+/** PAP-2425: same Staff Mission perimeter hook used by Worker, middleware and
+ * authenticated BO adapter. Server runtime flag and direct actor/Core ACL still
+ * deny execution until separately admitted. No generic BO path or verb. */
+const boRoot="/api/bo/learning/staff-mission-assignments";
+const boDetail=new RegExp("^"+boRoot+"/("+uuid+")(?:/(complete|reopen))?$");
+const boNamespace=/^\/api\/bo\/learning\/+staff-mission-(?:assignments|catalog)(?:\/|$)/i;
+function boStaffMissionHostDecision(hostname:string,pathname:string,method:string):"next"|"not_found"|null{
+ let candidate=pathname,owned=false;
+ for(let i=0;i<4;i++){
+  if(boNamespace.test(candidate)){owned=true;break;}
+  try{const decoded=decodeURIComponent(candidate);if(decoded===candidate)break;candidate=decoded;}catch{break;}
+ }
+ if(!owned)return null;
+ if(hostname!=="bo.staging.pinohouse.art")return "not_found";
+ if(pathname===boRoot)return method==="GET"?"next":"not_found";
+ const m=boDetail.exec(pathname);
+ return m&&method===(m[2]?"POST":"GET")?"next":"not_found";
+}
 export function staffTrainingHostDecision(hostname:string,pathname:string,method:string):"next"|"not_found"|null{
+ const bo=boStaffMissionHostDecision(hostname,pathname,method);if(bo)return bo;
  if(!namespace.test(pathname))return null;
  if(hostname!=="tos.staging.pinohouse.art")return "not_found";
  if(pathname===root+"staff-mission-catalog")return method==="GET"?"next":"not_found";

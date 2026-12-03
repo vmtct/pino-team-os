@@ -294,21 +294,21 @@ function missionLinkedDiaryContent(
  </section>;
 }
 
-function MissionLinkedDiaryDrawer({diary,onClose}:{diary:LinkedMissionDiary;onClose:()=>void}){return <DrawerFrame title={"Nhật Ký · " + formatMissionAuditTime(diary.registeredAt)}
+function MissionLinkedDiaryDrawer({diary:selectedDiary,onClose}:{diary:LinkedMissionDiary;onClose:()=>void}){return <DrawerFrame title={"Nhật Ký · " + formatMissionAuditTime(selectedDiary.registeredAt)}
           path="Nhiệm vụ / Nhật Ký" onClose={onClose}
           footer={<button className="secondary-btn" type="button" onClick={onClose}>Đóng</button>}>
           <section className={styles.diaryDrawer} aria-label="Chi tiết Nhật Ký">
             <h3>Thông tin Nhật Ký</h3>
             <div className={styles.diaryDrawerGrid}>{([
-              ["Ngày ghi",formatMissionAuditTime(diary.registeredAt)],
-              ["Giáo viên",diary.teacherLegalFullName ?? "—"],
-              ["Ghi chú",diary.notes?.trim() || "—"],
+              ["Ngày ghi",formatMissionAuditTime(selectedDiary.registeredAt)],
+              ["Giáo viên",selectedDiary.teacherLegalFullName ?? "—"],
+              ["Ghi chú",selectedDiary.notes?.trim() || "—"],
               ["Học viên","—"], // PAP-1875: Directory name not part of this linked Diary read.
               ["Lớp","—"], // PAP-1875: class title unavailable, do not display UUID.
-              ["Ngày học",missionContextDay(diary.teachingContextKey)],
-              ["Trạng thái",diary.status === "CLOSED" ? "Đã đóng" : "Đã ghi"],
+              ["Ngày học",missionContextDay(selectedDiary.teachingContextKey)],
+              ["Trạng thái",selectedDiary.status === "CLOSED" ? "Đã đóng" : "Đã ghi"],
               ["Created Time","—"],["Created By","—"],
-              ["Last Modified Time",formatMissionAuditTime(diary.updatedAt)],
+              ["Last Modified Time",formatMissionAuditTime(selectedDiary.updatedAt)],
               ["Last Modified By","—"],
             ] as readonly (readonly [string,string])[]).map(([label,value]) =>
               <div className="v24-prop-item" key={label}>
