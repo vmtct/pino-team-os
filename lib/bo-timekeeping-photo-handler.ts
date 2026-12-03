@@ -13,13 +13,15 @@ export async function handleBoTimekeepingPhoto(request:Request,env:Env):Promise<
   const url=new URL(request.url),match=route.exec(url.pathname);
   if(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME||!match)return fail(404);
   if(request.method!=="GET")return fail(405);
-  if(url.searchParams.size!==1||url.searchParams.getAll("centerId").length!==1)return fail(400);
+  const phase=url.searchParams.get("phase");
+  if(url.searchParams.getAll("centerId").length!==1||url.searchParams.getAll("phase").length>1||[...url.searchParams.keys()].some(k=>k!=="centerId"&&k!=="phase"))return fail(400);
+  if(phase!==null&&phase!=="CHECK_IN"&&phase!=="CHECK_OUT")return fail(400);
   const centerId=url.searchParams.get("centerId");if(!centerId||!id.test(centerId))return fail(400);
   const origin=request.headers.get("origin"),site=request.headers.get("sec-fetch-site");
   if((origin!==null&&origin!==url.origin)||(site!==null&&site!=="same-origin"&&site!=="none")||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session=")))return fail(403);
   const credential=await teamCredential(request,env,"BO");
   if(credential.kind!=="password")return fail(403);
-  const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:url.pathname.slice("/api/bo/".length),resource:{centerId}},credential);
+  const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:url.pathname.slice("/api/bo/".length)+(phase===null?"":"?phase="+phase),resource:{centerId}},credential);
   if(result.status!==200)return fail([400,401,403,404,405,409,503].includes(result.status)?result.status:502);
   const data=(result.body as {data?:{sessionId?:unknown;mimeType?:unknown;byteSize?:unknown;bytesBase64?:unknown}}|null)?.data;
   if(!data||data.sessionId!==match[1]||!(data.mimeType==="image/jpeg"||data.mimeType==="image/webp")||typeof data.byteSize!=="number"||!Number.isSafeInteger(data.byteSize)||data.byteSize<128||data.byteSize>358400||typeof data.bytesBase64!=="string"||data.bytesBase64.length!==4*Math.ceil(data.byteSize/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.bytesBase64))return fail(502);

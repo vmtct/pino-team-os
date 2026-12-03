@@ -40,3 +40,29 @@ test("PAP-1431 rejects truncated JPEG before authentication or Core call",async(
  const response=await handleWorkforcePhotoUpload(req(bytes),{} as never);
  assert.equal(response.status,400);
 });
+
+test("PAP-2495 binary upload preserves omitted CHECK_IN and forwards exact phase via Staff authentication",async()=>{
+ for(const phase of [null,"CHECK_IN","CHECK_OUT"] as const){
+  let calls=0;
+  const request=req(jpeg(128),"image/jpeg",url+(phase===null?"":"&phase="+phase));
+  request.headers.set("cookie","pino_staff_password_session=synthetic-phase-session");
+  const response=await handleWorkforcePhotoUpload(request,{PINO_WORKFORCE_CORE:{
+   executeWithStaffPassword:async(input,token)=>{
+    calls++;
+    assert.equal(token,"synthetic-phase-session");
+    assert.equal(input.method,"POST");assert.equal(input.path,"/timekeeping/photo/upload");
+    assert.deepEqual(input.body,{sessionId,clientUploadKey,mimeType:"image/jpeg",bytes:jpeg(128).buffer,...(phase===null?{}:{phase})});
+    return {status:201,body:{data:{sessionId,status:"BOUND"}},requestId:"synthetic-phase-request"};
+   }
+  }});
+  assert.equal(response.status,201);assert.equal(calls,1);
+  assert.equal(response.headers.get("cache-control"),"private, no-store");
+  assert.equal(response.headers.get("x-request-id"),"synthetic-phase-request");
+ }
+});
+test("PAP-2495 rejects invalid/ambiguous phase without calling Core, requires Staff auth for CHECK_OUT",async()=>{
+ for(const suffix of ["&phase=", "&phase=check_out","&phase=CHECK_OUT&phase=CHECK_IN","&phase=CHECK_IN&phase=CHECK_IN","&phase=CHECKOUT","&phase=CHECK_OUT&staffMemberId="+sessionId]){
+  assert.equal((await handleWorkforcePhotoUpload(req(jpeg(128),"image/jpeg",url+suffix),{} as never)).status,400);
+ }
+ assert.equal((await handleWorkforcePhotoUpload(req(jpeg(128),"image/jpeg",url+"&phase=CHECK_OUT"),{} as never)).status,401);
+});

@@ -1,11 +1,13 @@
 import type {CameraCheckinDependencies,CameraChoice} from "./workforce-camera-checkin-attempt";
 import type {TimekeepingSession} from "./workforce-api";
+import type {CameraEvidencePhase} from "./workforce-camera-checkin-client";
 type Photo=Extract<CameraChoice,{kind:"photo"}>;
 export type PhotoState={sessionId:string;photoEvidenceStatus:"MISSING_EVIDENCE"|"BOUND"|"DELETED";missingReason:string|null};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-export async function readCameraPhotoState(sessionId:string,send:typeof fetch=fetch):Promise<PhotoState>{
+export async function readCameraPhotoState(sessionId:string,send:typeof fetch=fetch,phase?:CameraEvidencePhase):Promise<PhotoState>{
  if(!uuid.test(sessionId))throw Error("Invalid session");
- const response=await send("/api/workforce/timekeeping/photo/status?"+new URLSearchParams({sessionId}).toString(),{method:"GET",credentials:"same-origin",cache:"no-store"});
+ if(phase!==undefined&&phase!=="CHECK_IN"&&phase!=="CHECK_OUT")throw Error("Invalid camera evidence phase");
+ const response=await send("/api/workforce/timekeeping/photo/status?"+new URLSearchParams({sessionId,...(phase===undefined?{}:{phase})}).toString(),{method:"GET",credentials:"same-origin",cache:"no-store"});
  if(!response.ok)throw Error("Evidence status unavailable");
  const payload:unknown=await response.json();
  if(!payload||typeof payload!=="object"||!("data" in payload)||!payload.data||typeof payload.data!=="object")throw Error("Evidence status missing");
