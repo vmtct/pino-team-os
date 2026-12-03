@@ -34,3 +34,19 @@ test("canonical module M1-B requires no preview query and is admitted by guarded
  const fixture=b.createMissionM1Boundary(undefined,undefined,true);
  const r=await fixture.open(new AbortController().signal);assert.equal(r.navigation.read().kind,"table");assert.equal((await r.adapter.list(fixture.query,new AbortController().signal)).total,1);
 });
+
+test("shared Hero draft synchronizes across consumers, validates canonical URL, and saves one version",()=>{
+ const s=createReviewMediaStore(),seen:string[]=[];
+ const release=s.subscribe(()=>seen.push(s.getDraft().heroUrl));
+ s.setHeroUrl(a.src);assert.equal(s.getDraft().heroVerification,"pending");assert.equal(s.canSaveDraft(),false);
+ s.verifyHero(b.src,true);assert.equal(s.getDraft().heroVerification,"pending");
+ s.verifyHero(a.src,true);assert.equal(s.canSaveDraft(),true);assert.equal(s.read().hero,null);
+ s.setSupport([b,c]);assert.ok(s.saveDraft().ok);assert.equal(s.read().version,1);assert.equal(s.read().hero?.src,a.src);
+ assert.equal(s.getDraft().heroUrl,a.src);assert.deepEqual(s.getDraft().support,[b,c]);assert.equal(s.isDirty(),false);
+ s.setHeroUrl(b.src,true);assert.match(s.getDraftError()??"",/Không dùng cùng một ảnh/);assert.equal(s.saveDraft().ok,false);
+ s.setHeroUrl("https://evil.test/x.png");assert.equal(s.getDraft().heroVerification,"invalid");assert.equal(s.canSaveDraft(),false);
+ s.setHeroUrl("https://assets.pinohouse.art/syllabus/AC/Verdantia/missing.png");s.verifyHero(s.getDraft().heroUrl,false);assert.equal(s.getDraft().heroVerification,"broken");assert.equal(s.saveDraft().ok,false);
+ s.setHeroUrl("");assert.equal(s.canSaveDraft(),true);assert.equal(s.read().hero?.src,a.src);s.resetDraft();assert.equal(s.getDraft().heroUrl,a.src);
+ s.setHeroUrl("");assert.ok(s.saveDraft().ok);assert.equal(s.read().hero,null);assert.equal(s.read().version,2);assert.deepEqual(s.read().support,[b,c]);
+ release();assert.ok(seen.includes(a.src)&&seen.includes(""));assert.equal(s.save(1,a,[]).ok,false);
+});
