@@ -85,7 +85,7 @@ export function middleware(request: NextRequest) {
   // Public Staff auth pages must not load the restricted HO authority CSS.
   // The marker is set by middleware, never trusted from caller headers.
   if (normalizeHostname(host) === HO_STAGING_HOSTNAME &&
-      ["/staff-login", "/staff-password/change"].includes(request.nextUrl.pathname)) {
+      ["/staff-login", "/staff-password/change", "/staff/register"].includes(request.nextUrl.pathname)) {
     forwarded.set("x-pino-ho-auth-page", "1");
   }
   // PAP-1460 / PNR-TV: retired BO TV route must answer 404 before any
