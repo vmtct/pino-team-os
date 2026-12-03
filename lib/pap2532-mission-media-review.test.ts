@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createReviewMediaStore,parseMissionArtworkUrl,moveSupport,validateReviewMedia} from "../app/ho/learning/missions/mission-media-review-model";
+import {createReviewMediaStore,commitReviewMediaProperty,parseMissionArtworkUrl,moveSupport,validateReviewMedia} from "../app/ho/learning/missions/mission-media-review-model";
 import {missionMediaReviewAllowed,isMissionMediaReviewQuery,isMissionMediaReviewLocation} from "../app/ho/learning/missions/mission-media-stage-admission";
 const [a,b,c]=["a.png","b.jpeg","c.webp"].map(name=>parseMissionArtworkUrl("https://assets.pinohouse.art/syllabus/AC/Verdantia/"+name)!);
 test("empty initial state and independent store; one Hero and ordered support",()=>{const s=createReviewMediaStore();assert.deepEqual(s.read(),{version:0,hero:null,support:[]});assert.ok(s.save(0,a,[b,c]).ok);assert.deepEqual(s.read().support.map(i=>i.id),[b.id,c.id]);assert.equal(createReviewMediaStore().read().hero,null);});
@@ -35,18 +35,25 @@ test("canonical module M1-B requires no preview query and is admitted by guarded
  const r=await fixture.open(new AbortController().signal);assert.equal(r.navigation.read().kind,"table");assert.equal((await r.adapter.list(fixture.query,new AbortController().signal)).total,1);
 });
 
-test("shared Hero draft synchronizes across consumers, validates canonical URL, and saves one version",()=>{
- const s=createReviewMediaStore(),seen:string[]=[];
- const release=s.subscribe(()=>seen.push(s.getDraft().heroUrl));
- s.setHeroUrl(a.src);assert.equal(s.getDraft().heroVerification,"pending");assert.equal(s.canSaveDraft(),false);
- s.verifyHero(b.src,true);assert.equal(s.getDraft().heroVerification,"pending");
- s.verifyHero(a.src,true);assert.equal(s.canSaveDraft(),true);assert.equal(s.read().hero,null);
- s.setSupport([b,c]);assert.ok(s.saveDraft().ok);assert.equal(s.read().version,1);assert.equal(s.read().hero?.src,a.src);
- assert.equal(s.getDraft().heroUrl,a.src);assert.deepEqual(s.getDraft().support,[b,c]);assert.equal(s.isDirty(),false);
- s.setHeroUrl(b.src,true);assert.match(s.getDraftError()??"",/Không dùng cùng một ảnh/);assert.equal(s.saveDraft().ok,false);
- s.setHeroUrl("https://evil.test/x.png");assert.equal(s.getDraft().heroVerification,"invalid");assert.equal(s.canSaveDraft(),false);
- s.setHeroUrl("https://assets.pinohouse.art/syllabus/AC/Verdantia/missing.png");s.verifyHero(s.getDraft().heroUrl,false);assert.equal(s.getDraft().heroVerification,"broken");assert.equal(s.saveDraft().ok,false);
- s.setHeroUrl("");assert.equal(s.canSaveDraft(),true);assert.equal(s.read().hero?.src,a.src);s.resetDraft();assert.equal(s.getDraft().heroUrl,a.src);
- s.setHeroUrl("");assert.ok(s.saveDraft().ok);assert.equal(s.read().hero,null);assert.equal(s.read().version,2);assert.deepEqual(s.read().support,[b,c]);
- release();assert.ok(seen.includes(a.src)&&seen.includes(""));assert.equal(s.save(1,a,[]).ok,false);
+
+test("inline Hero and Support commit share one versioned reference; cancel is no write",async()=>{
+ const s=createReviewMediaStore(),observed:number[]=[];const off=s.subscribe(()=>observed.push(s.getSnapshot().version));
+ const ctl=new AbortController(),verify=async()=>true,allow=()=>true;
+ const commit=(target:Parameters<typeof commitReviewMediaProperty>[2],value:unknown,version=s.read().version)=>commitReviewMediaProperty(s,version,target,value,verify,allow,ctl.signal);
+ assert.deepEqual(await commit("hero",a.src),{status:"saved",value:a.src});
+ assert.equal(s.getSnapshot().hero?.src,a.src);assert.equal(s.read().version,1);
+ assert.deepEqual(await commit("add-support",b.src),{status:"saved",value:b.src});
+ assert.equal((await commit("hero",b.src)).status,"error");
+ assert.equal((await commit("hero","https://evil.test/x.png")).status,"error");
+ assert.equal((await commit("hero",c.src,1)).status,"conflict");
+ assert.equal((await commitReviewMediaProperty(s,2,"hero",c.src,async()=>false,allow,ctl.signal)).status,"error");
+ assert.equal((await commitReviewMediaProperty(s,2,"hero",c.src,verify,()=>false,ctl.signal)).status,"denied");
+ assert.equal((await commitReviewMediaProperty(s,2,"hero",c.src,async()=>{s.save(2,a,[b,c]);return true;},allow,ctl.signal)).status,"conflict");
+ assert.equal(s.read().hero?.src,a.src);assert.equal(s.read().version,3);
+ assert.equal((await commit({supportId:b.id},c.src)).status,"error");
+ assert.equal((await commit({supportId:b.id},"")).status,"error");
+ assert.equal((await commit("hero","")).status,"saved");assert.equal(s.read().hero,null);assert.deepEqual(s.read().support,[b,c]);assert.deepEqual(observed,[1,2,3,4]);
+ const n=s.read().version;assert.equal((await commit("hero","")).status,"saved");assert.equal(s.read().version,n);
+ const abort=new AbortController();assert.equal((await commitReviewMediaProperty(s,n,"hero",a.src,async()=>{abort.abort();return true;},allow,abort.signal)).status,"denied");assert.equal(s.read().version,n);
+ off();
 });

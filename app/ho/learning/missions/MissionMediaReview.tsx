@@ -1,87 +1,71 @@
 "use client";
-import {useEffect,useState,useSyncExternalStore} from "react";
-import {BoActionButton,BoActionGroup} from "@pino/design-system/react";
-import {DrawerFrame} from "@/app/components/workspace-renderer/DrawerFrame";
-import {REVIEW_SUPPORT_LIMIT,parseMissionArtworkUrl,moveSupport,validateReviewMedia,type ReviewImage,type ReviewMediaStore} from "./mission-media-review-model";
+import {useLayoutEffect,useRef,useState,useSyncExternalStore} from "react";
+import {BoActionButton,PropertyRow,PropertyEditor,type PropertyField} from "@pino/design-system/react";
+import {REVIEW_SUPPORT_LIMIT,moveSupport,commitReviewMediaProperty,type ReviewImage,type ReviewMediaStore,type ReviewMediaTarget} from "./mission-media-review-model";
 import styles from "./MissionMediaReview.module.css";
-type Target="hero"|"support"|number;
+type Selection={target:ReviewMediaTarget;field:PropertyField;anchor:HTMLElement;version:number;value:string|null};
+const urlField=(key:string,label:string,required=false):PropertyField=>({key,label,type:"url",required,icon:"↗"});
 function Picture({image}:{image:ReviewImage}){
  return <div className={styles.picture}>
  {/* eslint-disable-next-line @next/next/no-img-element */}
  <img className={styles.image} src={image.src} alt={image.name} referrerPolicy="no-referrer"/><span data-testid="media-image-name">{image.name}</span></div>;
 }
-function useMediaDraft(store:ReviewMediaStore,canManage:boolean){
- const draft=useSyncExternalStore(store.subscribe,store.getDraft,store.getDraft);
- const hero=parseMissionArtworkUrl(draft.heroUrl);
- const pending=canManage&&draft.heroVerification==="pending"?hero?.src:undefined;
- useEffect(()=>{
-  if(!pending)return;
-  let active=true;const timer=setTimeout(()=>{
-   const image=new Image();
-   image.referrerPolicy="no-referrer";
-   image.onload=()=>{if(active)store.verifyHero(pending,image.naturalWidth>0&&image.naturalHeight>0);};
-   image.onerror=()=>{if(active)store.verifyHero(pending,false);};
-   image.src=pending;
-  },250);
-  return ()=>{active=false;clearTimeout(timer);};
- },[store,pending]);
- return {draft,hero,error:store.getDraftError(),dirty:store.isDirty(),canSave:store.canSaveDraft()};
+function verifyImage(src:string,signal:AbortSignal):Promise<boolean>{
+ return new Promise(resolve=>{
+  if(signal.aborted){resolve(false);return;}
+  const image=new Image();image.referrerPolicy="no-referrer";
+  let settled=false;const finish=(ok:boolean)=>{if(settled)return;settled=true;clearTimeout(timeout);signal.removeEventListener("abort",abort);image.onload=null;image.onerror=null;resolve(ok);};
+  const abort=()=>finish(false),timeout=setTimeout(()=>finish(false),8000);
+  signal.addEventListener("abort",abort,{once:true});
+  image.onload=()=>finish(image.naturalWidth>0&&image.naturalHeight>0);
+  image.onerror=()=>finish(false);
+  image.src=src;
+ });
 }
-function DraftActions({store,canManage,dirty,canSave}:{store:ReviewMediaStore;canManage:boolean;dirty:boolean;canSave:boolean}){
- const [error,setError]=useState("");
- if(!canManage)return null;
- return <>{error&&<p role="alert">{error}</p>}<BoActionGroup><BoActionButton type="button" variant="secondary" disabled={!dirty} onClick={()=>{store.resetDraft();setError("");}}>Hủy thay đổi</BoActionButton><BoActionButton type="button" variant="primary" disabled={!canSave} onClick={()=>{const result=store.saveDraft();setError(result.ok?"":result.message);}}>Lưu Media</BoActionButton></BoActionGroup></>;
+function useInlineMedia(store:ReviewMediaStore,canManage:boolean){
+ const media=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getSnapshot);
+ const [selection,setSelection]=useState<Selection|null>(null),[message,setMessage]=useState("");
+ const authority=useRef({store,canManage});
+ useLayoutEffect(()=>{authority.current={store,canManage};},[store,canManage]);
+ const eligible=()=>authority.current.store===store&&authority.current.canManage;
+ const open=(target:ReviewMediaTarget,field:PropertyField,anchor:HTMLElement,value:string|null)=>{
+  if(!eligible()||selection)return;
+  setMessage("");setSelection({target,field,anchor,version:store.getSnapshot().version,value});
+ };
+ const action=(hero:ReviewImage|null,support:readonly ReviewImage[])=>{
+  if(!eligible()||selection)return;
+  const r=store.save(media.version,hero,support);setMessage(r.ok?"Đã lưu Media mẫu. Không ghi vào Core hoặc R2.":r.message);
+ };
+ const editor=selection&&canManage?<PropertyEditor field={selection.field} value={selection.value} anchor={selection.anchor} surface="ho"
+  canEdit={eligible} onClose={()=>setSelection(null)} onSaved={()=>setMessage("Đã lưu Media mẫu. Không ghi vào Core hoặc R2.")}
+  onCommit={(value,{signal})=>commitReviewMediaProperty(store,selection.version,selection.target,value,verifyImage,eligible,signal)}/>:null;
+ return {media,open,action,editor,message,editing:!!selection};
 }
 export function MissionHeroOverview({store,canManage}:{store:ReviewMediaStore;canManage:boolean}){
- const {draft,error,dirty,canSave}=useMediaDraft(store,canManage);
- return <section className={styles.root} aria-label="CDN visual Mission" data-testid="mission-hero-overview">
- <label className="v25-form-field form-row"><span>CDN visual</span><input type="url" inputMode="url" maxLength={2048} value={draft.heroUrl} readOnly={!canManage} placeholder="https://assets.pinohouse.art/syllabus/AC/..." onChange={e=>{if(canManage)store.setHeroUrl(e.target.value);}} onBlur={()=>{const parsed=parseMissionArtworkUrl(draft.heroUrl);if(canManage&&parsed&&parsed.src!==draft.heroUrl)store.setHeroUrl(parsed.src);}}/></label>
- {error&&<p role="alert">{error}</p>}{draft.heroVerification==="pending"&&<p role="status">Đang kiểm tra link Hero…</p>}{draft.message&&<p role="status">{draft.message}</p>}
- <DraftActions store={store} canManage={canManage} dirty={dirty} canSave={canSave}/>
+ const {media,open,editor,message}=useInlineMedia(store,canManage);
+ const field=urlField("hero","CDN visual");
+ return <section className={styles.root} aria-label="CDN visual Mission" data-testid="mission-hero-overview" data-pino-ds="bo" data-pds-surface="ho">
+ <div className={"pds-properties "+styles.overviewRow}><div className="pds-property-grid"><PropertyRow field={field} value={media.hero?.src??null} editable={canManage} onEdit={(f,a)=>open("hero",f,a,media.hero?.src??null)}/></div></div>
+ {message&&<p role="status">{message}</p>}{editor}
  </section>;
 }
-
 export function MissionMediaReview({store,canManage}:{store:ReviewMediaStore;canManage:boolean}){
- const {draft,hero,error:draftError,dirty,canSave}=useMediaDraft(store,canManage);const support=draft.support;
- const [target,setTarget]=useState<Target|null>(null),[error,setError]=useState(""),[url,setUrl]=useState(""),[loadedUrl,setLoadedUrl]=useState(""),[failedUrl,setFailedUrl]=useState("");
+ const {media,open,action,editor,message,editing}=useInlineMedia(store,canManage);
+ const {hero,support}=media,disabled=!canManage||editing;
  const [drag,setDrag]=useState<number|null>(null);
- const disabled=!canManage;
- const candidate=parseMissionArtworkUrl(url);
- const previewReady=!!candidate&&loadedUrl===candidate.src&&failedUrl!==candidate.src;
-
- const apply=(images:readonly ReviewImage[],where:Target)=>{
-  if(!canManage||!images.length)return;
-  const h=where==="hero"?images[0]!:hero;
-  const s=where==="support"?[...support,...images]:typeof where==="number"?support.map((v,i)=>i===where?images[0]!:v):support;
-  const invalid=validateReviewMedia(h,s);if(invalid){setError(invalid);return;}
-  if(where==="hero")store.setHeroUrl(images[0]!.src,true);else store.setSupport(s);setTarget(null);setError("");
- };
- const open=(where:Target)=>{if(!disabled){setError("");setLoadedUrl("");setFailedUrl("");setUrl(where==="hero"?draft.heroUrl:typeof where==="number"?support[where]?.src??"":"");setTarget(where);}};
- const changeOrder=(from:number,to:number)=>{if(!disabled)store.setSupport(moveSupport(store.getDraft().support,from,to));};
- const remove=(where:"hero"|number)=>{if(disabled)return;if(where==="hero")store.setHeroUrl("");else store.setSupport(store.getDraft().support.filter((_,i)=>i!==where));};
-
-
- return <section className={styles.root} aria-label="Media Mission" data-testid="mission-media-review">
+ const changeOrder=(from:number,to:number)=>{if(!disabled)action(hero,moveSupport(support,from,to));};
+ return <section className={styles.root} aria-label="Media Mission" data-testid="mission-media-review" data-pino-ds="bo" data-pds-surface="ho">
  <p role="status" className={styles.notice}>M1 · Dữ liệu mô phỏng, chỉ lưu link CDN trong phiên xem thử.</p>
- <div className={styles.heading}><div><h3>Hero</h3><p>Ảnh đại diện · 1 ảnh</p></div>{canManage&&<BoActionButton type="button" variant="secondary" disabled={disabled} aria-label={draft.heroUrl?"Thay link Hero":"Thêm link Hero"} onClick={()=>open("hero")}>{draft.heroUrl?"Thay link":"Thêm link"}</BoActionButton>}</div>
- <div className={styles.hero}>{draft.heroUrl?<><label className="v25-form-field form-row"><span>Link Hero</span><input type="url" readOnly value={draft.heroUrl}/></label>{hero&&draft.heroVerification==="ready"?<Picture image={hero}/>:draft.heroVerification==="pending"?<p role="status">Đang kiểm tra link Hero…</p>:<div className={styles.empty}>Chưa có ảnh Hero hợp lệ</div>}{canManage&&<BoActionButton type="button" variant="secondary" disabled={disabled} onClick={()=>remove("hero")}>Gỡ ảnh Hero</BoActionButton>}</>:<div className={styles.empty}>Chưa có ảnh Hero</div>}</div>
- <div className={styles.heading}><div><h3>Support</h3><p>Ảnh hỗ trợ · theo thứ tự ({support.length})</p></div>{canManage&&<BoActionButton type="button" variant="secondary" disabled={disabled||support.length>=REVIEW_SUPPORT_LIMIT} aria-label="Thêm link Support" onClick={()=>open("support")}>Thêm link</BoActionButton>}</div>
- {support.length?<div className={styles.grid} role="list" aria-label="Ảnh Support">{support.map((i,n)=><div className={styles.picture} role="listitem" key={i.id} draggable={!disabled} onDragStart={e=>{setDrag(n);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",String(n));}} onDragOver={e=>{if(!disabled&&drag!==null)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(drag!==null)changeOrder(drag,n);setDrag(null);}} onDragEnd={()=>setDrag(null)}><Picture image={i}/><span>#{n+1}</span>{canManage&&<div className={styles.controls}>
+ <div className={styles.heading}><div><h3>Hero</h3><p>Ảnh đại diện · 1 ảnh</p></div>{canManage&&hero&&<BoActionButton type="button" variant="secondary" disabled={disabled} onClick={()=>action(null,support)}>Gỡ ảnh Hero</BoActionButton>}</div>
+ <div className="pds-properties"><div className="pds-property-grid"><PropertyRow field={urlField("hero","Link Hero")} value={hero?.src??null} editable={canManage} onEdit={(f,a)=>open("hero",f,a,hero?.src??null)}/></div></div>
+ <div className={styles.hero}>{hero?<Picture image={hero}/>:<div className={styles.empty}>Chưa có ảnh Hero</div>}</div>
+ <div className={styles.heading}><div><h3>Support</h3><p>Ảnh hỗ trợ · theo thứ tự ({support.length})</p></div>{canManage&&<BoActionButton type="button" variant="secondary" disabled={!canManage||support.length>=REVIEW_SUPPORT_LIMIT} onClick={e=>open("add-support",urlField("new-support","Link Support mới",true),e.currentTarget,null)}>Thêm link Support</BoActionButton>}</div>
+ {support.length?<div className={styles.grid} role="list" aria-label="Ảnh Support">{support.map((i,n)=><div className={styles.picture} role="listitem" key={"ordered-slot-"+n} draggable={!disabled} onDragStart={e=>{setDrag(n);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",String(n));}} onDragOver={e=>{if(!disabled&&drag!==null)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(drag!==null)changeOrder(drag,n);setDrag(null);}} onDragEnd={()=>setDrag(null)}>
+ <div className="pds-properties"><div className="pds-property-grid"><PropertyRow field={urlField("support-"+n,"Link Support "+(n+1),true)} value={i.src} editable={canManage} onEdit={(f,a)=>open({supportId:i.id},f,a,i.src)}/></div></div>
+ <div className={styles.hero}><Picture image={i}/></div>{canManage&&<div className={styles.controls}>
  <BoActionButton type="button" variant="secondary" disabled={disabled||n===0} onClick={()=>changeOrder(n,n-1)} aria-label={"Đưa ảnh "+(n+1)+" lên"}>↑</BoActionButton>
  <BoActionButton type="button" variant="secondary" disabled={disabled||n===support.length-1} onClick={()=>changeOrder(n,n+1)} aria-label={"Đưa ảnh "+(n+1)+" xuống"}>↓</BoActionButton>
- <BoActionButton type="button" variant="secondary" disabled={disabled} onClick={()=>open(n)}>Thay</BoActionButton><BoActionButton type="button" variant="secondary" disabled={disabled} onClick={()=>remove(n)}>Gỡ</BoActionButton></div>}</div>)}</div>:<div className={styles.empty}>Chưa có ảnh Support</div>}
- {error&&target===null&&<p role="alert">{error}</p>}{draftError&&<p role="alert">{draftError}</p>}{draft.message&&<p role="status">{draft.message}</p>}
- <DraftActions store={store} canManage={canManage} dirty={dirty} canSave={canSave}/>
- {target!==null&&<DrawerFrame title={target==="hero"?"Link ảnh Hero":"Link ảnh Support"} path="Mission / Media" onClose={()=>setTarget(null)} footer={<BoActionGroup><BoActionButton type="button" variant="secondary" onClick={()=>setTarget(null)}>Hủy</BoActionButton><BoActionButton type="button" variant="primary" disabled={!previewReady||disabled} onClick={()=>{if(candidate&&previewReady)apply([candidate],target);}}>Áp dụng</BoActionButton></BoActionGroup>}>
- <label className="v25-form-field form-row"><span>URL ảnh CDN</span><input type="url" inputMode="url" maxLength={2048} value={url} placeholder="https://assets.pinohouse.art/syllabus/AC/..." onChange={e=>{const next=e.target.value;if(parseMissionArtworkUrl(next)?.src!==candidate?.src){setLoadedUrl("");setFailedUrl("");}setUrl(next);setError("");}}/></label>
- <p>Dán link trực tiếp của ảnh PNG, JPEG hoặc WebP trong thư mục artwork Mission.</p>
- {url.trim()&&!candidate&&<p role="alert">URL không hợp lệ. Chỉ dùng link CDN artwork Mission.</p>}
- {candidate&&<div className={styles.picture}>
- {/* eslint-disable-next-line @next/next/no-img-element */}
- <img key={candidate.src} className={styles.image} src={candidate.src} alt="Xem trước ảnh" referrerPolicy="no-referrer" onLoad={e=>{if(e.currentTarget.naturalWidth>0&&e.currentTarget.naturalHeight>0){setLoadedUrl(candidate.src);setFailedUrl("");}else setFailedUrl(candidate.src);}} onError={()=>{setFailedUrl(candidate.src);setLoadedUrl("");}}/>
- {failedUrl===candidate.src?<p role="alert">Không tải được ảnh. Kiểm tra lại link CDN.</p>:!previewReady?<p role="status">Đang tải ảnh…</p>:<p role="status">Ảnh đã sẵn sàng.</p>}
- </div>}
- {error&&<p role="alert">{error}</p>}
- </DrawerFrame>}
+ <BoActionButton type="button" variant="secondary" disabled={disabled} aria-label={"Gỡ ảnh Support "+(n+1)} onClick={()=>action(hero,support.filter(v=>v.id!==i.id))}>Gỡ</BoActionButton></div>}</div>)}</div>:<div className={styles.empty}>Chưa có ảnh Support</div>}
+ {message&&<p role="status">{message}</p>}{editor}
  </section>;
 }
