@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleHoProductionWorkerRequest, type HoProductionWorkerEnv } from "./ho-production-worker-routing";
+
+const host = "ho.pinohouse.art";
+const enabled = { APP_ENV: "production", HO_PRODUCTION_ADMISSION: "enabled", HO_PRODUCTION_FOUNDER_USER_IDS: "synthetic-founder" };
+const req = (path: string, method = "GET", hostname = host, headerHost = hostname, origin?: string) =>
+  new Request("https://" + hostname + path, { method, headers: { host: headerHost, ...(origin ? { origin } : {}) } });
+function fixture(vars = enabled) {
+  const calls: string[] = [];
+  const env: HoProductionWorkerEnv = { ...vars, ASSETS: { fetch: async () => {
+    calls.push("assets");
+    return new Response("fixture asset");
+  } } };
+  const run = (request: Request) => handleHoProductionWorkerRequest(request, env,
+    async () => { calls.push("app"); return new Response("application"); },
+    async () => { calls.push("legacy"); return new Response("legacy"); });
+  return { calls, run };
+}
+
+test("PAP-1017 worker-first disabled, empty cohort and staging deny every HO asset and route", async () => {
+  for (const vars of [
+    { ...enabled, HO_PRODUCTION_ADMISSION: "disabled" },
+    { ...enabled, HO_PRODUCTION_FOUNDER_USER_IDS: "" },
+    { ...enabled, APP_ENV: "staging" },
+  ]) {
+    const f = fixture(vars);
+    for (const path of ["/", "/ho/centers", "/_next/static/chunks/fixture.js", "/bo-skeleton/ho-scoped.css", "/api/bo/context"]) {
+      const response = await f.run(req(path));
+      assert.equal(response.status, 404);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+    }
+    assert.deepEqual(f.calls, []);
+  }
+});
+test("PAP-1017 worker-first denies aliases, mismatched hosts, other namespaces, verbs and queries before any delegate", async () => {
+  const f = fixture();
+  for (const request of [
+    req("/_next/static/chunks/fixture.js", "GET", host, host + "."),
+    req("/ho/centers", "GET", host, host + ":443"),
+    req("/ho/centers", "GET", "bo.pinohouse.art", host),
+    req("/ho/centers", "GET", host, "bo.pinohouse.art"),
+    req("/bo"), req("/ho/staff"), req("/api/ho/workforce/global-termweeks"),
+    req("/api/bo/centers?limit=1"), req("/api/bo/centers", "POST"),
+    req("/_next/static/chunks/fixture.js?x=1"), req("/bo-authority-source/manifest.json"),
+    req("/api/staff-auth/login", "POST", host, host, "https://bo.pinohouse.art"),
+  ]) assert.equal((await f.run(request)).status, 404);
+  assert.deepEqual(f.calls, []);
+});
+test("PAP-1017 admitted HO dispatches exact framework assets and sends protected CSS and reads to canonical application", async () => {
+  const f = fixture();
+  const root = await f.run(req("/"));
+  assert.equal(root.status, 307);
+  assert.equal(root.headers.get("location"), "https://" + host + "/ho/centers");
+  assert.deepEqual(f.calls, []);
+  assert.equal(await (await f.run(req("/_next/static/chunks/fixture.js"))).text(), "fixture asset");
+  for (const path of ["/ho/centers", "/bo-skeleton/ho-scoped.css", "/api/bo/context", "/api/bo/centers"]) {
+    assert.equal(await (await f.run(req(path))).text(), "application");
+  }
+  assert.equal(await (await f.run(req("/api/staff-auth/change-password", "POST", host, host, "https://" + host))).text(), "application");
+  assert.deepEqual(f.calls, ["assets", "app", "app", "app", "app", "app"]);
+});
+test("PAP-1017 all non-HO hosts delegate exactly once, without using the HO app or assets dispatcher", async () => {
+  const f = fixture();
+  for (const hostname of ["bo.pinohouse.art", "tos.pinohouse.art", "join.pinohouse.art", "ho.staging.pinohouse.art", "preview.workers.dev"]) {
+    for (const path of ["/", "/_next/static/chunks/fixture.js", "/staff-login", "/api/bo/context", "/unknown"]) {
+      assert.equal(await (await f.run(req(path, "GET", hostname))).text(), "legacy");
+    }
+  }
+  assert.deepEqual(f.calls, Array(25).fill("legacy"));
+});
