@@ -1,4 +1,4 @@
-import { authorizeHoShell, type HoEnv } from "./ho-auth";
+import { authorizeHoShell, authorizeHoProductionShell, type HoEnv } from "./ho-auth";
 import { HO_STAGING_HOSTNAME } from "./host-boundary";
 import { decideHoProductionIngress, type HoProductionAdmissionEnv } from "./ho-production-admission";
 import { authorizeBoShell, BoShellGateError, type BoShellGateEnv } from "./bo-shell-gate";
@@ -32,7 +32,11 @@ export async function serveBoSkeleton(request: Request, env: BoSkeletonEnv, asse
   if (productionDecision !== "not_targeted" && !productionHo) return new Response("Not Found", { status: 404, headers });
   const ho = productionHo || (url.hostname === HO_STAGING_HOSTNAME && env.APP_ENV === "staging");
   if ((!ho && !boAuthorityStylesEnabled(env, url.hostname)) || !(ho ? HO_AUTHORITY_ASSETS : BO_AUTHORITY_ASSETS).has(asset)) return new Response("Not Found", { status: 404, headers });
-  try { if (ho) await authorizeHoShell(request.headers, env as HoEnv); else await authorizeBoShell(request.headers, env); }
+  try {
+    if (productionHo) await authorizeHoProductionShell(request.headers, env);
+    else if (ho) await authorizeHoShell(request.headers, env as HoEnv);
+    else await authorizeBoShell(request.headers, env);
+  }
   catch (error) {
     return new Response(error instanceof BoShellGateError ? "BO access denied" : "BO authorization unavailable", { status: error instanceof BoShellGateError ? error.status : 503, headers });
   }

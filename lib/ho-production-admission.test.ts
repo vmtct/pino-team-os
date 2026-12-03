@@ -3,7 +3,7 @@ import test from "node:test";
 import { BoShellGateError } from "./bo-shell-gate";
 import { handleBoContextRequest } from "./bo-context-handler";
 import { handleBoOperationalReadRequest } from "./bo-read-handler";
-import { authorizeHoShell, type HoEnv } from "./ho-auth";
+import { authorizeHoShell, authorizeHoProductionShell, type HoEnv } from "./ho-auth";
 import { HO_PRODUCTION_HOSTNAME, HO_PRODUCTION_ORIGIN, decideHoProductionIngress, safeHoProductionReturnTo, hoProductionRouteAllowed, targetsHoProductionHost } from "./ho-production-admission";
 import { decideHostBoundary } from "./host-boundary";
 
@@ -54,7 +54,7 @@ test("PAP-1017 requires explicit Production activation and a separate Founder co
     { APP_ENV: "staging" },
     { HO_PRODUCTION_FOUNDER_USER_IDS: " , ", HO_PILOT_FOUNDER_USER_IDS: founderId },
   ]) {
-    await assert.rejects(authorizeHoShell(request(), { ...env, ...partialEnv }), denied(404));
+    await assert.rejects(authorizeHoProductionShell(request(), { ...env, ...partialEnv }), denied(404));
   }
   assert.deepEqual(calls, []);
 });
@@ -64,7 +64,7 @@ test("PAP-1017 denies wrong hosts, port aliases and forwarded-host inference bef
   for (const host of ["bo.pinohouse.art", "tos.pinohouse.art", "ho.staging.pinohouse.art", "ho.pinohouse.art:443", "ho.pinohouse.art.example.invalid"]) {
     const headers = request(host);
     headers.set("x-forwarded-host", HO_PRODUCTION_HOSTNAME);
-    await assert.rejects(authorizeHoShell(headers, env), denied(404));
+    await assert.rejects(authorizeHoProductionShell(headers, env), denied(404));
   }
   assert.deepEqual(calls, []);
 });
@@ -72,36 +72,36 @@ test("PAP-1017 denies wrong hosts, port aliases and forwarded-host inference bef
 test("PAP-1017 anonymous or support-session-only requests cannot use HO", async () => {
   const { calls, env } = fixture();
   const anonymous = request(HO_PRODUCTION_HOSTNAME, false);
-  await assert.rejects(authorizeHoShell(anonymous, env), denied(401));
+  await assert.rejects(authorizeHoProductionShell(anonymous, env), denied(401));
   anonymous.set("cookie", "pino_support_session=synthetic-only");
-  await assert.rejects(authorizeHoShell(anonymous, env), denied(401));
+  await assert.rejects(authorizeHoProductionShell(anonymous, env), denied(401));
   assert.deepEqual(calls, []);
 });
 
 for (const userId of [managerId, "synthetic-staff"]) {
   test("PAP-1017 rejects an authenticated out-of-cohort actor " + userId, async () => {
     const { calls, env } = fixture(userId);
-    await assert.rejects(authorizeHoShell(request(), env), denied(403));
+    await assert.rejects(authorizeHoProductionShell(request(), env), denied(403));
     assert.deepEqual(calls, ["context"]);
   });
 }
 
 test("PAP-1017 a cohort entry cannot grant Founder access to a Manager", async () => {
   const { calls, env } = fixture(managerId, false, 403);
-  await assert.rejects(authorizeHoShell(request(), { ...env, HO_PRODUCTION_FOUNDER_USER_IDS: managerId }), denied(403));
+  await assert.rejects(authorizeHoProductionShell(request(), { ...env, HO_PRODUCTION_FOUNDER_USER_IDS: managerId }), denied(403));
   assert.deepEqual(calls, ["context", "ho/admission"]);
 });
 
 test("PAP-1017 rejects malformed Founder proof and fails closed when Core is unavailable", async () => {
   const malformed = fixture(founderId, "true");
   const unavailable = fixture(founderId, false, 503);
-  await assert.rejects(authorizeHoShell(request(), malformed.env), denied(403));
-  await assert.rejects(authorizeHoShell(request(), unavailable.env), denied(503));
+  await assert.rejects(authorizeHoProductionShell(request(), malformed.env), denied(403));
+  await assert.rejects(authorizeHoProductionShell(request(), unavailable.env), denied(503));
 });
 
 test("PAP-1017 exact Production host, cohort and canonical Founder proof admit the Founder", async () => {
   const { calls, env } = fixture();
-  const result = await authorizeHoShell(request(), env);
+  const result = await authorizeHoProductionShell(request(), env);
   assert.equal(result.userId, founderId);
   assert.deepEqual(calls, ["context", "ho/admission"]);
 });
@@ -232,4 +232,19 @@ test("PAP-1017 HO Production continuation cannot leave exact Centers routes or a
   assert.equal(safeHoProductionReturnTo("/ho"), "/ho");
   assert.equal(safeHoProductionReturnTo("/ho/centers?record=SYNTHETIC_1"), "/ho/centers?record=SYNTHETIC_1");
   for (const path of [null, "", "https://ho.pinohouse.art/ho/centers", "//evil.example", "/bo", "/ho/staff", "/ho/centers/", "/ho/../ho/centers", "/ho%2fcenters", "/ho/centers#fragment", "/ho/centers?record=a&record=b", "/ho/centers?record=%2F", "/ho/centers?redirect=/bo", "/ho?record=1"]) assert.equal(safeHoProductionReturnTo(path), null, String(path));
+});
+
+test("PAP-1017 existing generic HO authorization stays Staging-only even for enabled Production Founder",async()=>{
+  const {env,calls}=fixture();
+  await assert.rejects(authorizeHoShell(request(),env),denied(404));
+  assert.deepEqual(calls,[]);
+  assert.equal((await authorizeHoProductionShell(request(),env)).userId,founderId);
+  assert.deepEqual(calls,["context","ho/admission"]);
+});
+test("PAP-1017 pending password-change session cannot access protected HO data",async()=>{
+  const {env,calls}=fixture();
+  env.PINO_BO_CORE={async executeWithStaffPassword(r){calls.push(r.path);return {status:403,requestId:"fixture",body:{error:{code:"ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED"}}};}};
+  await assert.rejects(authorizeHoProductionShell(request(),env),(error:unknown)=>error instanceof BoShellGateError&&error.status===403&&error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED");
+  assert.equal((await handleBoOperationalReadRequest(apiRequest("/api/bo/centers"),env,"centers")).status,403);
+  assert.deepEqual(calls,["context","context"]);
 });

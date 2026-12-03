@@ -2,28 +2,30 @@ import { authorizeBoShell, BoShellGateError, type BoShellGateEnv } from "./bo-sh
 import { callBoAccessCoreWithCredential } from "./bo-core";
 import { teamCredentialFromHeaders, TeamAuthError } from "./team-auth";
 import { HO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
-import { hoProductionFounderCohort, hoProductionRouteAllowed, isHoProductionHost, type HoProductionAdmissionEnv } from "./ho-production-admission";
+import { decideHoProductionIngress, hoProductionFounderCohort, targetsHoProductionHost, type HoProductionAdmissionEnv } from "./ho-production-admission";
 
 export interface HoEnv extends BoShellGateEnv, HoProductionAdmissionEnv {
   HO_PILOT_FOUNDER_USER_IDS?: string;
 }
 
-/** An environment cohort never replaces the canonical Core Founder proof. */
+/** Existing HO module callers remain Staging-only. No generic Production grant. */
 export async function authorizeHoShell(headers: Headers, env: HoEnv) {
-  const host = headers.get("host") ?? "";
-  let admitted: string[];
-
-  if (isHoProductionHost(host)) {
-    const productionCohort = hoProductionFounderCohort(host, env);
-    if (!productionCohort) throw new BoShellGateError(404, "Not found");
-    admitted = productionCohort;
-  } else {
-    if (env.APP_ENV !== "staging" || normalizeHostname(host) !== HO_STAGING_HOSTNAME) {
-      throw new BoShellGateError(404, "Not found");
-    }
-    admitted = (env.HO_PILOT_FOUNDER_USER_IDS || "").split(",").map(id => id.trim()).filter(Boolean);
+  if (env.APP_ENV !== "staging" || normalizeHostname(headers.get("host") ?? "") !== HO_STAGING_HOSTNAME) {
+    throw new BoShellGateError(404, "Not found");
   }
+  const admitted = (env.HO_PILOT_FOUNDER_USER_IDS || "").split(",").map(id => id.trim()).filter(Boolean);
+  return authorizeFounder(headers, env, admitted);
+}
 
+/** Explicit first-rollout call sites only: guarded Centers render/read, CSS and
+ * canonical session facade. Cohort never substitutes for live Core proof. */
+export async function authorizeHoProductionShell(headers: Headers, env: HoEnv) {
+  const admitted = hoProductionFounderCohort(headers.get("host") ?? "", env);
+  if (!admitted) throw new BoShellGateError(404, "Not found");
+  return authorizeFounder(headers, env, admitted);
+}
+
+async function authorizeFounder(headers: Headers, env: HoEnv, admitted: string[]) {
   const context = await authorizeBoShell(headers, env);
   if (!admitted.includes(context.userId)) throw new BoShellGateError(403, "Head Office access denied");
   let credential;
@@ -47,7 +49,7 @@ export async function authorizeHoShell(headers: Headers, env: HoEnv) {
  * Authorization below still requires the exact HTTPS origin and Host header. */
 export function targetsHoProduction(request: Request, url: URL): boolean {
   const host = request.headers.get("host") ?? "";
-  return isHoProductionHost(normalizeHostname(url.host)) || isHoProductionHost(normalizeHostname(host));
+  return targetsHoProductionHost(url.host) || targetsHoProductionHost(host);
 }
 
 export async function authorizeHoProductionRead(
@@ -56,10 +58,8 @@ export async function authorizeHoProductionRead(
   env: HoEnv,
   pathname: "/api/bo/context" | "/api/bo/centers",
 ) {
-  if (url.protocol !== "https:" || !isHoProductionHost(url.host) ||
-      !isHoProductionHost(request.headers.get("host") ?? "") ||
-      url.pathname !== pathname || url.search || !hoProductionRouteAllowed(pathname, request.method)) {
+  if (decideHoProductionIngress(request, env) !== "application" || url.pathname !== pathname || request.method !== "GET") {
     throw new BoShellGateError(404, "Not found");
   }
-  return authorizeHoShell(request.headers, env);
+  return authorizeHoProductionShell(request.headers, env);
 }

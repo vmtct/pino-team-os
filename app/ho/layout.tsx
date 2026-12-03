@@ -2,6 +2,7 @@ import "@pino/design-system/components.css";
 import { headers } from "next/headers";
 import { forbidden, notFound, redirect } from "next/navigation";
 import { authorizeHoShellForRender } from "@/lib/ho-render-auth.server";
+import { authorizeHoProductionCentersForRender } from "@/lib/ho-production-render-auth.server";
 import { BoShellGateError } from "@/lib/bo-shell-gate";
 import { safeHoReturnTo } from "@/lib/ho-routes";
 import { isHoProductionHost, safeHoProductionReturnTo } from "@/lib/ho-production-admission";
@@ -19,7 +20,8 @@ export default async function HoLayout({ children }: { children: React.ReactNode
     ? safeHoProductionReturnTo(requestHeaders.get("x-pino-ho-return-to"))
     : safeHoReturnTo(requestHeaders.get("x-pino-ho-return-to"));
   try {
-    await authorizeHoShellForRender();
+    if (production) await authorizeHoProductionCentersForRender();
+    else await authorizeHoShellForRender();
   } catch (error) {
     if (error instanceof BoShellGateError && error.status === 404) notFound();
     if (error instanceof BoShellGateError && error.code === "ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED") redirect("/staff-password/change" + (returnTo ? "?returnTo=" + encodeURIComponent(returnTo) : ""));

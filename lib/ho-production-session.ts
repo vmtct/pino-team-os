@@ -1,5 +1,5 @@
 import { targetsHoProductionHost, decideHoProductionIngress, hoProductionFounderCohort, type HoProductionAdmissionEnv } from "./ho-production-admission";
-import { authorizeHoShell, type HoEnv } from "./ho-auth";
+import { authorizeHoProductionShell, type HoEnv } from "./ho-auth";
 import { BoShellGateError } from "./bo-shell-gate";
 import type { StaffPasswordEnv } from "./staff-password-core";
 
@@ -36,7 +36,7 @@ export async function verifyHoProductionSession(request: Request, env: HoProduct
   if(!status || typeof status.userId!=="string" || !cohort.includes(status.userId) || (expectedUserId!==undefined && status.userId!==expectedUserId) || typeof status.passwordChangeRequired!=="boolean")throw new BoShellGateError(403,"HO session denied");
   const headers=new Headers({host:request.headers.get("host")??"",cookie:"pino_staff_password_session="+token});
   try {
-    const proof=await authorizeHoShell(headers,env as HoEnv);
+    const proof=await authorizeHoProductionShell(headers,env as HoEnv);
     if(proof.userId!==status.userId || status.passwordChangeRequired)throw new BoShellGateError(403,"HO session denied");
   } catch(error) {
     if(!(allowPasswordTransition && status.passwordChangeRequired && error instanceof BoShellGateError && error.status===403 && error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED"))throw error;
