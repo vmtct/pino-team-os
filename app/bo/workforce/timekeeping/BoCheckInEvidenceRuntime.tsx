@@ -8,12 +8,18 @@ import {checkInEvidenceModule} from "./check-in-evidence-presentation";
 import {runtimeEvidenceRecord,selectedRuntimeEvidence,runtimeEvidenceMediaPath,type RuntimeEvidencePage,type RuntimeEvidenceRow} from "./check-in-evidence-runtime-presentation";
 type Selection={id:string;surface:"drawer"|"detail";tab:"detail"|"photo"|"history"};
 const fields=checkInEvidenceModule.fields;
-function Photo({row,centerId}:{row:RuntimeEvidenceRow;centerId:string}){
+function PhotoPhase({row,centerId,phase}:{row:RuntimeEvidenceRow;centerId:string;phase:"CHECK_IN"|"CHECK_OUT"}){
  const [show,setShow]=useState(false),[failed,setFailed]=useState(false);
- const path=runtimeEvidenceMediaPath(row,centerId);
- return <section><h3>Ảnh bằng chứng</h3><p>{row.evidence}</p>{row.missingReason&&<p>{row.missingReason}</p>}{path&&(failed?<p role="alert">Không thể xác minh hoặc tải ảnh.</p>:show?<a href={path} target="_blank" rel="noopener noreferrer">
+ const checkout=phase==="CHECK_OUT",receipt=checkout?row.checkoutEvidence:row;
+ const label=checkout?"Check-out":"Check-in";
+ const boundAt=checkout?row.checkoutEvidence?.boundAt:row.checkInBoundAt;
+ const path=runtimeEvidenceMediaPath(row,centerId,phase);
+ return <section><h3>Ảnh bằng chứng {label}</h3>{receipt?<><p>{receipt.evidence}</p>{receipt.missingReason&&<p>{receipt.missingReason}</p>}{boundAt&&<p>Ghi nhận bằng chứng: {boundAt}</p>}</>:<p>{row.recorded.checkOutAt===null?"Chưa Check-out":"Chưa có dữ liệu bằng chứng Check-out"}</p>}{path&&(failed?<p role="alert">Không thể xác minh hoặc tải ảnh.</p>:show?<a href={path} target="_blank" rel="noopener noreferrer">
 {/* eslint-disable-next-line @next/next/no-img-element -- private authenticated media must not use image optimization or caching */}
-<img src={path} alt="Ảnh bằng chứng check-in" onError={()=>setFailed(true)} style={{maxWidth:"100%",height:"auto"}}/></a>:<button type="button" className="secondary-btn" onClick={()=>setShow(true)}>Xem ảnh</button>)}</section>;
+<img src={path} alt={"Ảnh bằng chứng "+label} onError={()=>setFailed(true)} style={{maxWidth:"100%",height:"auto"}}/></a>:<button type="button" className="secondary-btn" onClick={()=>setShow(true)}>Xem ảnh</button>)}</section>;
+}
+function Photo({row,centerId}:{row:RuntimeEvidenceRow;centerId:string}){
+ return <><PhotoPhase key={row.id+":CHECK_IN:"+row.state+":"+row.checkInBoundAt} row={row} centerId={centerId} phase="CHECK_IN"/><PhotoPhase key={row.id+":CHECK_OUT:"+row.checkoutEvidence?.state+":"+row.checkoutEvidence?.boundAt} row={row} centerId={centerId} phase="CHECK_OUT"/></>;
 }
 /** Host owns authenticated fetch, selection, route and server paging. No fixture fallback. */
 export function BoCheckInEvidenceRuntime({data,centerId,loadState,page,pageSize,selection,onSelect,onPageChange,onPageSizeChange,onReset,onBack}:{data:RuntimeEvidencePage|null;centerId:string;loadState:"loading"|"ready"|"error";page:number;pageSize:number;selection:Selection|null;onSelect:(s:Selection|null)=>void;onPageChange:(n:number)=>void;onPageSizeChange:(n:number)=>void;onReset:()=>void;onBack:()=>void}){
