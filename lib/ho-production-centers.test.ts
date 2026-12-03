@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { HO_PRODUCTION_ORIGIN, hoProductionReturnFromSearch, hoProductionAuthContinuation } from "./ho-production-admission";
 import { centerDefinition, centerProvider, centerQuery } from "../app/ho/centers/schema";
 import { createHoTddAdapter } from "./workspace-adapters";
-import { surfaceSession } from "./workspace-adapters/session";
+import { hoProductionCentersSession, surfaceSession } from "./workspace-adapters/session";
 import { browserTddNavigation } from "./workspace-adapters/navigation";
 import { TddRegistry } from "./workspace-schema";
 import { BoApiError } from "./bo-api-error";
@@ -18,7 +18,7 @@ function fixture(){
     assert.ok(["/api/bo/context","/api/bo/centers"].includes(url.pathname));
     return Response.json({data:url.pathname.endsWith("/context")?{surface:"BO",entitled:true,userId:principal,permissionKeys:grants}:[center]});
   };
-  const options={registry:new TddRegistry(),definition:centerDefinition,provider:centerProvider,origin:HO_PRODUCTION_ORIGIN,fetcher};
+  const options={registry:new TddRegistry(),definition:centerDefinition,provider:centerProvider,origin:HO_PRODUCTION_ORIGIN,fetcher,productionCenters:true};
   return {calls,fetcher,options,setGrants:(v:string[])=>{grants=v;},setPrincipal:(v:string)=>{principal=v;}};
 }
 test("PAP-1017 Production HO reuses authenticated canonical read-only Centers TDD",async()=>{
@@ -29,8 +29,12 @@ test("PAP-1017 Production HO reuses authenticated canonical read-only Centers TD
   assert.ok(f.calls.every(p=>["/api/bo/context","/api/bo/centers"].includes(p)));
 });
 test("PAP-1017 Production HO transport and adapter refuse unadmitted module, query, write and cross-origin routes",async()=>{
-  const f=fixture(),session=surfaceSession("HO",HO_PRODUCTION_ORIGIN,f.fetcher);
-  try{for(const path of ["/api/bo/centers?limit=1","/api/bo/context?centerId=synthetic","/api/bo/workforce/staff-records","/api/ho/staff/directory","https://bo.pinohouse.art/api/bo/context"])await assert.rejects(session.transport(path),denied);
+  const f=fixture();
+  assert.throws(()=>surfaceSession("HO",HO_PRODUCTION_ORIGIN,f.fetcher),denied);
+  await assert.rejects(createHoTddAdapter({...f.options,productionCenters:false},signal()),denied);
+  assert.throws(()=>hoProductionCentersSession("https://ho.staging.pinohouse.art",f.fetcher),denied);
+  const session=hoProductionCentersSession(HO_PRODUCTION_ORIGIN,f.fetcher);
+  try{for(const path of ["/api/bo/centers?limit=1","/api/bo/context?centerId=synthetic","/api/bo/workforce/staff-records","/api/ho/staff/directory","/api/ho/workforce/global-termweeks","https://bo.pinohouse.art/api/bo/context"])await assert.rejects(session.transport(path),denied);
     for(const method of ["POST","PATCH","DELETE","HEAD"])await assert.rejects(session.transport("/api/bo/centers",{method}),denied);
     await assert.rejects(session.transport("/api/bo/context",{headers:{authorization:"synthetic"}}),denied);
     assert.deepEqual(f.calls,[]);
@@ -53,6 +57,7 @@ test("PAP-1017 login continuation stays within exact Centers, and private UI sup
   for(const q of ["?returnTo=%2Fbo","?returnTo=%2F%2Fevil.example","?returnTo=%2Fho%2Fcenters&returnTo=%2Fho"])assert.equal(hoProductionReturnFromSearch(q),null);
   assert.equal(hoProductionAuthContinuation("/staff-login","?returnTo=%2Fho%2Fcenters"),"/staff-login?returnTo=%2Fho%2Fcenters");
   const centers=readFileSync("app/ho/centers/HoCenters.tsx","utf8"),workspace=readFileSync("app/ho/HoWorkspace.tsx","utf8");
+  assert.match(centers,/productionCenters: productionReadOnly/);
   assert.match(centers,/detailOverview=\{productionReadOnly \? undefined :/);
   assert.match(workspace,/if\(productionReadOnly\)return;/);
   assert.match(workspace,/if\(productionReadOnly\)return \{\.\.\.source,modules:\{centers:/);

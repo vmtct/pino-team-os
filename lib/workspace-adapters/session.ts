@@ -12,8 +12,17 @@ export type CenterSource = "centers" | "workforce/planning/bootstrap" | "deliver
 /** No tokens, Authorization headers, client claims or schema grants accepted here.
  * Existing BFF/Core reauthorizes every operation; this projection controls UI only. */
 export function surfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch = fetch, center?: { id: string; source: CenterSource }) {
+  return createSurfaceSession(surface, origin, fetcher, center, false);
+}
+
+/** Explicit PAP-1017 Centers-only transport; the ordinary HO session stays Staging-only. */
+export function hoProductionCentersSession(origin: string | undefined, fetcher: typeof fetch = fetch) {
+  return createSurfaceSession("HO", origin, fetcher, undefined, true);
+}
+
+function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean) {
   const base = new URL(origin ?? window.location.origin);
-  const productionHo = surface === "HO" && base.origin === HO_PRODUCTION_ORIGIN;
+  if (productionHo && (surface !== "HO" || base.origin !== HO_PRODUCTION_ORIGIN)) throw adapterError(404);
   if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password ||
       (surface === "BO" ? !isBoHostname(base.hostname) : !productionHo && base.hostname !== HO_STAGING_HOSTNAME) ||
       (typeof window !== "undefined" && window.location.origin !== base.origin)) throw adapterError(404);
