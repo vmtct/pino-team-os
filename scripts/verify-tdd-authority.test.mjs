@@ -384,7 +384,7 @@ test("PAP-1460 Founder-approved BO TV retirement is an exact, 404-fenced excepti
   };
   mutate("app/bo/tvs/page.tsx",s=>s.replace("notFound();","return <TvsTdd/>;"));
   mutate("middleware.ts",s=>s.replace("if (/^\\/bo\\/tvs(?:\\/|$)/i.test(request.nextUrl.pathname))","if (false)"));
-  mutate("lib/host-boundary.ts",s=>s.replace('return { action: "not_found" };','return { action: "next" };'));
+  mutate("lib/host-boundary.ts",s=>s.replace("if (/^\\/bo\\/tvs(?:\\/|$)/i.test(pathname)) return { action: \"not_found\" };","if (/^\\/bo\\/tvs(?:\\/|$)/i.test(pathname)) return { action: \"next\" };"));
   mutate("app/bo/navigation.ts",s=>s.replace('label: "Operations"','label: "Operations", href: "/bo/tvs"'));
   mutate("app/bo/architecture/bo-staging-route-policy.ts",s=>s.replace('  "/bo/missions",','  "/bo/tvs",\\n  "/bo/missions",'));
 });

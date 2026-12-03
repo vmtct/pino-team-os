@@ -5,6 +5,8 @@ import {configuredChecklistStage,checklistStageRoute,checklistStageNavigationUrl
 import { HO_STAGING_HOSTNAME, normalizeHostname, decideHostBoundary, requiresBoStaffPasswordSession, requiresTosStaffSession } from "@/lib/host-boundary";
 import { boSkeletonRoute, isBoStagingHost, requiresBoStagingPageSession } from "@/lib/bo-skeleton-routing";
 import { safeHoReturnTo } from "@/lib/ho-routes";
+import { targetsHoProductionHost, type HoProductionAdmissionEnv } from "@/lib/ho-production-admission";
+import { handleHoProductionMiddleware } from "@/lib/ho-production-middleware";
 import { BO_RETURN_HEADER, BO_STAGING_RETURN_HOST, safeBoStagingReturnTo } from "@/lib/bo-staging-return-to";
 
 import {RC_REVIEW_PATH} from "@/app/bo/running-classes/running-class-review-query";
@@ -18,6 +20,13 @@ export function middleware(request: NextRequest) {
   // Source assets are served only through the authenticated staging controller.
   if (request.nextUrl.pathname.startsWith("/bo-authority-source/")) return new NextResponse("Not Found", { status: 404 });
   const host = request.headers.get("host") ?? request.nextUrl.hostname;
+  // PAP-1017: both URL and Host are checked before any generic routing or assets.
+  if (targetsHoProductionHost(host) || targetsHoProductionHost(new URL(request.url).host)) {
+    let env: HoProductionAdmissionEnv = {};
+    try { env = (getCloudflareContext() as unknown as {env: HoProductionAdmissionEnv}).env; }
+    catch { /* No trusted runtime context: deny. */ }
+    return handleHoProductionMiddleware(request, env);
+  }
   // PAP-2451: only a server-owned staging binding can admit fixture navigation.
   // Page-level auth/actor/Center proof remains mandatory. No caller-supplied flags.
   const checklistPath=request.nextUrl.pathname;
