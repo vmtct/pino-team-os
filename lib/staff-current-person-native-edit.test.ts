@@ -22,6 +22,7 @@ test("native Person DOB preserves partial precision and encodes only a complete 
 test("native Person correction sends exact one CAS, then verifies actor, scope, Person link, version and field readback", async () => {
   const cases: { field: StaffPersonField; rawValue: string | null; value: string | null; patch: Partial<NonNullable<StaffCurrentProfile["person"]>> }[] = [
     { field: "fullName", rawValue: " Synthetic next ", value: "Synthetic next", patch: { fullName: "Synthetic next" } },
+    { field: "mobile", rawValue: "090 123 4567", value: "+84901234567", patch: { mobile: "+84901234567" } },
     { field: "gender", rawValue: null, value: null, patch: { gender: null } },
     { field: "birthDate", rawValue: "2000-02-29", value: "2000-02-29", patch: { birthPrecision: "FULL_DATE", birthYear: 2000, birthMonth: 2, birthDay: 29 } },
     { field: "birthDate", rawValue: null, value: null, patch: { birthPrecision: "UNKNOWN", birthYear: null, birthMonth: null, birthDay: null } },
