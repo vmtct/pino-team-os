@@ -57,6 +57,20 @@ export function safeHoProductionReturnTo(raw: string | null | undefined): string
   } catch { return null; }
 }
 
+export function hoProductionReturnFromSearch(search: string): string | null {
+  const values = new URLSearchParams(search).getAll("returnTo");
+  return values.length === 1 ? safeHoProductionReturnTo(values[0]) : null;
+}
+
+export function hoProductionAuthContinuation(path: "/staff-login" | "/staff-password/change", search: string): string {
+  const ret = hoProductionReturnFromSearch(search);
+  return ret ? path + "?" + new URLSearchParams({returnTo:ret}).toString() : path;
+}
+
+export function isHoProductionCentersRead(path: string, method: string): boolean {
+  return method === "GET" && (path === "/api/bo/context" || path === "/api/bo/centers");
+}
+
 export type HoProductionIngressDecision = "not_targeted" | "deny" | "redirect_centers" | "application" | "framework_static";
 
 /** Pure ingress contract. The trusted Worker/middleware will supply env; the

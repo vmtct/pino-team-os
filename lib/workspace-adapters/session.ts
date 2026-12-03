@@ -3,6 +3,7 @@ import { isHoBillsRequest } from "../ho-bills-contract";
 import { isGlobalTermsRequest } from "../ho-global-terms-contract";
 import { decideHostBoundary, HO_STAGING_HOSTNAME, isBoHostname } from "../host-boundary";
 import type { AuthorizationContext } from "../workspace-schema";
+import { HO_PRODUCTION_ORIGIN, isHoProductionCentersRead } from "../ho-production-admission";
 import type { SurfaceScope } from "./contracts";
 
 export const adapterError = (status: number) => new BoApiError(status, "Không thể truy cập dữ liệu được yêu cầu.", null);
@@ -12,8 +13,9 @@ export type CenterSource = "centers" | "workforce/planning/bootstrap" | "deliver
  * Existing BFF/Core reauthorizes every operation; this projection controls UI only. */
 export function surfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch = fetch, center?: { id: string; source: CenterSource }) {
   const base = new URL(origin ?? window.location.origin);
+  const productionHo = surface === "HO" && base.origin === HO_PRODUCTION_ORIGIN;
   if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password ||
-      (surface === "BO" ? !isBoHostname(base.hostname) : base.hostname !== HO_STAGING_HOSTNAME) ||
+      (surface === "BO" ? !isBoHostname(base.hostname) : !productionHo && base.hostname !== HO_STAGING_HOSTNAME) ||
       (typeof window !== "undefined" && window.location.origin !== base.origin)) throw adapterError(404);
   if (surface === "BO" && (!center || !/^[0-9a-f-]{36}$/i.test(center.id))) throw adapterError(403);
   if (center && !["centers", "workforce/planning/bootstrap", "delivery/calendar-scope"].includes(center.source)) throw adapterError(403);
@@ -26,6 +28,8 @@ export function surfaceSession(surface: "BO" | "HO", origin: string | undefined,
     lifetime.signal.throwIfAborted();
     const url = new URL(input instanceof Request ? input.url : String(input), base);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    // PAP-1017: only the two existing server-authorized Center reads; no client grant.
+    if (productionHo && (url.search || !isHoProductionCentersRead(url.pathname, method))) throw adapterError(404);
     const admittedHoGlobalTerms = surface === "HO" && !url.search && isGlobalTermsRequest(url.pathname, method);
     const admittedHoBills = surface === "HO" && method === "GET" && !url.search && isHoBillsRequest(url.pathname, method);
     const admittedHoPassInventory = surface === "HO" && method === "GET" && url.pathname === "/api/ho/open-studio/walkin/inventory";
@@ -77,7 +81,7 @@ export function surfaceSession(surface: "BO" | "HO", origin: string | undefined,
         Number(url.searchParams.get("limit")) <= 50)) &&
       (!url.searchParams.has("cursor") || /^[A-Za-z0-9_-]{20,2048}$/.test(url.searchParams.get("cursor")!));
     if (url.origin !== base.origin || !(url.pathname.startsWith("/api/bo/") || admittedHoBills || admittedHoGlobalTerms || admittedHoPassInventory || admittedHoGlobalTermWeeksRead || admittedHoShiftTemplateRead || admittedHoDiary || admittedHoMissionDetail || admittedHoMissionPathDirectory || admittedHoMissionHistory || admittedHoStaffDirectory || admittedHoStaffLinkRead || admittedHoSpecialtyList || admittedHoSpecialtyDetail || admittedHoSpecialtyOptions || admittedHoSpecialtyHistory) || url.username || url.password || url.hash ||
-        /%2f|%5c|\.\./i.test(url.pathname) || decideHostBoundary(base.host, url.pathname, method).action !== "next" ||
+        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
         (surface === "HO" && method !== "GET" && !admittedHoGlobalTerms)) throw adapterError(404);
     const headers = new Headers(init?.headers);
     if (["authorization", "cookie", "host", "x-pino-surface"].some(key => headers.has(key))) throw adapterError(403);
