@@ -5,7 +5,7 @@ const source = readFileSync(new URL("../app/bo/workforce/staffs/StaffCurrentProf
 test("PAP-2488 native current contact editor preserves DSA, selected identity and ordinary edit authority", () => {
   assert.match(source, /<CurrentProfile key=\{selectionKey\}/);
   assert.match(source, /snapshot\?\.status === "active" && session\?\.context\.authorize\("staff.record.update"\)/);
-  assert.match(source, /field !== "email" && field !== "currentAddress"/);
+  assert.match(source, /field === "email" \|\| field === "currentAddress"/);
   assert.match(source, /className="pds-direct-field" data-pds-appearance="underline"/);
   assert.match(source, /<BoProperties authority items=/);
   assert.match(source, /e\.key === "Enter"/);
@@ -19,4 +19,15 @@ test("PAP-2488 current contact command serializes saves, verifies readback, disc
   assert.match(source, /"unverified"/);
   assert.match(source, /active = false; command\.current = null; controller\.abort\(\); session\?\.dispose\(\)/);
   assert.match(source, /key=\{field \+ state\.profile\.staffUpdatedAt\}/);
+});
+test("PAP-2517 only explicit linked Person rows get native controls; partial DOB remains visible and untouched until edited", () => {
+  assert.match(source, /if \(!state\.editable\) return item/);
+  assert.match(source, /state\.profile\.person && \(field === "fullName" \|\| field === "gender" \|\| field === "birthDate"\)/);
+  assert.match(source, /snapshot = await saveNativeStaffPerson/);
+  assert.match(source, /key=\{field \+ state\.profile\.person\.personId \+ state\.profile\.person\.version\}/);
+  assert.match(source, /className: "pds-direct-field", "data-pds-appearance": "underline"/);
+  assert.match(source, /STAFF_GENDER_OPTIONS\.map/);
+  assert.match(source, /field === "birthDate" && value === null && display !== null/);
+  assert.match(source, /if \(busy \|\| draft === \(value \?\? ""\)\) return/);
+  assert.match(source, /normalizeStaffPersonValue\(field, field === "birthDate" && !draft \? null : draft\)/);
 });
