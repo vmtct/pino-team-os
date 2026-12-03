@@ -4,7 +4,8 @@ import { BoShellGateError } from "./bo-shell-gate";
 import { handleBoContextRequest } from "./bo-context-handler";
 import { handleBoOperationalReadRequest } from "./bo-read-handler";
 import { authorizeHoShell, type HoEnv } from "./ho-auth";
-import { HO_PRODUCTION_HOSTNAME, hoProductionRouteAllowed } from "./ho-production-admission";
+import { HO_PRODUCTION_HOSTNAME, hoProductionRouteAllowed, targetsHoProductionHost } from "./ho-production-admission";
+import { decideHostBoundary } from "./host-boundary";
 
 const founderId = "synthetic-prod-founder";
 const managerId = "synthetic-manager";
@@ -179,4 +180,17 @@ test("PAP-1017 disabled, wrong-host and out-of-scope BFF calls cannot fall back 
   assert.equal((await handleBoOperationalReadRequest(apiRequest("/api/bo/centers"), { ...env, HO_PRODUCTION_ADMISSION: undefined }, "centers")).status, 404);
   assert.equal((await handleBoOperationalReadRequest(apiRequest("/api/bo/centers", HO_PRODUCTION_HOSTNAME, HO_PRODUCTION_HOSTNAME, "POST"), env, "centers")).status, 405);
   assert.deepEqual(calls, []);
+});
+
+test("PAP-1017 unmounted Production HO host and aliases cannot fall through to BO or static ingress", () => {
+  const hosts = [HO_PRODUCTION_HOSTNAME, "HO.PINOHOUSE.ART", "ho.pinohouse.art:443", "ho.pinohouse.art.", " ho.pinohouse.art "];
+  const paths = ["/", "/ho", "/ho/centers", "/staff-login", "/api/staff-auth/login", "/api/bo/context", "/api/bo/centers", "/api/bo/workforce/staff-records", "/api/bo/access/users", "/_next/static/chunks/chunk.js", "/bo-skeleton/ho-scoped.css", "/staff/register"];
+  for (const host of hosts) {
+    assert.equal(targetsHoProductionHost(host), true, host);
+    for (const path of paths) for (const method of ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"]) {
+      assert.deepEqual(decideHostBoundary(host, path, method), { action: "not_found" }, host+" "+method+" "+path);
+    }
+  }
+  for (const host of ["ho.staging.pinohouse.art", "bo.pinohouse.art", "tos.pinohouse.art", "join.pinohouse.art"]) assert.equal(targetsHoProductionHost(host), false, host);
+  assert.equal(decideHostBoundary("ho.staging.pinohouse.art", "/ho/centers", "GET").action, "next");
 });

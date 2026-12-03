@@ -10,6 +10,11 @@ export function isHoProductionHost(host: string): boolean {
   return host.toLowerCase() === HO_PRODUCTION_HOSTNAME;
 }
 
+/** Recognize malformed aliases only to deny them; never treat them as admission. */
+export function targetsHoProductionHost(host: string): boolean {
+  return host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "") === HO_PRODUCTION_HOSTNAME;
+}
+
 export function hoProductionFounderCohort(
   host: string,
   env: HoProductionAdmissionEnv,
