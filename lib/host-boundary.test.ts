@@ -602,5 +602,5 @@ test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and sess
     }
     for (const host of [TOS_HOSTNAME,BO_HOSTNAME,BO_STAGING_HOSTNAME,HO_STAGING_HOSTNAME,"localhost","unknown.example"]) assert.deepEqual(decideHostBoundary(host,path),{action:"not_found"});
   }
-  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/certificates"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
+  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/unknown"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
 });

@@ -1,8 +1,10 @@
 /** PAP-2450: navigation hints only; never authentication or authorization. */
 import {resolveTosVNextHomeShiftEntry,tosVNextScopedHref} from "./tos-vnext-canonical-entry";
 import {resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
+import {safeStaffTrainingReturnTo} from "./tos-staff-training-launch-candidate";
 export const TOS_STAGING_RETURN_HOST="tos.staging.pinohouse.art";
 export function safeTosStagingReturnTo(raw:string|null|undefined):string|null{
+ const training=safeStaffTrainingReturnTo(raw);if(training)return training;
  if(!raw||raw.length>1024||/[\\\x00-\x20\x7f#]/.test(raw))return null;
  const separator=raw.indexOf("?");
  const pathname=separator<0?raw:raw.slice(0,separator);

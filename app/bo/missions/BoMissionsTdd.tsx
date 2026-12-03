@@ -21,9 +21,13 @@ import { BoMissionHistory } from "./BoMissionHistory";
 import { useBoCenterSelection } from "@/app/bo/components/registration/BoCenterSelection";
 import type { DirectoryCenterSource } from "@/app/bo/pinoria-avatars/centers";
 
+import {surfaceSession} from "@/lib/workspace-adapters/session";
+import {bindMixedMissionCandidate,mixedMissionDefinition,mixedMissionQuery,type MixedMissionFields} from "./assignment-mixed-adapter-candidate";
+import {bindMixedMissionActions} from "./assignment-mixed-actions-candidate";
+
 type F = typeof assignmentFields;
 type Ready = { centerId: string; adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F> };
-type MissionWriteLease = { centerId:string; state:"pending" | "unverified" };
+type MissionWriteLease = { centerId:string; state:"pending" | "unverified"; source?:"Student"|"Staff" };
 export const assignmentUnavailable = {
   results: "Kết quả chưa khả dụng: nguồn kết quả học viên chưa được kết nối. Trạng thái giao nhiệm vụ không phải kết quả hoàn tất.",
   diary: "Nhật Ký chưa khả dụng: cần nguồn liên kết trực tiếp với nhiệm vụ được giao. Không suy diễn từ Student hoặc Mission.",
@@ -47,7 +51,7 @@ const missionBusinessLoaders = (onOpenDiary: (row: LinkedMissionDiary) => void):
  * Keyed children discard stale TDD/Drawer/navigation state on Center switch.
  * Original Core assignment command IDs and CAS remain Center-bound.
  */
-export function BoMissionsTdd({reviewContent}:{reviewContent?:ReactNode} = {}) {
+export function BoMissionsTdd({reviewContent,mixedRuntime=false}:{reviewContent?:ReactNode;mixedRuntime?:boolean} = {}) {
   const user = useBoStagingUser();
   const center = useBoCenterSelection();
   // Kept in the BO module root across keyed Center switches: no second
@@ -62,8 +66,8 @@ export function BoMissionsTdd({reviewContent}:{reviewContent?:ReactNode} = {}) {
       <>
         {writeLease && writeLease.centerId !== selected ?
           <p role="alert">Lệnh tại cơ sở trước đang chờ kết quả hoặc chưa xác minh. Đối chiếu Core trước khi thao tác.</p> : null}
-        <ScopedMissionAssignment key={selected+":"+center.source} centerId={selected} centerSource={center.source}
-          writeLease={writeLease} setWriteLease={setWriteLease}/>
+        {mixedRuntime?<MixedScopedMissionAssignment key={selected+":"+center.source} centerId={selected} centerSource={center.source} writeLease={writeLease} setWriteLease={setWriteLease}/>:<ScopedMissionAssignment key={selected+":"+center.source} centerId={selected} centerSource={center.source}
+          writeLease={writeLease} setWriteLease={setWriteLease}/>}
       </>}
   </section>;
   return <BoRegistrationWorkspace source={unifiedBoWorkspaceSource} moduleKey="missions" currentUser={user ?? { displayName: null }} content={content} />;
@@ -229,32 +233,7 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
                     centerId={context.centerId} context={context} />
                 </div>
               : <p role="status">Không có quyền xem lịch sử tại Center này.</p>} />
-        {selectedDiary ? <DrawerFrame title={"Nhật Ký · " + formatMissionAuditTime(selectedDiary.registeredAt)}
-          path="Nhiệm vụ / Nhật Ký" onClose={() => setSelectedDiary(null)}
-          footer={<button className="secondary-btn" type="button" onClick={() => setSelectedDiary(null)}>Đóng</button>}>
-          <section className={styles.diaryDrawer} aria-label="Chi tiết Nhật Ký">
-            <h3>Thông tin Nhật Ký</h3>
-            <div className={styles.diaryDrawerGrid}>{([
-              ["Ngày ghi",formatMissionAuditTime(selectedDiary.registeredAt)],
-              ["Giáo viên",selectedDiary.teacherLegalFullName ?? "—"],
-              ["Ghi chú",selectedDiary.notes?.trim() || "—"],
-              ["Học viên","—"], // PAP-1875: Directory name not part of this linked Diary read.
-              ["Lớp","—"], // PAP-1875: class title unavailable, do not display UUID.
-              ["Ngày học",missionContextDay(selectedDiary.teachingContextKey)],
-              ["Trạng thái",selectedDiary.status === "CLOSED" ? "Đã đóng" : "Đã ghi"],
-              ["Created Time","—"],["Created By","—"],
-              ["Last Modified Time",formatMissionAuditTime(selectedDiary.updatedAt)],
-              ["Last Modified By","—"],
-            ] as readonly (readonly [string,string])[]).map(([label,value]) =>
-              <div className="v24-prop-item" key={label}>
-                <div className="v24-prop-key">{label}</div>
-                <div className="v24-prop-value readonly">{label === "Ghi chú"
-                  ? <span className={styles.noteLines}>{value.split(String.fromCharCode(10)).map((line,index) =>
-                      <span key={index}>{line || " "}</span>)}</span>
-                  : value}</div>
-              </div>)}</div>
-          </section>
-        </DrawerFrame> : null}
+        {selectedDiary ? <MissionLinkedDiaryDrawer diary={selectedDiary} onClose={() => setSelectedDiary(null)}/> : null}
         {reopenOpen && target ? <TddRenderer view={{kind:"form",props:{
           registry:ready.adapter.registry,schema:ready.adapter.schema,context:ready.adapter.context,
           mode:"edit",recordId:target.id,title:"Mở lại nhiệm vụ",
@@ -313,4 +292,169 @@ function missionLinkedDiaryContent(
    caption="Nhật Ký theo nhiệm vụ được giao" showToolbar={false}
    emptyTitle="Chưa có Nhật Ký liên kết" emptyMessage="Chưa có bản ghi được cấp quyền." />
  </section>;
+}
+
+function MissionLinkedDiaryDrawer({diary:selectedDiary,onClose}:{diary:LinkedMissionDiary;onClose:()=>void}){return <DrawerFrame title={"Nhật Ký · " + formatMissionAuditTime(selectedDiary.registeredAt)}
+          path="Nhiệm vụ / Nhật Ký" onClose={onClose}
+          footer={<button className="secondary-btn" type="button" onClick={onClose}>Đóng</button>}>
+          <section className={styles.diaryDrawer} aria-label="Chi tiết Nhật Ký">
+            <h3>Thông tin Nhật Ký</h3>
+            <div className={styles.diaryDrawerGrid}>{([
+              ["Ngày ghi",formatMissionAuditTime(selectedDiary.registeredAt)],
+              ["Giáo viên",selectedDiary.teacherLegalFullName ?? "—"],
+              ["Ghi chú",selectedDiary.notes?.trim() || "—"],
+              ["Học viên","—"], // PAP-1875: Directory name not part of this linked Diary read.
+              ["Lớp","—"], // PAP-1875: class title unavailable, do not display UUID.
+              ["Ngày học",missionContextDay(selectedDiary.teachingContextKey)],
+              ["Trạng thái",selectedDiary.status === "CLOSED" ? "Đã đóng" : "Đã ghi"],
+              ["Created Time","—"],["Created By","—"],
+              ["Last Modified Time",formatMissionAuditTime(selectedDiary.updatedAt)],
+              ["Last Modified By","—"],
+            ] as readonly (readonly [string,string])[]).map(([label,value]) =>
+              <div className="v24-prop-item" key={label}>
+                <div className="v24-prop-key">{label}</div>
+                <div className="v24-prop-value readonly">{label === "Ghi chú"
+                  ? <span className={styles.noteLines}>{value.split(String.fromCharCode(10)).map((line,index) =>
+                      <span key={index}>{line || " "}</span>)}</span>
+                  : value}</div>
+              </div>)}</div>
+          </section>
+        </DrawerFrame>;}
+
+/** PAP-2425: the canonical Missions route's M2 native workspace. The release
+ * switch is server-owned and default off. No alternate preview or module. */
+type MixedAdapter=Awaited<ReturnType<typeof bindMixedMissionCandidate>>;
+type MixedActions=ReturnType<typeof bindMixedMissionActions>;
+type MixedTarget=Awaited<ReturnType<MixedActions["prepare"]>>;
+type JournalState=Awaited<ReturnType<MixedActions["journalState"]>>;
+type MixedReady={adapter:MixedAdapter;commands:MixedActions;navigation:AdapterNavigation<MixedMissionFields>};
+type MixedForm={target:MixedTarget;action:"COMPLETE"|"REOPEN";retryKey?:string;nonce:string};
+export function MixedScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease}:{centerId:string;centerSource:DirectoryCenterSource;writeLease:MissionWriteLease|null;setWriteLease:(lease:MissionWriteLease|null)=>void}){
+ const [ready,setReady]=useState<MixedReady|null>(null),[error,setError]=useState(""),[generation,setGeneration]=useState(0),[refresh,setRefresh]=useState(0);
+ const [inspected,setInspected]=useState<{ready:MixedReady;id:string;target:MixedTarget}|null>(null);
+ const [journal,setJournal]=useState<{ready:MixedReady;state:JournalState}|null>(null);
+ const [form,setForm]=useState<MixedForm|null>(null),[reason,setReason]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const flight=useRef(false);
+ const life=useRef<AbortController|null>(null);
+ useEffect(()=>{
+  const ctl=new AbortController();life.current=ctl;
+  let session:ReturnType<typeof surfaceSession>|null=null;
+  try{
+   session=surfaceSession("BO",undefined,fetch,{id:centerId,source:centerSource});
+   const exact=session;
+   void bindMixedMissionCandidate(exact,ctl.signal).then(adapter=>{
+    if(ctl.signal.aborted){adapter.dispose();return;}
+    const commands=bindMixedMissionActions(exact,adapter);
+    setReady({adapter,commands,navigation:browserTddNavigation("BO","missions",mixedMissionQuery)});setError("");
+   }).catch(()=>{if(!ctl.signal.aborted){setReady(null);setError("Không xác minh được quyền đọc Nhiệm vụ tại Center này.");}});
+  }catch{void Promise.resolve().then(()=>{if(!ctl.signal.aborted)setError("Không xác minh được phiên BO.");});}
+  return()=>{ctl.abort();session?.dispose();life.current=null;};
+ },[centerId,centerSource,generation]);
+ const detailId=useSyncExternalStore(ready?.navigation.subscribe??(()=>()=>{}),()=>{const n=ready?.navigation.read();return n?.kind==="detail"?n.recordId??null:null;},()=>null);
+ const [diaryDetailId,setDiaryDetailId]=useState(detailId),[selectedDiary,setSelectedDiary]=useState<LinkedMissionDiary|null>(null);
+ if(diaryDetailId!==detailId){setDiaryDetailId(detailId);setSelectedDiary(null);setForm(null);setReason("");}
+ const businessLoaders=useMemo(()=>missionBusinessLoaders(setSelectedDiary),[]);
+ useEffect(()=>{
+  if(!ready)return;
+  const ctl=new AbortController();
+  void ready.commands.journalState(ctl.signal).then(state=>{if(!ctl.signal.aborted)setJournal({ready,state});}).catch(()=>{if(!ctl.signal.aborted)setJournal({ready,state:{blocked:true,pending:null}});});
+  return()=>ctl.abort();
+ },[ready,refresh]);
+ useEffect(()=>{
+  if(!ready||!detailId)return;
+  const ctl=new AbortController();
+  void ready.commands.prepare(detailId,ctl.signal).then(target=>{if(!ctl.signal.aborted)setInspected({ready,id:detailId,target});}).catch(()=>{if(!ctl.signal.aborted)setInspected(null);});
+  return()=>ctl.abort();
+ },[ready,detailId,refresh]);
+ const target=inspected?.ready===ready&&inspected.id===detailId?inspected.target:null;
+ const journalState=journal?.ready===ready?journal.state:null;
+ const held=writeLease!==null||!journalState||journalState.blocked;
+ const activeForm=form&&form.target.id===detailId?form:null;
+ const sameDetail=(r:MixedReady,id:string)=>r.navigation.read().kind==="detail"&&r.navigation.read().recordId===id;
+ const close=()=>{if(!flight.current){setForm(null);setReason("");}};
+ const begin=async(action:"COMPLETE"|"REOPEN",retry=false)=>{
+  if(!ready||!detailId||!target||busy||flight.current||activeForm||!life.current||life.current.signal.aborted)return;
+  if(!retry&&held)return;
+  const ctl=life.current,exact=ready,id=detailId;
+  try{
+   const [fresh,j]=await Promise.all([exact.commands.prepare(id,ctl.signal),exact.commands.journalState(ctl.signal)]);
+   if(ctl.signal.aborted||!sameDetail(exact,id))return;
+   setJournal({ready:exact,state:j});
+   if(retry){
+    if(!j.pending||j.pending.assignmentId!==id||j.pending.action!==action||fresh.kind!=="Staff"||
+      (writeLease!==null&&(writeLease.source!=="Staff"||writeLease.centerId!==centerId)))return;
+    const permission=action==="COMPLETE"?"staff.mission_assignment.complete":"staff.mission_assignment.reopen";
+    if(!exact.adapter.context.authorize(permission))return;
+    setReason(j.pending.reason??"");setForm({target:fresh,action,retryKey:j.pending.idempotencyKey,nonce:""});
+   }else{
+    if(j.blocked||writeLease||fresh.version<1||!(action==="COMPLETE"?fresh.complete:fresh.reopen))return;
+    setReason("");setForm({target:fresh,action,nonce:crypto.randomUUID()});
+   }
+  }catch{setNotice("Không xác minh được bản ghi hoặc quyền thao tác.");}
+ };
+ const submit=async()=>{
+  if(!ready||!activeForm||!life.current||flight.current||busy||!sameDetail(ready,activeForm.target.id))return {state:"denied" as const};
+  const f=activeForm,exact=ready,signal=life.current.signal;
+  if(!f.retryKey&&held)return {state:"denied" as const};
+  if(f.action==="REOPEN"&&!f.retryKey&&(reason.trim().length<10||reason.trim().length>500))return {state:"invalid" as const};
+  if(f.retryKey&&writeLease&&(writeLease.source!=="Staff"||writeLease.centerId!==centerId))return {state:"denied" as const};
+  flight.current=true;setBusy(true);setNotice("");setWriteLease({centerId,state:"pending",source:f.target.kind});
+  try{
+   const result=f.retryKey?await exact.commands.reconcile(signal,{assignmentId:f.target.id,idempotencyKey:f.retryKey}):
+     f.target.kind==="Student"?await exact.commands.studentReopen(f.target.id,f.target.version,reason.trim(),f.nonce,signal):
+     await exact.commands.start(f.target.id,f.action,f.action==="REOPEN"?reason.trim():null,f.nonce,signal,f.target.version);
+   const state=result.state;
+   if(state==="verified"){
+    setWriteLease(null);setForm(null);setReason("");setNotice("Core đã xác minh thao tác.");setInspected(null);setJournal(null);setReady(null);setGeneration(n=>n+1);
+   }else{
+    setNotice("Chưa xác minh được thao tác. Không gửi lệnh mới khi chưa đối chiếu.");
+    const pending=f.target.kind==="Staff"?await exact.commands.journalState(signal).catch(()=>({blocked:true,pending:null})):null;
+    setWriteLease(pending?.blocked||state==="unverified"||state==="receipt_only"?{centerId,state:"unverified",source:f.target.kind}:null);
+    setForm(null);setRefresh(n=>n+1);
+   }
+   return {state:state==="receipt_only"||state==="busy"?"unverified" as const:state};
+  }catch{
+   // A Staff reservation, if made, remains durable. Student ambiguity retains root custody.
+   const current=f.target.kind==="Staff"?await exact.commands.journalState(signal).catch(()=>({blocked:true,pending:null})):null;
+   setWriteLease(current&&!current.blocked?null:{centerId,state:"unverified",source:f.target.kind});setNotice("Chưa xác minh được thao tác. Đối chiếu nguồn Core trước khi thử lại.");
+   setForm(null);setRefresh(n=>n+1);return {state:"unverified" as const};
+  }finally{flight.current=false;setBusy(false);}
+ };
+ const replay=journalState?.pending;
+ const canReplay=!!target&&target.kind==="Staff"&&replay?.assignmentId===detailId&&(!writeLease||(writeLease.source==="Staff"&&writeLease.centerId===centerId))&&!!ready?.adapter.context.authorize(replay.action==="COMPLETE"?"staff.mission_assignment.complete":"staff.mission_assignment.reopen");
+ const actions:TddActionBindings={
+  openComplete:{kind:"navigation",visible:!!target?.complete&&!activeForm&&!held,disabled:busy,run:()=>begin("COMPLETE")},
+  openReopen:{kind:"navigation",visible:!!target?.reopen&&!activeForm&&!held,disabled:busy,run:()=>begin("REOPEN")},
+  retryStaff:{kind:"navigation",visible:canReplay&&!activeForm,disabled:busy,run:()=>replay?begin(replay.action,true):undefined},
+  cancelCommand:{kind:"navigation",visible:!!activeForm,disabled:busy,run:close},
+  confirmCommand:{kind:"mutation",visible:!!activeForm,disabled:busy||(!activeForm?.retryKey&&activeForm?.action==="REOPEN"&&(reason.trim().length<10||reason.trim().length>500)),run:submit},
+ };
+ const commandSchema=useMemo(()=>{
+  if(!activeForm)return null;
+  const f=activeForm,read=f.target.kind==="Student"?"student.mission_assignment.view":"staff.mission_assignment.view";
+  const edit=f.target.kind==="Student"?"student.mission_assignment.manage":f.action==="COMPLETE"?"staff.mission_assignment.complete":"staff.mission_assignment.reopen";
+  const registry=new TddRegistry();
+  const schema=registry.register({...mixedMissionDefinition(read),capabilities:{read,edit},actions:[
+   {id:"assignment-command-cancel",label:"Quay lại",slot:"drawer.footer",formMode:"edit",variant:"secondary",capability:"edit",handler:"cancelCommand"},
+   {id:"assignment-command-confirm",label:f.retryKey?"Thử lại cùng lệnh":"Xác nhận",slot:"drawer.footer",formMode:"edit",variant:"primary",capability:"edit",handler:"confirmCommand"},
+  ],data:{id:"mission-domain-confirmation-only",list:async()=>{throw Error("Command form only");},detail:async()=>{throw Error("Command form only");}}});
+  return {registry,schema};
+ },[activeForm]);
+ if(error)return <p role="alert">{error} <button type="button" onClick={()=>{setError("");setGeneration(n=>n+1);}}>Thử lại</button></p>;
+ if(!ready)return <p role="status">Đang xác thực Center và quyền đọc Nhiệm vụ…</p>;
+ return <>
+  {notice?<p role="status">{notice}</p>:null}
+  {held?<p role="status">Đang kiểm tra hoặc còn lệnh chưa đối chiếu. Không phát sinh lệnh mới.</p>:null}
+  <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={mixedMissionQuery} businessLoaders={businessLoaders} actionBindings={actions}
+   detailHistory={(row,context)=>row.subjectKind==="Student"&&context.surface==="BO"&&canReadMissionProjectedSlot(context,row.id)?
+    <div className={styles.missionHistory}><BoMissionHistory key={context.centerId+":"+row.id} id={row.id} centerId={context.centerId} context={context}/></div>:
+    <p role="status">Chưa có nguồn lịch sử được cấp quyền cho nhiệm vụ Staff.</p>}/>
+  {selectedDiary?<MissionLinkedDiaryDrawer diary={selectedDiary} onClose={() => setSelectedDiary(null)}/>:null}
+  {activeForm&&commandSchema?<TddRenderer view={{kind:"form",props:{...commandSchema,context:ready.adapter.context,mode:"edit",recordId:activeForm.target.id,title:activeForm.retryKey?"Đối chiếu lệnh":activeForm.action==="COMPLETE"?"Xác nhận hoàn tất":"Mở lại nhiệm vụ",onClose:close,actionBindings:actions,
+   content:<section className={styles.reopenReason} aria-label="Xác nhận thao tác nhiệm vụ">
+    <p><strong>{activeForm.target.name}</strong> · {activeForm.target.subject}</p>
+    <p>{activeForm.retryKey?"Gửi lại chính lệnh đã lưu; không đổi khóa, phiên bản hoặc lý do.":activeForm.action==="COMPLETE"?"Xác nhận nhân sự đã hoàn tất nhiệm vụ. Core xác minh và quyết toán PLS theo chính sách.":"Mở lại nhiệm vụ; giữ nguyên lịch sử trước đó."}</p>
+    {activeForm.action==="REOPEN"?<label className="v25-form-field"><span>Lý do mở lại *</span><textarea className="edit-input" rows={3} maxLength={500} value={reason} disabled={busy||!!activeForm.retryKey} onChange={e=>setReason(e.target.value)}/></label>:null}
+   </section>}}}/>:null}
+ </>;
 }

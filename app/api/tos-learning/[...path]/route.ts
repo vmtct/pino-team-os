@@ -4,6 +4,7 @@ import { teamCredential, TeamAuthError, type TeamAccessEnv } from "@/lib/team-au
 import { tosQueryParamValue } from "@/lib/tos-query-params";
 import {receptionHandoverBoundary} from "@/lib/tos-reception-handover-boundary";
 import {handleTosReceptionGuest,isReceptionGuestPath} from "@/lib/tos-reception-guest-handler";
+import {reservedStaffTrainingGenericPath} from "@/lib/tos-staff-training-host-contract";
 import { tosLearningCoreTarget } from "@/lib/tos-completion-get-bridge";
 
 export const runtime = "nodejs";
@@ -13,9 +14,10 @@ type TosLearningEnv = TeamAccessEnv & { PINO_TOS_LEARNING_CORE: TosLearningCoreB
 
 async function handle(request: Request, context: Context) {
   try {
-    const { env } = await getCloudflareContext({ async: true }) as unknown as { env: TosLearningEnv };
     const { path } = await context.params;
     const normalizedPath = path.join("/");
+    if(reservedStaffTrainingGenericPath(normalizedPath))return Response.json({error:{code:"PLATFORM_NOT_FOUND",message:"TOS learning operation not found"}},{status:404,headers:{"cache-control":"private, no-store"}});
+    const { env } = await getCloudflareContext({ async: true }) as unknown as { env: TosLearningEnv };
     if(isReceptionGuestPath(normalizedPath))return handleTosReceptionGuest(request,env,normalizedPath);
     if (request.method === "POST" && /^tv\/displays\/[0-9a-f-]{36}\/launch$/.test(normalizedPath)) {
       return Response.json({ error: { code: "PLATFORM_NOT_FOUND", message: "TOS learning operation not found" } }, { status: 404, headers: { "cache-control": "no-store" } });

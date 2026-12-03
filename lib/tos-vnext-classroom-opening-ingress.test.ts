@@ -23,7 +23,7 @@ test("PAP-2450 occurrence opening remains protected by exact TOS staging host an
  for(const method of ["GET","HEAD"])assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art",path,method),{action:"next"});
  for(const method of ["POST","PATCH","DELETE"])assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art",path,method),{action:"not_found"});
  for(const host of ["tos.pinohouse.art","bo.staging.pinohouse.art","ho.staging.pinohouse.art"])assert.deepEqual(decideHostBoundary(host,path,"GET"),{action:"not_found"});
- for(const denied of ["/tos/station/tv","/tos/training/certificates","/tos/shift-lead","/tos/reception/arrivals"]) {
+ for(const denied of ["/tos/station/tv","/tos/training/unknown","/tos/shift-lead","/tos/reception/arrivals"]) {
   assert.equal(resolve(denied,{}),null);assert.equal(safe(denied),null);assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art",denied,"GET"),{action:"not_found"});
  }
  assert.equal(requiresTosStaffSession("tos.staging.pinohouse.art",path),true);

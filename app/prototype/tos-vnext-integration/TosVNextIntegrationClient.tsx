@@ -4,6 +4,8 @@
  * Actual /api/workforce and /api/tos-learning reads; no mutation/fake successful state.
  */
 import {useEffect,useRef,useState} from "react";
+import {staffTrainingLaunchHref} from "@/lib/tos-staff-training-launch-candidate";
+import type {TrainingPageProof} from "@/lib/tos-staff-training-page-candidate";
 import {shiftRuntimeProps,type ShiftRuntimeProof} from "@/lib/pap1431-shift-runtime-admission";
 import {workforceApi,type WorkforceContext,type FounderCenterTimekeeping,type FounderCenterDuty,type FounderCenterTraining,type FounderCenterStation} from "@/lib/workforce-api";
 import {TosVNextShift} from "@/app/components/tos-vnext/TosVNextShift";
@@ -40,7 +42,7 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
-export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null}={}){
+export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,trainingProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;trainingProof?:TrainingPageProof|null}={}){
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
  const [homeNotice,setHomeNotice]=useState("");
@@ -168,6 +170,10 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   }
   if(canonicalEntry&&next==="shift"){window.location.assign(tosVNextScopedHref("/tos/shift/today",centerId));return}
   if(canonicalEntry&&next==="classroom"&&!ctx.founderMode){window.location.assign(tosVNextScopedHref("/tos/classroom",centerId));return}
+  if(canonicalEntry&&next==="training"&&!ctx.founderMode){
+   const href=staffTrainingLaunchHref(trainingProof??null,ctx,centerId);
+   if(href){window.location.assign(href);return}
+  }
   setApp(next);setError("");
  }
  const nowLocalTime=new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(clockNow);

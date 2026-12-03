@@ -9,7 +9,7 @@ import {parseRunningClassStageQuery} from "./running-classes/running-class-stage
 import { BoRuntimeEntry } from "./components/registration/BoRuntimeBoundary";
 import { canonicalParentRoute } from "./parents/parent-route";
 import { canonicalStaffDirectoryRoute } from "./workforce/staffs/staff-directory-route";
-import {assignmentStageReviewEnabled,assignmentStageSearchParams,assignmentStageReviewUrl,type AssignmentStageReviewEnv} from "./missions/assignment-stage-route";
+import {assignmentRuntimeEnabled,assignmentRuntimeAlias,assignmentStageReviewEnabled,assignmentStageSearchParams,assignmentStageReviewUrl,type AssignmentStageReviewEnv} from "./missions/assignment-stage-route";
 
 export default async function BoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
@@ -26,6 +26,9 @@ export default async function BoPage({ searchParams }: { searchParams: Promise<R
   if(query.module==="missions"){
     const incoming=await headers();
     const {env}=await getCloudflareContext({async:true}) as unknown as {env:AssignmentStageReviewEnv};
+    if(assignmentRuntimeEnabled(env,incoming.get("host")??"")){
+      const target=assignmentRuntimeAlias(assignmentStageSearchParams(query));if(!target)notFound();redirect(target);
+    }
     if(assignmentStageReviewEnabled(env,incoming.get("host")??"")){
       const target=assignmentStageReviewUrl(assignmentStageSearchParams(query),true);
       if(!target)notFound();

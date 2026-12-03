@@ -72,6 +72,23 @@ test("PAP-2450 Worker preserves registered canonical TOS paths for the protected
     for(const method of ["POST","PATCH","DELETE"]) {const r=await route(tos,path,method);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
     for(const host of [ho,bo,"tos.pinohouse.art","unknown.example"]){const r=await route(host,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
   }
-  for(const path of ["/tos/shift/no-such-tab","/tos/shift/%74oday","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/certificates"]){const r=await route(tos,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+  for(const path of ["/tos/shift/no-such-tab","/tos/shift/%74oday","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/unknown","/tos/training","/tos/training/progress/"]){const r=await route(tos,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
   assert.equal((await route(tos,"/")).location,"https://"+tos+"/tos-v4");
+});
+
+test("PAP-946 Worker forwards exact Training pages and Staff API only to canonical TOS Staging",async()=>{
+ const id="019a0000-0000-7000-8000-000000000001";
+ for(const path of ["/tos/training/progress","/tos/training/certificates"]){
+  for(const method of ["GET","HEAD"]){const r=await route(tos,path+"?centerId="+id,method);assert.equal(r.status,200);assert.deepEqual(r.calls,["application"]);}
+  for(const method of ["POST","PATCH","DELETE"]){const r=await route(tos,path,method);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+  for(const host of [ho,bo,"tos.pinohouse.art","unknown.example"]){const r=await route(host,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+ }
+ const root="/api/tos-learning/learning/staff-mission-";
+ for(const [suffix,method] of [["catalog","GET"],["assignments","GET"],["assignments","POST"],["assignments/"+id,"GET"],["assignments/"+id+"/cancel","POST"]]){
+  const r=await route(tos,root+suffix,method);assert.equal(r.status,200);assert.deepEqual(r.calls,["application"]);
+  for(const host of [ho,bo,"tos.pinohouse.art","unknown.example"]){const denied=await route(host,root+suffix,method);assert.equal(denied.status,404);assert.deepEqual(denied.calls,[]);}
+ }
+ for(const [suffix,method] of [["catalog","POST"],["assignments/"+id+"/complete","POST"],["assignments/"+id+"/reopen","POST"],["assignments/"+id+"/cancel","GET"]]){
+  const r=await route(tos,root+suffix,method);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);
+ }
 });

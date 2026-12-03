@@ -1,3 +1,4 @@
+import {staffTrainingHostDecision,staffTrainingPagePath} from "./tos-staff-training-host-contract";
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
 import {matchStaffCurrentProfilePath} from "./staff-current-profile-path";
 import {matchStaffContactCorrectionPath} from "./staff-current-contact-correction";
@@ -47,6 +48,12 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  // PAP-946: exact canonical Training page/API perimeter; server admission remains mandatory.
+  const training = staffTrainingHostDecision(hostname, pathname, method);
+  if(training)return {action:training};
+  if(/^\/tos\/training(?:\/|$)/i.test(pathname)){
+    return {action:hostname===TOS_STAGING_HOSTNAME&&staffTrainingPagePath(pathname)&&(method==="GET"||method==="HEAD")?"next":"not_found"};
+  }
   if (/^\/api\/bo\/workforce\/staff-records\/[^/]*\/current-contact-correction(?:\/|$)/i.test(pathname)) {
     return { action: hostname === BO_STAGING_HOSTNAME && method === "POST" && matchStaffContactCorrectionPath(pathname.slice("/api/bo/".length)) ? "next" : "not_found" };
   }
@@ -822,6 +829,7 @@ function isApprovedBoPath(pathname: string): boolean {
 }
 
 export function requiresTosStaffSession(host: string, pathname: string): boolean {
+  if(normalizeHostname(host)===TOS_STAGING_HOSTNAME&&staffTrainingPagePath(pathname))return true;
   if (tosV4StagingHost(normalizeHostname(host)) &&
       (isPathWithin(pathname, "/tos-v4") || isScopedTosCanonicalPath(pathname))) return true;
   if (![TOS_HOSTNAME, TOS_STAGING_HOSTNAME].includes(normalizeHostname(host))) return false;
