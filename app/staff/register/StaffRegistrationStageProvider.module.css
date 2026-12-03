@@ -1,0 +1,7 @@
+/* Only this review restores the native form base; no shared HO style changes. */
+:global(html):has(.review),:global(body):has(.review){margin:0;padding:0;background:#f7f4ef;color:#25221f}
+.review{font-family:Arial,Helvetica,sans-serif}
+.review,.review *{box-sizing:border-box}
+.review :where(button,input,select,textarea){font:inherit}
+.review :where(a){color:inherit;text-decoration:none}
+.review :where(button,a,input,select,textarea):focus-visible{outline:3px solid #d99a7f;outline-offset:2px}

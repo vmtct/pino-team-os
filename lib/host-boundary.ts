@@ -384,6 +384,8 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   }
 
   if (hostname === HO_STAGING_HOSTNAME) {
+    // PAP-2490: exact presentation-only Founder review; Worker and server layout independently authenticate.
+    if (pathname === "/staff/register") return {action:method==="GET"||method==="HEAD"?"next":"not_found"};
     const p = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
     // PAP-1669 / PLT-ATTR FSG2: exact HO Founder-only Custom Attributes routes.
     const attributeBase = p === "/api/ho/custom-attributes/definitions";
