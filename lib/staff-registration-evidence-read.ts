@@ -18,9 +18,14 @@ type DocumentMetadata = {
 export type ApprovedRegistrationEvidence = RegistrationEvidenceSelection & {
   submittedAt: string; registrationVersion: number; consentAccepted: true | null;
   original: OriginalEvidence; documents: DocumentMetadata[];
+  /** Absent only on the legacy Core contract, which required the document grant. */
+  documentMetadataAuthorized?: boolean;
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const REQUIRED = ["team.bo.access", "staff.record.view", "staff.record.private.view"] as const;
+const REQUIRED = ["team.bo.access", "staff.record.view"] as const;
+function fenceDocumentMetadata(evidence: ApprovedRegistrationEvidence, allowed: boolean): ApprovedRegistrationEvidence {
+  return allowed ? evidence : { ...evidence, documents: [], documentMetadataAuthorized: false };
+}
 function fail(): never { throw adapterError(502); }
 function exact(value: unknown, keys: readonly string[]): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail();
@@ -58,13 +63,16 @@ function affirmativeConsent(value: unknown): true | null {
   return fail();
 }
 export function decodeApprovedRegistrationEvidence(value: unknown, selection: RegistrationEvidenceSelection): ApprovedRegistrationEvidence {
+  const hasDocumentAuthority = value !== null && typeof value === "object" && Object.hasOwn(value, "documentMetadataAuthorized");
   const row = exact(value, ["registrationId", "staffMemberId", "selectedCenterId", "submittedAt",
-    "registrationVersion", "consentAccepted", "original", "documents"]);
+    "registrationVersion", "consentAccepted", "original", "documents", ...(hasDocumentAuthority ? ["documentMetadataAuthorized"] : [])]);
   const staffMemberId = id(row.staffMemberId), registrationId = id(row.registrationId), selectedCenterId = id(row.selectedCenterId);
   if (staffMemberId !== selection.staffMemberId || registrationId !== selection.registrationId || selectedCenterId !== selection.selectedCenterId) throw adapterError(403);
   const original = exact(row.original, ["legalName", "email", "mobile", "dateOfBirth", "gender", "currentAddress",
     "governmentIdNumber", "bankName", "bankAccountNumber", "bankAccountHolder", "bankBranch"]);
   if (!Array.isArray(row.documents) || row.documents.length > 2) fail();
+  if (hasDocumentAuthority && (typeof row.documentMetadataAuthorized !== "boolean" ||
+      row.documentMetadataAuthorized === false && row.documents.length !== 0)) fail();
   const sides = new Set<string>(), ids = new Set<string>();
   const documents = row.documents.map((raw): DocumentMetadata => {
     const doc = exact(raw, ["id", "side", "mimeType", "byteSize", "createdAt"]);
@@ -86,6 +94,7 @@ export function decodeApprovedRegistrationEvidence(value: unknown, selection: Re
       bankBranch: optionalText(original.bankBranch),
     },
     documents,
+    ...(hasDocumentAuthority ? { documentMetadataAuthorized: row.documentMetadataAuthorized === true } : {}),
   };
 }
 /** Local integration port only; actual server transport must separately enforce exact record authority. */
@@ -113,11 +122,12 @@ export async function readApprovedRegistrationEvidence(input: {
     if (actor.userId !== actorId || !REQUIRED.every(key => session.context.authorize(key))) throw adapterError(403);
   };
   await verify();
+  const documentAuthorityBefore = session.context.authorize("staff.record.private.view");
   const raw = await load(selection, signal);
   fence();
   const evidence = decodeApprovedRegistrationEvidence(raw, selection);
   await verify();
-  return evidence;
+  return fenceDocumentMetadata(evidence, documentAuthorityBefore && session.context.authorize("staff.record.private.view"));
 }
 
 /** Selected Staff link; no implicit latest-registration fallback. */
@@ -187,5 +197,5 @@ export async function readSelectedRegistrationDossier(input: {
   const confirmed = await readLink();
   if (confirmed.status !== "AVAILABLE" || confirmed.registrationId !== link.registrationId ||
     confirmed.registrationVersion !== link.registrationVersion) throw adapterError(409);
-  return { status: "AVAILABLE", evidence };
+  return { status: "AVAILABLE", evidence: fenceDocumentMetadata(evidence, session.context.authorize("staff.record.private.view")) };
 }
