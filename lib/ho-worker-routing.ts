@@ -1,10 +1,18 @@
 import { BO_STAGING_HOSTNAME, decideHostBoundary, normalizeHostname } from "./host-boundary";
-export interface HoStagingAssetsEnv { ASSETS: { fetch(request: Request): Promise<Response> } }
+import { decideHoProductionIngress, HO_PRODUCTION_ORIGIN, type HoProductionAdmissionEnv } from "./ho-production-admission";
+export interface HoStagingAssetsEnv extends HoProductionAdmissionEnv { ASSETS: { fetch(request: Request): Promise<Response> } }
 /** OpenNext needs an explicit static handoff when every request runs Worker-first.
  * Apply the exact host/method policy BEFORE ASSETS; never expose source artifacts.
  */
 export async function handleHoStagingRequest(request: Request, env: HoStagingAssetsEnv, application: () => Promise<Response>): Promise<Response> {
   const url = new URL(request.url);
+  // This wrapper is also safe for an explicitly admitted future Production artifact.
+  // No config or domain change is implied; the current Staging env denies HO Production.
+  const ho = decideHoProductionIngress(request, env);
+  if (ho === "deny") return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
+  if (ho === "redirect_centers") return new Response(null, { status: 307, headers: { location: HO_PRODUCTION_ORIGIN + "/ho/centers", "cache-control": "no-store" } });
+  if (ho === "framework_static") return env.ASSETS.fetch(request);
+  if (ho === "application") return application();
   const hostname = normalizeHostname(request.headers.get("host") || url.hostname);
   // PAP-1050: The Worker host policy runs BEFORE Next middleware. Normalize this
   // legacy deep link here, without admitting any standalone Subscription UI.
