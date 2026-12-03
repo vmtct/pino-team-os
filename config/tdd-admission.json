@@ -777,9 +777,26 @@
         "app/bo/missions/assignment-stage-admission.ts",
         "app/bo/missions/assignment-stage-navigation.ts",
         "app/bo/missions/assignment-stage-route.ts",
-        "app/bo/missions/assignment-subject-presentation.ts"
+        "app/bo/missions/assignment-subject-presentation.ts",
+        "app/bo/missions/assignment-mixed-actions-candidate.ts",
+        "app/bo/missions/assignment-mixed-adapter-candidate.ts",
+        "app/bo/missions/assignment-source-candidate.ts",
+        "app/bo/missions/staff-assignment-action-candidate.ts",
+        "app/bo/missions/staff-assignment-provider-candidate.ts"
       ],
       "externalReferences": [
+        {
+          "file": "lib/staff-mission-command-candidate.ts",
+          "owner": "PAP-2425"
+        },
+        {
+          "file": "lib/staff-mission-core-contract.ts",
+          "owner": "PAP-2425"
+        },
+        {
+          "file": "lib/staff-mission-read-client-candidate.ts",
+          "owner": "PAP-2425"
+        },
         {
           "file": "lib/bo-mission-audit-projection.ts",
           "owner": "PAP-1792"
