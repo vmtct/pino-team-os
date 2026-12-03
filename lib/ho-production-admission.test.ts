@@ -4,7 +4,7 @@ import { BoShellGateError } from "./bo-shell-gate";
 import { handleBoContextRequest } from "./bo-context-handler";
 import { handleBoOperationalReadRequest } from "./bo-read-handler";
 import { authorizeHoShell, type HoEnv } from "./ho-auth";
-import { HO_PRODUCTION_HOSTNAME, hoProductionRouteAllowed, targetsHoProductionHost } from "./ho-production-admission";
+import { HO_PRODUCTION_HOSTNAME, HO_PRODUCTION_ORIGIN, decideHoProductionIngress, safeHoProductionReturnTo, hoProductionRouteAllowed, targetsHoProductionHost } from "./ho-production-admission";
 import { decideHostBoundary } from "./host-boundary";
 
 const founderId = "synthetic-prod-founder";
@@ -193,4 +193,43 @@ test("PAP-1017 unmounted Production HO host and aliases cannot fall through to B
   }
   for (const host of ["ho.staging.pinohouse.art", "bo.pinohouse.art", "tos.pinohouse.art", "join.pinohouse.art"]) assert.equal(targetsHoProductionHost(host), false, host);
   assert.equal(decideHostBoundary("ho.staging.pinohouse.art", "/ho/centers", "GET").action, "next");
+});
+
+test("PAP-1017 exact production ingress is disabled by default and cannot be inferred from caller headers", () => {
+  const req = (path: string, host = HO_PRODUCTION_HOSTNAME, urlOrigin = HO_PRODUCTION_ORIGIN) => new Request(urlOrigin + path, { headers: { host, "x-forwarded-host": HO_PRODUCTION_HOSTNAME, "x-pino-ho-admitted": "1" } });
+  for (const disabled of [{}, { APP_ENV: "staging", HO_PRODUCTION_ADMISSION: "enabled", HO_PRODUCTION_FOUNDER_USER_IDS: "synthetic-founder" }, { ...production, HO_PRODUCTION_ADMISSION: "disabled" }, { ...production, HO_PRODUCTION_FOUNDER_USER_IDS: "" }]) {
+    for (const path of ["/", "/ho/centers", "/staff-login", "/api/bo/centers", "/_next/static/chunks/chunk.js"]) assert.equal(decideHoProductionIngress(req(path), disabled), "deny", path);
+  }
+  for (const host of ["bo.pinohouse.art", "ho.pinohouse.art:443", "ho.pinohouse.art."]) assert.equal(decideHoProductionIngress(req("/ho/centers", host), production), "deny");
+  for (const origin of ["http://ho.pinohouse.art", "https://ho.pinohouse.art:444", "https://bo.pinohouse.art"]) assert.equal(decideHoProductionIngress(req("/ho/centers", HO_PRODUCTION_HOSTNAME, origin), production), "deny");
+  assert.equal(decideHoProductionIngress(req("/bo", "bo.pinohouse.art", "https://bo.pinohouse.art"), production), "not_targeted");
+});
+
+test("PAP-1017 configured ingress admits only exact Centers, guarded CSS, framework assets and same-origin session commands", () => {
+  const req = (path: string, method = "GET", origin?: string, rsc?: string) => new Request(HO_PRODUCTION_ORIGIN + path, { method, headers: { host: HO_PRODUCTION_HOSTNAME, ...(origin ? { origin } : {}), ...(rsc ? { rsc } : {}) } });
+  for (const method of ["GET", "HEAD"]) {
+    assert.equal(decideHoProductionIngress(req("/", method), production), "redirect_centers");
+    for (const path of ["/ho", "/ho/centers", "/ho/centers?record=SYNTHETIC_1", "/staff-login", "/staff-password/change?returnTo=%2Fho%2Fcenters", "/bo-skeleton/ho-scoped.css"]) assert.equal(decideHoProductionIngress(req(path, method), production), "application", path);
+    assert.equal(decideHoProductionIngress(req("/_next/static/chunks/chunk-1.js", method), production), "framework_static");
+  }
+  for (const path of ["/api/staff-auth/status", "/api/bo/context", "/api/bo/centers"]) {
+    assert.equal(decideHoProductionIngress(req(path), production), "application");
+    assert.equal(decideHoProductionIngress(req(path, "HEAD"), production), "deny");
+    assert.equal(decideHoProductionIngress(req(path + "?centerId=synthetic"), production), "deny");
+  }
+  for (const path of ["/api/staff-auth/login", "/api/staff-auth/logout", "/api/staff-auth/change-password"]) {
+    assert.equal(decideHoProductionIngress(req(path, "POST", HO_PRODUCTION_ORIGIN), production), "application");
+    for (const origin of [undefined, "null", "https://bo.pinohouse.art", "https://ho.pinohouse.art.evil.example"]) assert.equal(decideHoProductionIngress(req(path, "POST", origin), production), "deny");
+    assert.equal(decideHoProductionIngress(req(path + "?x=1", "POST", HO_PRODUCTION_ORIGIN), production), "deny");
+  }
+  for (const path of ["/ho/staff", "/bo", "/staff/register", "/api/bo/workforce/staff-records", "/api/bo/access/users", "/api/staff-auth/reset-password", "/bo-skeleton/styles.css", "/_next/static/chunks/%2fsource.js", "/_next/static/chunks/chunk.js?x=1", "/ho/centers/extra", "/ho%2fcenters", "/ho/centers?record=a&record=b", "/ho/centers?other=1", "/staff-login?returnTo=%2Fbo", "/staff-login?returnTo=%2F%2Fevil.example"]) assert.equal(decideHoProductionIngress(req(path), production), "deny", path);
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) assert.equal(decideHoProductionIngress(req("/api/bo/centers", method, HO_PRODUCTION_ORIGIN), production), "deny");
+  assert.equal(decideHoProductionIngress(req("/ho/centers?_rsc=abc", "GET", undefined, "1"), production), "application");
+  assert.equal(decideHoProductionIngress(req("/ho/centers?_rsc=abc"), production), "deny");
+});
+
+test("PAP-1017 HO Production continuation cannot leave exact Centers routes or accept malformed record state", () => {
+  assert.equal(safeHoProductionReturnTo("/ho"), "/ho");
+  assert.equal(safeHoProductionReturnTo("/ho/centers?record=SYNTHETIC_1"), "/ho/centers?record=SYNTHETIC_1");
+  for (const path of [null, "", "https://ho.pinohouse.art/ho/centers", "//evil.example", "/bo", "/ho/staff", "/ho/centers/", "/ho/../ho/centers", "/ho%2fcenters", "/ho/centers#fragment", "/ho/centers?record=a&record=b", "/ho/centers?record=%2F", "/ho/centers?redirect=/bo", "/ho?record=1"]) assert.equal(safeHoProductionReturnTo(path), null, String(path));
 });
