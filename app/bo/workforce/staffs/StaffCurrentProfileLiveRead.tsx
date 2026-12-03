@@ -62,13 +62,13 @@ function PersonField({ field, label, person, display, busy, save }: {
     }}><option value="">Chưa cung cấp</option>{STAFF_GENDER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
     : <>
       {field === "birthDate" && value === null && display !== null && <span className="settings-hint">{display}</span>}
-      <input {...direct} type={field === "birthDate" ? "date" : "text"} maxLength={field === "fullName" ? 160 : undefined} value={draft}
+      <input {...direct} type={field === "birthDate" ? "date" : field === "mobile" ? "tel" : "text"} maxLength={field === "fullName" ? 160 : field === "mobile" ? 30 : undefined} value={draft}
         onChange={e => { setDraft(e.target.value); setInvalid(false); }}
         onBlur={() => {
           if (cancelled.current) { cancelled.current = false; return; }
           if (busy || draft === (value ?? "")) return;
           try {
-            const normalized = normalizeStaffPersonValue(field, field === "birthDate" && !draft ? null : draft);
+            const normalized = normalizeStaffPersonValue(field, (field === "birthDate" || field === "mobile") && !draft ? null : draft);
             if (normalized === value) { setDraft(value ?? ""); return; }
             save(field, normalized);
           } catch { setInvalid(true); }
@@ -151,7 +151,7 @@ function CurrentProfile({ actorId, staffMemberId, centerId, centerSource }: Prop
           if (!state.editable) return item;
           if (field === "email" || field === "currentAddress") return { ...item, value: <ContactField key={field + state.profile.staffUpdatedAt} field={field} label={item.label}
             value={state.profile[field]} busy={busy} save={(f, v) => command.current?.(f, v)}/> };
-          if (state.profile.person && (field === "fullName" || field === "gender" || field === "birthDate")) return { ...item, value:
+          if (state.profile.person && (field === "fullName" || field === "gender" || field === "birthDate" || field === "mobile")) return { ...item, value:
             <PersonField key={field + state.profile.person.personId + state.profile.person.version} field={field} label={item.label}
               person={state.profile.person} display={item.value} busy={busy} save={(f, v) => command.current?.(f, v)}/> };
           return item;
