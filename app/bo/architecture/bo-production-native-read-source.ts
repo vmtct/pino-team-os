@@ -11,6 +11,8 @@ export function createBoProductionNativeReadSource(moduleKey: string, selected: 
     modules: { [moduleKey]: unifiedBoWorkspaceSource.modules[moduleKey] },
     readOnly: true,
     allowStudentCreate: false,
+    // Existing Staging assignment-note writer is intentionally outside this read-only pilot.
+    disableWorkforceAssignmentNoteEditor: true,
     scopeLabel: (key, opts) => unifiedBoWorkspaceSource.scopeLabel(key, opts),
     routeForModule: key => key === moduleKey ? boScopedModuleHref("/bo/" + moduleKey, key, selected, [...authorizedIds]) : "/bo",
     async load(key, fetcher, requestedOptions) {

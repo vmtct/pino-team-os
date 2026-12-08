@@ -7,6 +7,7 @@ test("PAP-1598 exact native read source reuses authorized adapters with syntheti
   const source=createBoProductionNativeReadSource(key,center,[center]);
   assert.equal(source.readOnly,true);
   assert.equal(source.allowStudentCreate,false);
+  assert.equal(source.disableWorkforceAssignmentNoteEditor,true);
   assert.deepEqual(Object.keys(source.modules),[key]);
   const rows=await source.load(key,fetchMock,{centerId:center});
   assert.equal(rows.length,3);
@@ -40,4 +41,13 @@ test("PAP-1598 local review Center is allowed only on exact opaque sandbox route
   assert.throws(()=>run(origin+path,"foreign"),/Local review only/);
   assert.throws(()=>run(origin+path,center,origin),/Local review only/);
  }
+});
+
+test("read-only pilot explicitly suppresses the assignment note sidecar without changing default Staging behavior",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const drawer=readFileSync("app/bo/components/registration/BoQuickView.tsx","utf8");
+ const workspace=readFileSync("app/bo/components/registration/BoRegistrationWorkspace.tsx","utf8");
+ assert.match(drawer,/disableWorkforceAssignmentNoteEditor = false/);
+ assert.match(drawer,/!disableWorkforceAssignmentNoteEditor && !legacyStyles && moduleKey === "workforce-assignments" && record/);
+ assert.match(workspace,/disableWorkforceAssignmentNoteEditor=\{source.disableWorkforceAssignmentNoteEditor\}/);
 });

@@ -25,11 +25,11 @@ export interface BoQuickViewCreate {
   title?: string;
   path?: string;
 }
-export function BoQuickView({ module, record, onClose, onDetail, hideDetailAction = false, legacyStyles = false, detailLoading = false, detailError = "", onRetryDetail, extraSection, moduleKey, create }: {
+export function BoQuickView({ module, record, onClose, onDetail, hideDetailAction = false, legacyStyles = false, detailLoading = false, detailError = "", onRetryDetail, extraSection, moduleKey, create, disableWorkforceAssignmentNoteEditor = false }: {
   moduleKey?: string; legacyStyles?: boolean; detailLoading?: boolean; detailError?: string;
   onRetryDetail?: () => void; module: BoModule; record: BoRecord | null;
   onClose: () => void; onDetail?: () => void; hideDetailAction?: boolean;
-  extraSection?: React.ReactNode; create?: BoQuickViewCreate;
+  extraSection?: React.ReactNode; create?: BoQuickViewCreate; disableWorkforceAssignmentNoteEditor?: boolean;
 }) {
   const [draft, setDraft] = useState<BoRecord>({ id: "", name: "" });
   const [error, setError] = useState("");
@@ -60,7 +60,7 @@ export function BoQuickView({ module, record, onClose, onDetail, hideDetailActio
             field: create?.editorField ? create.editorField(field) : { ...field, readonly: false }, anchor
           })} />}
     {student && <BoStudentBirthDateLocalField key={student.id + ":" + (center?.selected ?? "")} record={student} centerId={center?.selected ?? ""} readOnly />}
-    {extraSection ?? (!legacyStyles && moduleKey === "workforce-assignments" && record
+    {extraSection ?? (!disableWorkforceAssignmentNoteEditor && !legacyStyles && moduleKey === "workforce-assignments" && record
       ? <BoWorkforceAssignmentNoteEditor record={record} onSaved={() => window.location.reload()} /> : null)}
     {detailLoading ? <p role="status" className="settings-hint">Đang tải chi tiết…</p>
       : detailError ? <div className="edit-error" role="alert">{detailError} {onRetryDetail
