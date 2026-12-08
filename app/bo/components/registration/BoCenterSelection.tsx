@@ -93,9 +93,10 @@ function saveRecentCenter(centerId: string): void {
 }
 /** Presentation may share the Center control without opting Production's
  * retained content into Staging-only data adapters. */
-export function BoContentCenterBoundary({ staging, children }: { staging: boolean; children: React.ReactNode }) {
+export function BoContentCenterBoundary({ staging, productionNativeRead = false, children }: { staging: boolean; productionNativeRead?: boolean; children: React.ReactNode }) {
   const selection = useContext(Context);
-  return <Context.Provider value={staging ? selection : null}>{staging ? children : <div data-bo-design-system="v23">{children}</div>}</Context.Provider>;
+  const scoped = staging || productionNativeRead;
+  return <Context.Provider value={scoped ? selection : null}>{scoped ? children : <div data-bo-design-system="v23">{children}</div>}</Context.Provider>;
 }
 export const useBoCenterSelection = () => useContext(Context);
 
