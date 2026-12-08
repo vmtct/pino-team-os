@@ -1,0 +1,43 @@
+name: Team wave protected non-promoting candidate
+run-name: "${{ github.event.issue.user.login == 'vmtct' && format('Team wave non-promoting candidate #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave non-promoting candidate' }}"
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+jobs:
+  candidate:
+    if: github.event.issue.title == '[GPT] Team wave non-promoting candidate' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: pino-team-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Install exact locked trusted operator
+        run: npm ci --no-audit --no-fund
+      - name: Validate and upload immutable non-serving version only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_RELEASE_GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: node scripts/team-wave-protected-candidate.mjs "$RUNNER_TEMP/team-wave-candidate-receipt"
+      - name: Retain sanitized candidate receipt only
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-wave-protected-candidate-receipt
+          path: ${{ runner.temp }}/team-wave-candidate-receipt/candidate-receipt.json
+          if-no-files-found: error
+          retention-days: 7
