@@ -9,6 +9,7 @@ on:
       - 'scripts/team-wave-upload-package*.mjs'
       - 'scripts/team-wave-sealed-package-guard*.mjs'
       - 'scripts/team-wave-protected-candidate*.mjs'
+      - 'scripts/team-wave-protected-rehearsal-fence*.mjs'
       - '.github/workflows/team-wave-protected-candidate.yml'
       - 'scripts/team-wave-local-package-proof.mjs'
   workflow_dispatch:
@@ -48,7 +49,7 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Verify scope and canonical generated source
         run: |
-          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs scripts/team-wave-sealed-package-guard.test.mjs scripts/team-wave-protected-candidate-authority.test.mjs scripts/team-wave-protected-candidate.test.mjs
+          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs scripts/team-wave-sealed-package-guard.test.mjs scripts/team-wave-protected-candidate-authority.test.mjs scripts/team-wave-protected-candidate.test.mjs scripts/team-wave-protected-rehearsal-fence.test.mjs
           node scripts/check-bo-public-views-reproducible.mjs
           test -z "$(git status --porcelain)"
       - name: Build exact source and verify packaged provenance

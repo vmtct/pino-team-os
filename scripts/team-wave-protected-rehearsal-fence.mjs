@@ -57,7 +57,7 @@ export function decideRehearsalRestore(a,current,previous,expectedAdmissionId){
 export function assertRestored(a,o,admissionId,restoreMarker){
  assertRehearsalPlan(a);assert.match(admissionId,uuid);
  assert.match(restoreMarker,/^PINO_TEAM_WAVE_REHEARSAL_RESTORE:[a-f0-9]{40}:[1-9][0-9]*:1:[a-f0-9-]{36}$/);
- assert.ok(restoreMarker.endsWith(':'+a.candidateVersion));
+ assert.equal(restoreMarker,a.marker.replace('PINO_TEAM_WAVE_REHEARSAL:','PINO_TEAM_WAVE_REHEARSAL_RESTORE:'),'restore ownership drift');
  assert.notEqual(o.current.id,a.baseline.deployment);assert.notEqual(o.current.id,admissionId);
  assert.ok(single(o.current,a.baseline.version),'restored baseline not exclusive');
  assert.equal(o.current.annotations?.['workers/message'],restoreMarker);
