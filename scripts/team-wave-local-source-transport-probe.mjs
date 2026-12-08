@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {createRequire} from 'node:module';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {join,resolve,relative,isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -28,8 +27,10 @@ const build=async(contents,resolveDir,label)=>{
  return result.outputFiles[0].text;
 };
 const [coreCode,teamCode]=await Promise.all([build(fixture,core,'core-fixture'),build(team,root,'team-transport')]);
-const requireCore=createRequire(join(core,'package.json'));
-const {readD1Migrations}=await import(pathToFileURL(requireCore.resolve('@cloudflare/vitest-pool-workers')).href);
+const poolDir=join(core,'node_modules/@cloudflare/vitest-pool-workers');
+const poolEntry=JSON.parse(readFileSync(join(poolDir,'package.json'),'utf8')).exports['.'].import;
+assert.equal(poolEntry,'./dist/pool/index.mjs','locked ESM export drift');
+const {readD1Migrations}=await import(pathToFileURL(join(poolDir,poolEntry)).href);
 const migrations=await readD1Migrations(join(core,'migrations'));
 const {Miniflare,convertV4MiniflareOptions}=mf,nonce=randomUUID();
 const opts={modules:true,compatibilityFlags:['nodejs_compat'],outboundService:'deny-network'};
