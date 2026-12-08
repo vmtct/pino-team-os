@@ -7,7 +7,7 @@ import { boCenterModuleScope, boScopedModuleHref } from "@/app/bo/components/reg
 import { TddHostMenu } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { BoModuleFactory, type BoModuleReadAdapter } from "./BoModuleFactory";
 import { unifiedBoWorkspaceSource } from "./bo-unified-workspace-source";
-import { assertBoProductionNativeReadScope } from "@/lib/bo-production-native-read";
+import { createBoProductionNativeReadSource } from "./bo-production-native-read-source";
 
 function WorkforceCenterPending({ message, denied }: { message: string; denied: boolean }) {
   const menu = useContext(TddHostMenu);
@@ -32,23 +32,15 @@ export function BoWorkforceRoute({ moduleKey, adapter }: { moduleKey: string; ad
       return boScopedModuleHref(href, key, selected, authorizedIds);
     },
   }), [selected, center?.centers]);
-  const productionReadSource = useMemo<BoWorkspaceSource>(() => ({
-    modules: { [moduleKey]: unifiedBoWorkspaceSource.modules[moduleKey] },
-    readOnly: true,
-    allowStudentCreate: false,
-    scopeLabel: (key, opts) => unifiedBoWorkspaceSource.scopeLabel(key, opts),
-    routeForModule: key => key === moduleKey ? boScopedModuleHref("/bo/" + moduleKey, key, selected, authorizedIds) : "/bo",
-    async load(key, fetcher, requestedOptions) {
-      assertBoProductionNativeReadScope(moduleKey, key, selected, authorizedIds, requestedOptions.centerId);
-      return unifiedBoWorkspaceSource.load(key, fetcher, { centerId: selected });
-    },
-  }), [moduleKey, selected, center?.centers]);
+  const productionReadSource = useMemo(() => productionRead
+    ? createBoProductionNativeReadSource(moduleKey, selected, authorizedIds) : null,
+    [productionRead, moduleKey, selected, center?.centers]);
   if (currentUser && boCenterModuleScope(moduleKey) === "CENTER") {
     const blocked = !center || center.loading || Boolean(center.error) || !selected ||
       !authorizedIds.includes(selected);
     const message = center?.error || (center?.loading ? "Đang xác thực danh sách cơ sở…" :
       "Chọn trung tâm tại góc trên trái để xem dữ liệu Workforce.");
-    return <BoRegistrationWorkspace currentUser={currentUser} source={productionRead ? productionReadSource : source} moduleKey={moduleKey}
+    return <BoRegistrationWorkspace currentUser={currentUser} source={productionReadSource ?? source} moduleKey={moduleKey}
       options={options} content={blocked ? <WorkforceCenterPending message={message}
         denied={Boolean(center?.error)} /> : undefined} />;
   }

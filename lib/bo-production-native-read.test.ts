@@ -36,9 +36,11 @@ test("presentation wiring never switches on the staging user or a new business w
   assert.match(runtime,/ProductionNativeReadContext.Provider value=\{!staging && productionNativeReads \? currentUser : null\}/);
   assert.match(runtime,/boProductionNativeReadPath\(pathname, moduleKey\)/);
   assert.match(shell,/productionNativeRead=\{productionNativeReads && boProductionNativeReadPath\(pathname\)\}/);
-  assert.match(route,/readOnly: true/);
-  assert.match(route,/allowStudentCreate: false/);
-  assert.match(route,/assertBoProductionNativeReadScope\(moduleKey, key, selected, authorizedIds, requestedOptions.centerId\)/);
+  const nativeSource=read("app/bo/architecture/bo-production-native-read-source.ts");
+  assert.match(route,/createBoProductionNativeReadSource\(moduleKey, selected, authorizedIds\)/);
+  assert.match(nativeSource,/readOnly: true/);
+  assert.match(nativeSource,/allowStudentCreate: false/);
+  assert.match(nativeSource,/assertBoProductionNativeReadScope\(moduleKey, key, selected, authorizedIds, requestedOptions.centerId\)/);
   assert.match(route,/return <BoModuleFactory moduleKey=\{moduleKey\} adapter=\{adapter\} \/>/);
   assert.doesNotMatch(read("wrangler.jsonc"),/BO_PRODUCTION_NATIVE_READS/);
 });
