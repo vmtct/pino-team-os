@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { CONFIG_SHA, ROUTES, SCOPE } from './team-wave-candidate-preflight.mjs';
+import { assertRehearsalPlan, decideRehearsalRestore, assertRestored } from './team-wave-protected-rehearsal-fence.mjs';
 const sha40=/^[a-f0-9]{40}$/;
 const sha64=/^[a-f0-9]{64}$/;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -129,7 +130,8 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  assert.equal(candidate.schemaVersion,1);
  assert.equal(candidate.kind,'TEAM_WAVE_PROTECTED_NONPROMOTING_CANDIDATE');
  assert.equal(candidate.status,'NONPROMOTING_CANDIDATE_PASS');
- for(const k of ['source','tree','configSha256','scope','core','evaluator','baseline']) assert.deepEqual(candidate[k],authorization[k],k);
+ for(const k of ['source','tree','configSha256','scope','core','evaluator']) assert.deepEqual(candidate[k],authorization[k],k);
+ assertPin(candidate.baseline,['version','deployment'],'candidate original baseline');
  assert.equal(candidate.version,authorization.candidateVersion);
  assert.equal(candidate.run,authorization.candidateRun);
  assert.equal(candidate.trafficChanged,false);
@@ -143,7 +145,9 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  assert.equal(rehearsal.status,'AUTHENTICATED_REHEARSAL_PASS');
  assert.equal(rehearsal.run,authorization.rehearsalRun);
  assert.equal(rehearsal.candidateReceiptSha256,authorization.candidateReceiptSha256);
- for(const k of ['source','tree','configSha256','scope','core','evaluator','baseline']) assert.deepEqual(rehearsal[k],authorization[k],k);
+ for(const k of ['source','tree','configSha256','scope','core','evaluator']) assert.deepEqual(rehearsal[k],authorization[k],k);
+ assert.deepEqual(rehearsal.baseline,candidate.baseline,'rehearsal original baseline');
+ assertProtectedRestoreLineage({authorization,candidate,rehearsal,observed});
  assert.equal(rehearsal.version,authorization.candidateVersion);
  assert.equal(rehearsal.bundleManifestSha256,candidate.bundleManifestSha256);
  assert.equal(rehearsal.trafficChanged,false);
@@ -152,4 +156,32 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  assert.deepEqual(rehearsal.routes,ROUTES);
  for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved']) assert.equal(rehearsal.checks?.[k],'PASS',k);
  return { status:'EVIDENCE_BINDING_PASS',version:candidate.version,scope:SCOPE };
+}
+
+/** The 0% rehearsal changes deployment membership, then creates a NEW restored
+ * deployment ID. A stale original baseline or merely equal version is not enough.
+ * observed.teamHistory comes from a fresh independent provider deployments read,
+ * ordered newest first. The trusted rehearsal artifact binds all historical pins.
+ */
+export function assertProtectedRestoreLineage({authorization,candidate,rehearsal,observed}){
+ assert.equal(rehearsal.mode,'PROTECTED_ZERO_PERCENT_REHEARSAL_ONLY');
+ assert.equal(rehearsal.deploymentChanged,true);
+ assert.equal(rehearsal.trafficChanged,false,'ordinary traffic changed');
+ const restoration=rehearsal.restoration;
+ exactShape(restoration,['plan','admissionId','restoreMarker','normalObservedVersion','candidateOverrideObservedVersion','productionBusinessWrites'],'restoration');
+ const p=restoration.plan;
+ assertRehearsalPlan(p);
+ assert.deepEqual(p.baseline,candidate.baseline);
+ assert.equal(p.candidateVersion,candidate.version);
+ assert.equal(p.candidateReceiptSha256,authorization.candidateReceiptSha256);
+ assert.equal(p.marker,'PINO_TEAM_WAVE_REHEARSAL:'+authorization.source+':'+authorization.rehearsalRun+':1:'+candidate.version);
+ assert.ok(Array.isArray(observed.teamHistory)&&observed.teamHistory.length>=3,'provider deployment ancestry missing');
+ const [current,admission,predecessor]=observed.teamHistory;
+ assert.equal(decideRehearsalRestore(p,admission,predecessor,restoration.admissionId),'RESTORE','admission lineage mismatch');
+ const actual=assertRestored(p,{current,previous:admission,normalObservedVersion:restoration.normalObservedVersion,candidateOverrideObservedVersion:restoration.candidateOverrideObservedVersion,productionBusinessWrites:restoration.productionBusinessWrites},restoration.admissionId,restoration.restoreMarker);
+ assertPin(rehearsal.restoredBaseline,['version','deployment'],'rehearsal restored baseline');
+ assert.deepEqual(actual.baseline,rehearsal.restoredBaseline);
+ assert.deepEqual(actual.baseline,authorization.baseline,'promotion must pin restored deployment');
+ assert.deepEqual(actual.baseline,observed.team,'latest serving baseline drift');
+ return actual.baseline;
 }

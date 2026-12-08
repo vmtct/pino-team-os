@@ -18,8 +18,15 @@ function fixture(){
  const candidate={schemaVersion:1,kind:'TEAM_WAVE_PROTECTED_NONPROMOTING_CANDIDATE',status:'NONPROMOTING_CANDIDATE_PASS',source:sha,tree,configSha256:CONFIG_SHA,scope:SCOPE,version:uid(7),run:'11',core,evaluator,baseline,trafficChanged:false,publicPreviewEnabled:false,bundleManifestSha256:localProof.bundleManifestSha256,tag:'pino-team-wave-'+sha+'-'+SCOPE,message:'PINO Team wave '+sha+' '+SCOPE+' run 11/1',bindingInventory:bindings.map(b=>[b.name,b.type])};
  const rehearsal={schemaVersion:1,kind:'TEAM_WAVE_PROTECTED_AUTHENTICATED_REHEARSAL',status:'AUTHENTICATED_REHEARSAL_PASS',run:'12',source:sha,tree,configSha256:CONFIG_SHA,scope:SCOPE,core,evaluator,baseline,version:uid(7),bundleManifestSha256:candidate.bundleManifestSha256,trafficChanged:false,productionBusinessWrites:false,publicPreviewEnabled:false,routes:ROUTES,checks:Object.fromEntries(['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};
  rehearsal.candidateReceiptSha256=digest(candidate);
- const authorization={schemaVersion:1,mode:'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1',source:sha,tree,configSha256:CONFIG_SHA,candidateVersion:uid(7),candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:digest(candidate),rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:digest(rehearsal),core,evaluator,baseline,scope:SCOPE};
- const observed={main:sha,core,evaluator,team:baseline,unresolvedRecovery:false,authorizationLive:true,oneShot:true,candidateTrusted:true,rehearsalTrusted:true,candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:authorization.candidateReceiptSha256,rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:authorization.rehearsalReceiptSha256,version:{id:uid(7),annotations:{'workers/tag':candidate.tag,'workers/message':candidate.message},resources:{bindings}}};
+ const plan={baseline,candidateVersion:candidate.version,marker:'PINO_TEAM_WAVE_REHEARSAL:'+sha+':12:1:'+candidate.version,candidateReceiptSha256:rehearsal.candidateReceiptSha256,edgeRuleSha256:hash,ingressInventorySha256:hash,isolationProofSha256:hash,mode:'PROTECTED_ZERO_PERCENT_REHEARSAL_ONLY',ordinaryTrafficPercent:100,candidateTrafficPercent:0,releaseAuthorized:false};
+ const predecessor={id:baseline.deployment,versions:[{version_id:baseline.version,percentage:100}]};
+ const admission={id:uid(8),versions:[...predecessor.versions,{version_id:candidate.version,percentage:0}],annotations:{'workers/message':plan.marker}};
+ const restoreMarker=plan.marker.replace('PINO_TEAM_WAVE_REHEARSAL:','PINO_TEAM_WAVE_REHEARSAL_RESTORE:');
+ const restored={id:uid(9),versions:predecessor.versions,annotations:{'workers/message':restoreMarker}};
+ const restoredBaseline={version:baseline.version,deployment:restored.id};
+ Object.assign(rehearsal,{mode:plan.mode,deploymentChanged:true,restoredBaseline,restoration:{plan,admissionId:admission.id,restoreMarker,normalObservedVersion:baseline.version,candidateOverrideObservedVersion:baseline.version,productionBusinessWrites:false}});
+ const authorization={schemaVersion:1,mode:'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1',source:sha,tree,configSha256:CONFIG_SHA,candidateVersion:uid(7),candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:digest(candidate),rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:digest(rehearsal),core,evaluator,baseline:restoredBaseline,scope:SCOPE};
+ const observed={main:sha,core,evaluator,team:restoredBaseline,teamHistory:[restored,admission,predecessor],unresolvedRecovery:false,authorizationLive:true,oneShot:true,candidateTrusted:true,rehearsalTrusted:true,candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:authorization.candidateReceiptSha256,rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:authorization.rehearsalReceiptSha256,version:{id:uid(7),annotations:{'workers/tag':candidate.tag,'workers/message':candidate.message},resources:{bindings}}};
  return JSON.parse(JSON.stringify({authorization,candidate,candidateBytes:JSON.stringify(candidate),localProof,manifest,rehearsal,rehearsalBytes:JSON.stringify(rehearsal),observed}));
 }
 test('exact isolated evidence tuple passes pure binding guard',()=>assert.equal(assertPromotionEvidence(fixture()).status,'EVIDENCE_BINDING_PASS'));
@@ -40,7 +47,7 @@ for(const [name,mutate] of [
  ['unresolved recovery',f=>f.observed.unresolvedRecovery=true],
  ['Core drift',f=>f.observed.core.version=uid(9)],
  ['evaluator drift',f=>f.observed.evaluator.deployment=uid(9)],
- ['serving baseline drift',f=>f.observed.team.deployment=uid(9)],
+ ['serving baseline drift',f=>f.observed.team.deployment=uid(10)],
  ['tampered bundle manifest',f=>f.manifest[0].bytes=3],
  ['duplicate manifest',f=>f.manifest.push(f.manifest[0])],
  ['path escape',f=>f.manifest[0].path='../index.js'],
@@ -62,3 +69,18 @@ for(const [name,mutate] of [
  ['extra authorized route',f=>f.rehearsal.routes.push('/ho')]
 ]) test('fails closed: '+name,()=>{const f=fixture();mutate(f);assert.throws(()=>assertPromotionEvidence(f));});
 test('provider inventory is required',()=>{const f=fixture();assert.throws(()=>assertProviderPerimeter(f.observed.version,{version:f.candidate.version,tag:f.candidate.tag,message:f.candidate.message}));});
+
+function resealRehearsal(f){f.rehearsalBytes=JSON.stringify(f.rehearsal);f.authorization.rehearsalReceiptSha256=digest(f.rehearsal);f.observed.rehearsalReceiptSha256=f.authorization.rehearsalReceiptSha256;}
+for(const [name,mutate] of [
+ ['old original baseline reused',f=>{f.authorization.baseline=f.candidate.baseline;f.observed.team=f.candidate.baseline;}],
+ ['equal version but unrelated restoration',f=>f.observed.teamHistory[0].id=uid(15)],
+ ['missing provider ancestry',f=>delete f.observed.teamHistory],
+ ['foreign admission predecessor',f=>f.observed.teamHistory[2].id=uid(15)],
+ ['wrong admission marker',f=>f.observed.teamHistory[1].annotations['workers/message']='foreign'],
+ ['wrong restoration marker',f=>f.observed.teamHistory[0].annotations['workers/message']='foreign'],
+ ['still candidate selectable',f=>f.rehearsal.restoration.candidateOverrideObservedVersion=f.candidate.version],
+ ['nonzero rehearsal traffic',f=>{f.observed.teamHistory[1].versions[0].percentage=99;f.observed.teamHistory[1].versions[1].percentage=1;}],
+ ['unbound rehearsal plan',f=>f.rehearsal.restoration.plan.candidateReceiptSha256=hash],
+ ['generic rehearsal without restoration',f=>{delete f.rehearsal.mode;delete f.rehearsal.restoration;delete f.rehearsal.restoredBaseline;}],
+ ['receipt tries to skip restore',f=>f.rehearsal.deploymentChanged=false]
+]) test('restore lineage rejects '+name,()=>{const f=fixture();mutate(f);resealRehearsal(f);assert.throws(()=>assertPromotionEvidence(f));});
