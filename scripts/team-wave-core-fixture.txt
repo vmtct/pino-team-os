@@ -40,6 +40,8 @@ export default {
   const cycles=new OperatingCycleService(new D1OperatingCycleRepository(db),new CenterService(repo));
   const term=await cycles.createTerm({centerId:center.id,code:'REHEARSAL',displayName:'Rehearsal term',startDate:'2037-10-01',endDate:'2037-10-31'});
   const week=await cycles.createTermWeek({termId:term.id,code:'W01',ordinal:1,startDate:'2037-10-05',endDate:'2037-10-11',rhythmKey:'BUILD'});
-  return Response.json({center:center.id,foreign,week:week.id,founder:founder.token,manager:manager.token,staff:staff.token},{headers:{'cache-control':'no-store'}});
+  const template=createCanonicalId();
+  await db.prepare("INSERT INTO workforce_shift_templates(id,center_id,code,display_label,start_local_time,end_local_time,status,created_at,updated_at) VALUES(?,?,?,'Rehearsal shift','17:30','21:00','ACTIVE',?,?)").bind(template,center.id,'rehearsal-shift',at,at).run();
+  return Response.json({center:center.id,foreign,week:week.id,founder:founder.token,manager:manager.token,staff:staff.token,staffId:staff.principal.staffMemberId,template},{headers:{'cache-control':'no-store'}});
  }
 };

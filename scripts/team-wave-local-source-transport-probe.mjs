@@ -50,7 +50,7 @@ try{
  assert.ok(f.founder&&f.manager&&f.staff&&f.center&&f.foreign&&f.week);
  const call=async(path,token,host='bo.pinohouse.art',init={})=>tw.fetch('https://'+host+path,{...init,redirect:'manual',headers:{...(token?{cookie:'pino_staff_password_session='+token}:{}),...(init.headers??{})}});
  const context='/api/bo/context',base='/api/bo/workforce/planning/',weekly=base+'weekly?centerId='+f.center+'&termWeekId='+f.week;
- async function status(label,resp,expected){assert.equal(resp.status,expected,label);checks[label]='PASS';}
+ async function status(label,resp,expected){assert.equal(resp.status,expected,label);checks[label]='PASS';console.log(label+' PASS');}
  await status('founderContext',await call(context,f.founder),200);
  await status('managerSelectedCenter',await call(context+'?centerId='+f.center,f.manager),200);
  await status('managerForeignCenterDenied',await call(context+'?centerId='+f.foreign,f.manager),403);
@@ -65,7 +65,8 @@ try{
  await status('managerForeignGlobalWeeksDenied',await call(base+'global-weeks?centerId='+f.foreign,f.manager),403);
  await status('hoDenied',await call(context,f.founder,'ho.pinohouse.art'),404);
  await status('tosCrossHostDenied',await call(weekly,f.manager,'tos.pinohouse.art'),404);
- await status('managerWriteDenied',await call(base+'assignment',f.manager,'bo.pinohouse.art',{method:'POST',headers:{'content-type':'application/json','idempotency-key':randomUUID()},body:JSON.stringify({centerId:f.center,termWeekId:f.week,staffMemberId:randomUUID(),shiftTemplateId:randomUUID(),workDate:'2037-10-06'})}),403);
+ await status('managerWriteDenied',await call(base+'assignment',f.manager,'bo.pinohouse.art',{method:'POST',headers:{'content-type':'application/json','idempotency-key':randomUUID()},body:JSON.stringify({centerId:f.center,termWeekId:f.week,staffMemberId:f.staffId,shiftTemplateId:f.template,workDate:'2037-10-06'})}),403);
+ assert.equal(await db.prepare('SELECT COUNT(*) n FROM workforce_shift_assignments').first('n'),0,'unauthorized write changed fixture');checks.noAssignmentWrite='PASS';
  assert.equal(git(core,'status','--porcelain'),'');assert.equal(git(root,'status','--porcelain'),'');
  const receipt={kind:'TEAM_WAVE_LOCAL_SOURCE_TRANSPORT_PROBE',status:'SOURCE_TRANSPORT_PASS',source,tree,coreSource:coreSha,coreTree,configSha256:CONFIG_SHA,checks,syntheticD1:true,actualCandidateBundle:false,providerMutation:false,releaseAuthorized:false};
  writeFileSync(join(out,'receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
