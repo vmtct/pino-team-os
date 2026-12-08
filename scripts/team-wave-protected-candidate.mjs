@@ -146,19 +146,24 @@ async function main(output){
   const message='PINO Team wave '+a.source+' '+a.scope+' run '+env.GITHUB_RUN_ID+'/1';
   const ndjson=join(temp,'upload.ndjson'),uploadOut=join(temp,'upload-out');
   // The only mutating command in this operator. No deploy, previews, routes or ACL writes.
+  mkdirSync(output);
+  const armed={schemaVersion:1,status:'NONPROMOTING_UPLOAD_ARMED',run:env.GITHUB_RUN_ID,attempt:1,issue:String(event.issue.number),authorizationBodySha256:bodySha256,source:a.source,tree:a.tree,scope:a.scope,baseline:a.baseline,core:a.core,evaluator:a.evaluator,tag,message,packageManifestSha256:r.seal.packageManifestSha256,workerSha256:r.seal.workerSha256,sealSha256:expected.sealSha256,releaseAuthorized:false};
+  writeFileSync(join(output,'upload-armed.json'),JSON.stringify(armed,null,2)+'\n',{flag:'wx'});
   console.log('TEAM_WAVE_NONPROMOTING_UPLOAD_ARMED run='+env.GITHUB_RUN_ID);
   const uploadEnv={...cleanEnv,CI:'true',WRANGLER_SEND_METRICS:'false',CLOUDFLARE_API_TOKEN:env.CF_API_TOKEN,CLOUDFLARE_ACCOUNT_ID:account,WRANGLER_OUTPUT_FILE_PATH:ndjson};
   exec(process.execPath,[...baseArgs,'--tag',tag,'--message',message,'--outdir',uploadOut],{cwd:layout,env:uploadEnv});
   const versions=readFileSync(ndjson,'utf8').trim().split('\n').map(JSON.parse).filter(x=>x.type==='version-upload');
   assert.equal(versions.length,1);const version=versions[0].version_id;
-  assert.match(version,/^[0-9a-f-]{36}$/);assert.notEqual(version,a.baseline.version);
+  assert.match(version,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);assert.notEqual(version,a.baseline.version);
+  writeFileSync(join(output,'uploaded-version.json'),JSON.stringify({...armed,status:'NONPROMOTING_VERSION_RETURNED',version,providerPerimeterVerified:false},null,2)+'\n',{flag:'wx'});
+  console.log('TEAM_WAVE_NONPROMOTING_VERSION_RETURNED '+version);
   assertNoBundleOutput(uploadOut,r.seal.workerSha256);assertUploadLayout(layout,r.proof.package);
   const target=await get(team,'versions/'+version);
   const after=await serving(a);assert.equal(after.perimeterDigest,before.perimeterDigest);
   const bindingInventory=assertCandidateProvider({candidate:target,baseline:after.baseline,config:cfg,version,tag,message});
   authority(a);assert.equal(exactRun(event).bodySha256,bodySha256);
   const receipt={schemaVersion:1,kind:'TEAM_WAVE_PROTECTED_NONPROMOTING_CANDIDATE',status:'NONPROMOTING_CANDIDATE_PASS',source:a.source,tree:a.tree,configSha256:a.configSha256,scope:a.scope,core:a.core,evaluator:a.evaluator,baseline:a.baseline,version,run:env.GITHUB_RUN_ID,trafficChanged:false,publicPreviewEnabled:false,bundleManifestSha256:r.seal.localDryRunManifestSha256,packageManifestSha256:r.seal.packageManifestSha256,workerSha256:r.seal.workerSha256,sealSha256:expected.sealSha256,tag,message,bindingInventory,authorizationBodySha256:bodySha256,providerRehearsal:'NOT_RUN',releaseAuthorized:false};
-  mkdirSync(output);writeFileSync(join(output,'candidate-receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+  writeFileSync(join(output,'candidate-receipt.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
   console.log('TEAM_WAVE_NONPROMOTING_CANDIDATE_PASS '+version);
  }finally{rmSync(temp,{recursive:true,force:true});}
 }

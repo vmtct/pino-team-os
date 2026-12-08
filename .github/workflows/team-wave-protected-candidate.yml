@@ -34,10 +34,11 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: node scripts/team-wave-protected-candidate.mjs "$RUNNER_TEMP/team-wave-candidate-receipt"
-      - name: Retain sanitized candidate receipt only
+      - name: Retain sanitized candidate receipts, including partial upload state
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: team-wave-protected-candidate-receipt
-          path: ${{ runner.temp }}/team-wave-candidate-receipt/candidate-receipt.json
-          if-no-files-found: error
+          path: ${{ runner.temp }}/team-wave-candidate-receipt/*.json
+          if-no-files-found: warn
           retention-days: 7
