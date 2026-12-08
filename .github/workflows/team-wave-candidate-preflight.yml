@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/team-wave-candidate-preflight.yml'
       - 'scripts/team-wave-candidate-preflight*.mjs'
+      - 'scripts/team-wave-receipt-guard*.mjs'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -42,7 +43,7 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Verify scope and canonical generated source
         run: |
-          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs
+          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs
           node scripts/check-bo-public-views-reproducible.mjs
           test -z "$(git status --porcelain)"
       - name: Build exact source and verify packaged provenance
