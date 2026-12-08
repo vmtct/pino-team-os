@@ -1,0 +1,65 @@
+name: Team wave candidate local preflight
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/team-wave-candidate-preflight.yml'
+      - 'scripts/team-wave-candidate-preflight*.mjs'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact current main SHA (workforce-read-v1 local dry-run only)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  local-dry-run:
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || inputs.source_sha }}
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Pin exact source and locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/team-wave-evidence"
+          npm ci --no-audit --no-fund
+      - name: Verify scope and canonical generated source
+        run: |
+          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs
+          node scripts/check-bo-public-views-reproducible.mjs
+          test -z "$(git status --porcelain)"
+      - name: Build exact source and verify packaged provenance
+        run: |
+          npm run build
+          npx --no-install opennextjs-cloudflare build
+          node scripts/pap659-package-provenance.mjs .next .open-next/assets
+          test -z "$(git status --porcelain)"
+      - name: Local-only exact BO candidate dry-run
+        run: node scripts/team-wave-candidate-preflight.mjs "$RUNNER_TEMP/team-wave-evidence"
+      - name: Retain local proof (never release authority)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-wave-local-preflight
+          path: |
+            ${{ runner.temp }}/team-wave-evidence/receipt.json
+            ${{ runner.temp }}/team-wave-evidence/bundle-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
