@@ -64,7 +64,7 @@ test("legacy TOS readiness probe is retired fail-closed on local-auth clean rese
 });
 
 test("Team release binds exact Core authority and complete provider tuples", () => {
-  for (const token of ["CORE_SHA", "CORE_DEPLOYMENT_ID", "CORE_RELEASE_ISSUE", "CORE_RELEASE_RUN_ID", "PINO_CORE_RELEASE_READ_TOKEN", "assert-core-production-authority.sh"]) assert.ok(release.includes(token), token);
+  for (const token of ["CORE_SHA", "CORE_DEPLOYMENT_ID", "CORE_RELEASE_ISSUE", "CORE_RELEASE_RUN_ID", "PINO_CORE_RELEASE_READ_TOKEN", "assert-team-core-authority.sh"]) assert.ok(release.includes(token), token);
   const wrangler = readFileSync("wrangler.jsonc", "utf8");
   const tuples = [...wrangler.matchAll(/\{"binding":"([^"]+)","service":"([^"]+)","entrypoint":"([^"]+)"\}/g)]
     .map(([, binding, service, entrypoint]) => `${binding}|${service}|${entrypoint}`);
@@ -236,4 +236,20 @@ test("PAP-865: bounded Core terminal history is attested, server-filtered, and p
   assert.match(coreVerificationGuard, /CORE_RECOVERY_GITHUB_READ_FAILURE/);
   assert.ok(coreVerificationGuard.includes('CORE_OVERLAP: production mutation/recovery workflow'));
   assert.match(coreVerificationGuard, /UNRESOLVED_RECOVERY/);
+});
+
+test("PAP-1017 greenfield bridge requires separate exact authority and leaves HO disabled", () => {
+  const bridge = readFileSync("scripts/assert-team-core-authority.sh", "utf8");
+  assert.ok(bridge.includes('LEGACY) exec bash scripts/assert-core-production-authority.sh'));
+  assert.ok(bridge.includes('GREENFIELD_OPEN_20261208) exec node scripts/assert-greenfield-core-production-authority.mjs'));
+  assert.match(release, /RELEASE_TEAM_RUNTIME_AFTER_GREENFIELD/);
+  assert.match(release, /Exact reviewed Team\/greenfield\/evaluator pins required/);
+  assert.match(release, /HO admission must remain disabled in this Team release/);
+  assert.match(release, /HO cohort must remain empty in this Team release/);
+  assert.ok(release.indexOf("Exact greenfield Core proof failed before upload") < release.indexOf("versions upload -c wrangler.jsonc"));
+  assert.equal((release.match(/bash scripts\/assert-team-core-authority\.sh/g) || []).length,4);
+  const childEnv = {...process.env}; delete childEnv.NODE_TEST_CONTEXT;
+  const report = execFileSync(process.execPath, ["--test","--test-reporter=tap","scripts/assert-greenfield-core-production-authority.test.mjs"], {encoding:"utf8",env:childEnv});
+  assert.match(report, /^# tests 13$/m, "bridge tests must execute, not be skipped recursively");
+  assert.match(report, /^# fail 0$/m);
 });
