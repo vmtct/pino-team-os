@@ -4,8 +4,8 @@
  * Neither local proof nor this guard authorizes a provider operation. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, lstatSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, lstatSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
+import { join, dirname, resolve, relative, isAbsolute, sep } from 'node:path';
 import { CONFIG_SHA, SCOPE } from './team-wave-candidate-preflight.mjs';
 import { assertLocalProof } from './team-wave-receipt-guard.mjs';
 import { verifyUploadPackage } from './team-wave-upload-package.mjs';
@@ -67,4 +67,77 @@ export function assertNoBundleOutput(outputDir,workerSha256){
  assert.equal(hash(raw(join(outputDir,'worker.ho-production.mjs'))),workerSha256,'no-bundle Worker drift');
  raw(join(outputDir,'README.md'));
  return {status:'NO_BUNDLE_SINGLE_MODULE_PASS',workerSha256};
+}
+const proofRepository='vmtct/pino-core';
+const proofBranch='dev/pap2606-exact-package-rehearsal-20261208';
+export function assertPrivateArtifactProvenance({expected,repository,run,artifacts}){
+ assert.equal(repository.full_name,proofRepository);
+ assert.equal(repository.private,true);
+ assert.equal(repository.visibility,'private');
+ assert.match(expected.proofHead,sha40);
+ assert.match(expected.run,id);
+ assert.equal(String(run.id),expected.run);
+ assert.equal(run.repository.full_name,proofRepository);
+ assert.equal(run.head_repository.full_name,proofRepository);
+ assert.equal(run.head_sha,expected.proofHead);
+ assert.equal(run.head_branch,proofBranch);
+ assert.equal(run.path,'.github/workflows/pap2606-exact-package-rehearsal.yml');
+ assert.equal(run.event,'push');
+ assert.equal(run.run_attempt,1);
+ assert.equal(run.status,'completed');
+ assert.equal(run.conclusion,'success');
+ assert.equal(run.actor.login,'vmtct');
+ assert.equal(run.triggering_actor.login,'vmtct');
+ assert.equal(artifacts.length,2,'unexpected artifact set');
+ for(const [name,pin] of [['pap2606-private-rehearsed-upload-package',expected.packageArtifact],['pap2606-private-exact-bundle-receipts',expected.receiptArtifact]]){
+  assert.match(pin.id,id);assert.match(pin.sha256,sha64);
+  const a=artifacts.find(x=>String(x.id)===pin.id);
+  assert.ok(a,'artifact ID missing');
+  assert.equal(a.name,name);
+  assert.equal(a.expired,false);
+  assert.equal(a.digest,'sha256:'+pin.sha256);
+  assert.ok(Number.isSafeInteger(a.size_in_bytes)&&a.size_in_bytes>0);
+  assert.equal(String(a.workflow_run.id),expected.run);
+  assert.equal(a.workflow_run.head_sha,expected.proofHead);
+  assert.equal(a.workflow_run.head_branch,proofBranch);
+  assert.equal(a.workflow_run.repository_id,repository.id);
+  assert.equal(a.workflow_run.head_repository_id,repository.id);
+ }
+ assert.notEqual(expected.packageArtifact.id,expected.receiptArtifact.id);
+ return {status:'PRIVATE_ARTIFACT_PROVENANCE_PASS',run:expected.run};
+}
+const outside=(a,b)=>{const p=relative(resolve(a),resolve(b));return p!==''&&(isAbsolute(p)||p==='..'||p.startsWith('..'+sep));};
+function layoutPath(path){
+ if(path==='wrangler.candidate.json')return 'wrangler.jsonc';
+ if(path==='worker.ho-production.js')return 'script/worker.ho-production.mjs';
+ assert.ok(path.startsWith('assets/'),'unknown package path');
+ return '.open-next/'+path;
+}
+export function assertUploadLayout(layout,proof){
+ const found=[];
+ function walk(root,prefix=''){
+  const d=lstatSync(root);assert.ok(d.isDirectory()&&!d.isSymbolicLink());
+  for(const e of readdirSync(root,{withFileTypes:true})){
+   const name=prefix+e.name;
+   assert.ok(!e.isSymbolicLink(),'symlink in upload layout');
+   if(e.isDirectory())walk(join(root,e.name),name+'/');
+   else{assert.ok(e.isFile());found.push(name);}
+  }
+ }
+ walk(layout);
+ assert.deepEqual(found.sort(),proof.files.map(x=>layoutPath(x.path)).sort(),'layout inventory drift');
+ for(const f of proof.files){const b=raw(join(layout,...layoutPath(f.path).split('/')));assert.equal(b.length,f.bytes);assert.equal(hash(b),f.sha256,'layout bytes drift');}
+ return {status:'EXACT_ISOLATED_LAYOUT_PASS',workerSha256:proof.workerSha256};
+}
+export function prepareVerifiedUploadLayout(packageDir,layout,proof){
+ assert.ok(outside(packageDir,layout)&&outside(layout,packageDir),'overlapping layout');
+ verifyUploadPackage(packageDir,proof);
+ mkdirSync(layout);
+ for(const f of proof.files){
+  const dst=join(layout,...layoutPath(f.path).split('/'));
+  mkdirSync(dirname(dst),{recursive:true});
+  copyFileSync(join(packageDir,...f.path.split('/')),dst);
+ }
+ verifyUploadPackage(packageDir,proof);
+ return assertUploadLayout(layout,proof);
 }

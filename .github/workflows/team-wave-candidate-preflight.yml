@@ -7,6 +7,7 @@ on:
       - 'scripts/team-wave-candidate-preflight*.mjs'
       - 'scripts/team-wave-receipt-guard*.mjs'
       - 'scripts/team-wave-upload-package*.mjs'
+      - 'scripts/team-wave-sealed-package-guard*.mjs'
       - 'scripts/team-wave-local-package-proof.mjs'
   workflow_dispatch:
     inputs:
@@ -45,7 +46,7 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Verify scope and canonical generated source
         run: |
-          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs
+          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs scripts/team-wave-sealed-package-guard.test.mjs
           node scripts/check-bo-public-views-reproducible.mjs
           test -z "$(git status --porcelain)"
       - name: Build exact source and verify packaged provenance
