@@ -8,6 +8,7 @@ import { TddHostMenu } from "@/app/components/workspace-adapters/SurfaceWorkspac
 import { BoModuleFactory, type BoModuleReadAdapter } from "./BoModuleFactory";
 import { unifiedBoWorkspaceSource } from "./bo-unified-workspace-source";
 import { createBoProductionNativeReadSource } from "./bo-production-native-read-source";
+import { BoWorkforceAssignmentReadOnlyContext } from "@/app/bo/components/registration/BoWorkforceAssignmentNoteEditor";
 
 function WorkforceCenterPending({ message, denied }: { message: string; denied: boolean }) {
   const menu = useContext(TddHostMenu);
@@ -40,9 +41,9 @@ export function BoWorkforceRoute({ moduleKey, adapter }: { moduleKey: string; ad
       !authorizedIds.includes(selected);
     const message = center?.error || (center?.loading ? "Đang xác thực danh sách cơ sở…" :
       "Chọn trung tâm tại góc trên trái để xem dữ liệu Workforce.");
-    return <BoRegistrationWorkspace currentUser={currentUser} source={productionReadSource ?? source} moduleKey={moduleKey}
+    return <BoWorkforceAssignmentReadOnlyContext.Provider value={productionRead}><BoRegistrationWorkspace currentUser={currentUser} source={productionReadSource ?? source} moduleKey={moduleKey}
       options={options} content={blocked ? <WorkforceCenterPending message={message}
-        denied={Boolean(center?.error)} /> : undefined} />;
+        denied={Boolean(center?.error)} /> : undefined} /></BoWorkforceAssignmentReadOnlyContext.Provider>;
   }
   if (currentUser) return <BoRegistrationWorkspace currentUser={currentUser} source={unifiedBoWorkspaceSource} moduleKey={moduleKey} />;
   return <BoModuleFactory moduleKey={moduleKey} adapter={adapter} />;

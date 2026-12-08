@@ -7,7 +7,6 @@ test("PAP-1598 exact native read source reuses authorized adapters with syntheti
   const source=createBoProductionNativeReadSource(key,center,[center]);
   assert.equal(source.readOnly,true);
   assert.equal(source.allowStudentCreate,false);
-  assert.equal(source.disableWorkforceAssignmentNoteEditor,true);
   assert.deepEqual(Object.keys(source.modules),[key]);
   const rows=await source.load(key,fetchMock,{centerId:center});
   assert.equal(rows.length,3);
@@ -45,9 +44,16 @@ test("PAP-1598 local review Center is allowed only on exact opaque sandbox route
 
 test("read-only pilot explicitly suppresses the assignment note sidecar without changing default Staging behavior",async()=>{
  const {readFileSync}=await import("node:fs");
- const drawer=readFileSync("app/bo/components/registration/BoQuickView.tsx","utf8");
- const workspace=readFileSync("app/bo/components/registration/BoRegistrationWorkspace.tsx","utf8");
- assert.match(drawer,/disableWorkforceAssignmentNoteEditor = false/);
- assert.match(drawer,/!disableWorkforceAssignmentNoteEditor && !legacyStyles && moduleKey === "workforce-assignments" && record/);
- assert.match(workspace,/disableWorkforceAssignmentNoteEditor=\{source.disableWorkforceAssignmentNoteEditor\}/);
+ const {createElement}=await import("react");
+ const {renderToStaticMarkup}=await import("react-dom/server");
+ const {BoWorkforceAssignmentNoteEditor,BoWorkforceAssignmentReadOnlyContext}=await import("../components/registration/BoWorkforceAssignmentNoteEditor");
+ const editor=createElement(BoWorkforceAssignmentNoteEditor,{record:{id:"mock-assignment",name:"Mock",centerId:center,termWeekId:"week-mock"},onSaved:()=>{}});
+ assert.equal(renderToStaticMarkup(createElement(BoWorkforceAssignmentReadOnlyContext.Provider,{value:true},editor)),"");
+ assert.match(renderToStaticMarkup(editor),/data-workforce-assignment-note-editor/);
+ assert.match(renderToStaticMarkup(createElement(BoWorkforceAssignmentReadOnlyContext.Provider,{value:false},editor)),/data-workforce-assignment-note-editor/);
+ const route=readFileSync("app/bo/architecture/BoWorkforceRoute.tsx","utf8");
+ const preview=readFileSync("scripts/native-m1-local/workforce-native-read-entry.tsx","utf8");
+ assert.match(route,/BoWorkforceAssignmentReadOnlyContext.Provider value=\{productionRead\}/);
+ assert.match(preview,/BoWorkforceAssignmentReadOnlyContext.Provider value=\{true\}/);
+ assert.doesNotMatch(readFileSync("app/bo/components/registration/BoRegistrationWorkspace.tsx","utf8"),/disableWorkforceAssignmentNoteEditor/);
 });
