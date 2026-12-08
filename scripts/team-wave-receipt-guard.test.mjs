@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {prepareCandidateConfig,CONFIG_SHA,ROUTES,SCOPE} from './team-wave-candidate-preflight.mjs';
-import {assertLocalProof,assertProviderPerimeter,assertPromotionEvidence} from './team-wave-receipt-guard.mjs';
+import {assertLocalProof,assertProviderPerimeter,assertPromotionEvidence,assertGuardedProductionPostflight} from './team-wave-receipt-guard.mjs';
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const sha='a'.repeat(40),tree='b'.repeat(40),hash='c'.repeat(64);
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -15,18 +15,14 @@ const localProof={schemaVersion:1,kind:'TEAM_WAVE_LOCAL_DRY_RUN',status:'LOCAL_D
 function fixture(){
  const cfg=JSON.parse(prepareCandidateConfig(readFileSync('wrangler.jsonc','utf8')).body);
  const bindings=[...cfg.services.map(x=>({type:'service',name:x.binding,service:x.service,entrypoint:x.entrypoint})),...Object.entries(cfg.vars).map(([name,text])=>({type:'plain_text',name,text})),{name:'PINO_STAFF_PASSWORD_EMAIL',type:'send_email'},{name:'ASSETS',type:'assets'}];
- const candidate={schemaVersion:1,kind:'TEAM_WAVE_PROTECTED_NONPROMOTING_CANDIDATE',status:'NONPROMOTING_CANDIDATE_PASS',source:sha,tree,configSha256:CONFIG_SHA,scope:SCOPE,version:uid(7),run:'11',core,evaluator,baseline,trafficChanged:false,publicPreviewEnabled:false,bundleManifestSha256:localProof.bundleManifestSha256,tag:'pino-team-wave-'+sha+'-'+SCOPE,message:'PINO Team wave '+sha+' '+SCOPE+' run 11/1',bindingInventory:bindings.map(b=>[b.name,b.type])};
- const rehearsal={schemaVersion:1,kind:'TEAM_WAVE_PROTECTED_AUTHENTICATED_REHEARSAL',status:'AUTHENTICATED_REHEARSAL_PASS',run:'12',source:sha,tree,configSha256:CONFIG_SHA,scope:SCOPE,core,evaluator,baseline,version:uid(7),bundleManifestSha256:candidate.bundleManifestSha256,trafficChanged:false,productionBusinessWrites:false,publicPreviewEnabled:false,routes:ROUTES,checks:Object.fromEntries(['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};
+ const candidate={schemaVersion:1,kind:'TEAM_WAVE_PROTECTED_NONPROMOTING_CANDIDATE',status:'NONPROMOTING_CANDIDATE_PASS',source:sha,tree,configSha256:CONFIG_SHA,scope:SCOPE,version:uid(7),run:'11',core,evaluator,baseline,trafficChanged:false,publicPreviewEnabled:false,bundleManifestSha256:localProof.bundleManifestSha256,tag:'pino-team-wave-'+sha+'-'+SCOPE,message:'PINO Team wave '+sha+' '+SCOPE+' run 11/1',bindingInventory:bindings.map(b=>[b.name,b.type]),packageManifestSha256:hash,workerSha256:hash,sealSha256:hash,releaseAuthorized:false};
+ const rehearsal={schemaVersion:1,kind:'TEAM_WAVE_PRIVATE_QUALIFIED_REHEARSAL',status:'QUALIFIED_PRIVATE_REHEARSAL_PASS',run:'12',source:sha,tree,configSha256:CONFIG_SHA,scope:SCOPE,core,evaluator,baseline,version:uid(7),bundleManifestSha256:candidate.bundleManifestSha256,trafficChanged:false,productionBusinessWrites:false,publicPreviewEnabled:false,routes:ROUTES,checks:Object.fromEntries(['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};
  rehearsal.candidateReceiptSha256=digest(candidate);
- const plan={baseline,candidateVersion:candidate.version,marker:'PINO_TEAM_WAVE_REHEARSAL:'+sha+':12:1:'+candidate.version,candidateReceiptSha256:rehearsal.candidateReceiptSha256,edgeRuleSha256:hash,ingressInventorySha256:hash,isolationProofSha256:hash,mode:'PROTECTED_ZERO_PERCENT_REHEARSAL_ONLY',ordinaryTrafficPercent:100,candidateTrafficPercent:0,releaseAuthorized:false};
- const predecessor={id:baseline.deployment,versions:[{version_id:baseline.version,percentage:100}]};
- const admission={id:uid(8),versions:[...predecessor.versions,{version_id:candidate.version,percentage:0}],annotations:{'workers/message':plan.marker}};
- const restoreMarker=plan.marker.replace('PINO_TEAM_WAVE_REHEARSAL:','PINO_TEAM_WAVE_REHEARSAL_RESTORE:');
- const restored={id:uid(9),versions:predecessor.versions,annotations:{'workers/message':restoreMarker}};
- const restoredBaseline={version:baseline.version,deployment:restored.id};
- Object.assign(rehearsal,{mode:plan.mode,deploymentChanged:true,restoredBaseline,restoration:{plan,admissionId:admission.id,restoreMarker,normalObservedVersion:baseline.version,candidateOverrideObservedVersion:baseline.version,productionBusinessWrites:false}});
- const authorization={schemaVersion:1,mode:'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1',source:sha,tree,configSha256:CONFIG_SHA,candidateVersion:uid(7),candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:digest(candidate),rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:digest(rehearsal),core,evaluator,baseline:restoredBaseline,scope:SCOPE};
- const observed={main:sha,core,evaluator,team:restoredBaseline,teamHistory:[restored,admission,predecessor],unresolvedRecovery:false,authorizationLive:true,oneShot:true,candidateTrusted:true,rehearsalTrusted:true,candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:authorization.candidateReceiptSha256,rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:authorization.rehearsalReceiptSha256,version:{id:uid(7),annotations:{'workers/tag':candidate.tag,'workers/message':candidate.message},resources:{bindings}}};
+ const privateWorker={name:'pino-team-os-rehearsal-12',callerName:'pino-team-os-rehearsal-12-caller',version:uid(8),deployment:uid(9),callerVersion:uid(10),configDeltaSha256:hash,providerBindingProofSha256:hash,assetProofSha256:hash,accessProofSha256:hash,cleanupProofSha256:hash};
+ const qualification=Object.fromEntries(['privateIngressAbsent','callerIngressProtected','exactWorkerBytes','exactAssetBytes','providerBindingsVerified','authorizedReadOnlyTransport','realRoleCenterChecks','productionPinsUnchanged','privateResourcesRemoved','noCredentialDisclosure'].map(k=>[k,true]));
+ Object.assign(rehearsal,{mode:'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY',deploymentChanged:false,productionAcceptance:false,releaseAuthorized:false,productionPostflightRequired:true,recoveryRequired:true,packageManifestSha256:hash,workerSha256:hash,sealSha256:hash,privateWorker,qualification});
+ const authorization={schemaVersion:1,mode:'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL',source:sha,tree,configSha256:CONFIG_SHA,candidateVersion:uid(7),candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:digest(candidate),rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:digest(rehearsal),core,evaluator,baseline,scope:SCOPE};
+ const observed={main:sha,core,evaluator,team:baseline,privateRehearsalProvenanceVerified:true,privateResourcesAbsent:true,qualifiedPrivateWorker:privateWorker,recoveryArmedCapabilityVerified:true,guardedPostflightCapabilityVerified:true,unresolvedRecovery:false,authorizationLive:true,oneShot:true,candidateTrusted:true,rehearsalTrusted:true,candidateRun:'11',candidateArtifact:'21',candidateReceiptSha256:authorization.candidateReceiptSha256,rehearsalRun:'12',rehearsalArtifact:'22',rehearsalReceiptSha256:authorization.rehearsalReceiptSha256,version:{id:uid(7),annotations:{'workers/tag':candidate.tag,'workers/message':candidate.message},resources:{bindings}}};
  return JSON.parse(JSON.stringify({authorization,candidate,candidateBytes:JSON.stringify(candidate),localProof,manifest,rehearsal,rehearsalBytes:JSON.stringify(rehearsal),observed}));
 }
 test('exact isolated evidence tuple passes pure binding guard',()=>assert.equal(assertPromotionEvidence(fixture()).status,'EVIDENCE_BINDING_PASS'));
@@ -72,15 +68,34 @@ test('provider inventory is required',()=>{const f=fixture();assert.throws(()=>a
 
 function resealRehearsal(f){f.rehearsalBytes=JSON.stringify(f.rehearsal);f.authorization.rehearsalReceiptSha256=digest(f.rehearsal);f.observed.rehearsalReceiptSha256=f.authorization.rehearsalReceiptSha256;}
 for(const [name,mutate] of [
- ['old original baseline reused',f=>{f.authorization.baseline=f.candidate.baseline;f.observed.team=f.candidate.baseline;}],
- ['equal version but unrelated restoration',f=>f.observed.teamHistory[0].id=uid(15)],
- ['missing provider ancestry',f=>delete f.observed.teamHistory],
- ['foreign admission predecessor',f=>f.observed.teamHistory[2].id=uid(15)],
- ['wrong admission marker',f=>f.observed.teamHistory[1].annotations['workers/message']='foreign'],
- ['wrong restoration marker',f=>f.observed.teamHistory[0].annotations['workers/message']='foreign'],
- ['still candidate selectable',f=>f.rehearsal.restoration.candidateOverrideObservedVersion=f.candidate.version],
- ['nonzero rehearsal traffic',f=>{f.observed.teamHistory[1].versions[0].percentage=99;f.observed.teamHistory[1].versions[1].percentage=1;}],
- ['unbound rehearsal plan',f=>f.rehearsal.restoration.plan.candidateReceiptSha256=hash],
- ['generic rehearsal without restoration',f=>{delete f.rehearsal.mode;delete f.rehearsal.restoration;delete f.rehearsal.restoredBaseline;}],
- ['receipt tries to skip restore',f=>f.rehearsal.deploymentChanged=false]
-]) test('restore lineage rejects '+name,()=>{const f=fixture();mutate(f);resealRehearsal(f);assert.throws(()=>assertPromotionEvidence(f));});
+ ['superseded zero percent',f=>f.rehearsal.mode='PROTECTED_ZERO_PERCENT_REHEARSAL_ONLY'],
+ ['same version',f=>f.rehearsal.privateWorker.version=f.candidate.version],
+ ['wrong clone worker',f=>f.rehearsal.privateWorker.name='pino-team-os'],
+ ['wrong worker bytes',f=>f.rehearsal.workerSha256='d'.repeat(64)],
+ ['public ingress',f=>f.rehearsal.qualification.privateIngressAbsent=false],
+ ['no cleanup',f=>f.observed.privateResourcesAbsent=false],
+ ['untrusted private proof',f=>f.observed.privateRehearsalProvenanceVerified=false],
+ ['clone identity mismatch',f=>f.observed.qualifiedPrivateWorker.version=uid(15)],
+ ['postflight waived',f=>f.rehearsal.productionPostflightRequired=false],
+ ['recovery waived',f=>f.rehearsal.recoveryRequired=false],
+ ['postflight capability missing',f=>f.observed.guardedPostflightCapabilityVerified=false],
+ ['recovery capability missing',f=>f.observed.recoveryArmedCapabilityVerified=false],
+ ['false production acceptance',f=>f.rehearsal.productionAcceptance=true],
+ ['production deployment changed',f=>f.rehearsal.deploymentChanged=true]
+]) test('qualified rehearsal rejects '+name,()=>{const f=fixture();mutate(f);resealRehearsal(f);assert.throws(()=>assertPromotionEvidence(f));});
+function postflightFixture(){
+ const {authorization:a,rehearsal}=fixture(),releaseRun='13';
+ const previous={id:a.baseline.deployment,versions:[{version_id:a.baseline.version,percentage:100}]};
+ const current={id:uid(20),versions:[{version_id:a.candidateVersion,percentage:100}],annotations:{'workers/message':'PINO_TEAM_WAVE_PRODUCTION:'+a.source+':'+releaseRun+':1:'+a.candidateVersion}};
+ return {authorization:a,releaseRun,observed:{current,previous,core:a.core,evaluator:a.evaluator,actualVersion:a.candidateVersion,recoveryArmed:true,liveAuthorityVerified:true,providerPerimeterVerified:true,productionBusinessWrites:false,publicPreviewEnabled:false,privateResourcesAbsent:true,checks:{...rehearsal.checks,assetsVerified:'PASS',browserAcceptance:'PASS'}}};
+}
+test('actual Production postflight separate pass',()=>assert.equal(assertGuardedProductionPostflight(postflightFixture()).status,'GUARDED_PRODUCTION_POSTFLIGHT_PASS'));
+for(const [name,mutate] of [
+ ['wrong version',f=>f.observed.actualVersion=uid(22)],
+ ['wrong marker',f=>f.observed.current.annotations['workers/message']='foreign'],
+ ['wrong predecessor',f=>f.observed.previous.id=uid(22)],
+ ['recovery not armed',f=>f.observed.recoveryArmed=false],
+ ['browser pending',f=>f.observed.checks.browserAcceptance='NOT_RUN'],
+ ['manager pending',f=>f.observed.checks.managerSelectedCenterRead='NOT_RUN'],
+ ['public preview enabled',f=>f.observed.publicPreviewEnabled=true]
+])test('postflight rejects '+name,()=>{const f=postflightFixture();mutate(f);assert.throws(()=>assertGuardedProductionPostflight(f));});

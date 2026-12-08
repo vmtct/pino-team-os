@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { CONFIG_SHA, ROUTES, SCOPE } from './team-wave-candidate-preflight.mjs';
-import { assertRehearsalPlan, decideRehearsalRestore, assertRestored } from './team-wave-protected-rehearsal-fence.mjs';
 const sha40=/^[a-f0-9]{40}$/;
 const sha64=/^[a-f0-9]{64}$/;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -93,7 +92,7 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  // Only a separately trusted live-issue reader supplies authorization.
  exactShape(authorization,['schemaVersion','mode','source','tree','configSha256','candidateVersion','candidateRun','candidateArtifact','candidateReceiptSha256','rehearsalRun','rehearsalArtifact','rehearsalReceiptSha256','core','evaluator','baseline','scope'],'authorization');
  assert.equal(authorization.schemaVersion,1);
- assert.equal(authorization.mode,'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1');
+ assert.equal(authorization.mode,'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL');
  assert.equal(authorization.scope,SCOPE);
  assert.equal(authorization.configSha256,CONFIG_SHA);
  for(const k of ['source','tree']) match(authorization[k],sha40,k);
@@ -141,13 +140,13 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  assert.equal(candidate.tag,'pino-team-wave-'+candidate.source+'-'+SCOPE);
  assert.equal(candidate.message,'PINO Team wave '+candidate.source+' '+SCOPE+' run '+candidate.run+'/1');
  assert.equal(rehearsal.schemaVersion,1);
- assert.equal(rehearsal.kind,'TEAM_WAVE_PROTECTED_AUTHENTICATED_REHEARSAL');
- assert.equal(rehearsal.status,'AUTHENTICATED_REHEARSAL_PASS');
+ assert.equal(rehearsal.kind,'TEAM_WAVE_PRIVATE_QUALIFIED_REHEARSAL');
+ assert.equal(rehearsal.status,'QUALIFIED_PRIVATE_REHEARSAL_PASS');
  assert.equal(rehearsal.run,authorization.rehearsalRun);
  assert.equal(rehearsal.candidateReceiptSha256,authorization.candidateReceiptSha256);
  for(const k of ['source','tree','configSha256','scope','core','evaluator']) assert.deepEqual(rehearsal[k],authorization[k],k);
  assert.deepEqual(rehearsal.baseline,candidate.baseline,'rehearsal original baseline');
- assertProtectedRestoreLineage({authorization,candidate,rehearsal,observed});
+ assertPrivateQualifiedRehearsal({authorization,candidate,rehearsal,observed});
  assert.equal(rehearsal.version,authorization.candidateVersion);
  assert.equal(rehearsal.bundleManifestSha256,candidate.bundleManifestSha256);
  assert.equal(rehearsal.trafficChanged,false);
@@ -155,33 +154,66 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  assert.equal(rehearsal.publicPreviewEnabled,false);
  assert.deepEqual(rehearsal.routes,ROUTES);
  for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved']) assert.equal(rehearsal.checks?.[k],'PASS',k);
- return { status:'EVIDENCE_BINDING_PASS',version:candidate.version,scope:SCOPE };
+ return { status:'EVIDENCE_BINDING_PASS',version:candidate.version,scope:SCOPE,qualifiedPrivateRehearsal:true,productionPostflightRequired:true,productionAcceptance:false };
 }
 
-/** The 0% rehearsal changes deployment membership, then creates a NEW restored
- * deployment ID. A stale original baseline or merely equal version is not enough.
- * observed.teamHistory comes from a fresh independent provider deployments read,
- * ordered newest first. The trusted rehearsal artifact binds all historical pins.
+/** Founder approved a separate, private script rehearsal as qualified evidence
+ * on 2026-12-09. It is not the Production version and cannot certify release.
+ * Inputs must be independently verified by the protected caller.
  */
-export function assertProtectedRestoreLineage({authorization,candidate,rehearsal,observed}){
- assert.equal(rehearsal.mode,'PROTECTED_ZERO_PERCENT_REHEARSAL_ONLY');
- assert.equal(rehearsal.deploymentChanged,true);
- assert.equal(rehearsal.trafficChanged,false,'ordinary traffic changed');
- const restoration=rehearsal.restoration;
- exactShape(restoration,['plan','admissionId','restoreMarker','normalObservedVersion','candidateOverrideObservedVersion','productionBusinessWrites'],'restoration');
- const p=restoration.plan;
- assertRehearsalPlan(p);
- assert.deepEqual(p.baseline,candidate.baseline);
- assert.equal(p.candidateVersion,candidate.version);
- assert.equal(p.candidateReceiptSha256,authorization.candidateReceiptSha256);
- assert.equal(p.marker,'PINO_TEAM_WAVE_REHEARSAL:'+authorization.source+':'+authorization.rehearsalRun+':1:'+candidate.version);
- assert.ok(Array.isArray(observed.teamHistory)&&observed.teamHistory.length>=3,'provider deployment ancestry missing');
- const [current,admission,predecessor]=observed.teamHistory;
- assert.equal(decideRehearsalRestore(p,admission,predecessor,restoration.admissionId),'RESTORE','admission lineage mismatch');
- const actual=assertRestored(p,{current,previous:admission,normalObservedVersion:restoration.normalObservedVersion,candidateOverrideObservedVersion:restoration.candidateOverrideObservedVersion,productionBusinessWrites:restoration.productionBusinessWrites},restoration.admissionId,restoration.restoreMarker);
- assertPin(rehearsal.restoredBaseline,['version','deployment'],'rehearsal restored baseline');
- assert.deepEqual(actual.baseline,rehearsal.restoredBaseline);
- assert.deepEqual(actual.baseline,authorization.baseline,'promotion must pin restored deployment');
- assert.deepEqual(actual.baseline,observed.team,'latest serving baseline drift');
- return actual.baseline;
+export function assertPrivateQualifiedRehearsal({authorization,candidate,rehearsal,observed}){
+ assert.equal(rehearsal.mode,'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY');
+ assert.equal(rehearsal.deploymentChanged,false);
+ assert.equal(rehearsal.productionAcceptance,false);
+ assert.equal(rehearsal.releaseAuthorized,false);
+ assert.equal(rehearsal.productionPostflightRequired,true);
+ assert.equal(rehearsal.recoveryRequired,true);
+ assert.equal(candidate.releaseAuthorized,false);
+ assert.deepEqual(candidate.baseline,authorization.baseline,'original Production baseline');
+ assert.deepEqual(rehearsal.baseline,authorization.baseline);
+ assert.deepEqual(observed.team,authorization.baseline);
+ for(const k of ['packageManifestSha256','workerSha256','sealSha256']){
+  match(candidate[k],sha64,k);
+  assert.equal(rehearsal[k],candidate[k],k);
+ }
+ const q=rehearsal.privateWorker;
+ exactShape(q,['name','version','deployment','callerName','callerVersion','configDeltaSha256','providerBindingProofSha256','assetProofSha256','accessProofSha256','cleanupProofSha256'],'private worker');
+ assert.equal(q.name,'pino-team-os-rehearsal-'+authorization.rehearsalRun);
+ assert.equal(q.callerName,q.name+'-caller');
+ for(const k of ['version','deployment','callerVersion'])match(q[k],uuid,k);
+ assert.notEqual(q.version,candidate.version,'private copy is not Production version');
+ assert.notEqual(q.version,candidate.baseline.version);
+ assert.notEqual(q.callerVersion,q.version);
+ for(const k of ['configDeltaSha256','providerBindingProofSha256','assetProofSha256','accessProofSha256','cleanupProofSha256'])match(q[k],sha64,k);
+ const checks=['privateIngressAbsent','callerIngressProtected','exactWorkerBytes','exactAssetBytes','providerBindingsVerified','authorizedReadOnlyTransport','realRoleCenterChecks','productionPinsUnchanged','privateResourcesRemoved','noCredentialDisclosure'];
+ exactShape(rehearsal.qualification,checks,'qualification');
+ for(const k of checks)assert.equal(rehearsal.qualification[k],true,k);
+ assert.equal(observed.privateRehearsalProvenanceVerified,true);
+ assert.equal(observed.privateResourcesAbsent,true);
+ assert.deepEqual(observed.qualifiedPrivateWorker,q,'trusted private worker receipt drift');
+ assert.equal(observed.recoveryArmedCapabilityVerified,true);
+ assert.equal(observed.guardedPostflightCapabilityVerified,true);
+ return {qualified:true,productionAcceptance:false};
+}
+/** Post-promotion checks are separate from qualified preflight. Failure must
+ * invoke the protected CAS recovery operator, not report acceptance. */
+export function assertGuardedProductionPostflight({authorization,releaseRun,observed}){
+ match(releaseRun,id,'release run');
+ const a=authorization,d=observed.current,p=observed.previous;
+ assert.equal(p?.id,a.baseline.deployment,'promotion ancestry');
+ assert.deepEqual(p.versions,[{version_id:a.baseline.version,percentage:100}]);
+ match(d?.id,uuid,'live deployment');
+ assert.notEqual(d.id,p.id);
+ assert.deepEqual(d.versions,[{version_id:a.candidateVersion,percentage:100}]);
+ assert.equal(d.annotations?.['workers/message'],'PINO_TEAM_WAVE_PRODUCTION:'+a.source+':'+releaseRun+':1:'+a.candidateVersion);
+ assert.deepEqual(observed.core,a.core);assert.deepEqual(observed.evaluator,a.evaluator);
+ assert.equal(observed.actualVersion,a.candidateVersion);
+ assert.equal(observed.recoveryArmed,true);
+ assert.equal(observed.liveAuthorityVerified,true);
+ assert.equal(observed.providerPerimeterVerified,true);
+ assert.equal(observed.productionBusinessWrites,false);
+ assert.equal(observed.publicPreviewEnabled,false);
+ assert.equal(observed.privateResourcesAbsent,true);
+ for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','assetsVerified','browserAcceptance'])assert.equal(observed.checks?.[k],'PASS',k);
+ return {status:'GUARDED_PRODUCTION_POSTFLIGHT_PASS',deployment:d.id,version:a.candidateVersion};
 }
