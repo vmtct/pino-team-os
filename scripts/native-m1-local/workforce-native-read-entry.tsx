@@ -21,5 +21,5 @@ if(self.origin!=="null"||!["http://desktop-isrdren:8800","http://desktop-isrdren
 const centerId=WORKFORCE_READ_REVIEW_CENTER;
 const live=createBoProductionNativeReadSource(key,centerId,[centerId]);
 const source:BoWorkspaceSource={...live,ephemeral:true,scopeLabel:()=>"M1 · Dữ liệu mẫu · Chỉ đọc",load:(key,_fetcher,options)=>live.load(key,workforceReviewFetch,options)};
-const user={displayName:"Founder · M1 (synthetic)"};
+const user={email:"founder-mock@example.invalid",displayName:"Founder · M1 (synthetic)"};
 createRoot(document.getElementById("root")!).render(<TddPreferencePolicy.Provider value="ephemeral"><BoLocalReviewCenter center={{id:centerId,displayName:"Center mẫu"}}><BoApplicationShell currentUser={user} staging={false} productionNativeReads><BoRegistrationWorkspace source={source} moduleKey={key} options={{centerId}} currentUser={user}/></BoApplicationShell></BoLocalReviewCenter></TddPreferencePolicy.Provider>);
