@@ -26,6 +26,10 @@ jobs:
           bun-version: 1.2.15
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Verify deterministic BO Views generated source (PAP-2609)
+        run: |
+          node --test scripts/check-bo-public-views-reproducible.test.mjs
+          node scripts/check-bo-public-views-reproducible.mjs
       - name: Enforce PINO_DATETIME_V1 BO/HO/TOS hard gate (PAP-1895)
         run: |
           node --test scripts/verify-pino-datetime-gate.test.mjs
