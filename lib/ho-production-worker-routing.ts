@@ -4,7 +4,9 @@ import {
   type HoProductionAdmissionEnv,
 } from "./ho-production-admission";
 
-export interface HoProductionWorkerEnv extends HoProductionAdmissionEnv {
+import { boProductionNativeReadEntryDenial, type BoProductionNativeReadEnv } from "./bo-production-native-read";
+
+export interface HoProductionWorkerEnv extends HoProductionAdmissionEnv, BoProductionNativeReadEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -31,7 +33,7 @@ export async function handleHoProductionWorkerRequest(
     case "application":
       return application();
     case "not_targeted":
-      return legacyAssetFirst();
+      return boProductionNativeReadEntryDenial(request, env) ?? legacyAssetFirst();
   }
 }
 

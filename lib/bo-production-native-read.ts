@@ -24,6 +24,31 @@ export function boProductionNativeReadsEnabled(env: BoProductionNativeReadEnv, h
     (env.BO_UI_ONLY === undefined || env.BO_UI_ONLY === "disabled") &&
     env.BO_PRODUCTION_NATIVE_READS === "workforce-read-v1";
 }
+/** Missing-session response only, before OpenNext/React can stream an HTML redirect.
+ * Never authenticates a cookie, admits a route or changes the canonical Core gate.
+ * Scope is the exact, explicitly enabled production read pilot. */
+export function boProductionNativeReadEntryDenial(
+  request: Request, env: BoProductionNativeReadEnv,
+): Response | undefined {
+  const url = new URL(request.url);
+  if (url.origin !== "https://bo.pinohouse.art" ||
+      !boProductionNativeReadsEnabled(env, url.host) ||
+      !boProductionNativeReadPath(url.pathname) ||
+      !["GET", "HEAD"].includes(request.method)) return undefined;
+  const headerHost = request.headers.get("host");
+  if (headerHost !== null && headerHost !== url.host) {
+    return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
+  }
+  // Match the existing BO credential parser: the first matching cookie must be nonempty.
+  // A present session (valid or invalid) still goes through the original auth path.
+  const session = request.headers.get("cookie")?.split(";").map(value => value.trim())
+    .find(value => value.startsWith("pino_staff_password_session="))?.slice("pino_staff_password_session=".length) ?? "";
+  if (session) return undefined;
+  return new Response(null, { status: 307, headers: {
+    location: "https://bo.pinohouse.art/staff-login", "cache-control": "no-store",
+  } });
+}
+
 export function assertBoProductionNativeReadScope(
   moduleKey: string, requestedKey: string, selectedCenter: string,
   authorizedCenterIds: readonly string[], requestedCenter: string | undefined,
