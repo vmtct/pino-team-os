@@ -176,3 +176,43 @@ test('integrated baseline denies perimeter drift after canonical authority read'
  const f=releaseBaselineFixture();f.io.canonicalAuthority=async()=>{f.observations.get(f.base+'domains').push({hostname:'different.example',service:'pino-team-os'});};
  await assert.rejects(f.load(),/provider perimeter drift/);
 });
+
+import {readProtectedRehearsalBaseline,readProtectedPromotionEvidence} from './team-wave-release-baseline.mjs';
+import {rehearsalRefFromRelease,REHEARSAL_TITLE,REHEARSAL_PATH,REHEARSAL_WORKFLOW} from './team-wave-rehearsal-authority.mjs';
+function rehearsalBaselineFixture(){
+ const f=releaseBaselineFixture();
+ for(const v of [f.baseline,f.version]){
+  const bindings=v.resources.bindings;
+  const ix=bindings.findIndex(x=>x.name==='LEGACY_SECRET');assert.ok(ix>=0);
+  bindings.splice(ix,1,{name:'NOTION_TOKEN',type:'secret_text'},{name:'SCHEDULE_E2E_SECRET',type:'secret_text'});
+ }
+ const a=f.f.a,cfg=JSON.parse(prepareCandidateConfig(readFileSync('wrangler.jsonc','utf8')).body);
+ f.f.candidate.bindingInventory=expectedCandidateBindings(f.baseline,cfg);
+ f.f.cfiles['candidate-receipt.json']=buf(f.f.candidate);a.candidateReceiptSha256=hash(f.f.cfiles['candidate-receipt.json']);
+ const ref=rehearsalRefFromRelease(a);
+ f.issue.title=REHEARSAL_TITLE;f.issue.body=JSON.stringify(ref,null,2);
+ f.run.name=REHEARSAL_WORKFLOW;f.run.path=REHEARSAL_PATH;f.run.display_title=REHEARSAL_WORKFLOW+' #71 @ '+sha;
+ f.event.issue=structuredClone(f.issue);
+ f.io.canonicalAuthority=async(arg,ca)=>{assert.deepEqual(arg,ref);assert.deepEqual(ca,f.f.ca);f.authorityCalls++;};
+ f.load=()=>readProtectedRehearsalBaseline({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io});
+ return f;
+}
+test('rehearsal-only protected reader reuses independently checked candidate bytes, serving pins and exact private config; no promotion',async()=>{
+ const f=rehearsalBaselineFixture(),r=await f.load();
+ assert.equal(r.status,'EXACT_REHEARSAL_BASELINE_VERIFIED');assert.equal(r.observed.prepared.names.name,'pino-team-os-rehearsal-72');assert.equal(r.observed.prepared.config.services.length,9);
+ assert.ok(!r.observed.prepared.bindingInventory.some(x=>['secret_text','send_email'].includes(x[1])));
+ assert.equal(r.releaseAuthorized,false);assert.equal(r.productionAcceptance,false);assert.equal(f.authorityCalls,1);
+ assert.equal(r.observed.version.resources.bindings.find(x=>x.name==='NOTION_TOKEN').text,undefined);
+});
+test('private rehearsal reader refuses existing run-named caller before any admission',async()=>{
+ const f=rehearsalBaselineFixture();f.observations.get(f.base+'scripts').push({id:'pino-team-os-rehearsal-72-caller'});await assert.rejects(f.load(),/private rehearsal resource remains/);
+});
+test('rehearsal baseline rejects edited authority before returning prepared config',async()=>{
+ const f=rehearsalBaselineFixture();f.io.canonicalAuthority=async()=>{f.issue.body+=' ';};await assert.rejects(f.load());
+});
+test('promotion evidence reader never upgrades baseline/local proof into qualified provider proof',async()=>{
+ const f=releaseBaselineFixture();let calls=0;
+ await assert.rejects(readProtectedPromotionEvidence({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io,verifyCapabilities:async()=>{calls++;throw Error('must not be called');}}));
+ assert.equal(calls,0);
+ await assert.rejects(readProtectedPromotionEvidence({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io}),/capability verification required/);
+});
