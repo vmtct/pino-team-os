@@ -107,3 +107,72 @@ sys.stdout.buffer.write(b.getvalue())`;
  assert.equal(readExactReceiptZip(zip('ok'),['candidate-receipt.json'])['candidate-receipt.json'].toString(),'{}');
  for(const mode of ['extra','duplicate','link'])assert.throws(()=>readExactReceiptZip(zip(mode),mode==='link'?['candidate-receipt.json','other.json']:['candidate-receipt.json']));
 });
+
+
+import {readFileSync} from 'node:fs';
+import {prepareCandidateConfig} from './team-wave-candidate-preflight.mjs';
+import {expectedCandidateBindings} from './team-wave-protected-candidate-authority.mjs';
+import {RELEASE_TITLE,RELEASE_WORKFLOW,RELEASE_PATH} from './team-wave-production-journal.mjs';
+import {readProtectedReleaseBaseline} from './team-wave-release-baseline.mjs';
+function releaseBaselineFixture(){
+ const f=fixture(),a=f.a,configBody=readFileSync('wrangler.jsonc','utf8'),cfg=JSON.parse(prepareCandidateConfig(configBody).body);
+ const additions=['APP_ENV','BO_PRODUCTION_NATIVE_READS','HO_PRODUCTION_ADMISSION','HO_PRODUCTION_FOUNDER_USER_IDS'];
+ const old=[...cfg.services.map(s=>({name:s.binding,type:'service',service:s.service,entrypoint:s.entrypoint})),
+  {name:'ASSETS',type:'assets'},{name:'PINO_STAFF_PASSWORD_EMAIL',type:'send_email'},
+  ...Object.entries(cfg.vars).filter(([k])=>!additions.includes(k)).map(([name,text])=>({name,type:'plain_text',text})),{name:'LEGACY_SECRET',type:'secret_text'}];
+ const baseline={id:a.baseline.version,resources:{bindings:old}};
+ const version={id:a.candidateVersion,annotations:{'workers/tag':f.candidate.tag,'workers/message':f.candidate.message},resources:{bindings:[...structuredClone(old),...additions.map(name=>({name,type:'plain_text',text:cfg.vars[name]}))]}};
+ f.candidate.bindingInventory=expectedCandidateBindings(baseline,cfg);
+ f.cfiles['candidate-receipt.json']=buf(f.candidate);a.candidateReceiptSha256=hash(f.cfiles['candidate-receipt.json']);
+ const issue={number:71,title:RELEASE_TITLE,state:'open',user:{login:'vmtct'},body:JSON.stringify(a,null,2)};
+ const run={id:72,name:RELEASE_WORKFLOW,path:RELEASE_PATH,display_title:RELEASE_WORKFLOW+' #71 @ '+sha,repository:{full_name:TEAM_REPO},head_repository:{full_name:TEAM_REPO},head_branch:'main',event:'issues',run_attempt:1,status:'in_progress',actor:{login:'vmtct'},triggering_actor:{login:'vmtct'},head_sha:sha,created_at:'2026-12-09T00:00:00Z'};
+ const event={action:'opened',repository:{full_name:TEAM_REPO},issue:structuredClone(issue)};
+ const dep=p=>({deployments:[{id:p.deployment,versions:[{version_id:p.version,percentage:100}]}]});
+ const base='/accounts/952c3c8a236f8e4cbcf6ee10b86ad70c/workers/';
+ const observations=new Map([
+  [base+'scripts/pino-team-os/deployments',dep(a.baseline)],
+  [base+'scripts/pino-core/deployments',dep(a.core)],
+  [base+'scripts/pino-access-evaluator/deployments',dep(a.evaluator)],
+  [base+'scripts/pino-team-os/versions/'+a.baseline.version,baseline],
+  [base+'scripts/pino-team-os/versions/'+a.candidateVersion,version],
+  [base+'scripts/pino-team-os/subdomain',{enabled:false,previews_enabled:false}],
+  [base+'scripts',[{id:'pino-core'},{id:'pino-team-os'},{id:'pino-access-evaluator'}]],
+  [base+'domains',[{hostname:'bo.pinohouse.art',service:'pino-team-os'},{hostname:'tos.pinohouse.art',service:'pino-team-os'}]],
+  ['/zones/48b2809afabf3d65d30f80f346126213/workers/routes',[]]
+ ]);
+ const state={main:sha,head:sha,tree,clean:true,authorityCalls:0,issue,run,event,observations,base,f,baseline,version};
+ const io={
+  github:async path=>{if(path==='/issues/71')return structuredClone(issue);if(path==='/actions/runs/72')return structuredClone(run);if(path==='/git/ref/heads/main')return {ref:'refs/heads/main',object:{sha:state.main}};throw Error('unexpected github path');},
+  checkout:async()=>({head:state.head,tree:state.tree,clean:state.clean}),
+  config:async()=>configBody,
+  canonicalAuthority:async (arg,ca)=>{assert.deepEqual(arg,a);assert.deepEqual(ca,f.ca);state.authorityCalls++;},
+  provider:async path=>{assert.ok(observations.has(path),path);return structuredClone(observations.get(path));}
+ };
+ state.io=io;state.load=()=>readProtectedReleaseBaseline({event,runId:'72',io,evidenceIO:f.io});
+ return state;
+}
+test('integrated baseline reader binds release issue, actual candidate proof and both live snapshots; never claims promotion',async()=>{
+ const f=releaseBaselineFixture(),r=await f.load();
+ assert.equal(r.status,'EXACT_RELEASE_BASELINE_VERIFIED');assert.equal(r.promotionAuthorized,false);assert.equal(r.productionAcceptance,false);
+ assert.equal(r.providerRehearsal,'NOT_RUN');assert.equal(r.guardedPostflight,'NOT_RUN');
+ assert.deepEqual(r.evidence.candidate,f.f.candidate);assert.deepEqual(r.observed.core,f.f.a.core);assert.equal(f.authorityCalls,1);
+});
+for(const [name,change] of [
+ ['checkout drift',f=>f.head=tree],['dirty checkout',f=>f.clean=false],['edited release issue',f=>f.issue.body+=' '],['release rerun',f=>f.run.run_attempt=2],
+ ['Team serving drift',f=>f.observations.get(f.base+'scripts/pino-team-os/deployments').deployments[0].id=uid(99)],
+ ['Core serving drift',f=>f.observations.get(f.base+'scripts/pino-core/deployments').deployments[0].id=uid(99)],
+ ['Evaluator partial traffic',f=>f.observations.get(f.base+'scripts/pino-access-evaluator/deployments').deployments[0].versions[0].percentage=99],
+ ['public version preview',f=>f.observations.get(f.base+'scripts/pino-team-os/subdomain').previews_enabled=true],
+ ['private rehearsal worker still present',f=>f.observations.get(f.base+'scripts').push({id:'pino-team-os-rehearsal-12'})],
+ ['private caller custom domain',f=>f.observations.get(f.base+'domains').push({hostname:'unexpected.example',service:'pino-team-os-rehearsal-12-caller'})],
+ ['binding retarget',f=>f.version.resources.bindings[0].service='pino-core-staging'],
+ ['extra inherited binding',f=>f.version.resources.bindings.push({name:'EXTRA',type:'plain_text',text:'x'})]
+])test('integrated baseline denies '+name,async()=>{const f=releaseBaselineFixture();change(f);await assert.rejects(f.load());});
+test('integrated baseline denies live authority change after evidence and provider check',async()=>{
+ const f=releaseBaselineFixture();f.io.canonicalAuthority=async()=>{f.issue.state='closed';};
+ await assert.rejects(f.load());
+});
+test('integrated baseline denies perimeter drift after canonical authority read',async()=>{
+ const f=releaseBaselineFixture();f.io.canonicalAuthority=async()=>{f.observations.get(f.base+'domains').push({hostname:'different.example',service:'pino-team-os'});};
+ await assert.rejects(f.load(),/provider perimeter drift/);
+});

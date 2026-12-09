@@ -1,0 +1,113 @@
+/** PAP-2606: trusted protected-run baseline reader. This adapter consumes
+ * actual GitHub and Cloudflare GET evidence and existing canonical authority
+ * scripts. It does not execute rehearsal, postflight or traffic promotion. */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {assertWaveReleaseAdmission,RELEASE_REPO} from './team-wave-production-journal.mjs';
+import {readTrustedCandidateEvidence,createProtectedCandidateEvidenceIO} from './team-wave-release-candidate-evidence.mjs';
+import {assertServingPin,assertNoPreview,assertCandidateProvider} from './team-wave-protected-candidate-authority.mjs';
+import {prepareCandidateConfig} from './team-wave-candidate-preflight.mjs';
+const account='952c3c8a236f8e4cbcf6ee10b86ad70c',zone='48b2809afabf3d65d30f80f346126213';
+const id=/^[1-9][0-9]*$/,sha=/^[0-9a-f]{40}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const base='/accounts/'+account+'/workers/';
+const names=['pino-team-os','pino-core','pino-access-evaluator'];
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b),'en'));
+const runPath=n=>{assert.match(String(n),id);return '/actions/runs/'+n;};
+const issuePath=n=>{assert.match(String(n),id);return '/issues/'+n;};
+async function admission({event,runId,io}){
+ assert.match(String(runId),id);
+ const [issue,run,mainRef,checkout]=await Promise.all([
+  io.github(issuePath(event.issue?.number)),io.github(runPath(runId)),
+  io.github('/git/ref/heads/main'),io.checkout()
+ ]);
+ assert.equal(String(run.id),String(runId));
+ assert.equal(String(issue.number),String(event.issue.number));
+ assert.equal(mainRef.ref,'refs/heads/main');
+ const main=mainRef.object?.sha;assert.match(main,sha);
+ assert.equal(checkout.head,main,'checkout differs from current main');assert.equal(checkout.clean,true,'dirty checkout');
+ assert.match(checkout.tree,sha);
+ return assertWaveReleaseAdmission({event,issue,run,main,tree:checkout.tree});
+}
+function rejectPrivateIngress({scripts,domains,routes,rehearsalRun}){
+ assert.ok(Array.isArray(scripts)&&Array.isArray(domains)&&Array.isArray(routes),'provider inventory unavailable');
+ assert.ok(scripts.every(x=>typeof (x.id??x.name)==='string'),'incomplete script inventory');
+ const privateName='pino-team-os-rehearsal-'+rehearsalRun;
+ const privateNames=new Set([privateName,privateName+'-caller','pino-core','pino-access-evaluator']);
+ for(const name of [privateName,privateName+'-caller'])assert.ok(!scripts.some(x=>(x.id??x.name)===name),'private rehearsal resource remains');
+ assert.ok(domains.every(x=>typeof x.service==='string'&&typeof x.hostname==='string'),'incomplete domain inventory');
+ assert.ok(!domains.some(x=>privateNames.has(x.service)),'unexpected private custom domain');
+ assert.ok(!routes.some(x=>privateNames.has(x.script)),'unexpected private zone route');
+ for(const host of ['bo.pinohouse.art','tos.pinohouse.art'])assert.equal(domains.filter(x=>x.hostname===host&&x.service===names[0]).length,1,'canonical Team domain drift');
+}
+async function snapshot(a,candidate,io,config){
+ const [team,core,evaluator,baseline,version,preview,scripts,domains,routes]=await Promise.all([
+  ...names.map(n=>io.provider(base+'scripts/'+n+'/deployments')),
+  io.provider(base+'scripts/'+names[0]+'/versions/'+a.baseline.version),
+  io.provider(base+'scripts/'+names[0]+'/versions/'+a.candidateVersion),
+  io.provider(base+'scripts/'+names[0]+'/subdomain'),
+  io.provider(base+'scripts'),io.provider(base+'domains'),io.provider('/zones/'+zone+'/workers/routes')
+ ]);
+ assertServingPin(team,a.baseline);assertServingPin(core,a.core);assertServingPin(evaluator,a.evaluator);
+ assertNoPreview(preview);assert.equal(baseline.id,a.baseline.version);
+ const bindingInventory=assertCandidateProvider({candidate:version,baseline,config,version:a.candidateVersion,tag:candidate.tag,message:candidate.message});
+ assert.deepEqual(sort(bindingInventory),sort(candidate.bindingInventory),'receipt binding inventory drift');
+ rejectPrivateIngress({scripts,domains,routes,rehearsalRun:a.rehearsalRun});
+ // Only sanitized pins and a perimeter digest escape the observation adapter.
+ // Binding values are used solely for checking, not serialized into evidence.
+ return {main:a.source,team:a.baseline,core:a.core,evaluator:a.evaluator,candidateVersion:a.candidateVersion,
+  privateResourcesAbsent:true,providerPerimeterVerified:true,perimeterSha256:hash(JSON.stringify({domains:sort(domains),routes:sort(routes),preview})),bindingInventory};
+}
+export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
+ for(const f of [io?.github,io?.checkout,io?.canonicalAuthority,io?.provider,io?.config])assert.equal(typeof f,'function','trusted adapter required');
+ const first=await admission({event,runId,io});
+ const a=first.authorization;
+ const evidence=await readTrustedCandidateEvidence({authorization:a,io:evidenceIO});
+ const config=JSON.parse(prepareCandidateConfig(await io.config()).body);
+ const observed=await snapshot(a,evidence.candidate,io,config);
+ // The candidate authority supplies the original exact Core/Evaluator receipts.
+ // Do not select arbitrary newer or "latest" runs from the release issue.
+ await io.canonicalAuthority(a,evidence.candidateAuthority);
+ const last=await admission({event,runId,io});assert.deepEqual(last,first,'release authority drift during observation');
+ const refreshed=await snapshot(a,evidence.candidate,io,config);assert.deepEqual(refreshed,observed,'provider perimeter drift');
+ return {status:'EXACT_RELEASE_BASELINE_VERIFIED',authorization:a,bodySha256:first.bodySha256,evidence,
+  observed:refreshed,providerRehearsal:'NOT_RUN',guardedPostflight:'NOT_RUN',promotionAuthorized:false,productionAcceptance:false};
+}
+/** Real protected-run adapters, no CLI entry point. Only the admitted workflow
+ * may call them; source-only tests inject mock transport. */
+export function createProtectedReleaseBaselineIO({env=process.env,spawn=spawnSync,fetchImpl=fetch,readConfig=()=>readFileSync('wrangler.jsonc','utf8')}={}){
+ assert.equal(env.GITHUB_REPOSITORY,RELEASE_REPO);assert.equal(env.GITHUB_REF,'refs/heads/main');
+ assert.equal(env.GITHUB_EVENT_NAME,'issues');assert.equal(env.GITHUB_RUN_ATTEMPT,'1');assert.match(env.GITHUB_RUN_ID,id);
+ assert.equal(env.CF_ACCOUNT_ID,account);assert.ok(env.GH_TOKEN&&env.CORE_RELEASE_GH_TOKEN&&env.CF_API_TOKEN);
+ const execute=(cmd,args,childEnv)=>{const r=spawn(cmd,args,{env:childEnv,encoding:'utf8',timeout:180000,maxBuffer:64*1024*1024});assert.equal(r.status,0,'canonical observation failed');return r.stdout.trim();};
+ const scrubbed={...env};for(const k of Object.keys(scrubbed))if(/(TOKEN|SECRET|PASSWORD|CF_|CLOUDFLARE_|CREDENTIAL|API_KEY)/i.test(k))delete scrubbed[k];
+ const github=path=>{assert.match(path,/^(?:\/issues\/[1-9][0-9]*|\/actions\/runs\/[1-9][0-9]*|\/git\/ref\/heads\/main)$/);
+  return JSON.parse(execute('gh',['api','-X','GET','/repos/'+RELEASE_REPO+path],{...scrubbed,GH_TOKEN:env.GH_TOKEN,GH_PROMPT_DISABLED:'1'}));};
+ const git=(...args)=>execute('git',args,scrubbed);
+ const checkout=()=>({head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),clean:git('status','--porcelain')===''});
+ const canonicalAuthority=(a,ca)=>{
+  const shell=(script,args=[])=>execute('bash',['scripts/'+script,...args],env);
+  shell('assert-main-validation.sh',[RELEASE_REPO,a.source]);
+  const core=shell('assert-team-core-authority.sh',['GREENFIELD_OPEN_20261208',a.core.source,a.core.deployment,ca.coreReleaseIssue,ca.coreReleaseRun]);
+  assert.equal(core,'GREENFIELD_CORE_AUTHORITY_VERIFIED: exact current OPEN serving proof; no new release authority');
+  const e=JSON.parse(shell('assert-evaluator-provider-authority.sh',[ca.evaluatorIssue,ca.evaluatorRun]));
+  assert.equal(e.teamSha,a.source);assert.deepEqual({source:e.evaluatorSha,version:e.version,deployment:e.deployment},a.evaluator);
+  shell('assert-no-core-verification-in-flight.sh');shell('assert-no-unresolved-recovery.sh');
+ };
+ const provider=async path=>{
+  const allowed=[base+'scripts',base+'domains','/zones/'+zone+'/workers/routes',...names.map(n=>base+'scripts/'+n+'/deployments'),base+'scripts/'+names[0]+'/subdomain'];
+  const vPrefix=base+'scripts/'+names[0]+'/versions/';
+  assert.ok(allowed.includes(path)||(path.startsWith(vPrefix)&&uuid.test(path.slice(vPrefix.length))),'unexpected provider path');
+  const response=await fetchImpl('https://api.cloudflare.com/client/v4'+path,{method:'GET',headers:{Authorization:'Bearer '+env.CF_API_TOKEN},signal:AbortSignal.timeout(20000)});
+  assert.ok(response.ok,'provider GET failed');const body=await response.json();assert.equal(body.success,true);return body.result;
+ };
+ return {github,checkout,canonicalAuthority,provider,config:readConfig};
+}
+export function createProtectedReleaseBaselineReader({env=process.env,spawn=spawnSync,fetchImpl=fetch,readConfig,event}={}){
+ const io=createProtectedReleaseBaselineIO({env,spawn,fetchImpl,readConfig});
+ const evidenceIO=createProtectedCandidateEvidenceIO({env,spawn});
+ assert.ok(event&&event.action==='opened');
+ return ()=>readProtectedReleaseBaseline({event,runId:env.GITHUB_RUN_ID,io,evidenceIO});
+}

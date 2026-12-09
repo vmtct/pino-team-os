@@ -17,6 +17,7 @@ on:
       - 'scripts/team-wave-production-watchdog*.mjs'
       - 'scripts/team-wave-production-trusted-io*.mjs'
       - 'scripts/team-wave-release-candidate-evidence*.mjs'
+      - 'scripts/team-wave-release-baseline*.mjs'
       - '.github/workflows/production-release-recovery-watchdog.yml'
       - 'scripts/assert-no-unresolved-recovery.sh'
       - 'scripts/recover-worker-promotion.sh'
@@ -59,7 +60,7 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Verify scope and canonical generated source
         run: |
-          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs scripts/team-wave-sealed-package-guard.test.mjs scripts/team-wave-protected-candidate-authority.test.mjs scripts/team-wave-protected-candidate.test.mjs scripts/team-wave-protected-rehearsal-fence.test.mjs scripts/team-wave-production-recovery.test.mjs scripts/team-wave-production-journal.test.mjs scripts/team-wave-release-candidate-evidence.test.mjs
+          node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs scripts/team-wave-sealed-package-guard.test.mjs scripts/team-wave-protected-candidate-authority.test.mjs scripts/team-wave-protected-candidate.test.mjs scripts/team-wave-protected-rehearsal-fence.test.mjs scripts/team-wave-production-recovery.test.mjs scripts/team-wave-production-journal.test.mjs scripts/team-wave-release-candidate-evidence.test.mjs scripts/team-wave-release-baseline.test.mjs
           node scripts/check-bo-public-views-reproducible.mjs
           test -z "$(git status --porcelain)"
       - name: Build exact source and verify packaged provenance
