@@ -86,3 +86,35 @@ export async function executeGuardedTeamWaveRelease({runId,preflight,journal,pro
  }catch{return recover();}
  return terminal({status:'GUARDED_PRODUCTION_POSTFLIGHT_PASS',runId,marker,deployment:proof.deployment,version:proof.version,productionAcceptance:true});
 }
+
+/** Bind the existing release state machine to live issue admission and the
+ * durable protected journal. All provider/proof/QA adapters must still be
+ * independently admitted; this module does not establish credential custody. */
+export async function executeProtectedJournaledTeamWaveRelease({runId,event,githubIO,preflight,provider,postflight,recoveryPreflight,attempts,wait}){
+ for(const f of [githubIO?.loadActive,preflight,postflight,recoveryPreflight])assert.equal(typeof f,'function','protected operator adapter required');
+ const active=await githubIO.loadActive(runId,{event});
+ const admitted=structuredClone(active.admission);
+ const refresh=async()=>{const live=await active.refresh();assert.deepEqual(live,admitted,'live exact release authority drift');return structuredClone(live.authorization);};
+ return executeGuardedTeamWaveRelease({runId,journal:active.journal,provider,attempts,wait,
+  preflight:async()=>{
+   const a=await refresh();
+   const evidence=await preflight({authorization:a,runId});
+   assert.deepEqual(evidence.authorization,admitted.authorization,'preflight authority is not the admitted issue');
+   await refresh();
+   return evidence;
+  },
+  postflight:async args=>{
+   assert.deepEqual(args.authorization,admitted.authorization);
+   await refresh();
+   const observed=await postflight(args);
+   await refresh();
+   return observed;
+  },
+  recoveryPreflight:async args=>{
+   // The immutable arm and provider ancestry, not the mutable issue, govern
+   // recovery. Do not require a still-open release issue to restore safely.
+   assert.deepEqual(args.authorization,admitted.authorization);
+   return recoveryPreflight(args);
+  }
+ });
+}

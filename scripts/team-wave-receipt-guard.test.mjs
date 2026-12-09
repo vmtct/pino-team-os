@@ -100,7 +100,7 @@ for(const [name,mutate] of [
  ['public preview enabled',f=>f.observed.publicPreviewEnabled=true]
 ])test('postflight rejects '+name,()=>{const f=postflightFixture();mutate(f);assert.throws(()=>assertGuardedProductionPostflight(f));});
 
-import {executeGuardedTeamWaveRelease} from './team-wave-production-orchestration.mjs';
+import {executeGuardedTeamWaveRelease,executeProtectedJournaledTeamWaveRelease} from './team-wave-production-orchestration.mjs';
 function executionFixture(){
  const f=fixture(), pf=postflightFixture(), log=[];
  let history=[structuredClone(pf.observed.previous)], arm, terminal, intent=null;
@@ -151,4 +151,22 @@ test('lost durable terminal response with exact readback is not replayed',async(
 test('uncertain durable terminal remains HOLD, no replay or speculative restoration',async()=>{
  const {opts,log}=executionFixture();opts.journal.recordTerminal=async()=>{log.push('terminal');throw Error('journal unavailable');};
  const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.reason,'TERMINAL_RECEIPT_UNRESOLVED');assert.equal(result.productionAcceptance,false);assert.equal(log.filter(x=>x==='terminal').length,1);assert.ok(!log.includes('restore'));
+});
+
+function protectedFixture(){
+ const v=executionFixture(),admission={authorization:structuredClone(v.f.authorization),bodySha256:hash},event={action:'opened'},state={drift:false,refreshes:0};
+ const githubIO={loadActive:async(n,o)=>{assert.equal(n,v.opts.runId);assert.deepEqual(o,{event});return {admission:structuredClone(admission),journal:v.opts.journal,refresh:async()=>{state.refreshes++;return {...structuredClone(admission),bodySha256:state.drift?'d'.repeat(64):hash};}};}};
+ return {...v,state,run:()=>executeProtectedJournaledTeamWaveRelease({...v.opts,event,githubIO})};
+}
+test('protected operator joins live admission to the guarded state machine',async()=>{
+ const f=protectedFixture();const r=await f.run();assert.equal(r.productionAcceptance,true);assert.ok(f.state.refreshes>=6);assert.equal(f.log.filter(x=>x==='promote').length,1);
+});
+test('protected operator refuses evidence not bound to the admitted issue before arm',async()=>{
+ const f=protectedFixture();f.opts.preflight=async()=>{const e=structuredClone(f.f);e.authorization.candidateRun='999';return e;};
+ await assert.rejects(f.run(),/not the admitted issue/);assert.ok(!f.log.includes('arm'));assert.ok(!f.log.includes('promote'));
+});
+test('protected authority drift in postflight recovers by immutable arm rather than granting PASS',async()=>{
+ const f=protectedFixture(),p=f.opts.postflight;
+ f.opts.postflight=async()=>{const observed=await p();f.state.drift=true;return observed;};
+ const r=await f.run();assert.equal(r.status,'RECOVERED');assert.equal(r.productionAcceptance,false);assert.ok(f.log.includes('restore'));
 });
