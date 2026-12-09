@@ -75,3 +75,8 @@ for spec in "${specs[@]}"; do
     done <<<"$armed_attempts"
   done < <(jq -r --arg prefix "$display_prefix" '.[]?.workflow_runs[]? | select((.display_title // "") | startswith($prefix)) | [.id, ((.run_attempt // 1)|tostring), (.conclusion // ""), (.display_title // "")] | @tsv' <<<"$runs")
 done
+# PAP-2606: active only when the exact guarded-wave workflow is admitted.
+# Older release-control revisions remain compatible; no guessed workflow query.
+if [ -f .github/workflows/team-wave-guarded-production-release.yml ]; then
+  node scripts/team-wave-production-watchdog-cli.mjs audit
+fi

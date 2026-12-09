@@ -103,9 +103,9 @@ for(const [name,mutate] of [
 import {executeGuardedTeamWaveRelease} from './team-wave-production-orchestration.mjs';
 function executionFixture(){
  const f=fixture(), pf=postflightFixture(), log=[];
- let history=[structuredClone(pf.observed.previous)], arm, terminal;
+ let history=[structuredClone(pf.observed.previous)], arm, terminal, intent=null;
  const opts={runId:pf.releaseRun,attempts:2,wait:async()=>{},preflight:async()=>{log.push('preflight');return structuredClone(f);},
- journal:{arm:async a=>{log.push('arm');assert.equal(arm,undefined);arm=structuredClone(a);},readArm:async()=>structuredClone(arm),recordTerminal:async a=>{log.push('terminal');assert.equal(terminal,undefined);terminal=structuredClone(a);},readTerminal:async()=>structuredClone(terminal)},
+ journal:{arm:async a=>{log.push('arm');assert.equal(arm,undefined);arm=structuredClone(a);},readArm:async()=>structuredClone(arm),recordTerminal:async a=>{log.push('terminal');assert.equal(terminal,undefined);terminal=structuredClone(a);},readTerminal:async()=>structuredClone(terminal),readRestoreIntent:async()=>structuredClone(intent),armRestore:async a=>{log.push('restore-arm');assert.equal(intent,null);intent=structuredClone(a);}},
  provider:{read:async()=>structuredClone(history),promote:async body=>{log.push('promote');assert.deepEqual(body.versions,pf.observed.current.versions);assert.deepEqual(body.annotations,pf.observed.current.annotations);history.unshift(structuredClone(pf.observed.current));return {id:history[0].id};},restore:async body=>{log.push('restore');history.unshift({id:uid(30),...structuredClone(body)});return {id:uid(30)};}},
  postflight:async()=>{log.push('postflight');return structuredClone(pf.observed);},
  recoveryPreflight:async()=>{log.push('recovery-preflight');return true;}};
@@ -134,7 +134,7 @@ test('uncertain unchanged baseline remains HOLD with no replay or recovery write
 });
 test('failed actual browser acceptance invokes exact run-owned recovery',async()=>{
  const {opts,log,pf}=executionFixture();opts.postflight=async()=>{log.push('postflight');const v=structuredClone(pf.observed);v.checks.browserAcceptance='FAIL';return v;};
- const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.status,'RECOVERED');assert.equal(result.productionAcceptance,false);assert.equal(result.deployment,uid(30));assert.deepEqual(log,['preflight','arm','preflight','promote','postflight','recovery-preflight','restore','terminal']);
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.status,'RECOVERED');assert.equal(result.productionAcceptance,false);assert.equal(result.deployment,uid(30));assert.deepEqual(log,['preflight','arm','preflight','promote','postflight','recovery-preflight','restore-arm','restore','terminal']);
 });
 test('recovery admission failure remains HOLD without overwriting traffic',async()=>{
  const {opts,log}=executionFixture();opts.postflight=async()=>{throw Error('QA unavailable');};opts.recoveryPreflight=async()=>false;

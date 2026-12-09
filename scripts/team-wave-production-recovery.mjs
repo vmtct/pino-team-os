@@ -51,6 +51,17 @@ export async function recoverWave(a,provider,{attempts=15,wait=()=>delay(1000)}=
  }
  throw Error('Recovery response unresolved; do not retry automatically');
 }
+export function createWaveRecoveryProvider({accountId,token,fetchImpl=fetch}){
+ assert.equal(accountId,account);
+ assert.ok(typeof token==='string'&&token.length>0,'provider credential unavailable');
+ const url='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/'+worker+'/deployments';
+ async function request(method,body){
+  const res=await fetchImpl(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
+  assert.ok(res.ok,'Cloudflare recovery request failed');
+  const j=await res.json();assert.equal(j.success,true);return j.result;
+ }
+ return {read:async()=>{const r=await request('GET');assert.ok(Array.isArray(r.deployments));return r.deployments;},restore:body=>request('POST',body)};
+}
 async function main(){
  assert.equal(process.env.GITHUB_REPOSITORY,'vmtct/pino-team-os');
  assert.ok(['issues','workflow_run'].includes(process.env.GITHUB_EVENT_NAME));
@@ -59,13 +70,7 @@ async function main(){
  const [name,oldDeployment,oldVersion,candidateVersion,marker]=process.argv.slice(2);
  assert.equal(name,worker);
  const a={oldDeployment,oldVersion,candidateVersion,marker};valid(a);
- const url='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/'+worker+'/deployments';
- async function request(method,body){
-  const res=await fetch(url,{method,headers:{Authorization:'Bearer '+process.env.CF_API_TOKEN,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
-  assert.ok(res.ok,'Cloudflare recovery request failed');
-  const j=await res.json();assert.equal(j.success,true);return j.result;
- }
- const result=await recoverWave(a,{read:async()=>{const r=await request('GET');assert.ok(Array.isArray(r.deployments));return r.deployments;},restore:body=>request('POST',body)});
+ const result=await recoverWave(a,createWaveRecoveryProvider({accountId:process.env.CF_ACCOUNT_ID,token:process.env.CF_API_TOKEN}));
  console.log(result.action);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

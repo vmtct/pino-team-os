@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {assertPromotionEvidence,assertGuardedProductionPostflight} from './team-wave-receipt-guard.mjs';
 import {classifyWaveRecovery,recoverWave} from './team-wave-production-recovery.mjs';
+import {makeWaveRestoreIntent} from './team-wave-production-journal.mjs';
 
 export async function executeGuardedTeamWaveRelease({runId,preflight,journal,provider,postflight,recoveryPreflight,attempts=15,wait=()=>delay(1000)}){
  assert.match(runId,/^[1-9][0-9]*$/,'exact protected run ID');
  assert.ok(Number.isInteger(attempts)&&attempts>0&&attempts<=60,'bounded reconciliation');
- for(const f of [preflight,journal?.arm,journal?.readArm,journal?.recordTerminal,journal?.readTerminal,provider?.read,provider?.promote,provider?.restore,postflight,recoveryPreflight,wait])assert.equal(typeof f,'function','trusted adapter required');
+ for(const f of [preflight,journal?.arm,journal?.readArm,journal?.recordTerminal,journal?.readTerminal,journal?.armRestore,journal?.readRestoreIntent,provider?.read,provider?.promote,provider?.restore,postflight,recoveryPreflight,wait])assert.equal(typeof f,'function','trusted adapter required');
  const initial=await preflight();
  assertPromotionEvidence(initial);
  const a=structuredClone(initial.authorization);
@@ -54,11 +55,21 @@ export async function executeGuardedTeamWaveRelease({runId,preflight,journal,pro
   try{
    await verifyArm();
    assert.equal(await recoveryPreflight({authorization:structuredClone(a),arm:structuredClone(arm),ownedDeployment:owned}),true,'recovery admission missing');
+   const intent=makeWaveRestoreIntent(arm,owned);
+   const before=await classify();
+   assert.equal(before.action,'RESTORE');assert.equal(before.ownedDeployment,owned);
+   assert.equal(await journal.readRestoreIntent(),null,'restore already armed');
+   await journal.armRestore(structuredClone(intent));
+   assert.deepEqual(await journal.readRestoreIntent(),intent,'restore intent not durable');
+   assert.deepEqual(await classify(),before,'provider drift after restore intent');
    const result=await recoverWave(recovery,{read:()=>provider.read(),restore:body=>provider.restore(body)},{attempts,wait});
    assert.ok(['RESTORED','ALREADY_RESTORED'].includes(result.action),'restoration not proven');
    const live=await classify();
    assert.equal(live.action,'ALREADY_RESTORED','recovery readback not terminal');
    assert.equal(live.deployment,result.deployment,'recovery deployment drift');
+   const history=await provider.read();
+   assert.deepEqual(classifyWaveRecovery(recovery,history),live);
+   assert.equal(history[1].id,intent.ownedDeployment,'restore predecessor drift');
    return terminal({status:'RECOVERED',runId,marker,deployment:live.deployment,productionAcceptance:false});
   }catch{return hold('RECOVERY_UNRESOLVED');}
  };
