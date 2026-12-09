@@ -2,7 +2,7 @@ name: Team Production Release Recovery Watchdog
 
 on:
   workflow_run:
-    workflows: ["Team Runtime Production Release"]
+    workflows: ["Team Runtime Production Release", "Team wave guarded production release"]
     types: [completed]
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   recover:
-    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.actor.login == 'vmtct'
+    if: github.event.workflow_run.name == 'Team Runtime Production Release' && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.actor.login == 'vmtct'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -78,3 +78,29 @@ jobs:
             exit 1
           fi
           gh issue comment "$issue" --repo "$repo" --body "${terminal_prefix}: **WATCHDOG_RECOVERED**\n\nWorkflow run: ${run_id}\nWorkflow attempt: ${run_attempt}\nRecovery result: ${result}.\nIndependent watchdog reconciled only the exact run-owned production promotion."
+
+  wave-recover:
+    # Never execute a PR/fork checkout or an ignored issue-event run with secrets.
+    if: github.event.workflow_run.name == 'Team wave guarded production release' && startsWith(github.event.workflow_run.display_title, 'Team wave guarded production release #') && github.event.workflow_run.event == 'issues' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.actor.login == 'vmtct' && (github.event.workflow_run.run_attempt > 1 || github.event.workflow_run.triggering_actor.login == 'vmtct')
+    concurrency:
+      group: pino-team-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out trusted default-branch recovery implementation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Reconcile exact wave recovery journal and provider ancestry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CORE_RELEASE_GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
+        run: node scripts/team-wave-production-watchdog-cli.mjs watchdog
