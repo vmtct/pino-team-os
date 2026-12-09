@@ -99,3 +99,56 @@ for(const [name,mutate] of [
  ['manager pending',f=>f.observed.checks.managerSelectedCenterRead='NOT_RUN'],
  ['public preview enabled',f=>f.observed.publicPreviewEnabled=true]
 ])test('postflight rejects '+name,()=>{const f=postflightFixture();mutate(f);assert.throws(()=>assertGuardedProductionPostflight(f));});
+
+import {executeGuardedTeamWaveRelease} from './team-wave-production-orchestration.mjs';
+function executionFixture(){
+ const f=fixture(), pf=postflightFixture(), log=[];
+ let history=[structuredClone(pf.observed.previous)], arm, terminal;
+ const opts={runId:pf.releaseRun,attempts:2,wait:async()=>{},preflight:async()=>{log.push('preflight');return structuredClone(f);},
+ journal:{arm:async a=>{log.push('arm');assert.equal(arm,undefined);arm=structuredClone(a);},readArm:async()=>structuredClone(arm),recordTerminal:async a=>{log.push('terminal');assert.equal(terminal,undefined);terminal=structuredClone(a);},readTerminal:async()=>structuredClone(terminal)},
+ provider:{read:async()=>structuredClone(history),promote:async body=>{log.push('promote');assert.deepEqual(body.versions,pf.observed.current.versions);assert.deepEqual(body.annotations,pf.observed.current.annotations);history.unshift(structuredClone(pf.observed.current));return {id:history[0].id};},restore:async body=>{log.push('restore');history.unshift({id:uid(30),...structuredClone(body)});return {id:uid(30)};}},
+ postflight:async()=>{log.push('postflight');return structuredClone(pf.observed);},
+ recoveryPreflight:async()=>{log.push('recovery-preflight');return true;}};
+ return {opts,f,pf,log,history:()=>history};
+}
+test('orchestrator requires durable arm and exact live postflight before terminal PASS',async()=>{
+ const {opts,log}=executionFixture();const result=await executeGuardedTeamWaveRelease(opts);
+ assert.equal(result.status,'GUARDED_PRODUCTION_POSTFLIGHT_PASS');assert.equal(result.productionAcceptance,true);
+ assert.deepEqual(log,['preflight','arm','preflight','promote','postflight','terminal']);
+});
+test('no promotion when durable arm cannot be read back',async()=>{
+ const {opts,log}=executionFixture();opts.journal.readArm=async()=>null;
+ await assert.rejects(executeGuardedTeamWaveRelease(opts),/durable arm mismatch/);assert.ok(!log.includes('promote'));
+});
+test('no promotion when live authority changes after arm',async()=>{
+ const {opts,log,f}=executionFixture();let count=0;opts.preflight=async()=>{const v=structuredClone(f);if(++count===2)v.observed.authorizationLive=false;return v;};
+ await assert.rejects(executeGuardedTeamWaveRelease(opts));assert.ok(!log.includes('promote'));
+});
+test('lost promotion response reconciles exact provider effect without replay',async()=>{
+ const {opts,log}=executionFixture();const promote=opts.provider.promote;opts.provider.promote=async body=>{await promote(body);throw Error('lost response');};
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.productionAcceptance,true);assert.equal(log.filter(x=>x==='promote').length,1);
+});
+test('uncertain unchanged baseline remains HOLD with no replay or recovery write',async()=>{
+ const {opts,log}=executionFixture();opts.provider.promote=async()=>{log.push('promote');throw Error('uncertain effect');};
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.reason,'PROMOTION_EFFECT_UNRESOLVED');assert.equal(result.productionAcceptance,false);assert.deepEqual(log,['preflight','arm','preflight','promote']);
+});
+test('failed actual browser acceptance invokes exact run-owned recovery',async()=>{
+ const {opts,log,pf}=executionFixture();opts.postflight=async()=>{log.push('postflight');const v=structuredClone(pf.observed);v.checks.browserAcceptance='FAIL';return v;};
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.status,'RECOVERED');assert.equal(result.productionAcceptance,false);assert.equal(result.deployment,uid(30));assert.deepEqual(log,['preflight','arm','preflight','promote','postflight','recovery-preflight','restore','terminal']);
+});
+test('recovery admission failure remains HOLD without overwriting traffic',async()=>{
+ const {opts,log}=executionFixture();opts.postflight=async()=>{throw Error('QA unavailable');};opts.recoveryPreflight=async()=>false;
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.reason,'RECOVERY_UNRESOLVED');assert.ok(!log.includes('restore'));
+});
+test('foreign deployment after promotion cannot be accepted or restored',async()=>{
+ const {opts,log,history,pf}=executionFixture();opts.postflight=async()=>{history().unshift({id:uid(31),versions:pf.observed.current.versions,annotations:{'workers/message':'foreign'}});return structuredClone(pf.observed);};
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.status,'HOLD');assert.ok(!log.includes('restore'));
+});
+test('lost durable terminal response with exact readback is not replayed',async()=>{
+ const {opts,log}=executionFixture();const record=opts.journal.recordTerminal;opts.journal.recordTerminal=async v=>{await record(v);throw Error('lost receipt response');};
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.productionAcceptance,true);assert.equal(log.filter(x=>x==='terminal').length,1);
+});
+test('uncertain durable terminal remains HOLD, no replay or speculative restoration',async()=>{
+ const {opts,log}=executionFixture();opts.journal.recordTerminal=async()=>{log.push('terminal');throw Error('journal unavailable');};
+ const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.reason,'TERMINAL_RECEIPT_UNRESOLVED');assert.equal(result.productionAcceptance,false);assert.equal(log.filter(x=>x==='terminal').length,1);assert.ok(!log.includes('restore'));
+});

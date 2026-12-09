@@ -11,6 +11,7 @@ on:
       - 'scripts/team-wave-protected-candidate*.mjs'
       - 'scripts/team-wave-protected-rehearsal-fence*.mjs'
       - 'scripts/team-wave-production-recovery*.mjs'
+      - 'scripts/team-wave-production-orchestration.mjs'
       - 'scripts/recover-worker-promotion.sh'
       - '.github/workflows/team-wave-protected-candidate.yml'
       - 'scripts/team-wave-local-package-proof.mjs'
