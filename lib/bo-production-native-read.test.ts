@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { boProductionNativeReadsEnabled as enabled, boProductionNativeReadPath as path, assertBoProductionNativeReadScope as assertScope } from "./bo-production-native-read";
+import { boProductionNativeReadsEnabled as enabled, boProductionNativeReadPath as path, assertBoProductionNativeReadScope as assertScope, boProductionNativeReadEntryDenial as entryDenial } from "./bo-production-native-read";
 import { decideHostBoundary } from "./host-boundary";
 const host="bo.pinohouse.art", env={APP_ENV:"production",BO_PRODUCTION_NATIVE_READS:"workforce-read-v1"};
 test("PAP-1598 production native reads require explicit exact production-only opt-in",()=>{
@@ -43,4 +43,39 @@ test("presentation wiring never switches on the staging user or a new business w
   assert.match(nativeSource,/assertBoProductionNativeReadScope\(moduleKey, key, selected, authorizedIds, requestedOptions.centerId\)/);
   assert.match(route,/return <BoModuleFactory moduleKey=\{moduleKey\} adapter=\{adapter\} \/>/);
   assert.doesNotMatch(read("wrangler.jsonc"),/BO_PRODUCTION_NATIVE_READS/);
+});
+
+test("PAP-2606 exact opted-in anonymous pilot pages redirect before rendering",()=>{
+  for(const page of ["/bo/workforce-availability","/bo/workforce-assignments"]){
+    for(const method of ["GET","HEAD"]){
+      for(const cookie of [undefined,"pino_staff_password_session=","pino_support_session=synthetic","other=synthetic","pino_staff_password_session=; pino_staff_password_session=synthetic"]){
+        for(const explicitHost of [false,true]){
+          const headers=new Headers();
+          if(cookie!==undefined) headers.set("cookie",cookie);
+          if(explicitHost) headers.set("host",host);
+          const response=entryDenial(new Request("https://"+host+page+"?centerId=synthetic",{method,headers}),env);
+          assert.ok(response);
+          assert.equal(response.status,307);
+          assert.equal(response.headers.get("location"),"https://bo.pinohouse.art/staff-login");
+          assert.equal(response.headers.get("cache-control"),"no-store");
+        }
+      }
+    }
+    const mismatch=entryDenial(new Request("https://"+host+page,{headers:{host:"tos.pinohouse.art"}}),env);
+    assert.equal(mismatch?.status,404);
+    assert.equal(mismatch?.headers.get("cache-control"),"no-store");
+  }
+});
+test("PAP-2606 entry guard never grants cookie authentication or changes other routes/flags/verbs",()=>{
+  const pilot="/bo/workforce-availability";
+  for(const cookie of ["pino_staff_password_session=untrusted","other=synthetic; pino_staff_password_session=untrusted"]){
+    assert.equal(entryDenial(new Request("https://"+host+pilot,{headers:{host,cookie}}),env),undefined);
+  }
+  for(const url of ["https://bo.staging.pinohouse.art"+pilot,"https://tos.pinohouse.art"+pilot,"https://ho.pinohouse.art"+pilot,"http://"+host+pilot,"https://"+host+"/bo/workforce-shift-plans","https://"+host+"/api/bo/context","https://"+host+pilot+"/"]){
+    assert.equal(entryDenial(new Request(url),env),undefined,url);
+  }
+  for(const config of [{...env,APP_ENV:"staging"},{...env,BO_PRODUCTION_NATIVE_READS:"disabled"},{...env,BO_UI_ONLY:"enabled"},{}]){
+    assert.equal(entryDenial(new Request("https://"+host+pilot),config),undefined);
+  }
+  assert.equal(entryDenial(new Request("https://"+host+pilot,{method:"POST"}),env),undefined);
 });

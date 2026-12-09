@@ -23,6 +23,10 @@ on:
       - 'scripts/recover-worker-promotion.sh'
       - '.github/workflows/team-wave-protected-candidate.yml'
       - 'scripts/team-wave-local-package-proof.mjs'
+      - 'lib/bo-production-native-read.ts'
+      - 'lib/bo-production-native-read.test.ts'
+      - 'lib/ho-production-worker-routing.ts'
+      - 'lib/ho-production-worker-routing.test.ts'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -61,6 +65,7 @@ jobs:
       - name: Verify scope and canonical generated source
         run: |
           node --test scripts/team-wave-candidate-preflight.test.mjs scripts/check-bo-public-views-reproducible.test.mjs scripts/team-wave-receipt-guard.test.mjs scripts/team-wave-upload-package.test.mjs scripts/team-wave-sealed-package-guard.test.mjs scripts/team-wave-protected-candidate-authority.test.mjs scripts/team-wave-protected-candidate.test.mjs scripts/team-wave-protected-rehearsal-fence.test.mjs scripts/team-wave-production-recovery.test.mjs scripts/team-wave-production-journal.test.mjs scripts/team-wave-release-candidate-evidence.test.mjs scripts/team-wave-release-baseline.test.mjs
+          node --import tsx --test lib/bo-production-native-read.test.ts lib/ho-production-worker-routing.test.ts lib/ho-production-worker-config.test.ts lib/host-boundary.test.ts
           node scripts/check-bo-public-views-reproducible.mjs
           test -z "$(git status --porcelain)"
       - name: Build exact source and verify packaged provenance

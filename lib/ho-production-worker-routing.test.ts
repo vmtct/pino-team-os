@@ -6,7 +6,7 @@ const host = "ho.pinohouse.art";
 const enabled = { APP_ENV: "production", HO_PRODUCTION_ADMISSION: "enabled", HO_PRODUCTION_FOUNDER_USER_IDS: "synthetic-founder" };
 const req = (path: string, method = "GET", hostname = host, headerHost = hostname, origin?: string) =>
   new Request("https://" + hostname + path, { method, headers: { host: headerHost, ...(origin ? { origin } : {}) } });
-function fixture(vars = enabled) {
+function fixture(vars: Omit<HoProductionWorkerEnv, "ASSETS"> = enabled) {
   const calls: string[] = [];
   const env: HoProductionWorkerEnv = { ...vars, ASSETS: { fetch: async () => {
     calls.push("assets");
@@ -110,4 +110,24 @@ test("PAP-1017 asset binding exception is not swallowed into application fallbac
     {ASSETS:{fetch:async()=>{throw Error("fixture asset unavailable");}}},
     async()=>{appCalls++;return new Response("unreachable");}),/fixture asset unavailable/);
   assert.equal(appCalls,0);
+});
+
+test("PAP-2606 production pilot missing-session denial precedes legacy asset-first/application streaming", async () => {
+  const f=fixture({...enabled,HO_PRODUCTION_ADMISSION:"disabled",BO_PRODUCTION_NATIVE_READS:"workforce-read-v1"});
+  const bo="bo.pinohouse.art";
+  for(const path of ["/bo/workforce-availability","/bo/workforce-assignments"]){
+    for(const method of ["GET","HEAD"]){
+      const response=await f.run(req(path,method,bo));
+      assert.equal(response.status,307);
+      assert.equal(response.headers.get("location"),"https://"+bo+"/staff-login");
+    }
+  }
+  assert.deepEqual(f.calls,[]);
+  // The original canonical auth path alone decides whether this untrusted session is valid.
+  assert.equal(await (await f.run(new Request("https://"+bo+"/bo/workforce-availability",{headers:{host:bo,cookie:"pino_staff_password_session=untrusted"}}))).text(),"legacy");
+  assert.equal(await (await f.run(req("/api/bo/context","GET",bo))).text(),"legacy");
+  assert.equal(await (await f.run(req("/bo/parents","GET",bo))).text(),"legacy");
+  assert.equal(await (await f.run(req("/bo/workforce-availability","GET","tos.pinohouse.art"))).text(),"legacy");
+  assert.equal((await f.run(req("/bo/workforce-availability"))).status,404);
+  assert.deepEqual(f.calls,Array(4).fill("legacy"));
 });
