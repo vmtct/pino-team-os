@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {parseWaveReleaseAuthority} from './team-wave-production-journal.mjs';
+import {parseCandidateEvidenceReference} from './team-wave-rehearsal-authority.mjs';
 import {parseCandidateAuthority,TITLE,TEAM_REPO} from './team-wave-protected-candidate-authority.mjs';
 import {assertPrivateArtifactProvenance,REQUIRED_LOCAL_CHECKS} from './team-wave-sealed-package-guard.mjs';
 import {assertLocalProof} from './team-wave-receipt-guard.mjs';
@@ -98,13 +98,13 @@ function verifyPrivateLocalProof({authorization:a,ca,candidate,files}){
  assert.ok(Object.values(rehearsal.checks).every(v=>v==='PASS'));
  assert.equal(rehearsal.syntheticD1,true);assert.equal(rehearsal.actualCandidateBundle,true);
  for(const k of ['providerMutation','releaseAuthorized','providerBindingProof','browserVisualAcceptance','assetProviderSemanticsVerified'])assert.equal(rehearsal[k],false,k);
- return {localProof,manifest};
+ return {localProof,manifest,packageProof:proof.package};
 }
 /** Read the exact producer records, not supplied PASS booleans. The private
  * package archive itself was verified by the candidate producer; the later
  * rehearsal must independently reopen it for exact Worker/asset execution. */
 export async function readTrustedCandidateEvidence({authorization,io}){
- const a=parseWaveReleaseAuthority(JSON.stringify(authorization,null,2)).authorization;
+ const a=parseCandidateEvidenceReference(authorization);
  for(const f of [io?.requestJson,io?.readArchive,io?.readZipEntries])assert.equal(typeof f,'function');
  const req=(repo,path)=>io.requestJson(repo,path);
  const [repository,run,artifacts]=await Promise.all([req(TEAM_REPO,''),req(TEAM_REPO,'/actions/runs/'+a.candidateRun),req(TEAM_REPO,'/actions/runs/'+a.candidateRun+'/artifacts?per_page=100')]);

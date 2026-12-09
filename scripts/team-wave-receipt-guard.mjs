@@ -161,7 +161,7 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  * on 2026-12-09. It is not the Production version and cannot certify release.
  * Inputs must be independently verified by the protected caller.
  */
-export function assertPrivateQualifiedRehearsal({authorization,candidate,rehearsal,observed}){
+export function assertPrivateRehearsalReceiptStructure({authorization,candidate,rehearsal}){
  assert.equal(rehearsal.mode,'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY');
  assert.equal(rehearsal.deploymentChanged,false);
  assert.equal(rehearsal.productionAcceptance,false);
@@ -171,7 +171,6 @@ export function assertPrivateQualifiedRehearsal({authorization,candidate,rehears
  assert.equal(candidate.releaseAuthorized,false);
  assert.deepEqual(candidate.baseline,authorization.baseline,'original Production baseline');
  assert.deepEqual(rehearsal.baseline,authorization.baseline);
- assert.deepEqual(observed.team,authorization.baseline);
  for(const k of ['packageManifestSha256','workerSha256','sealSha256']){
   match(candidate[k],sha64,k);
   assert.equal(rehearsal[k],candidate[k],k);
@@ -188,6 +187,11 @@ export function assertPrivateQualifiedRehearsal({authorization,candidate,rehears
  const checks=['privateIngressAbsent','callerIngressProtected','exactWorkerBytes','exactAssetBytes','providerBindingsVerified','authorizedReadOnlyTransport','realRoleCenterChecks','productionPinsUnchanged','privateResourcesRemoved','noCredentialDisclosure'];
  exactShape(rehearsal.qualification,checks,'qualification');
  for(const k of checks)assert.equal(rehearsal.qualification[k],true,k);
+ return q;
+}
+export function assertPrivateQualifiedRehearsal({authorization,candidate,rehearsal,observed}){
+ const q=assertPrivateRehearsalReceiptStructure({authorization,candidate,rehearsal});
+ assert.deepEqual(observed.team,authorization.baseline);
  assert.equal(observed.privateRehearsalProvenanceVerified,true);
  assert.equal(observed.privateResourcesAbsent,true);
  assert.deepEqual(observed.qualifiedPrivateWorker,q,'trusted private worker receipt drift');
