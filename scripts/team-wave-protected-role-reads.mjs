@@ -166,3 +166,48 @@ export async function runProtectedRoleReadMatrix({plan,transport,secretFor}){
  }
  return {schemaVersion:1,kind:'TEAM_WAVE_AUTHENTICATED_ROLE_READ_OBSERVATION',status:'ROLE_READS_PASS',checks:{founderRead:'PASS',managerSelectedCenterRead:'PASS',anonymousDenied:'PASS',foreignCenterDenied:'PASS',staffDenied:'PASS',sessionLogoutAndOldTokenRejection:'PASS',writeDenied:'NOT_RUN',otherHostDenied:'NOT_RUN',hoDenied:'NOT_RUN',tosBoundaryPreserved:'NOT_RUN',assetsVerified:'NOT_RUN',browserAcceptance:'NOT_RUN'},realExistingForeignCenterVerified:true,productionBusinessWrites:false,authenticationSessionLifecycleOnly:true,durableSessionRevocationVerified:false,qualifiedProviderRehearsal:false,productionAcceptance:false,releaseAuthorized:false};
 }
+
+/** Greenfield starts with the single, real Founder, one Center and no Term
+ * weeks. The independently read inventory must match immediately before and
+ * after the journey. No test accounts, fabricated week IDs, or role substitution.
+ * This observation cannot qualify a three-role rehearsal or authorize release. */
+export async function runProtectedFounderOnlyReads({plan,transport,secretFor,observeInventory}){
+ require(typeof transport==='function'&&typeof secretFor==='function'&&typeof observeInventory==='function','protected adapters');
+ require(isObject(plan)&&Object.keys(plan).sort().join(',')==='centerId,core,databaseId,identity','exact Founder-only plan');
+ const {identity,centerId,core,databaseId}=plan;
+ require(isObject(identity)&&typeof identity.email==='string'&&identity.email===identity.email.trim().toLowerCase()&&/^[^@\s]+@[^@\s]+$/.test(identity.email)&&uuid.test(identity.userId)&&(identity.staffMemberId===null||uuid.test(identity.staffMemberId)),'designated Founder');
+ require(uuid.test(centerId)&&uuid.test(databaseId)&&isObject(core)&&/^[0-9a-f]{40}$/.test(core.source)&&uuid.test(core.version)&&uuid.test(core.deployment),'exact live Core/Center/D1');
+ const inventory=async()=>{
+  const v=await observeInventory();
+  require(isObject(v)&&v.kind==='GREENFIELD_FOUNDER_ONLY_INVENTORY'&&v.readOnly===true,'independent inventory');
+  require(v.core?.source===core.source&&v.core?.version===core.version&&v.core?.deployment===core.deployment&&v.databaseId===databaseId,'inventory authority drift');
+  require(v.activeUsers===1&&v.activeGlobalFounders===1&&v.activePasswordCredentials===1&&v.founderUserId===identity.userId,'Founder-only inventory changed');
+  require(Array.isArray(v.activeCenterIds)&&v.activeCenterIds.length===1&&v.activeCenterIds[0]===centerId&&v.termWeekCount===0,'initial Center/week inventory changed');
+ };
+ const selected={centerId};
+ try{
+  await inventory();
+  await data(await transport(request(context)),'anonymous context',401);
+  await data(await transport(request(get(base+'global-weeks',selected))),'anonymous weeks',401);
+  for(const route of ROUTES){
+   const r=await transport(request(get(route,selected)));
+   require(r.headers.get('location')===origin+'/staff-login','anonymous redirect target');
+   await cancel(r,'anonymous route',307);
+  }
+  await withSession(transport,secretFor,identity,'founder',async read=>{
+   checkContext(await data(await read(get(context,selected)),'founder context'),identity,'founder');
+   const cs=activeCenters(await data(await read(base+'bootstrap'),'founder bootstrap'),'founder');
+   require(cs.length===1&&cs[0]===centerId,'founder initial Center mismatch');
+   const weeks=await data(await read(get(base+'global-weeks',selected)),'founder global weeks');
+   require(Array.isArray(weeks.termWeeks)&&weeks.termWeeks.length===0,'expected empty Term-week inventory');
+   await checkPages(read,centerId,'founder');
+  });
+  await inventory();
+ }catch(e){
+  if(e instanceof RoleMatrixHold)throw e;
+  fail('protected Founder-only transport or inventory failed');
+ }
+ return {schemaVersion:1,kind:'TEAM_WAVE_GREENFIELD_FOUNDER_READ_OBSERVATION',status:'FOUNDER_READS_PASS',
+  identityPolicy:'GREENFIELD_FOUNDER_ONLY',checks:{founderRead:'PASS',anonymousDenied:'PASS',founderInitialCenterRead:'PASS',founderEmptyTermWeeks:'PASS',sessionLogoutAndOldTokenRejection:'PASS',managerSelectedCenterRead:'DEFERRED_NO_ACTIVE_IDENTITY',foreignCenterDenied:'DEFERRED_NO_ACTIVE_IDENTITY_OR_FOREIGN_CENTER',staffDenied:'DEFERRED_NO_ACTIVE_IDENTITY',weeklyRead:'NOT_APPLICABLE_NO_TERM_WEEK',writeDenied:'NOT_RUN',otherHostDenied:'NOT_RUN',hoDenied:'NOT_RUN',tosBoundaryPreserved:'NOT_RUN',assetsVerified:'NOT_RUN',browserAcceptance:'NOT_RUN'},
+  productionInventoryVerifiedBeforeAfter:true,productionBusinessWrites:false,authenticationSessionLifecycleOnly:true,durableSessionRevocationVerified:false,qualifiedProviderRehearsal:false,productionAcceptance:false,releaseAuthorized:false};
+}

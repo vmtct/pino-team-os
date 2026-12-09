@@ -8,6 +8,7 @@ import {parseCandidateEvidenceReference} from './team-wave-rehearsal-authority.m
 import {parseCandidateAuthority,TITLE,TEAM_REPO} from './team-wave-protected-candidate-authority.mjs';
 import {assertPrivateArtifactProvenance,REQUIRED_LOCAL_CHECKS} from './team-wave-sealed-package-guard.mjs';
 import {assertLocalProof} from './team-wave-receipt-guard.mjs';
+import {makeIsolatedRoleProof} from './team-wave-greenfield-evidence.mjs';
 const CORE_REPO='vmtct/pino-core';
 const CANDIDATE_PATH='.github/workflows/team-wave-protected-candidate.yml';
 const CANDIDATE_NAME='Team wave protected non-promoting candidate';
@@ -99,7 +100,7 @@ function verifyPrivateLocalProof({authorization:a,ca,candidate,files}){
  assert.ok(Object.values(rehearsal.checks).every(v=>v==='PASS'));
  assert.equal(rehearsal.syntheticD1,true);assert.equal(rehearsal.actualCandidateBundle,true);
  for(const k of ['providerMutation','releaseAuthorized','providerBindingProof','browserVisualAcceptance','assetProviderSemanticsVerified'])assert.equal(rehearsal[k],false,k);
- return {localProof,manifest,packageProof:proof.package};
+ return {localProof,manifest,packageProof:proof.package,isolatedRoleProof:makeIsolatedRoleProof({candidateAuthority:ca,receiptBytes:files[CORE_FILES[3]]})};
 }
 /** Read the exact producer records, not supplied PASS booleans. The private
  * package archive itself was verified by the candidate producer; the later

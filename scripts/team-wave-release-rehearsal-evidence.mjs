@@ -8,6 +8,7 @@ import {RELEASE_REPO,parseWaveReleaseAuthority} from './team-wave-production-jou
 import {REHEARSAL_WORKFLOW,REHEARSAL_ARTIFACT,assertCompletedRehearsalAuthority} from './team-wave-rehearsal-authority.mjs';
 import {assertPrivateRehearsalReceiptStructure} from './team-wave-receipt-guard.mjs';
 import {ROUTES} from './team-wave-contract.mjs';
+import {GREENFIELD_POLICY,isGreenfieldAuthority,assertGreenfieldLiveChecks,assertIsolatedRoleProof} from './team-wave-greenfield-evidence.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const files=['qualified-rehearsal.json','config-delta.json','provider-binding-proof.json','asset-proof.json','access-proof.json','cleanup-proof.json'];
 const digests=['configDeltaSha256','providerBindingProofSha256','assetProofSha256','accessProofSha256','cleanupProofSha256'];
@@ -27,7 +28,7 @@ function verifyMetadata({a,repo,run,issue,artifacts}){
  assert.equal(getId(art.workflow_run.repository_id),getId(repo.id));assert.equal(getId(art.workflow_run.head_repository_id),getId(repo.id));
  return {p,art};
 }
-function verifyProofs({a,candidate,receipt,bytes,packageProof}){
+function verifyProofs({a,candidate,receipt,bytes,packageProof,isolatedRoleProof}){
  const q=receipt.privateWorker;
  // These are actual artifact bytes, not values selected from a release issue.
  const proofs={};
@@ -51,12 +52,17 @@ function verifyProofs({a,candidate,receipt,bytes,packageProof}){
  assert.ok(Array.isArray(packageProof.files)&&packageProof.files.length>2);assert.equal(hash(JSON.stringify(packageProof.files)),candidate.packageManifestSha256);
  const expected=packageProof.files.filter(f=>f.path.startsWith('assets/'));assert.ok(expected.length>0);assert.equal(expected.length,packageProof.assetsCount);
  assert.equal(assets.expectedAssets,expected.length);assert.equal(assets.checkedAssets,expected.length);assert.equal(assets.observedAssetManifestSha256,hash(JSON.stringify(expected)),'observed asset digest must cover the sealed manifest');
- assert.equal(access.kind,'PRIVATE_REHEARSAL_ACCESS_PROOF');assert.equal(access.authorizedReadOnlyTransport,true);assert.equal(access.realExistingForeignCenterVerified,true);assert.equal(access.realRoleCenterChecks,true);assert.equal(access.productionBusinessWrites,false);assert.equal(access.noCredentialDisclosure,true);
+ assert.equal(access.kind,'PRIVATE_REHEARSAL_ACCESS_PROOF');assert.equal(access.authorizedReadOnlyTransport,true);assert.equal(access.productionBusinessWrites,false);assert.equal(access.noCredentialDisclosure,true);
+ if(isGreenfieldAuthority(a)){
+  assert.equal(access.identityPolicy,GREENFIELD_POLICY);assert.equal(access.realFounderInitialCenterChecks,true);assert.equal(access.productionInventoryVerifiedBeforeAfter,true);assert.equal(access.isolatedRoleCenterChecks,true);
+  assertIsolatedRoleProof(isolatedRoleProof,candidate);assert.deepEqual(access.isolatedRoleProof,isolatedRoleProof,'isolated ACL receipt differs from trusted archive');assert.deepEqual(receipt.isolatedRoleProof,isolatedRoleProof);assertGreenfieldLiveChecks(access.checks);
+  assert.ok(!Object.hasOwn(access,'realRoleCenterChecks'));assert.ok(!Object.hasOwn(access,'realExistingForeignCenterVerified'));
+ }else{assert.equal(access.realExistingForeignCenterVerified,true);assert.equal(access.realRoleCenterChecks,true);assert.ok(!Object.hasOwn(access,'identityPolicy'));assert.ok(!Object.hasOwn(access,'isolatedRoleProof'));}
  assert.deepEqual(access.checks,receipt.checks);
  assert.equal(cleanup.kind,'PRIVATE_REHEARSAL_CLEANUP_PROOF');assert.equal(cleanup.privateScript,q.name);assert.equal(cleanup.callerScript,q.callerName);assert.equal(cleanup.privateResourcesRemoved,true);assert.equal(cleanup.productionPinsUnchanged,true);
  assert.deepEqual(cleanup.before,{team:a.baseline,core:a.core,evaluator:a.evaluator});assert.deepEqual(cleanup.after,cleanup.before);
 }
-export async function readTrustedQualifiedRehearsal({authorization,candidate,packageProof,io}){
+export async function readTrustedQualifiedRehearsal({authorization,candidate,packageProof,isolatedRoleProof,io}){
  const a=parseWaveReleaseAuthority(JSON.stringify(authorization,null,2)).authorization;
  for(const f of [io?.requestJson,io?.readArchive,io?.readZipEntries])assert.equal(typeof f,'function');
  const get=p=>io.requestJson(RELEASE_REPO,p);
@@ -77,11 +83,13 @@ export async function readTrustedQualifiedRehearsal({authorization,candidate,pac
  for(const k of ['source','tree','scope','configSha256','core','evaluator','baseline'])assert.deepEqual(receipt[k],a[k]);
  assert.equal(receipt.bundleManifestSha256,candidate.bundleManifestSha256);assert.deepEqual(receipt.routes,ROUTES);
  assert.equal(receipt.trafficChanged,false);assert.equal(receipt.productionBusinessWrites,false);assert.equal(receipt.publicPreviewEnabled,false);
- for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'])assert.equal(receipt.checks?.[k],'PASS',k);
+ if(isGreenfieldAuthority(a))assertGreenfieldLiveChecks(receipt.checks);
+ else for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied'])assert.equal(receipt.checks?.[k],'PASS',k);
+ for(const k of ['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'])assert.equal(receipt.checks?.[k],'PASS',k);
  // Check receipt structure only. This is NOT independent live provider
  // absence or release capability: those checks still gate promotion.
  assertPrivateRehearsalReceiptStructure({authorization:a,candidate,rehearsal:receipt});
- verifyProofs({a,candidate,receipt,bytes,packageProof});
+ verifyProofs({a,candidate,receipt,bytes,packageProof,isolatedRoleProof});
  const last=await load();assert.deepEqual(last.p,first.p);assert.equal(last.art.digest,first.art.digest);assert.equal(last.art.size_in_bytes,first.art.size_in_bytes);
  return {rehearsal:receipt,rehearsalBytes:bytes[files[0]],provenance:{rehearsalRun:a.rehearsalRun,rehearsalArtifact:a.rehearsalArtifact,rehearsalReceiptSha256:hash(bytes[files[0]])},rehearsalTrusted:true,liveProviderAbsenceVerified:false,promotionAuthorized:false,productionAcceptance:false};
 }

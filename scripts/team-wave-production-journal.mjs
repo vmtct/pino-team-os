@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {SCOPE,CONFIG_SHA} from './team-wave-contract.mjs';
+import {GREENFIELD_RELEASE_MODE} from './team-wave-greenfield-evidence.mjs';
 export const RELEASE_REPO='vmtct/pino-team-os';
 export const RELEASE_TITLE='[GPT] Team wave guarded production release';
 export const RELEASE_WORKFLOW='Team wave guarded production release';
@@ -22,7 +23,7 @@ export function parseWaveReleaseAuthority(body){
  assert.equal(typeof body,'string');assert.ok(Buffer.byteLength(body)<16000,'oversize authorization');
  const a=JSON.parse(body);
  exact(a,['schemaVersion','mode','source','tree','configSha256','candidateVersion','candidateRun','candidateArtifact','candidateReceiptSha256','rehearsalRun','rehearsalArtifact','rehearsalReceiptSha256','core','evaluator','baseline','scope']);
- assert.equal(a.schemaVersion,1);assert.equal(a.mode,'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL');
+ assert.equal(a.schemaVersion,1);assert.ok(['RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL',GREENFIELD_RELEASE_MODE].includes(a.mode),'unknown release mode');
  assert.equal(a.scope,SCOPE);assert.equal(a.configSha256,CONFIG_SHA);
  for(const k of ['source','tree'])assert.match(a[k],sha);
  for(const k of ['candidateRun','candidateArtifact','rehearsalRun','rehearsalArtifact'])assert.match(a[k],id);

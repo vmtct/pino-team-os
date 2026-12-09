@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { CONFIG_SHA, ROUTES, SCOPE } from './team-wave-candidate-preflight.mjs';
+import {GREENFIELD_RELEASE_MODE,GREENFIELD_RECEIPT_MODE,GREENFIELD_POLICY,isGreenfieldAuthority,assertGreenfieldLiveChecks,assertIsolatedRoleProof} from './team-wave-greenfield-evidence.mjs';
 const sha40=/^[a-f0-9]{40}$/;
 const sha64=/^[a-f0-9]{64}$/;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -92,7 +93,7 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  // Only a separately trusted live-issue reader supplies authorization.
  exactShape(authorization,['schemaVersion','mode','source','tree','configSha256','candidateVersion','candidateRun','candidateArtifact','candidateReceiptSha256','rehearsalRun','rehearsalArtifact','rehearsalReceiptSha256','core','evaluator','baseline','scope'],'authorization');
  assert.equal(authorization.schemaVersion,1);
- assert.equal(authorization.mode,'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL');
+ assert.ok(['RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL',GREENFIELD_RELEASE_MODE].includes(authorization.mode),'unknown release mode');
  assert.equal(authorization.scope,SCOPE);
  assert.equal(authorization.configSha256,CONFIG_SHA);
  for(const k of ['source','tree']) match(authorization[k],sha40,k);
@@ -153,7 +154,12 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  assert.equal(rehearsal.productionBusinessWrites,false);
  assert.equal(rehearsal.publicPreviewEnabled,false);
  assert.deepEqual(rehearsal.routes,ROUTES);
- for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved']) assert.equal(rehearsal.checks?.[k],'PASS',k);
+ if(isGreenfieldAuthority(authorization)){
+  assertGreenfieldLiveChecks(rehearsal.checks);
+  assert.deepEqual(rehearsal.isolatedRoleProof,observed.isolatedRoleProof,'isolated ACL proof differs from trusted candidate archive');
+  assertIsolatedRoleProof(observed.isolatedRoleProof,candidate);
+ }else for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied'])assert.equal(rehearsal.checks?.[k],'PASS',k);
+ for(const k of ['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'])assert.equal(rehearsal.checks?.[k],'PASS',k);
  return { status:'EVIDENCE_BINDING_PASS',version:candidate.version,scope:SCOPE,qualifiedPrivateRehearsal:true,productionPostflightRequired:true,productionAcceptance:false };
 }
 
@@ -162,7 +168,10 @@ export function assertPromotionEvidence({authorization,candidate,candidateBytes,
  * Inputs must be independently verified by the protected caller.
  */
 export function assertPrivateRehearsalReceiptStructure({authorization,candidate,rehearsal}){
- assert.equal(rehearsal.mode,'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY');
+ const greenfield=isGreenfieldAuthority(authorization);
+ assert.equal(rehearsal.mode,greenfield?GREENFIELD_RECEIPT_MODE:'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY');
+ if(greenfield){assert.equal(rehearsal.identityPolicy,GREENFIELD_POLICY);assertGreenfieldLiveChecks(rehearsal.checks);assertIsolatedRoleProof(rehearsal.isolatedRoleProof,candidate);}
+ else {assert.ok(!Object.hasOwn(rehearsal,'identityPolicy'));assert.ok(!Object.hasOwn(rehearsal,'isolatedRoleProof'));}
  assert.equal(rehearsal.deploymentChanged,false);
  assert.equal(rehearsal.productionAcceptance,false);
  assert.equal(rehearsal.releaseAuthorized,false);
@@ -184,7 +193,7 @@ export function assertPrivateRehearsalReceiptStructure({authorization,candidate,
  assert.notEqual(q.version,candidate.baseline.version);
  assert.notEqual(q.callerVersion,q.version);
  for(const k of ['configDeltaSha256','providerBindingProofSha256','assetProofSha256','accessProofSha256','cleanupProofSha256'])match(q[k],sha64,k);
- const checks=['privateIngressAbsent','callerIngressProtected','exactWorkerBytes','exactAssetBytes','providerBindingsVerified','authorizedReadOnlyTransport','realRoleCenterChecks','productionPinsUnchanged','privateResourcesRemoved','noCredentialDisclosure'];
+ const checks=['privateIngressAbsent','callerIngressProtected','exactWorkerBytes','exactAssetBytes','providerBindingsVerified','authorizedReadOnlyTransport',...(greenfield?['realFounderInitialCenterChecks','isolatedRoleCenterChecks','productionInventoryVerifiedBeforeAfter']:['realRoleCenterChecks']),'productionPinsUnchanged','privateResourcesRemoved','noCredentialDisclosure'];
  exactShape(rehearsal.qualification,checks,'qualification');
  for(const k of checks)assert.equal(rehearsal.qualification[k],true,k);
  return q;
@@ -218,6 +227,10 @@ export function assertGuardedProductionPostflight({authorization,releaseRun,obse
  assert.equal(observed.productionBusinessWrites,false);
  assert.equal(observed.publicPreviewEnabled,false);
  assert.equal(observed.privateResourcesAbsent,true);
- for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied','writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','assetsVerified','browserAcceptance'])assert.equal(observed.checks?.[k],'PASS',k);
+ if(isGreenfieldAuthority(a)){
+  assert.equal(observed.identityPolicy,GREENFIELD_POLICY);assert.equal(observed.productionInventoryVerifiedBeforeAfter,true);
+  assertGreenfieldLiveChecks(observed.checks);assert.equal(observed.founderEmptyStateBrowserAcceptance,true);
+ }else for(const k of ['founderRead','managerSelectedCenterRead','anonymousDenied','foreignCenterDenied','staffDenied'])assert.equal(observed.checks?.[k],'PASS',k);
+ for(const k of ['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','assetsVerified','browserAcceptance'])assert.equal(observed.checks?.[k],'PASS',k);
  return {status:'GUARDED_PRODUCTION_POSTFLIGHT_PASS',deployment:d.id,version:a.candidateVersion};
 }

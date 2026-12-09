@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runProtectedRoleReadMatrix} from './team-wave-protected-role-reads.mjs';
+import {runProtectedRoleReadMatrix,runProtectedFounderOnlyReads} from './team-wave-protected-role-reads.mjs';
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 function fixture(){
  const identities=Object.fromEntries(['founder','manager','staff'].map((role,i)=>[role,{email:role+'@example.invalid',userId:uid(i+10),staffMemberId:uid(i+20)}]));
@@ -45,3 +45,18 @@ test('unproven session revocation fails closed',async()=>{const f=fixture();f.fl
 test('duplicate designated identity fails before any request',async()=>{const f=fixture();f.plan.identities.staff={...f.plan.identities.manager};await assert.rejects(f.run(),/identity collision/);assert.equal(f.calls.length,0);});
 
 test('transport-supplied errors cannot smuggle sensitive text into a receipt or error',async()=>{const f=fixture();await assert.rejects(runProtectedRoleReadMatrix({plan:f.plan,secretFor:f.secretFor,transport:async()=>{throw Error('ROLE_READ_MATRIX_HOLD: synthetic-sensitive-value')}}),e=>e.message==='ROLE_READ_MATRIX_HOLD: protected transport or response failed');});
+
+function founderOnlyFixture(){
+ const f=fixture();f.flags.missingForeign=true;
+ const plan={identity:f.plan.identities.founder,centerId:f.plan.centerId,core:{source:'a'.repeat(40),version:uid(50),deployment:uid(51)},databaseId:uid(52)};
+ const state={kind:'GREENFIELD_FOUNDER_ONLY_INVENTORY',readOnly:true,core:plan.core,databaseId:plan.databaseId,activeUsers:1,activeGlobalFounders:1,activePasswordCredentials:1,founderUserId:plan.identity.userId,activeCenterIds:[plan.centerId],termWeekCount:0};
+ let reads=0;const flags={},secretCalls=[];
+ const transport=async req=>{const r=await f.transport(req);if(new URL(req.url).pathname.endsWith('/global-weeks')&&r.status===200&&!flags.nonempty){await r.body?.cancel();return Response.json({data:{termWeeks:[]}});}return r;};
+ const observeInventory=async()=>{reads++;return flags.postDrift&&reads===2?{...state,activeUsers:2}:structuredClone(state);};
+ const run=()=>runProtectedFounderOnlyReads({plan,transport,observeInventory,secretFor:async r=>{secretCalls.push(r);return f.secretFor(r);}});
+ return {f,plan,state,flags,secretCalls,run,get reads(){return reads;}};
+}
+test('Founder-only empty Greenfield reads real Founder once and never asks for Manager/Staff or invented weeks',async()=>{const f=founderOnlyFixture();const r=await f.run();assert.equal(r.status,'FOUNDER_READS_PASS');assert.equal(r.checks.founderEmptyTermWeeks,'PASS');assert.equal(r.checks.weeklyRead,'NOT_APPLICABLE_NO_TERM_WEEK');assert.equal(r.checks.managerSelectedCenterRead,'DEFERRED_NO_ACTIVE_IDENTITY');assert.equal(r.checks.staffDenied,'DEFERRED_NO_ACTIVE_IDENTITY');assert.equal(r.checks.foreignCenterDenied,'DEFERRED_NO_ACTIVE_IDENTITY_OR_FOREIGN_CENTER');assert.deepEqual(f.secretCalls,['founder']);assert.equal(f.reads,2);assert.equal(f.f.sessions.size,0);assert.equal(f.f.calls.filter(c=>c.method==='POST').length,2);assert.ok(f.f.calls.every(c=>!c.path.endsWith('/weekly')));assert.equal(r.qualifiedProviderRehearsal,false);assert.equal(r.productionAcceptance,false);assert.ok(!JSON.stringify(r).includes('example.invalid'));});
+for(const [name,mutate] of [['active non-Founder',f=>f.state.activeUsers=2],['wrong Founder',f=>f.state.founderUserId=uid(77)],['wrong Center',f=>f.state.activeCenterIds=[uid(77)]],['wrong Core',f=>f.state.core={...f.state.core,version:uid(77)}],['nonempty D1 weeks',f=>f.state.termWeekCount=1]])test('Founder-only refuses '+name+' before any login',async()=>{const f=founderOnlyFixture();mutate(f);await assert.rejects(f.run(),/ROLE_READ_MATRIX_HOLD/);assert.deepEqual(f.secretCalls,[]);assert.equal(f.f.calls.length,0);});
+test('Founder-only refuses unexpected live weeks and cleans its session',async()=>{const f=founderOnlyFixture();f.flags.nonempty=true;await assert.rejects(f.run(),/ROLE_READ_MATRIX_HOLD/);assert.equal(f.f.sessions.size,0);});
+test('Founder-only refuses post-journey inventory drift',async()=>{const f=founderOnlyFixture();f.flags.postDrift=true;await assert.rejects(f.run(),/ROLE_READ_MATRIX_HOLD/);assert.equal(f.f.sessions.size,0);});

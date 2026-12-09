@@ -99,7 +99,7 @@ export async function readProtectedRehearsalBaseline({event,runId,io,evidenceIO}
 export async function readProtectedPromotionEvidence({event,runId,io,evidenceIO,verifyCapabilities}){
  assert.equal(typeof verifyCapabilities,'function','independent protected recovery/postflight capability verification required');
  const initial=await readProtectedReleaseBaseline({event,runId,io,evidenceIO}),a=initial.authorization,e=initial.evidence;
- const q=await readTrustedQualifiedRehearsal({authorization:a,candidate:e.candidate,packageProof:e.packageProof,io:evidenceIO});
+ const q=await readTrustedQualifiedRehearsal({authorization:a,candidate:e.candidate,packageProof:e.packageProof,isolatedRoleProof:e.isolatedRoleProof,io:evidenceIO});
  // Capability verification belongs to the independently admitted protected
  // caller, never to a raw issue/artifact assertion or a local synthetic result.
  const capability=await verifyCapabilities({authorization:structuredClone(a),runId});
@@ -107,7 +107,7 @@ export async function readProtectedPromotionEvidence({event,runId,io,evidenceIO,
  assert.equal(capability.recoveryArmedCapabilityVerified,true);assert.equal(capability.guardedPostflightCapabilityVerified,true);
  const live=await readProtectedReleaseBaseline({event,runId,io,evidenceIO});
  assert.deepEqual(live,initial,'release baseline or candidate receipt drift');
- const observed={...live.observed,...e.provenance,...q.provenance,candidateTrusted:true,rehearsalTrusted:q.rehearsalTrusted,authorizationLive:true,oneShot:true,unresolvedRecovery:false,privateRehearsalProvenanceVerified:q.rehearsalTrusted,qualifiedPrivateWorker:q.rehearsal.privateWorker,recoveryArmedCapabilityVerified:capability.recoveryArmedCapabilityVerified,guardedPostflightCapabilityVerified:capability.guardedPostflightCapabilityVerified};
+ const observed={...live.observed,...e.provenance,...q.provenance,candidateTrusted:true,rehearsalTrusted:q.rehearsalTrusted,isolatedRoleProof:e.isolatedRoleProof,authorizationLive:true,oneShot:true,unresolvedRecovery:false,privateRehearsalProvenanceVerified:q.rehearsalTrusted,qualifiedPrivateWorker:q.rehearsal.privateWorker,recoveryArmedCapabilityVerified:capability.recoveryArmedCapabilityVerified,guardedPostflightCapabilityVerified:capability.guardedPostflightCapabilityVerified};
  const evidence={authorization:a,candidate:e.candidate,candidateBytes:e.candidateBytes,localProof:e.localProof,manifest:e.manifest,rehearsal:q.rehearsal,rehearsalBytes:q.rehearsalBytes,observed};
  assertPromotionEvidence(evidence);
  return evidence;

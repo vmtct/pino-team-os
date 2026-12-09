@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {ROUTES} from './team-wave-contract.mjs';
 import {REHEARSAL_MODE,parseWaveRehearsalAuthority} from './team-wave-rehearsal-authority.mjs';
 import {assertPrivateRehearsalReceiptStructure} from './team-wave-receipt-guard.mjs';
+import {GREENFIELD_POLICY,GREENFIELD_RECEIPT_MODE,GREENFIELD_LIVE_CHECKS,GREENFIELD_DEFERRED,isGreenfieldAuthority,assertGreenfieldLiveChecks,assertIsolatedRoleProof} from './team-wave-greenfield-evidence.mjs';
 import {assertPrivateProviderObservation,assertPrivateCleanup,OMITTED_PRIVATE_BINDINGS,PRIVATE_CONFIG_DELTA} from './team-wave-private-provider-contract.mjs';
 const sha=/^[0-9a-f]{64}$/,id=/^[1-9][0-9]*$/;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -19,9 +20,9 @@ const pins=a=>({team:a.baseline,core:a.core,evaluator:a.evaluator});
 function exactKeys(o,keys){assert.ok(o&&typeof o==='object'&&!Array.isArray(o));assert.deepEqual(Object.keys(o).sort(),[...keys].sort());}
 function matchTuple(o,a,run){assert.equal(o.run,run);assert.equal(o.source,a.source);assert.equal(o.candidateVersion,a.candidateVersion);}
 function bindingSnapshot(o,owned){assert.equal(o.privateVersion,owned.version);assert.equal(o.callerVersion,owned.callerVersion);}
-export function buildQualifiedRehearsalArtifact({authorization,run,admissionSha256,candidate,candidateBytes,packageProof,prepared,providerObserved,after,roleObservation,assetObservation,workerObservation,boundaryObservation,transportObservation,cleanupObservation}){
+export function buildQualifiedRehearsalArtifact({authorization,run,admissionSha256,candidate,candidateBytes,packageProof,prepared,providerObserved,after,roleObservation,assetObservation,workerObservation,boundaryObservation,transportObservation,cleanupObservation,isolatedRoleProof}){
  const a=parseWaveRehearsalAuthority(JSON.stringify(authorization,null,2)).authorization;
- assert.equal(a.mode,REHEARSAL_MODE);assert.match(run,id);assert.notEqual(run,a.candidateRun);
+ const greenfield=isGreenfieldAuthority(a);assert.ok(a.mode===REHEARSAL_MODE||greenfield);assert.match(run,id);assert.notEqual(run,a.candidateRun);
  assert.equal(admissionSha256,hash(JSON.stringify(a,null,2)),'rehearsal admission digest');
  assert.equal(hash(candidateBytes),a.candidateReceiptSha256);
  assert.deepEqual(JSON.parse(candidateBytes.toString()),candidate);
@@ -43,12 +44,16 @@ export function buildQualifiedRehearsalArtifact({authorization,run,admissionSha2
  assert.equal(transportObservation.noCredentialDisclosure,true);
  assert.equal(transportObservation.productionBusinessWrites,false);
  assert.equal(transportObservation.synthetic,false);
- assert.equal(roleObservation.kind,'TEAM_WAVE_AUTHENTICATED_ROLE_READ_OBSERVATION');
- assert.equal(roleObservation.status,'ROLE_READS_PASS');
- assert.equal(roleObservation.realExistingForeignCenterVerified,true);
  assert.equal(roleObservation.productionBusinessWrites,false);
  assert.equal(roleObservation.checks.sessionLogoutAndOldTokenRejection,'PASS');
- for(const k of roleChecks)assert.equal(roleObservation.checks[k],'PASS',k);
+ if(greenfield){
+  assert.equal(roleObservation.kind,'TEAM_WAVE_GREENFIELD_FOUNDER_READ_OBSERVATION');assert.equal(roleObservation.status,'FOUNDER_READS_PASS');assert.equal(roleObservation.identityPolicy,GREENFIELD_POLICY);
+  assert.equal(roleObservation.productionInventoryVerifiedBeforeAfter,true);assertGreenfieldLiveChecks(roleObservation.checks);
+  assertIsolatedRoleProof(isolatedRoleProof,candidate);
+ }else{
+  assert.equal(roleObservation.kind,'TEAM_WAVE_AUTHENTICATED_ROLE_READ_OBSERVATION');assert.equal(roleObservation.status,'ROLE_READS_PASS');assert.equal(roleObservation.realExistingForeignCenterVerified,true);
+  for(const k of roleChecks)assert.equal(roleObservation.checks[k],'PASS',k);
+ }
  assert.equal(boundaryObservation.kind,'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION');
  assert.equal(boundaryObservation.productionBusinessWrites,false);
  assert.equal(boundaryObservation.synthetic,false);
@@ -73,7 +78,8 @@ export function buildQualifiedRehearsalArtifact({authorization,run,admissionSha2
  assert.deepEqual(cleanupObservation.before,pins(a));assert.deepEqual(cleanupObservation.after,pins(a));
  assert.deepEqual(after.pins,pins(a));assert.equal(after.perimeterSha256,cleanupObservation.beforePerimeterSha256);assert.match(after.perimeterSha256,sha);
  assert.equal(assertPrivateCleanup({prepared,owned,observed:after}),true);
- const checks=Object.fromEntries([...roleChecks,...boundaryChecks].map(k=>[k,roleObservation.checks[k]??boundaryObservation.checks[k]]));
+ const checks=Object.fromEntries([...(greenfield?[...GREENFIELD_LIVE_CHECKS,...Object.keys(GREENFIELD_DEFERRED)]:roleChecks),...boundaryChecks].map(k=>[k,roleObservation.checks[k]??boundaryObservation.checks[k]]));
+ const accessQualification=greenfield?{realFounderInitialCenterChecks:true,isolatedRoleCenterChecks:true,productionInventoryVerifiedBeforeAfter:true}:{realRoleCenterChecks:roleChecks.every(k=>checks[k]==='PASS')};
  // Role runner deliberately leaves boundary checks NOT_RUN; only independently
  // observed boundary values can close them.
  for(const k of boundaryChecks)checks[k]=boundaryObservation.checks[k];
@@ -82,12 +88,12 @@ export function buildQualifiedRehearsalArtifact({authorization,run,admissionSha2
   'config-delta.json':json({...shared,kind:'PRIVATE_REHEARSAL_CONFIG_DELTA',configSha256:a.configSha256,workerSha256:candidate.workerSha256,packageManifestSha256:candidate.packageManifestSha256,allowedDelta:PRIVATE_CONFIG_DELTA,omittedBindings:OMITTED_PRIVATE_BINDINGS,productionConfigChanged:false}),
   'provider-binding-proof.json':json({...shared,kind:'PRIVATE_REHEARSAL_PROVIDER_BINDING_PROOF',script:owned.name,deployment:owned.deployment,callerScript:owned.callerName,callerVersion:owned.callerVersion,bindingInventory:owned.bindingInventory,providerBindingsVerified:owned.providerBindingsVerified,privateIngressAbsent:owned.privateIngressAbsent,callerIngressProtected:transportObservation.callerIngressProtected}),
   'asset-proof.json':json({...shared,kind:'PRIVATE_REHEARSAL_ASSET_PROOF',packageManifestSha256:candidate.packageManifestSha256,workerSha256:candidate.workerSha256,exactWorkerBytes:workerObservation.exactWorkerBytes,exactAssetBytes:assetObservation.exactAssetBytes,checkedAssets:assetObservation.checkedAssets,expectedAssets:assetObservation.expectedAssets,observedAssetManifestSha256:assetObservation.observedAssetManifestSha256}),
-  'access-proof.json':json({...shared,kind:'PRIVATE_REHEARSAL_ACCESS_PROOF',authorizedReadOnlyTransport:transportObservation.kind==='ADMITTED_PRIVATE_READ_ONLY_TRANSPORT',realExistingForeignCenterVerified:roleObservation.realExistingForeignCenterVerified,realRoleCenterChecks:roleChecks.every(k=>checks[k]==='PASS'),productionBusinessWrites:false,noCredentialDisclosure:transportObservation.noCredentialDisclosure,checks}),
+  'access-proof.json':json({...shared,kind:'PRIVATE_REHEARSAL_ACCESS_PROOF',authorizedReadOnlyTransport:transportObservation.kind==='ADMITTED_PRIVATE_READ_ONLY_TRANSPORT',...(greenfield?{identityPolicy:GREENFIELD_POLICY,isolatedRoleProof:structuredClone(isolatedRoleProof)}:{realExistingForeignCenterVerified:roleObservation.realExistingForeignCenterVerified}),...accessQualification,productionBusinessWrites:false,noCredentialDisclosure:transportObservation.noCredentialDisclosure,checks}),
   'cleanup-proof.json':json({...shared,kind:'PRIVATE_REHEARSAL_CLEANUP_PROOF',privateScript:owned.name,callerScript:owned.callerName,privateResourcesRemoved:cleanupObservation.privateResourcesRemoved,productionPinsUnchanged:true,before:cleanupObservation.before,after:cleanupObservation.after})
  };
  const q={name:owned.name,version:owned.version,deployment:owned.deployment,callerName:owned.callerName,callerVersion:owned.callerVersion,configDeltaSha256:hash(files['config-delta.json']),providerBindingProofSha256:hash(files['provider-binding-proof.json']),assetProofSha256:hash(files['asset-proof.json']),accessProofSha256:hash(files['access-proof.json']),cleanupProofSha256:hash(files['cleanup-proof.json'])};
- const qualification={privateIngressAbsent:owned.privateIngressAbsent,callerIngressProtected:transportObservation.callerIngressProtected,exactWorkerBytes:workerObservation.exactWorkerBytes,exactAssetBytes:assetObservation.exactAssetBytes,providerBindingsVerified:owned.providerBindingsVerified,authorizedReadOnlyTransport:transportObservation.kind==='ADMITTED_PRIVATE_READ_ONLY_TRANSPORT',realRoleCenterChecks:roleChecks.every(k=>checks[k]==='PASS'),productionPinsUnchanged:true,privateResourcesRemoved:cleanupObservation.privateResourcesRemoved,noCredentialDisclosure:transportObservation.noCredentialDisclosure};
- const receipt={schemaVersion:1,kind:'TEAM_WAVE_PRIVATE_QUALIFIED_REHEARSAL',status:'QUALIFIED_PRIVATE_REHEARSAL_PASS',mode:'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY',run,source:a.source,tree:a.tree,scope:a.scope,configSha256:a.configSha256,core:a.core,evaluator:a.evaluator,baseline:a.baseline,candidateReceiptSha256:a.candidateReceiptSha256,version:a.candidateVersion,bundleManifestSha256:candidate.bundleManifestSha256,packageManifestSha256:candidate.packageManifestSha256,workerSha256:candidate.workerSha256,sealSha256:candidate.sealSha256,trafficChanged:false,deploymentChanged:false,productionBusinessWrites:false,publicPreviewEnabled:false,productionAcceptance:false,releaseAuthorized:false,productionPostflightRequired:true,recoveryRequired:true,routes:ROUTES,checks,privateWorker:q,qualification};
+ const qualification={privateIngressAbsent:owned.privateIngressAbsent,callerIngressProtected:transportObservation.callerIngressProtected,exactWorkerBytes:workerObservation.exactWorkerBytes,exactAssetBytes:assetObservation.exactAssetBytes,providerBindingsVerified:owned.providerBindingsVerified,authorizedReadOnlyTransport:transportObservation.kind==='ADMITTED_PRIVATE_READ_ONLY_TRANSPORT',...accessQualification,productionPinsUnchanged:true,privateResourcesRemoved:cleanupObservation.privateResourcesRemoved,noCredentialDisclosure:transportObservation.noCredentialDisclosure};
+ const receipt={schemaVersion:1,kind:'TEAM_WAVE_PRIVATE_QUALIFIED_REHEARSAL',status:'QUALIFIED_PRIVATE_REHEARSAL_PASS',mode:greenfield?GREENFIELD_RECEIPT_MODE:'ISOLATED_PRIVATE_WORKER_QUALIFIED_ONLY',...(greenfield?{identityPolicy:GREENFIELD_POLICY,isolatedRoleProof:structuredClone(isolatedRoleProof)}:{}),run,source:a.source,tree:a.tree,scope:a.scope,configSha256:a.configSha256,core:a.core,evaluator:a.evaluator,baseline:a.baseline,candidateReceiptSha256:a.candidateReceiptSha256,version:a.candidateVersion,bundleManifestSha256:candidate.bundleManifestSha256,packageManifestSha256:candidate.packageManifestSha256,workerSha256:candidate.workerSha256,sealSha256:candidate.sealSha256,trafficChanged:false,deploymentChanged:false,productionBusinessWrites:false,publicPreviewEnabled:false,productionAcceptance:false,releaseAuthorized:false,productionPostflightRequired:true,recoveryRequired:true,routes:ROUTES,checks,privateWorker:q,qualification};
  assertPrivateRehearsalReceiptStructure({authorization:{...a,rehearsalRun:run},candidate,rehearsal:receipt});
  files['qualified-rehearsal.json']=json(receipt);
  return {files,receiptSha256:hash(files['qualified-rehearsal.json']),productionAcceptance:false,releaseAuthorized:false};

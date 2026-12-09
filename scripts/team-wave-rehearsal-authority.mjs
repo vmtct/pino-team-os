@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {CONFIG_SHA,SCOPE} from './team-wave-contract.mjs';
 import {RELEASE_REPO,parseWaveReleaseAuthority} from './team-wave-production-journal.mjs';
+import {GREENFIELD_REHEARSAL_MODE,GREENFIELD_RELEASE_MODE} from './team-wave-greenfield-evidence.mjs';
 export const REHEARSAL_MODE='REHEARSE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_ONLY';
 export const REHEARSAL_TITLE='[GPT] Team wave qualified private rehearsal';
 export const REHEARSAL_WORKFLOW='Team wave qualified private rehearsal';
@@ -18,7 +19,7 @@ function pin(p,source){exact(p,source?['source','version','deployment']:['versio
 export function parseWaveRehearsalAuthority(body){
  assert.equal(typeof body,'string');assert.ok(Buffer.byteLength(body)<16000);
  const a=JSON.parse(body);exact(a,keys);
- assert.equal(a.schemaVersion,1);assert.equal(a.mode,REHEARSAL_MODE);assert.equal(a.scope,SCOPE);assert.equal(a.configSha256,CONFIG_SHA);
+ assert.equal(a.schemaVersion,1);assert.ok([REHEARSAL_MODE,GREENFIELD_REHEARSAL_MODE].includes(a.mode),'unknown rehearsal mode');assert.equal(a.scope,SCOPE);assert.equal(a.configSha256,CONFIG_SHA);
  for(const k of ['source','tree'])assert.match(a[k],sha);
  for(const k of ['candidateRun','candidateArtifact'])assert.match(a[k],id);
  assert.match(a.candidateReceiptSha256,digest);assert.match(a.candidateVersion,uuid);
@@ -28,11 +29,11 @@ export function parseWaveRehearsalAuthority(body){
 }
 export function parseCandidateEvidenceReference(a){
  const body=JSON.stringify(a,null,2);
- return (a?.mode===REHEARSAL_MODE?parseWaveRehearsalAuthority(body):parseWaveReleaseAuthority(body)).authorization;
+ return ([REHEARSAL_MODE,GREENFIELD_REHEARSAL_MODE].includes(a?.mode)?parseWaveRehearsalAuthority(body):parseWaveReleaseAuthority(body)).authorization;
 }
 export function rehearsalRefFromRelease(a){
  const release=parseWaveReleaseAuthority(JSON.stringify(a,null,2)).authorization;
- return {...Object.fromEntries(keys.map(k=>[k,release[k]])),mode:REHEARSAL_MODE};
+ return {...Object.fromEntries(keys.map(k=>[k,release[k]])),mode:release.mode===GREENFIELD_RELEASE_MODE?GREENFIELD_REHEARSAL_MODE:REHEARSAL_MODE};
 }
 function identity({run,issue}){
  assert.equal(run.repository?.full_name,RELEASE_REPO);assert.equal(run.head_repository?.full_name,RELEASE_REPO);
