@@ -69,3 +69,21 @@ test('client checks exact config and before/after provider pins and disposes pro
   await writeFile(path,JSON.stringify({...spec.clientConfig,preview_urls:true}));await assert.rejects(()=>withPrivateReadTransport(opts));assert.equal(disposed,2);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('hosted fixed boundary probes reach target, contain no valid write input and cannot carry caller credentials',async()=>{
+ const f=fixture(),spec=preparePrivateReadTransport(f),handler=(await import('data:text/javascript;base64,'+Buffer.from(spec.source).toString('base64'))).default,seen=[];
+ const env={TARGET:{fetch:async req=>{seen.push(req);if(req.method==='POST')return Response.json({error:{code:'PLATFORM_INVALID_INPUT',message:'Idempotency-Key is required'}},{status:400});return new Response(null,{status:404});}}};
+ const path=origin+'/__pino_private_boundary_probe';
+ for(const req of [new Request(path+'?x=1'),new Request(path,{method:'POST'}),new Request(path,{headers:{cookie:'pino_staff_password_session=synthetic'}}),new Request(path,{headers:{authorization:'synthetic'}})])assert.equal((await handler.fetch(req,env)).status,404);
+ assert.equal(seen.length,0);
+ const r=await handler.fetch(new Request(path),env),o=await r.json();assert.equal(r.status,200);assert.equal(o.rows.length,7);assert.ok(o.rows.every(x=>x.pass));
+ assert.equal(seen.length,7);const writes=seen.filter(x=>x.method==='POST');assert.equal(writes.length,1);assert.equal(writes[0].body,null);assert.equal(writes[0].headers.has('idempotency-key'),false);
+ assert.ok(seen.every(x=>!x.headers.has('cookie')&&!x.headers.has('authorization')));
+ assert.equal(seen.filter(x=>x.headers.get('host')==='invalid.example').length,2);
+});
+test('fixed boundary probe does not accept unexpected success or a different input error',async()=>{
+ const f=fixture(),spec=preparePrivateReadTransport(f),handler=(await import('data:text/javascript;base64,'+Buffer.from(spec.source).toString('base64'))).default;
+ for(const write of [()=>new Response('ok'),()=>Response.json({error:{code:'OTHER'}},{status:400})]){
+ const r=await handler.fetch(new Request(origin+'/__pino_private_boundary_probe'),{TARGET:{fetch:async req=>req.method==='POST'?write():new Response(null,{status:404})}});
+ assert.equal((await r.json()).rows[0].pass,false);}
+});

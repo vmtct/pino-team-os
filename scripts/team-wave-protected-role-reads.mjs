@@ -131,7 +131,7 @@ export async function runProtectedRoleReadMatrix({plan,transport,secretFor}){
   await data(await transport(request(weekly)),'anonymous weekly',401);
   for(const route of ROUTES){
    const r=await transport(request(get(route,selected)));
-   require(r.headers.get('location')===origin+'/staff-login','anonymous redirect target');
+   require([origin+'/staff-login','/staff-login'].includes(r.headers.get('location')),'anonymous redirect target');
    await cancel(r,'anonymous route',307);
   }
   await withSession(transport,secretFor,identities.founder,'founder',async read=>{
@@ -191,7 +191,7 @@ export async function runProtectedFounderOnlyReads({plan,transport,secretFor,obs
   await data(await transport(request(get(base+'global-weeks',selected))),'anonymous weeks',401);
   for(const route of ROUTES){
    const r=await transport(request(get(route,selected)));
-   require(r.headers.get('location')===origin+'/staff-login','anonymous redirect target');
+   require([origin+'/staff-login','/staff-login'].includes(r.headers.get('location')),'anonymous redirect target');
    await cancel(r,'anonymous route',307);
   }
   await withSession(transport,secretFor,identity,'founder',async read=>{

@@ -40,7 +40,7 @@ function rejectPrivateIngress({scripts,domains,routes,rehearsalRun}){
  assert.ok(scripts.every(x=>typeof (x.id??x.name)==='string'),'incomplete script inventory');
  const privateName='pino-team-os-rehearsal-'+rehearsalRun;
  const privateNames=new Set([privateName,privateName+'-caller','pino-core','pino-access-evaluator']);
- for(const name of [privateName,privateName+'-caller'])assert.ok(!scripts.some(x=>(x.id??x.name)===name),'private rehearsal resource remains');
+ assert.ok(!scripts.some(x=>(x.id??x.name).startsWith('pino-team-os-rehearsal-')),'private rehearsal resource remains; reconcile previous run first');
  assert.ok(domains.every(x=>typeof x.service==='string'&&typeof x.hostname==='string'),'incomplete domain inventory');
  assert.ok(!domains.some(x=>privateNames.has(x.service)),'unexpected private custom domain');
  assert.ok(!routes.some(x=>privateNames.has(x.script)),'unexpected private zone route');
@@ -81,6 +81,10 @@ export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
  const refreshed=await snapshot(a,evidence.candidate,io,config);assert.deepEqual(refreshed,observed,'provider perimeter drift');
  return {status:'EXACT_RELEASE_BASELINE_VERIFIED',authorization:a,bodySha256:first.bodySha256,evidence,
   observed:refreshed,providerRehearsal:'NOT_RUN',guardedPostflight:'NOT_RUN',promotionAuthorized:false,productionAcceptance:false};
+}
+/** Revalidate the exact live issue/main/run while the two admitted private scripts exist. */
+export async function refreshProtectedRehearsalAdmission({event,runId,io}){
+ return admission({event,runId,io,rehearsal:true});
 }
 export async function readProtectedRehearsalBaseline({event,runId,io,evidenceIO}){
  for(const f of [io?.github,io?.checkout,io?.canonicalAuthority,io?.provider,io?.config])assert.equal(typeof f,'function','trusted adapter required');

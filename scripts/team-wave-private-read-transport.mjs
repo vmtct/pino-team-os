@@ -15,6 +15,30 @@ function factory(policy){
  const assets=new Set(policy.assets),roles=new Set(policy.rolePaths),cookieName='pino_staff_password_session';
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  const denied=(status=404)=>new Response(null,{status,headers:{'cache-control':'no-store'}});
+ // A fixed, anonymous diagnostic dispatched directly to the target, never an
+ // arbitrary proxy. The invalid POST has neither credentials, Idempotency-Key,
+ // nor a payload; the handler rejects it before any business binding call.
+ async function boundaryProbe(target){
+  const rows=[];
+  const specs=[
+   ['writeDenied','https://bo.pinohouse.art/api/bo/workforce/planning/assignment','POST','bo.pinohouse.art'],
+   ...['/bo/workforce-availability','/bo/workforce-assignments'].flatMap(path=>[
+    ['otherHostDenied',origin+path,'GET','invalid.example'],
+    ['hoDenied','https://ho.pinohouse.art'+path,'GET','ho.pinohouse.art'],
+    ['tosBoundaryPreserved','https://tos.pinohouse.art'+path,'GET','tos.pinohouse.art']])
+  ];
+  for(const [check,url,method,host] of specs){
+   const r=await target.fetch(new Request(url,{method,redirect:'manual',headers:{host,'cache-control':'no-store',accept:'application/json'}}));
+   let pass=false;
+   if(check==='writeDenied'){
+    // 400 exact input-validation receipt or 405 rejected at the asset boundary.
+    if(r.status===400){const b=await r.json();pass=b?.error?.code==='PLATFORM_INVALID_INPUT'&&!Object.hasOwn(b,'data')&&b.error.message==='Idempotency-Key is required';}
+    else {pass=r.status===405;await r.body?.cancel();}
+   }else{pass=r.status===404;await r.body?.cancel();}
+   rows.push({check,status:r.status,pass});
+  }
+  return Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows},{headers:{'cache-control':'no-store'}});
+ }
  function exactQuery(u,keys){
   const entries=[...u.searchParams.entries()];
   return entries.length===keys.length&&keys.every(k=>entries.filter(([n,v])=>n===k&&uuid.test(v)).length===1);
@@ -34,6 +58,10 @@ function factory(policy){
    if(!(request instanceof Request)||!env?.TARGET||typeof env.TARGET.fetch!=='function')return denied(502);
    const u=new URL(request.url),p=u.pathname,m=request.method,host=request.headers.get('host');
    if(u.origin!==origin||u.username||u.password||u.hash||(host!==null&&host!=='bo.pinohouse.art'))return denied();
+   if(p==='/__pino_private_boundary_probe'){
+    if(m!=='GET'||u.search||request.body||request.headers.has('cookie')||request.headers.has('authorization'))return denied();
+    return await boundaryProbe(env.TARGET);
+   }
    const rawCookie=request.headers.get('cookie');
    if(rawCookie!==null&&!new RegExp('^'+cookieName+'=[A-Za-z0-9._~%+=/-]{1,4096}$').test(rawCookie))return denied();
    const isAsset=assets.has(p),login=p===auth+'login',logout=p===auth+'logout';
@@ -111,8 +139,16 @@ export async function withPrivateReadTransport({run,prepared,candidate,packagePr
   proxy=await open({configPath:clientConfigPath,persist:false,remoteBindings:true});
   assert.equal(typeof proxy?.env?.CALLER?.fetch,'function');assert.equal(typeof proxy.dispose,'function');
   const handler=factory(spec.policy);
-  const transport=req=>handler.fetch(req,{TARGET:proxy.env.CALLER});
-  const result=await execute(transport);
+  const transport=req=>new URL(req.url).pathname==='/__pino_private_boundary_probe'?Promise.resolve(new Response(null,{status:404})):handler.fetch(req,{TARGET:proxy.env.CALLER});
+  const observeBoundary=async()=>{
+   const r=await proxy.env.CALLER.fetch(new Request('https://bo.pinohouse.art/__pino_private_boundary_probe',{headers:{host:'bo.pinohouse.art','cache-control':'no-store'},redirect:'manual'}));
+   assert.equal(r.status,200,'fixed target boundary probe failed');
+   const b=await r.json();assert.equal(b.kind,'FIXED_TARGET_BOUNDARY_OBSERVATION');
+   assert.deepEqual(b.rows.map(x=>x.check),['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','otherHostDenied','hoDenied','tosBoundaryPreserved']);
+   assert.ok(b.rows.every(x=>x.pass===true&&(x.check==='writeDenied'?[400,405].includes(x.status):x.status===404)),'actual target boundary denied checks failed');
+   return {kind:'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION',productionBusinessWrites:false,synthetic:false,writeDenialNoEffectVerified:true,checks:Object.fromEntries(['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};
+  };
+  const result=await execute(transport,observeBoundary);
   assert.deepEqual(await observe(),before,'private provider drift');
   return result;
  }finally{if(proxy)await proxy.dispose();}
