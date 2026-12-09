@@ -47,6 +47,8 @@ test('rehearsal authority does not require future run or artifact IDs and cannot
  assert.throws(()=>parseWaveReleaseAuthority(body));assert.throws(()=>parseWaveRehearsalAuthority(body+' '));
  const issue={...f.issue,state:'open'},run={...f.run,status:'in_progress'},event={action:'opened',repository:{full_name:RELEASE_REPO},issue};
  assert.deepEqual(assertActiveRehearsalAuthority({event,run,issue,main:sha,tree}).authorization,ref);
+ assert.deepEqual(assertActiveRehearsalAuthority({event,run:{...run,name:run.display_title},issue,main:sha,tree}).authorization,ref);
+ assert.throws(()=>assertActiveRehearsalAuthority({event,run:{...run,name:'other'},issue,main:sha,tree}));
  assert.throws(()=>assertActiveRehearsalAuthority({event,run:{...run,run_attempt:2},issue,main:sha,tree}));
 });
 test('reads exact rehearsal artifact, all five bound observations, and sealed asset manifest without live promotion claims',async()=>{

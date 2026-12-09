@@ -30,7 +30,7 @@ export function assertWaveCompletionEvent(event,latest){
  assert.equal(r?.repository?.full_name,RELEASE_REPO);
  assert.equal(r?.head_repository?.full_name,RELEASE_REPO);
  assert.equal(r?.head_branch,'main');assert.equal(r?.event,'issues');
- assert.equal(r?.name,RELEASE_WORKFLOW);assert.equal(r?.path,RELEASE_PATH);
+ assert.ok([RELEASE_WORKFLOW,r?.display_title].includes(r?.name),'unexpected API run name');assert.equal(r?.path,RELEASE_PATH);
  assert.equal(r?.actor?.login,'vmtct');if(r?.run_attempt===1)assert.equal(r?.triggering_actor?.login,'vmtct');
  assert.equal(r?.status,'completed');
  assert.ok(Number.isInteger(r.run_attempt)&&r.run_attempt>=1);

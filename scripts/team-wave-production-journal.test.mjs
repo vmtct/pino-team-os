@@ -27,6 +27,7 @@ function fixture(){
  return {a,issue,run,event,arm,pass,comments,log,journal,admission,provider,history,watch,readComments,writeComment};
 }
 test('canonical release authority binds exact run, issue, source and tree',()=>assert.deepEqual(fixture().admission().authorization,fixture().a));
+test('release admission recognizes exact dynamic GitHub API run name but rejects foreign names',()=>{const f=fixture();f.run.name=f.run.display_title;assert.deepEqual(f.admission().authorization,f.a);f.run.name='other';assert.throws(()=>f.admission());});
 for(const [name,mutate] of [
  ['changed issue body',f=>f.issue.body+=' '],['duplicate canonical field',f=>f.issue.body=f.issue.body.replace('"schemaVersion": 1,','"schemaVersion": 1,"schemaVersion": 1,')],
  ['wrong run workflow',f=>f.run.path='.github/workflows/other.yml'],['wrong head repo',f=>f.run.head_repository.full_name='other/repo'],
@@ -184,7 +185,7 @@ test('wave watchdog YAML preserves the entire authority predicate', async () => 
  const {parse}=await import('yaml');
  const workflow=parse(readFileSync('.github/workflows/production-release-recovery-watchdog.yml','utf8'));
  const expected=[
-  "github.event.workflow_run.name == 'Team wave guarded production release'",
+  "github.event.workflow_run.path == '.github/workflows/team-wave-guarded-production-release.yml'",
   "startsWith(github.event.workflow_run.display_title, 'Team wave guarded production release #')",
   "github.event.workflow_run.event == 'issues'",
   "github.event.workflow_run.head_branch == 'main'",

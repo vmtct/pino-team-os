@@ -37,7 +37,7 @@ export function assertWaveRunIdentity({run,issue}){
  assert.equal(run.repository?.full_name,RELEASE_REPO);
  assert.equal(run.head_repository?.full_name,RELEASE_REPO);
  assert.equal(run.head_branch,'main');assert.equal(run.event,'issues');
- assert.equal(run.path,RELEASE_PATH);assert.equal(run.name,RELEASE_WORKFLOW);
+ assert.equal(run.path,RELEASE_PATH);assert.ok([RELEASE_WORKFLOW,run.display_title].includes(run.name),'unexpected API run name');
  assert.equal(run.run_attempt,1);assert.equal(run.actor?.login,'vmtct');assert.equal(run.triggering_actor?.login,'vmtct');
  assert.match(run.head_sha,sha);runId(run);issueId(issue);
  assert.equal(issue.user?.login,'vmtct');

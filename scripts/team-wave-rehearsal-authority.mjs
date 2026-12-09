@@ -36,7 +36,7 @@ export function rehearsalRefFromRelease(a){
 }
 function identity({run,issue}){
  assert.equal(run.repository?.full_name,RELEASE_REPO);assert.equal(run.head_repository?.full_name,RELEASE_REPO);
- assert.equal(run.head_branch,'main');assert.equal(run.event,'issues');assert.equal(run.path,REHEARSAL_PATH);assert.equal(run.name,REHEARSAL_WORKFLOW);
+ assert.equal(run.head_branch,'main');assert.equal(run.event,'issues');assert.equal(run.path,REHEARSAL_PATH);assert.ok([REHEARSAL_WORKFLOW,run.display_title].includes(run.name),'unexpected API run name');
  assert.equal(run.run_attempt,1);assert.equal(run.actor?.login,'vmtct');assert.equal(run.triggering_actor?.login,'vmtct');
  assert.match(String(run.id),id);assert.match(run.head_sha,sha);assert.match(String(issue.number),id);
  assert.equal(issue.title,REHEARSAL_TITLE);assert.equal(issue.user?.login,'vmtct');

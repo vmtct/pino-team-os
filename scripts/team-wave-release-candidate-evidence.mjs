@@ -11,6 +11,7 @@ import {assertLocalProof} from './team-wave-receipt-guard.mjs';
 const CORE_REPO='vmtct/pino-core';
 const CANDIDATE_PATH='.github/workflows/team-wave-protected-candidate.yml';
 const CANDIDATE_NAME='Team wave protected non-promoting candidate';
+const CANDIDATE_WORKFLOW='/actions/workflows/team-wave-protected-candidate.yml';
 const CANDIDATE_ARTIFACT='team-wave-protected-candidate-receipt';
 const CANDIDATE_FILES=['upload-armed.json','uploaded-version.json','candidate-receipt.json'];
 const CORE_FILES=['team-wave-evidence/receipt.json','team-wave-evidence/bundle-manifest.json','team-wave-evidence/upload-package-proof.json','team-wave-rehearsal/receipt.json'];
@@ -46,16 +47,16 @@ async function exactArchive({io,repo,artifact,files}){
  assert.ok(Object.values(result).every(x=>Buffer.isBuffer(x)&&x.length>0&&x.length<=maxArchive),'invalid extracted receipt');
  return result;
 }
-export function assertCandidateRun({authorization:a,repository,run,issue,artifacts}){
+export function assertCandidateRun({authorization:a,repository,run,issue,artifacts,workflow}){
  assert.equal(repository.full_name,TEAM_REPO);getId(repository.id);
  assert.equal(getId(run.id),a.candidateRun);
  assert.equal(run.repository?.full_name,TEAM_REPO);assert.equal(run.head_repository?.full_name,TEAM_REPO);
  assert.equal(getId(run.repository?.id),getId(repository.id));assert.equal(getId(run.head_repository?.id),getId(repository.id));
- assert.equal(run.event,'issues');assert.equal(run.head_branch,'main');assert.equal(run.path,CANDIDATE_PATH);assert.equal(run.name,CANDIDATE_NAME);
+ assert.equal(run.event,'issues');assert.equal(run.head_branch,'main');assert.equal(run.path,CANDIDATE_PATH);assert.equal(workflow.path,CANDIDATE_PATH);assert.equal(workflow.name,CANDIDATE_NAME);assert.equal(getId(run.workflow_id),getId(workflow.id));
  assert.equal(run.head_sha,a.source);assert.equal(run.run_attempt,1);
  assert.equal(run.status,'completed');assert.equal(run.conclusion,'success');
  assert.equal(run.actor?.login,'vmtct');assert.equal(run.triggering_actor?.login,'vmtct');
- assert.equal(run.display_title,'Team wave non-promoting candidate #'+getId(issue.number)+' @ '+a.source);
+ assert.equal(run.display_title,'Team wave non-promoting candidate #'+getId(issue.number)+' @ '+a.source);assert.ok([CANDIDATE_NAME,run.display_title].includes(run.name),'unexpected API run name');
  assert.equal(issue.title,TITLE);assert.equal(issue.user?.login,'vmtct');
  assert.ok(['open','closed'].includes(issue.state),'candidate issue state');
  const {authorization:ca,bodySha256}=parseCandidateAuthority(issue.body);
@@ -107,12 +108,12 @@ export async function readTrustedCandidateEvidence({authorization,io}){
  const a=parseCandidateEvidenceReference(authorization);
  for(const f of [io?.requestJson,io?.readArchive,io?.readZipEntries])assert.equal(typeof f,'function');
  const req=(repo,path)=>io.requestJson(repo,path);
- const [repository,run,artifacts]=await Promise.all([req(TEAM_REPO,''),req(TEAM_REPO,'/actions/runs/'+a.candidateRun),req(TEAM_REPO,'/actions/runs/'+a.candidateRun+'/artifacts?per_page=100')]);
+ const [repository,run,artifacts,workflow]=await Promise.all([req(TEAM_REPO,''),req(TEAM_REPO,'/actions/runs/'+a.candidateRun),req(TEAM_REPO,'/actions/runs/'+a.candidateRun+'/artifacts?per_page=100'),req(TEAM_REPO,CANDIDATE_WORKFLOW)]);
  assert.match(run.head_sha,sha);
  const m=new RegExp('^Team wave non-promoting candidate #([1-9][0-9]*) @ '+run.head_sha+'$').exec(run.display_title);
  assert.ok(m,'invalid candidate run-name');
  const issue=await req(TEAM_REPO,'/issues/'+m[1]);assert.equal(getId(issue.number),m[1]);
- const bound=assertCandidateRun({authorization:a,repository,run,issue,artifacts});
+ const bound=assertCandidateRun({authorization:a,repository,run,issue,artifacts,workflow});
  const candidateFiles=await exactArchive({io,repo:TEAM_REPO,artifact:bound.artifact,files:CANDIDATE_FILES});
  const ca=bound.candidateAuthority;
  const c=verifyCandidateBytes({authorization:a,ca,bodySha256:bound.bodySha256,issue,files:candidateFiles});
@@ -124,8 +125,8 @@ export async function readTrustedCandidateEvidence({authorization,io}){
  const proofFiles=await exactArchive({io,repo:CORE_REPO,artifact:receipt,files:CORE_FILES});
  const p=verifyPrivateLocalProof({authorization:a,ca,candidate:c.candidate,files:proofFiles});
  // Re-read authority and exact run/artifact identities after the downloads.
- const [liveIssue,liveRun,liveArtifacts,livePrivateRepo,livePrivateRun,livePrivateArtifacts]=await Promise.all([req(TEAM_REPO,'/issues/'+m[1]),req(TEAM_REPO,'/actions/runs/'+a.candidateRun),req(TEAM_REPO,'/actions/runs/'+a.candidateRun+'/artifacts?per_page=100'),req(CORE_REPO,''),req(CORE_REPO,'/actions/runs/'+ca.proof.run),req(CORE_REPO,'/actions/runs/'+ca.proof.run+'/artifacts?per_page=100')]);
- const refreshed=assertCandidateRun({authorization:a,repository,run:liveRun,issue:liveIssue,artifacts:liveArtifacts});
+ const [liveIssue,liveRun,liveArtifacts,livePrivateRepo,livePrivateRun,livePrivateArtifacts,liveWorkflow]=await Promise.all([req(TEAM_REPO,'/issues/'+m[1]),req(TEAM_REPO,'/actions/runs/'+a.candidateRun),req(TEAM_REPO,'/actions/runs/'+a.candidateRun+'/artifacts?per_page=100'),req(CORE_REPO,''),req(CORE_REPO,'/actions/runs/'+ca.proof.run),req(CORE_REPO,'/actions/runs/'+ca.proof.run+'/artifacts?per_page=100'),req(TEAM_REPO,CANDIDATE_WORKFLOW)]);
+ const refreshed=assertCandidateRun({authorization:a,repository,run:liveRun,issue:liveIssue,artifacts:liveArtifacts,workflow:liveWorkflow});
  assert.deepEqual(refreshed.candidateAuthority,ca);assert.equal(refreshed.bodySha256,bound.bodySha256);
  assert.equal(refreshed.artifact.digest,bound.artifact.digest);assert.equal(refreshed.artifact.size_in_bytes,bound.artifact.size_in_bytes);
  assert.equal(getId(livePrivateRepo.id),getId(privateRepo.id));assert.equal(livePrivateArtifacts.total_count,2);
@@ -175,7 +176,7 @@ export function createProtectedCandidateEvidenceIO({env=process.env,spawn=spawnS
  const call=(repo,path,archive=false)=>{
   assert.ok([TEAM_REPO,CORE_REPO].includes(repo));
   if(archive)assert.match(path,/^\/actions\/artifacts\/[1-9][0-9]*\/zip$/);
-  else assert.match(path,/^(?:|\/issues\/[1-9][0-9]*|\/actions\/runs\/[1-9][0-9]*(?:\/artifacts\?per_page=100)?)$/);
+  else if(repo!==TEAM_REPO||path!==CANDIDATE_WORKFLOW)assert.match(path,/^(?:|\/issues\/[1-9][0-9]*|\/actions\/runs\/[1-9][0-9]*(?:\/artifacts\?per_page=100)?)$/);
   if(repo===CORE_REPO)assert.ok(!path.startsWith('/issues/'));
   const clean={...env};for(const k of Object.keys(clean))if(/(TOKEN|SECRET|PASSWORD|CF_|CLOUDFLARE_|CREDENTIAL|API_KEY)/i.test(k))delete clean[k];
   clean.GH_TOKEN=repo===CORE_REPO?env.CORE_RELEASE_GH_TOKEN:env.GH_TOKEN;
