@@ -81,7 +81,14 @@ jobs:
 
   wave-recover:
     # Never execute a PR/fork checkout or an ignored issue-event run with secrets.
-    if: github.event.workflow_run.name == 'Team wave guarded production release' && startsWith(github.event.workflow_run.display_title, 'Team wave guarded production release #') && github.event.workflow_run.event == 'issues' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.actor.login == 'vmtct' && (github.event.workflow_run.run_attempt > 1 || github.event.workflow_run.triggering_actor.login == 'vmtct')
+    if: >-
+      github.event.workflow_run.name == 'Team wave guarded production release'
+      && startsWith(github.event.workflow_run.display_title, 'Team wave guarded production release #')
+      && github.event.workflow_run.event == 'issues'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.actor.login == 'vmtct'
+      && (github.event.workflow_run.run_attempt > 1 || github.event.workflow_run.triggering_actor.login == 'vmtct')
     concurrency:
       group: pino-team-production
       cancel-in-progress: false

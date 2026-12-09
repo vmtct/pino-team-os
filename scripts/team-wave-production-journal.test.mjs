@@ -179,3 +179,20 @@ test('every existing release consumer has full checkout history for wave recover
   assert.match(wf,/uses: actions\/checkout@v4[\s\S]*?fetch-depth: 0/,name);
  }
 });
+
+test('wave watchdog YAML preserves the entire authority predicate', async () => {
+ const {parse}=await import('yaml');
+ const workflow=parse(readFileSync('.github/workflows/production-release-recovery-watchdog.yml','utf8'));
+ const expected=[
+  "github.event.workflow_run.name == 'Team wave guarded production release'",
+  "startsWith(github.event.workflow_run.display_title, 'Team wave guarded production release #')",
+  "github.event.workflow_run.event == 'issues'",
+  "github.event.workflow_run.head_branch == 'main'",
+  "github.event.workflow_run.head_repository.full_name == github.repository",
+  "github.event.workflow_run.actor.login == 'vmtct'",
+  "(github.event.workflow_run.run_attempt > 1 || github.event.workflow_run.triggering_actor.login == 'vmtct')"
+].join(' && ');
+ assert.equal(workflow.jobs['wave-recover'].if,expected);
+ assert.equal(workflow.jobs['wave-recover'].concurrency.group,'pino-team-production');
+ assert.deepEqual(workflow.on.workflow_run.workflows,['Team Runtime Production Release','Team wave guarded production release']);
+});
