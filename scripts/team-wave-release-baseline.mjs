@@ -6,6 +6,10 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {assertWaveReleaseAdmission,RELEASE_REPO} from './team-wave-production-journal.mjs';
+import {assertActiveRehearsalAuthority} from './team-wave-rehearsal-authority.mjs';
+import {preparePrivateRehearsalConfig} from './team-wave-private-provider-contract.mjs';
+import {readTrustedQualifiedRehearsal} from './team-wave-release-rehearsal-evidence.mjs';
+import {assertPromotionEvidence} from './team-wave-receipt-guard.mjs';
 import {readTrustedCandidateEvidence,createProtectedCandidateEvidenceIO} from './team-wave-release-candidate-evidence.mjs';
 import {assertServingPin,assertNoPreview,assertCandidateProvider} from './team-wave-protected-candidate-authority.mjs';
 import {prepareCandidateConfig} from './team-wave-candidate-preflight.mjs';
@@ -17,7 +21,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b),'en'));
 const runPath=n=>{assert.match(String(n),id);return '/actions/runs/'+n;};
 const issuePath=n=>{assert.match(String(n),id);return '/issues/'+n;};
-async function admission({event,runId,io}){
+async function admission({event,runId,io,rehearsal=false}){
  assert.match(String(runId),id);
  const [issue,run,mainRef,checkout]=await Promise.all([
   io.github(issuePath(event.issue?.number)),io.github(runPath(runId)),
@@ -29,20 +33,20 @@ async function admission({event,runId,io}){
  const main=mainRef.object?.sha;assert.match(main,sha);
  assert.equal(checkout.head,main,'checkout differs from current main');assert.equal(checkout.clean,true,'dirty checkout');
  assert.match(checkout.tree,sha);
- return assertWaveReleaseAdmission({event,issue,run,main,tree:checkout.tree});
+ return (rehearsal?assertActiveRehearsalAuthority:assertWaveReleaseAdmission)({event,issue,run,main,tree:checkout.tree});
 }
 function rejectPrivateIngress({scripts,domains,routes,rehearsalRun}){
  assert.ok(Array.isArray(scripts)&&Array.isArray(domains)&&Array.isArray(routes),'provider inventory unavailable');
  assert.ok(scripts.every(x=>typeof (x.id??x.name)==='string'),'incomplete script inventory');
  const privateName='pino-team-os-rehearsal-'+rehearsalRun;
  const privateNames=new Set([privateName,privateName+'-caller','pino-core','pino-access-evaluator']);
- for(const name of [privateName,privateName+'-caller'])assert.ok(!scripts.some(x=>(x.id??x.name)===name),'private rehearsal resource remains');
+ assert.ok(!scripts.some(x=>(x.id??x.name).startsWith('pino-team-os-rehearsal-')),'private rehearsal resource remains; reconcile previous run first');
  assert.ok(domains.every(x=>typeof x.service==='string'&&typeof x.hostname==='string'),'incomplete domain inventory');
  assert.ok(!domains.some(x=>privateNames.has(x.service)),'unexpected private custom domain');
  assert.ok(!routes.some(x=>privateNames.has(x.script)),'unexpected private zone route');
  for(const host of ['bo.pinohouse.art','tos.pinohouse.art'])assert.equal(domains.filter(x=>x.hostname===host&&x.service===names[0]).length,1,'canonical Team domain drift');
 }
-async function snapshot(a,candidate,io,config){
+async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,configBody}={}){
  const [team,core,evaluator,baseline,version,preview,scripts,domains,routes]=await Promise.all([
   ...names.map(n=>io.provider(base+'scripts/'+n+'/deployments')),
   io.provider(base+'scripts/'+names[0]+'/versions/'+a.baseline.version),
@@ -54,11 +58,14 @@ async function snapshot(a,candidate,io,config){
  assertNoPreview(preview);assert.equal(baseline.id,a.baseline.version);
  const bindingInventory=assertCandidateProvider({candidate:version,baseline,config,version:a.candidateVersion,tag:candidate.tag,message:candidate.message});
  assert.deepEqual(sort(bindingInventory),sort(candidate.bindingInventory),'receipt binding inventory drift');
- rejectPrivateIngress({scripts,domains,routes,rehearsalRun:a.rehearsalRun});
+ rejectPrivateIngress({scripts,domains,routes,rehearsalRun});
+ const requiredFlags=new Set(['APP_ENV','BO_PRODUCTION_NATIVE_READS','HO_PRODUCTION_ADMISSION','HO_PRODUCTION_FOUNDER_USER_IDS']);
+ const safeVersion={id:version.id,annotations:{'workers/tag':version.annotations?.['workers/tag'],'workers/message':version.annotations?.['workers/message']},resources:{bindings:version.resources.bindings.map(b=>b.type==='service'?{name:b.name,type:b.type,service:b.service,entrypoint:b.entrypoint}:b.type==='plain_text'&&requiredFlags.has(b.name)?{name:b.name,type:b.type,text:b.text}:{name:b.name,type:b.type})}};
+ const prepared=configBody===undefined?undefined:preparePrivateRehearsalConfig({run:rehearsalRun,source:a.source,configBytes:Buffer.from(configBody),candidateVersion:version,candidateReceipt:candidate});
  // Only sanitized pins and a perimeter digest escape the observation adapter.
  // Binding values are used solely for checking, not serialized into evidence.
  return {main:a.source,team:a.baseline,core:a.core,evaluator:a.evaluator,candidateVersion:a.candidateVersion,
-  privateResourcesAbsent:true,providerPerimeterVerified:true,perimeterSha256:hash(JSON.stringify({domains:sort(domains),routes:sort(routes),preview})),bindingInventory};
+  privateResourcesAbsent:true,providerPerimeterVerified:true,perimeterSha256:hash(JSON.stringify({domains:sort(domains),routes:sort(routes),preview})),bindingInventory,version:safeVersion,...(prepared?{prepared}:{})};
 }
 export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
  for(const f of [io?.github,io?.checkout,io?.canonicalAuthority,io?.provider,io?.config])assert.equal(typeof f,'function','trusted adapter required');
@@ -75,6 +82,41 @@ export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
  return {status:'EXACT_RELEASE_BASELINE_VERIFIED',authorization:a,bodySha256:first.bodySha256,evidence,
   observed:refreshed,providerRehearsal:'NOT_RUN',guardedPostflight:'NOT_RUN',promotionAuthorized:false,productionAcceptance:false};
 }
+/** Revalidate the exact live issue/main/run while the two admitted private scripts exist. */
+export async function refreshProtectedRehearsalAdmission({event,runId,io}){
+ return admission({event,runId,io,rehearsal:true});
+}
+export async function readProtectedRehearsalBaseline({event,runId,io,evidenceIO}){
+ for(const f of [io?.github,io?.checkout,io?.canonicalAuthority,io?.provider,io?.config])assert.equal(typeof f,'function','trusted adapter required');
+ const first=await admission({event,runId,io,rehearsal:true}),a=first.authorization;
+ const evidence=await readTrustedCandidateEvidence({authorization:a,io:evidenceIO});
+ const configBody=prepareCandidateConfig(await io.config()).body,config=JSON.parse(configBody);
+ const options={rehearsalRun:runId,configBody};
+ const initial=await snapshot(a,evidence.candidate,io,config,options);
+ await io.canonicalAuthority(a,evidence.candidateAuthority);
+ assert.deepEqual(await admission({event,runId,io,rehearsal:true}),first,'rehearsal authority drift');
+ const refreshed=await snapshot(a,evidence.candidate,io,config,options);
+ assert.deepEqual(refreshed,initial,'private rehearsal perimeter drift');
+ // Prepared private config is in-process only: do not retain or print it.
+ return {status:'EXACT_REHEARSAL_BASELINE_VERIFIED',authorization:a,bodySha256:first.bodySha256,evidence,observed:refreshed,releaseAuthorized:false,productionAcceptance:false};
+}
+export async function readProtectedPromotionEvidence({event,runId,io,evidenceIO,verifyCapabilities}){
+ assert.equal(typeof verifyCapabilities,'function','independent protected recovery/postflight capability verification required');
+ const initial=await readProtectedReleaseBaseline({event,runId,io,evidenceIO}),a=initial.authorization,e=initial.evidence;
+ const q=await readTrustedQualifiedRehearsal({authorization:a,candidate:e.candidate,packageProof:e.packageProof,isolatedRoleProof:e.isolatedRoleProof,io:evidenceIO});
+ // Capability verification belongs to the independently admitted protected
+ // caller, never to a raw issue/artifact assertion or a local synthetic result.
+ const capability=await verifyCapabilities({authorization:structuredClone(a),runId});
+ assert.equal(capability.source,a.source);assert.equal(capability.run,runId);
+ assert.equal(capability.recoveryArmedCapabilityVerified,true);assert.equal(capability.guardedPostflightCapabilityVerified,true);
+ const live=await readProtectedReleaseBaseline({event,runId,io,evidenceIO});
+ assert.deepEqual(live,initial,'release baseline or candidate receipt drift');
+ const observed={...live.observed,...e.provenance,...q.provenance,candidateTrusted:true,rehearsalTrusted:q.rehearsalTrusted,isolatedRoleProof:e.isolatedRoleProof,authorizationLive:true,oneShot:true,unresolvedRecovery:false,privateRehearsalProvenanceVerified:q.rehearsalTrusted,qualifiedPrivateWorker:q.rehearsal.privateWorker,recoveryArmedCapabilityVerified:capability.recoveryArmedCapabilityVerified,guardedPostflightCapabilityVerified:capability.guardedPostflightCapabilityVerified};
+ const evidence={authorization:a,candidate:e.candidate,candidateBytes:e.candidateBytes,localProof:e.localProof,manifest:e.manifest,rehearsal:q.rehearsal,rehearsalBytes:q.rehearsalBytes,observed};
+ assertPromotionEvidence(evidence);
+ return evidence;
+}
+
 /** Real protected-run adapters, no CLI entry point. Only the admitted workflow
  * may call them; source-only tests inject mock transport. */
 export function createProtectedReleaseBaselineIO({env=process.env,spawn=spawnSync,fetchImpl=fetch,readConfig=()=>readFileSync('wrangler.jsonc','utf8')}={}){

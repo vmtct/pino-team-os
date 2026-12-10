@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {SCOPE,CONFIG_SHA} from './team-wave-contract.mjs';
+import {GREENFIELD_RELEASE_MODE} from './team-wave-greenfield-evidence.mjs';
 export const RELEASE_REPO='vmtct/pino-team-os';
 export const RELEASE_TITLE='[GPT] Team wave guarded production release';
 export const RELEASE_WORKFLOW='Team wave guarded production release';
@@ -22,7 +23,7 @@ export function parseWaveReleaseAuthority(body){
  assert.equal(typeof body,'string');assert.ok(Buffer.byteLength(body)<16000,'oversize authorization');
  const a=JSON.parse(body);
  exact(a,['schemaVersion','mode','source','tree','configSha256','candidateVersion','candidateRun','candidateArtifact','candidateReceiptSha256','rehearsalRun','rehearsalArtifact','rehearsalReceiptSha256','core','evaluator','baseline','scope']);
- assert.equal(a.schemaVersion,1);assert.equal(a.mode,'RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL');
+ assert.equal(a.schemaVersion,1);assert.ok(['RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL',GREENFIELD_RELEASE_MODE].includes(a.mode),'unknown release mode');
  assert.equal(a.scope,SCOPE);assert.equal(a.configSha256,CONFIG_SHA);
  for(const k of ['source','tree'])assert.match(a[k],sha);
  for(const k of ['candidateRun','candidateArtifact','rehearsalRun','rehearsalArtifact'])assert.match(a[k],id);
@@ -37,7 +38,7 @@ export function assertWaveRunIdentity({run,issue}){
  assert.equal(run.repository?.full_name,RELEASE_REPO);
  assert.equal(run.head_repository?.full_name,RELEASE_REPO);
  assert.equal(run.head_branch,'main');assert.equal(run.event,'issues');
- assert.equal(run.path,RELEASE_PATH);assert.equal(run.name,RELEASE_WORKFLOW);
+ assert.equal(run.path,RELEASE_PATH);assert.ok([RELEASE_WORKFLOW,run.display_title].includes(run.name),'unexpected API run name');
  assert.equal(run.run_attempt,1);assert.equal(run.actor?.login,'vmtct');assert.equal(run.triggering_actor?.login,'vmtct');
  assert.match(run.head_sha,sha);runId(run);issueId(issue);
  assert.equal(issue.user?.login,'vmtct');

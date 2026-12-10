@@ -100,7 +100,7 @@ for(const [name,mutate] of [
  ['public preview enabled',f=>f.observed.publicPreviewEnabled=true]
 ])test('postflight rejects '+name,()=>{const f=postflightFixture();mutate(f);assert.throws(()=>assertGuardedProductionPostflight(f));});
 
-import {executeGuardedTeamWaveRelease} from './team-wave-production-orchestration.mjs';
+import {executeGuardedTeamWaveRelease,executeProtectedJournaledTeamWaveRelease} from './team-wave-production-orchestration.mjs';
 function executionFixture(){
  const f=fixture(), pf=postflightFixture(), log=[];
  let history=[structuredClone(pf.observed.previous)], arm, terminal, intent=null;
@@ -152,3 +152,31 @@ test('uncertain durable terminal remains HOLD, no replay or speculative restorat
  const {opts,log}=executionFixture();opts.journal.recordTerminal=async()=>{log.push('terminal');throw Error('journal unavailable');};
  const result=await executeGuardedTeamWaveRelease(opts);assert.equal(result.reason,'TERMINAL_RECEIPT_UNRESOLVED');assert.equal(result.productionAcceptance,false);assert.equal(log.filter(x=>x==='terminal').length,1);assert.ok(!log.includes('restore'));
 });
+
+function protectedFixture(){
+ const v=executionFixture(),admission={authorization:structuredClone(v.f.authorization),bodySha256:hash},event={action:'opened'},state={drift:false,refreshes:0};
+ const githubIO={loadActive:async(n,o)=>{assert.equal(n,v.opts.runId);assert.deepEqual(o,{event});return {admission:structuredClone(admission),journal:v.opts.journal,refresh:async()=>{state.refreshes++;return {...structuredClone(admission),bodySha256:state.drift?'d'.repeat(64):hash};}};}};
+ return {...v,state,run:()=>executeProtectedJournaledTeamWaveRelease({...v.opts,event,githubIO})};
+}
+test('protected operator joins live admission to the guarded state machine',async()=>{
+ const f=protectedFixture();const r=await f.run();assert.equal(r.productionAcceptance,true);assert.ok(f.state.refreshes>=6);assert.equal(f.log.filter(x=>x==='promote').length,1);
+});
+test('protected operator refuses evidence not bound to the admitted issue before arm',async()=>{
+ const f=protectedFixture();f.opts.preflight=async()=>{const e=structuredClone(f.f);e.authorization.candidateRun='999';return e;};
+ await assert.rejects(f.run(),/not the admitted issue/);assert.ok(!f.log.includes('arm'));assert.ok(!f.log.includes('promote'));
+});
+test('protected authority drift in postflight recovers by immutable arm rather than granting PASS',async()=>{
+ const f=protectedFixture(),p=f.opts.postflight;
+ f.opts.postflight=async()=>{const observed=await p();f.state.drift=true;return observed;};
+ const r=await f.run();assert.equal(r.status,'RECOVERED');assert.equal(r.productionAcceptance,false);assert.ok(f.log.includes('restore'));
+});
+
+import {GREENFIELD_POLICY,GREENFIELD_REHEARSAL_MODE,GREENFIELD_RELEASE_MODE,GREENFIELD_RECEIPT_MODE,GREENFIELD_LIVE_CHECKS,GREENFIELD_DEFERRED,ISOLATED_CHECKS} from './team-wave-greenfield-evidence.mjs';
+const greenfieldProof=c=>({kind:'EXACT_BUNDLE_ISOLATED_ACL_PROOF',run:'31',artifact:'32',archiveSha256:c.sealSha256,receiptSha256:c.sealSha256,source:c.source,tree:c.tree,configSha256:c.configSha256,coreSource:c.core.source,coreTree:c.tree,workerSha256:c.workerSha256,packageManifestSha256:c.packageManifestSha256,sealSha256:c.sealSha256,syntheticD1:true,actualCandidateBundle:true,liveProductionRoleChecks:false,providerProof:false,checks:Object.fromEntries(ISOLATED_CHECKS.map(k=>[k,'PASS']))});
+const greenfieldChecks=old=>({...old,...Object.fromEntries(GREENFIELD_LIVE_CHECKS.map(k=>[k,'PASS'])),...GREENFIELD_DEFERRED});
+
+function greenfieldRelease(){const f=fixture();f.authorization.mode=GREENFIELD_RELEASE_MODE;f.rehearsal.mode=GREENFIELD_RECEIPT_MODE;f.rehearsal.identityPolicy=GREENFIELD_POLICY;f.rehearsal.checks=greenfieldChecks(f.rehearsal.checks);f.rehearsal.isolatedRoleProof=greenfieldProof(f.candidate);f.observed.isolatedRoleProof=structuredClone(f.rehearsal.isolatedRoleProof);delete f.rehearsal.qualification.realRoleCenterChecks;Object.assign(f.rehearsal.qualification,{realFounderInitialCenterChecks:true,isolatedRoleCenterChecks:true,productionInventoryVerifiedBeforeAfter:true});resealRehearsal(f);return f;}
+test('explicit Founder-only release binds isolated ACL to trusted archive and preserves live deferrals',()=>{assert.equal(assertPromotionEvidence(greenfieldRelease()).status,'EVIDENCE_BINDING_PASS');});
+for(const [name,mutate] of [['old full-role authority',f=>f.authorization.mode='RELEASE_TEAM_WAVE_WORKFORCE_READ_V1_PRIVATE_REHEARSAL'],['untrusted ACL digest',f=>f.observed.isolatedRoleProof.receiptSha256='e'.repeat(64)],['missing ACL proof',f=>delete f.observed.isolatedRoleProof],['fake live role PASS',f=>f.rehearsal.checks.staffDenied='PASS'],['inventory drift',f=>f.rehearsal.qualification.productionInventoryVerifiedBeforeAfter=false],['actual boundary missing',f=>f.rehearsal.checks.writeDenied='NOT_RUN']])test('Founder-only guard rejects '+name,()=>{const f=greenfieldRelease();mutate(f);resealRehearsal(f);assert.throws(()=>assertPromotionEvidence(f));});
+function greenfieldPostflight(){const f=postflightFixture();f.authorization.mode=GREENFIELD_RELEASE_MODE;Object.assign(f.observed,{identityPolicy:GREENFIELD_POLICY,productionInventoryVerifiedBeforeAfter:true,founderEmptyStateBrowserAcceptance:true,checks:greenfieldChecks(f.observed.checks)});return f;}
+test('Founder-only postflight requires real empty-state browser and independent inventory',()=>{assert.equal(assertGuardedProductionPostflight(greenfieldPostflight()).status,'GUARDED_PRODUCTION_POSTFLIGHT_PASS');for(const k of ['productionInventoryVerifiedBeforeAfter','founderEmptyStateBrowserAcceptance']){const f=greenfieldPostflight();f.observed[k]=false;assert.throws(()=>assertGuardedProductionPostflight(f));}const f=greenfieldPostflight();f.observed.checks.managerSelectedCenterRead='PASS';assert.throws(()=>assertGuardedProductionPostflight(f));});

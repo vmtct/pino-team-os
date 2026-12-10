@@ -27,6 +27,7 @@ function fixture(){
  return {a,issue,run,event,arm,pass,comments,log,journal,admission,provider,history,watch,readComments,writeComment};
 }
 test('canonical release authority binds exact run, issue, source and tree',()=>assert.deepEqual(fixture().admission().authorization,fixture().a));
+test('release admission recognizes exact dynamic GitHub API run name but rejects foreign names',()=>{const f=fixture();f.run.name=f.run.display_title;assert.deepEqual(f.admission().authorization,f.a);f.run.name='other';assert.throws(()=>f.admission());});
 for(const [name,mutate] of [
  ['changed issue body',f=>f.issue.body+=' '],['duplicate canonical field',f=>f.issue.body=f.issue.body.replace('"schemaVersion": 1,','"schemaVersion": 1,"schemaVersion": 1,')],
  ['wrong run workflow',f=>f.run.path='.github/workflows/other.yml'],['wrong head repo',f=>f.run.head_repository.full_name='other/repo'],
@@ -184,7 +185,7 @@ test('wave watchdog YAML preserves the entire authority predicate', async () => 
  const {parse}=await import('yaml');
  const workflow=parse(readFileSync('.github/workflows/production-release-recovery-watchdog.yml','utf8'));
  const expected=[
-  "github.event.workflow_run.name == 'Team wave guarded production release'",
+  "github.event.workflow_run.path == '.github/workflows/team-wave-guarded-production-release.yml'",
   "startsWith(github.event.workflow_run.display_title, 'Team wave guarded production release #')",
   "github.event.workflow_run.event == 'issues'",
   "github.event.workflow_run.head_branch == 'main'",
@@ -195,4 +196,49 @@ test('wave watchdog YAML preserves the entire authority predicate', async () => 
  assert.equal(workflow.jobs['wave-recover'].if,expected);
  assert.equal(workflow.jobs['wave-recover'].concurrency.group,'pino-team-production');
  assert.deepEqual(workflow.on.workflow_run.workflows,['Team Runtime Production Release','Team wave guarded production release']);
+});
+
+
+function activeGithubFixture(f){
+ const state={requests:[],main:sha,tree,checkout:true,runner:true};
+ const request=async(path,opts={})=>{
+  state.requests.push({path,method:opts.method});
+  if(path.endsWith('/actions/runs/13'))return structuredClone(f.run);
+  if(path.endsWith('/commits/main'))return {sha:state.main,commit:{tree:{sha:state.tree}}};
+  if(path.endsWith('/issues/42'))return {...structuredClone(f.issue),comments:f.comments.length};
+  if(path.endsWith('/issues/42/comments?per_page=100'))return [f.comments.map((c,i)=>({...c,id:i+1}))];
+  if(path.endsWith('/issues/42/comments')&&opts.method==='POST'){await f.writeComment(opts.body.body);return {id:f.comments.length};}
+  throw Error('unexpected active fixture endpoint');
+ };
+ const io=createGithubWaveIO({request,assertTrustedSource:()=>{},assertExactCheckout:(h,t)=>{assert.equal(state.checkout,true);assert.equal(h,sha);assert.equal(t,tree);},assertActiveRunner:(n,e)=>{assert.equal(state.runner,true);assert.equal(n,'13');assert.deepEqual(e,f.event);}});
+ return {io,state,load:()=>io.loadActive('13',{event:f.event})};
+}
+test('active trusted IO constructs the only promotion-capable exact journal and reads arm back',async()=>{
+ const f=fixture(),{load,state}=activeGithubFixture(f),active=await load();
+ assert.deepEqual(active.admission,f.admission());assert.equal(typeof active.writeComment,'undefined');
+ assert.deepEqual(await active.refresh(),f.admission());
+ await active.journal.arm(f.arm);assert.deepEqual(await active.journal.readArm(),f.arm);
+ await active.journal.recordTerminal(f.pass);assert.deepEqual(await active.journal.readTerminal(),f.pass);
+ assert.equal(state.requests.filter(x=>x.method==='POST').length,2);
+ await assert.rejects(active.journal.arm(f.arm));
+});
+test('active IO never admits edited issue, changed main, untrusted checkout, or rerun',async()=>{
+ for(const mutate of [(f,s)=>f.issue.body+=' ',(f,s)=>s.main='d'.repeat(40),(f,s)=>s.checkout=false,(f,s)=>s.runner=false,(f,s)=>f.run.run_attempt=2,(f,s)=>f.run.status='completed']){
+  const f=fixture(),{load,state}=activeGithubFixture(f);mutate(f,state);await assert.rejects(load());assert.equal(state.requests.filter(x=>x.method==='POST').length,0);
+ }
+});
+test('active journal rechecks exact live issue before arm; rejects PASS after authority drift',async()=>{
+ const f=fixture(),{load,state}=activeGithubFixture(f),active=await load();
+ f.issue.state='closed';await assert.rejects(active.journal.arm(f.arm));assert.equal(state.requests.filter(x=>x.method==='POST').length,0);
+ f.issue.state='open';await active.journal.arm(f.arm);f.issue.body+=' ';
+ await assert.rejects(active.journal.recordTerminal(f.pass));assert.equal(state.requests.filter(x=>x.method==='POST').length,1);
+});
+test('active recovery remains possible after issue closure; no later release PASS',async()=>{
+ const f=fixture(),{load,state}=activeGithubFixture(f),active=await load();await active.journal.arm(f.arm);
+ f.issue.state='closed';f.issue.body='edited';
+ const intent={schemaVersion:1,runId:'13',attempt:1,marker:f.arm.marker,ownedDeployment:f.pass.deployment,restoreMarker:f.arm.marker.replace('PINO_TEAM_WAVE_PRODUCTION:','PINO_TEAM_WAVE_RECOVERY:')};
+ await active.journal.armRestore(intent);assert.deepEqual(await active.journal.readRestoreIntent(),intent);
+ const recovered={status:'RECOVERED',runId:'13',marker:f.arm.marker,deployment:uid(9),productionAcceptance:false};
+ await active.journal.recordTerminal(recovered);assert.deepEqual(await active.journal.readTerminal(),recovered);
+ assert.equal(state.requests.filter(x=>x.method==='POST').length,3);
 });

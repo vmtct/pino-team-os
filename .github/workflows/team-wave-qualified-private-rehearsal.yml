@@ -1,0 +1,60 @@
+name: Team wave qualified private rehearsal
+run-name: "${{ github.event.issue.user.login == 'vmtct' && format('Team wave qualified private rehearsal #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave qualified private rehearsal' }}"
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: read
+jobs:
+  rehearsal:
+    if: github.event.issue.title == '[GPT] Team wave qualified private rehearsal' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: pino-team-production
+      cancel-in-progress: false
+    environment: g5-team-private-rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Install exact locked operator
+        run: npm ci --no-audit --no-fund
+      - name: Execute private Founder-only rehearsal and verify cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_RELEASE_GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          PINO_GREENFIELD_FOUNDER_EMAIL: ${{ secrets.PINO_GREENFIELD_FOUNDER_EMAIL }}
+          PINO_GREENFIELD_FOUNDER_PASSWORD: ${{ secrets.PINO_GREENFIELD_FOUNDER_PASSWORD }}
+          PINO_GREENFIELD_FOUNDER_USER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_USER_ID }}
+          PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID }}
+          PINO_GREENFIELD_D1_ID: ${{ secrets.PINO_GREENFIELD_D1_ID }}
+        run: node scripts/team-wave-private-rehearsal-cli.mjs
+      - name: Retain only qualified sanitized receipts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-wave-qualified-private-rehearsal-receipt
+          path: ${{ runner.temp }}/team-wave-private-rehearsal/qualified/*.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain partial lifecycle records on failure or cancellation
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-wave-private-rehearsal-unqualified-lifecycle
+          path: ${{ runner.temp }}/team-wave-private-rehearsal/lifecycle-*.json
+          if-no-files-found: warn
+          retention-days: 7

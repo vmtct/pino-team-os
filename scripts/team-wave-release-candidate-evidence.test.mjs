@@ -24,16 +24,17 @@ function fixture(){
  const rehearsal={kind:'TEAM_WAVE_LOCAL_EXACT_BUNDLE_REHEARSAL',status:'LOCAL_EXACT_BUNDLE_PASS',source:sha,tree,configSha256:CONFIG_SHA,localDryRunManifestSha256:bundle,coreSource:a.core.source,coreTree,packageManifestSha256:h,workerSha256:h,checks:Object.fromEntries(REQUIRED_LOCAL_CHECKS.map(k=>[k,'PASS'])),syntheticD1:true,actualCandidateBundle:true,providerMutation:false,releaseAuthorized:false,providerBindingProof:false,browserVisualAcceptance:false,assetProviderSemanticsVerified:false};
  const pfiles={'team-wave-evidence/receipt.json':buf(local),'team-wave-evidence/bundle-manifest.json':buf(manifest),'team-wave-evidence/upload-package-proof.json':buf(proof),'team-wave-rehearsal/receipt.json':buf(rehearsal)};
  const teamRepo={full_name:TEAM_REPO,id:101},coreRepo={full_name:CORE,id:102,private:true,visibility:'private'};
- const teamRun={id:11,name:'Team wave protected non-promoting candidate',path:'.github/workflows/team-wave-protected-candidate.yml',display_title:'Team wave non-promoting candidate #61 @ '+sha,repository:teamRepo,head_repository:teamRepo,head_sha:sha,head_branch:'main',event:'issues',run_attempt:1,status:'completed',conclusion:'success',actor:{login:'vmtct'},triggering_actor:{login:'vmtct'}};
+ const teamWorkflow={id:111,name:'Team wave protected non-promoting candidate',path:'.github/workflows/team-wave-protected-candidate.yml'};
+ const teamRun={id:11,workflow_id:111,name:'Team wave non-promoting candidate #61 @ '+sha,path:'.github/workflows/team-wave-protected-candidate.yml',display_title:'Team wave non-promoting candidate #61 @ '+sha,repository:teamRepo,head_repository:teamRepo,head_sha:sha,head_branch:'main',event:'issues',run_attempt:1,status:'completed',conclusion:'success',actor:{login:'vmtct'},triggering_actor:{login:'vmtct'}};
  const coreRun={id:31,path:'.github/workflows/pap2606-exact-package-rehearsal.yml',repository:coreRepo,head_repository:coreRepo,head_sha:proofHead,head_branch:'dev/pap2606-exact-package-rehearsal-20261208',event:'push',run_attempt:1,status:'completed',conclusion:'success',actor:{login:'vmtct'},triggering_actor:{login:'vmtct'}};
  const art=(id,name,run,sha256,size)=>({id,name,expired:false,digest:'sha256:'+sha256,size_in_bytes:size,workflow_run:{id:run.id,head_sha:run.head_sha,head_branch:run.head_branch,repository_id:run.repository.id,head_repository_id:run.repository.id}});
  const teamArtifacts={total_count:1,artifacts:[art(21,'team-wave-protected-candidate-receipt',teamRun,hash(zip),zip.length)]};
  const coreArtifacts={total_count:2,artifacts:[art(41,'pap2606-private-rehearsed-upload-package',coreRun,h,1024),art(42,'pap2606-private-exact-bundle-receipts',coreRun,hash(localZip),localZip.length)]};
- const f={a,ca,issue,candidate,cfiles,pfiles,local,proof,rehearsal,manifest,teamRepo,coreRepo,teamRun,coreRun,teamArtifacts,coreArtifacts,zip,localZip,reads:[]};
+ const f={a,ca,issue,candidate,cfiles,pfiles,local,proof,rehearsal,manifest,teamRepo,coreRepo,teamRun,coreRun,teamWorkflow,teamArtifacts,coreArtifacts,zip,localZip,reads:[]};
  f.io={
   requestJson:async(repo,path)=>{
    f.reads.push(repo+path);
-   if(repo===TEAM_REPO){if(path==='')return structuredClone(f.teamRepo);if(path==='/issues/61')return structuredClone(f.issue);if(path==='/actions/runs/11')return structuredClone(f.teamRun);if(path==='/actions/runs/11/artifacts?per_page=100')return structuredClone(f.teamArtifacts);}
+   if(repo===TEAM_REPO){if(path==='')return structuredClone(f.teamRepo);if(path==='/actions/workflows/team-wave-protected-candidate.yml')return structuredClone(f.teamWorkflow);if(path==='/issues/61')return structuredClone(f.issue);if(path==='/actions/runs/11')return structuredClone(f.teamRun);if(path==='/actions/runs/11/artifacts?per_page=100')return structuredClone(f.teamArtifacts);}
    if(repo===CORE){if(path==='')return structuredClone(f.coreRepo);if(path==='/actions/runs/31')return structuredClone(f.coreRun);if(path==='/actions/runs/31/artifacts?per_page=100')return structuredClone(f.coreArtifacts);}
    throw Error('unexpected fixture endpoint');
   },
@@ -51,7 +52,7 @@ test('verified candidate uses exact GitHub receipts and private local proof; not
  assert.equal(f.reads.filter(x=>x===TEAM_REPO+'/issues/61').length,2);
 });
 for(const [name,mutate] of [
- ['candidate rerun',f=>f.teamRun.run_attempt=2],['wrong workflow',f=>f.teamRun.path='other.yml'],
+ ['candidate rerun',f=>f.teamRun.run_attempt=2],['wrong workflow',f=>f.teamRun.path='other.yml'],['wrong workflow ID',f=>f.teamRun.workflow_id=999],['wrong workflow metadata',f=>f.teamWorkflow.name='other'],['wrong API run name',f=>f.teamRun.name='other'],
  ['foreign repository',f=>f.teamRun.head_repository={full_name:TEAM_REPO,id:999}],
  ['wrong actor',f=>f.teamRun.triggering_actor.login='other'],['failed run',f=>f.teamRun.conclusion='failure'],
  ['wrong issue title',f=>f.issue.title='other'],['edited issue',f=>f.issue.body+=' '],
@@ -175,4 +176,44 @@ test('integrated baseline denies live authority change after evidence and provid
 test('integrated baseline denies perimeter drift after canonical authority read',async()=>{
  const f=releaseBaselineFixture();f.io.canonicalAuthority=async()=>{f.observations.get(f.base+'domains').push({hostname:'different.example',service:'pino-team-os'});};
  await assert.rejects(f.load(),/provider perimeter drift/);
+});
+
+import {readProtectedRehearsalBaseline,readProtectedPromotionEvidence} from './team-wave-release-baseline.mjs';
+import {rehearsalRefFromRelease,REHEARSAL_TITLE,REHEARSAL_PATH,REHEARSAL_WORKFLOW} from './team-wave-rehearsal-authority.mjs';
+function rehearsalBaselineFixture(){
+ const f=releaseBaselineFixture();
+ for(const v of [f.baseline,f.version]){
+  const bindings=v.resources.bindings;
+  const ix=bindings.findIndex(x=>x.name==='LEGACY_SECRET');assert.ok(ix>=0);
+  bindings.splice(ix,1,{name:'NOTION_TOKEN',type:'secret_text'},{name:'SCHEDULE_E2E_SECRET',type:'secret_text'});
+ }
+ const a=f.f.a,cfg=JSON.parse(prepareCandidateConfig(readFileSync('wrangler.jsonc','utf8')).body);
+ f.f.candidate.bindingInventory=expectedCandidateBindings(f.baseline,cfg);
+ f.f.cfiles['candidate-receipt.json']=buf(f.f.candidate);a.candidateReceiptSha256=hash(f.f.cfiles['candidate-receipt.json']);
+ const ref=rehearsalRefFromRelease(a);
+ f.issue.title=REHEARSAL_TITLE;f.issue.body=JSON.stringify(ref,null,2);
+ f.run.name=REHEARSAL_WORKFLOW;f.run.path=REHEARSAL_PATH;f.run.display_title=REHEARSAL_WORKFLOW+' #71 @ '+sha;
+ f.event.issue=structuredClone(f.issue);
+ f.io.canonicalAuthority=async(arg,ca)=>{assert.deepEqual(arg,ref);assert.deepEqual(ca,f.f.ca);f.authorityCalls++;};
+ f.load=()=>readProtectedRehearsalBaseline({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io});
+ return f;
+}
+test('rehearsal-only protected reader reuses independently checked candidate bytes, serving pins and exact private config; no promotion',async()=>{
+ const f=rehearsalBaselineFixture(),r=await f.load();
+ assert.equal(r.status,'EXACT_REHEARSAL_BASELINE_VERIFIED');assert.equal(r.observed.prepared.names.name,'pino-team-os-rehearsal-72');assert.equal(r.observed.prepared.config.services.length,9);
+ assert.ok(!r.observed.prepared.bindingInventory.some(x=>['secret_text','send_email'].includes(x[1])));
+ assert.equal(r.releaseAuthorized,false);assert.equal(r.productionAcceptance,false);assert.equal(f.authorityCalls,1);
+ assert.equal(r.observed.version.resources.bindings.find(x=>x.name==='NOTION_TOKEN').text,undefined);
+});
+test('private rehearsal reader refuses existing run-named caller before any admission',async()=>{
+ const f=rehearsalBaselineFixture();f.observations.get(f.base+'scripts').push({id:'pino-team-os-rehearsal-72-caller'});await assert.rejects(f.load(),/private rehearsal resource remains/);
+});
+test('rehearsal baseline rejects edited authority before returning prepared config',async()=>{
+ const f=rehearsalBaselineFixture();f.io.canonicalAuthority=async()=>{f.issue.body+=' ';};await assert.rejects(f.load());
+});
+test('promotion evidence reader never upgrades baseline/local proof into qualified provider proof',async()=>{
+ const f=releaseBaselineFixture();let calls=0;
+ await assert.rejects(readProtectedPromotionEvidence({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io,verifyCapabilities:async()=>{calls++;throw Error('must not be called');}}));
+ assert.equal(calls,0);
+ await assert.rejects(readProtectedPromotionEvidence({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io}),/capability verification required/);
 });
