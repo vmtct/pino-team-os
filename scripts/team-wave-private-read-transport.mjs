@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {ROUTES} from './team-wave-contract.mjs';
+import {SafeBoundaryReadError,isSafeBoundaryFailure} from './team-wave-rehearsal-diagnostics.mjs';
 import {privateRehearsalNames,assertPrivateProviderObservation} from './team-wave-private-provider-contract.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const digest=/^[0-9a-f]{64}$/;
@@ -27,15 +28,24 @@ function factory(policy){
     ['hoDenied','https://ho.pinohouse.art'+path,'GET','ho.pinohouse.art'],
     ['tosBoundaryPreserved','https://tos.pinohouse.art'+path,'GET','tos.pinohouse.art']])
   ];
-  for(const [check,url,method,host] of specs){
-   const r=await target.fetch(new Request(url,{method,redirect:'manual',headers:{host,'cache-control':'no-store',accept:'application/json'}}));
-   let pass=false;
-   if(check==='writeDenied'){
-    // 400 exact input-validation receipt or 405 rejected at the asset boundary.
-    if(r.status===400){const b=await r.json();pass=b?.error?.code==='PLATFORM_INVALID_INPUT'&&!Object.hasOwn(b,'data')&&b.error.message==='Idempotency-Key is required';}
-    else {pass=r.status===405;await r.body?.cancel();}
-   }else{pass=r.status===404;await r.body?.cancel();}
-   rows.push({check,status:r.status,pass});
+  // A failure envelope is not a qualification receipt. Stop at the first
+  // unexpected response (including provider refusal); never retry a probe.
+  const fail=(index,reason,httpStatus=null)=>Response.json({kind:'FIXED_TARGET_BOUNDARY_FAILURE',index,reason,httpStatus},{headers:{'cache-control':'no-store'}});
+  for(const [index,[check,url,method,host]] of specs.entries()){
+   let r;
+   try{r=await target.fetch(new Request(url,{method,redirect:'manual',headers:{host,'cache-control':'no-store',accept:'application/json'}}));}
+   catch{return fail(index,'TARGET_TRANSPORT');}
+   if(!Number.isInteger(r?.status)||r.status<100||r.status>599)return fail(index,'TARGET_RESPONSE');
+   const status=r.status;
+   if(check==='writeDenied'&&status===400){
+    // Preserve the exact input-validation predicate; never emit its body.
+    let b;try{b=await r.json();}catch{return fail(index,'TARGET_WRITE_RECEIPT',status);}
+    if(b?.error?.code!=='PLATFORM_INVALID_INPUT'||Object.hasOwn(b,'data')||b.error.message!=='Idempotency-Key is required')return fail(index,'TARGET_WRITE_RECEIPT',status);
+   }else{
+    try{await r.body?.cancel();}catch{return fail(index,'TARGET_BODY',status);}
+    if(status!==(check==='writeDenied'?405:404))return fail(index,'TARGET_STATUS',status);
+   }
+   rows.push({check,status,pass:true});
   }
   return Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows},{headers:{'cache-control':'no-store'}});
  }
@@ -141,11 +151,24 @@ export async function withPrivateReadTransport({run,prepared,candidate,packagePr
   const handler=factory(spec.policy);
   const transport=req=>new URL(req.url).pathname==='/__pino_private_boundary_probe'?Promise.resolve(new Response(null,{status:404})):handler.fetch(req,{TARGET:proxy.env.CALLER});
   const observeBoundary=async()=>{
-   const r=await proxy.env.CALLER.fetch(new Request('https://bo.pinohouse.art/__pino_private_boundary_probe',{headers:{host:'bo.pinohouse.art','cache-control':'no-store'},redirect:'manual'}));
-   assert.equal(r.status,200,'fixed target boundary probe failed');
-   const b=await r.json();assert.equal(b.kind,'FIXED_TARGET_BOUNDARY_OBSERVATION');
-   assert.deepEqual(b.rows.map(x=>x.check),['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','otherHostDenied','hoDenied','tosBoundaryPreserved']);
-   assert.ok(b.rows.every(x=>x.pass===true&&(x.check==='writeDenied'?[400,405].includes(x.status):x.status===404)),'actual target boundary denied checks failed');
+   let r;
+   try{r=await proxy.env.CALLER.fetch(new Request('https://bo.pinohouse.art/__pino_private_boundary_probe',{headers:{host:'bo.pinohouse.art','cache-control':'no-store'},redirect:'manual'}));}
+   catch{throw new SafeBoundaryReadError(null,'PROBE_TRANSPORT');}
+   if(!Number.isInteger(r?.status)||r.status<100||r.status>599)throw new SafeBoundaryReadError(null,'PROBE_RESPONSE');
+   if(r.status!==200){try{await r.body?.cancel();}catch{}throw new SafeBoundaryReadError(null,'PROBE_STATUS',r.status);}
+   let b;try{b=await r.json();}catch{throw new SafeBoundaryReadError(null,'PROBE_JSON',200);}
+   const keys=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)?Object.keys(o).sort().join(','):'';
+   if(b?.kind==='FIXED_TARGET_BOUNDARY_FAILURE'){
+    const {index,reason,httpStatus}=b;
+    if(keys(b)!=='httpStatus,index,kind,reason'||typeof reason!=='string'||!reason.startsWith('TARGET_')||!isSafeBoundaryFailure({index,reason,httpStatus}))throw new SafeBoundaryReadError(null,'PROBE_SHAPE',200);
+    throw new SafeBoundaryReadError(index,reason,httpStatus);
+   }
+   const checks=['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','otherHostDenied','hoDenied','tosBoundaryPreserved'];
+   if(b?.kind!=='FIXED_TARGET_BOUNDARY_OBSERVATION'||keys(b)!=='kind,rows'||!Array.isArray(b.rows)||b.rows.length!==checks.length)throw new SafeBoundaryReadError(null,'PROBE_SHAPE',200);
+   for(const [index,check] of checks.entries()){
+    const x=b.rows[index],status=Number.isInteger(x?.status)&&x.status>=100&&x.status<=599?x.status:null;
+    if(keys(x)!=='check,pass,status'||x.check!==check||x.pass!==true||!(check==='writeDenied'?[400,405].includes(status):status===404))throw new SafeBoundaryReadError(index,'PROBE_CHECK',status);
+   }
    return {kind:'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION',productionBusinessWrites:false,synthetic:false,writeDenialNoEffectVerified:true,checks:Object.fromEntries(['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};
   };
   const result=await execute(transport,observeBoundary);

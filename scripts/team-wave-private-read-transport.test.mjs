@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {preparePrivateReadTransport,withPrivateReadTransport} from './team-wave-private-read-transport.mjs';
 import {privateRehearsalNames} from './team-wave-private-provider-contract.mjs';
+import {SafeBoundaryReadError,makeRehearsalFailureReceipt,isSafeBoundaryFailure} from './team-wave-rehearsal-diagnostics.mjs';
 const sha='a'.repeat(64),source='b'.repeat(40),accountId='c'.repeat(32),run='42';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const digest=x=>createHash('sha256').update(x).digest('hex');
@@ -83,7 +84,62 @@ test('hosted fixed boundary probes reach target, contain no valid write input an
 });
 test('fixed boundary probe does not accept unexpected success or a different input error',async()=>{
  const f=fixture(),spec=preparePrivateReadTransport(f),handler=(await import('data:text/javascript;base64,'+Buffer.from(spec.source).toString('base64'))).default;
- for(const write of [()=>new Response('ok'),()=>Response.json({error:{code:'OTHER'}},{status:400})]){
- const r=await handler.fetch(new Request(origin+'/__pino_private_boundary_probe'),{TARGET:{fetch:async req=>req.method==='POST'?write():new Response(null,{status:404})}});
- assert.equal((await r.json()).rows[0].pass,false);}
+ for(const [write,reason,status] of [[()=>new Response('ok'),'TARGET_STATUS',200],[()=>Response.json({error:{code:'OTHER'}},{status:400}),'TARGET_WRITE_RECEIPT',400],[()=>new Response('SECRET_FIXTURE_BODY',{status:400}),'TARGET_WRITE_RECEIPT',400]]){
+  let reads=0;const r=await handler.fetch(new Request(origin+'/__pino_private_boundary_probe'),{TARGET:{fetch:async req=>{reads++;return req.method==='POST'?write():new Response(null,{status:404});}}});
+  assert.deepEqual(await r.json(),{kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:0,reason,httpStatus:status});assert.equal(reads,1);
+ }
+});
+
+test('target transport/refusal failures stop at the exact row without disclosing text or probing again',async()=>{
+ const f=fixture(),spec=preparePrivateReadTransport(f),handler=(await import('data:text/javascript;base64,'+Buffer.from(spec.source).toString('base64'))).default;
+ for(const [fault,reason,status] of [[()=>{throw Error('SECRET_FIXTURE');},'TARGET_TRANSPORT',null],[()=>new Response('PRIVATE_FIXTURE',{status:403}),'TARGET_STATUS',403],[()=>new Response('PRIVATE_FIXTURE',{status:429}),'TARGET_STATUS',429],[()=>({status:'404'}),'TARGET_RESPONSE',null]]){
+  let calls=0;const r=await handler.fetch(new Request(origin+'/__pino_private_boundary_probe'),{TARGET:{fetch:async req=>{calls++;if(calls===1)return new Response(null,{status:405});return fault();}}});
+  assert.equal(r.status,200);assert.deepEqual(await r.json(),{kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:1,reason,httpStatus:status});assert.equal(calls,2);
+ }
+});
+const expectedRows=()=>['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved','otherHostDenied','hoDenied','tosBoundaryPreserved'].map((check,i)=>({check,status:i===0?405:404,pass:true}));
+async function probe(fetcher){
+ const f=fixture(),dir=await mkdtemp(join(tmpdir(),'wave-boundary-')),path=join(dir,'client.json'),spec=preparePrivateReadTransport(f);
+ let disposed=0,calls=0;try{
+  await writeFile(path,JSON.stringify(spec.clientConfig));
+  let result,error;
+  try{result=await withPrivateReadTransport({...f,clientConfigPath:path,observeProvider:async()=>structuredClone(f.observed),observeCallerSource:async version=>({version,sourceBytes:Buffer.from(spec.source)}),platformProxy:async()=>({env:{CALLER:{fetch:async()=>{calls++;return fetcher();}}},dispose:async()=>{disposed++;}}),execute:async(_,observeBoundary)=>observeBoundary()});}catch(e){error=e;}
+  assert.equal(calls,1);assert.equal(disposed,1);return {result,error};
+ }finally{await rm(dir,{recursive:true,force:true});}
+}
+test('exact seven-row boundary observation qualifies both previously allowed write-denial statuses',async()=>{
+ for(const status of [400,405]){
+  const rows=expectedRows();rows[0].status=status;
+  const {result,error}=await probe(()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows}));
+  assert.equal(error,undefined);assert.equal(result.kind,'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION');assert.equal(result.writeDenialNoEffectVerified,true);assert.equal(result.synthetic,false);
+ }
+});
+test('probe diagnostics reject transport/refusal/malformed responses and retain only static evidence',async()=>{
+ const cases=[
+  [()=>{throw Error('PRIVATE_FIXTURE_SECRET');},null,'PROBE_TRANSPORT',null],
+  [()=>null,null,'PROBE_RESPONSE',null],
+  [()=>new Response('PRIVATE_FIXTURE',{status:403}),null,'PROBE_STATUS',403],
+  [()=>new Response('PRIVATE_FIXTURE',{status:429}),null,'PROBE_STATUS',429],
+  [()=>new Response('PRIVATE_FIXTURE'),null,'PROBE_JSON',200],
+  [()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:2,reason:'TARGET_STATUS',httpStatus:307}),2,'TARGET_STATUS',307],
+  [()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:0,reason:'TARGET_WRITE_RECEIPT',httpStatus:400}),0,'TARGET_WRITE_RECEIPT',400],
+  [()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:1,reason:'PRIVATE_FIXTURE',httpStatus:403}),null,'PROBE_SHAPE',200],
+  [()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:7,reason:'TARGET_STATUS',httpStatus:403}),null,'PROBE_SHAPE',200],
+  [()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_FAILURE',index:1,reason:'TARGET_STATUS',httpStatus:403,body:'PRIVATE_FIXTURE'}),null,'PROBE_SHAPE',200],
+  [()=>Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows:expectedRows().slice(0,6)}),null,'PROBE_SHAPE',200],
+  [()=>{const rows=expectedRows();rows[1].check='hoDenied';return Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows});},1,'PROBE_CHECK',404],
+  [()=>{const rows=expectedRows();rows[3].status=200;return Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows});},3,'PROBE_CHECK',200],
+  [()=>{const rows=expectedRows();rows[4].pass=false;return Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows});},4,'PROBE_CHECK',404],
+  [()=>{const rows=expectedRows();rows[5].body='PRIVATE_FIXTURE';return Response.json({kind:'FIXED_TARGET_BOUNDARY_OBSERVATION',rows});},5,'PROBE_CHECK',404],
+ ];
+ for(const [fetcher,index,reason,httpStatus] of cases){
+  const {result,error}=await probe(fetcher);assert.equal(result,undefined);assert.ok(error instanceof SafeBoundaryReadError);
+  const receipt=makeRehearsalFailureReceipt({stage:'LIFECYCLE_BOUNDARY',error,run,source});
+  assert.deepEqual(receipt.boundary,{index,reason,httpStatus});assert.equal(receipt.qualified,false);assert.equal(receipt.releaseAuthorized,false);
+  assert.doesNotMatch(JSON.stringify(receipt),/PRIVATE_FIXTURE|https:|headers|stack|message/);
+ }
+});
+test('boundary diagnostic allowlist rejects dynamic fields and out-of-range values',()=>{
+ for(const evidence of [{index:-1,reason:'TARGET_STATUS',httpStatus:403},{index:1,reason:'TARGET_WRITE_RECEIPT',httpStatus:400},{index:0,reason:'TARGET_TRANSPORT',httpStatus:403},{index:null,reason:'PROBE_STATUS',httpStatus:200},{index:null,reason:'PROBE_STATUS',httpStatus:999},{index:0,reason:'SECRET',httpStatus:404}])assert.equal(isSafeBoundaryFailure(evidence),false);
+ assert.throws(()=>new SafeBoundaryReadError(1,'PRIVATE_FIXTURE',403));
 });
