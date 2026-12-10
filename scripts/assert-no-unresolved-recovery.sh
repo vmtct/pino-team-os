@@ -10,9 +10,31 @@ specs=(
   'tos-canonical-external-eval.yml|TOS canonical external evaluation #|TOS_CANONICAL_EXTERNAL_EVAL|TOS_CANONICAL_EXTERNAL_EVAL'
   'team-access-perimeter-retire.yml|Team Access perimeter retirement #|TEAM_ACCESS_PERIMETER_RETIRE|TEAM_ACCESS_PERIMETER_RETIRE'
 )
+# PAP-2657: gh api --paginate --slurp for all historical runs and issues,
+# complete pagination, bounded concurrency, and per-invocation reuse.
+# Retain the existing jq arm/terminal predicates and older-attempt reads.
+set +x
+snapshot="$(node scripts/team-wave-legacy-recovery-census.mjs --capture "${specs[@]}")"
+declare -A runs_cache=() comments_cache=()
+while IFS=$'\t' read -r kind key payload; do
+  [ -n "$kind" ] || continue
+  case "$kind" in
+    runs)
+      [[ "$key" =~ ^[a-z0-9-]+\.yml$ ]] && [ -n "$payload" ] && [ -z "${runs_cache[$key]+x}" ] || { echo 'TEAM_RECOVERY_CENSUS_HOLD:RUN_PAGES' >&2; exit 1; }
+      runs_cache[$key]="$payload"
+      ;;
+    comments)
+      [[ "$key" =~ ^[1-9][0-9]*$ ]] && [ -n "$payload" ] && [ -z "${comments_cache[$key]+x}" ] || { echo 'TEAM_RECOVERY_CENSUS_HOLD:COMMENT_PAGES' >&2; exit 1; }
+      comments_cache[$key]="$payload"
+      ;;
+    *) echo 'TEAM_RECOVERY_CENSUS_HOLD:INVALID_JSON' >&2; exit 1 ;;
+  esac
+done <<<"$snapshot"
+unset snapshot
 for spec in "${specs[@]}"; do
   IFS='|' read -r workflow display_prefix marker_prefix terminal_prefix <<<"$spec"
-  runs="$(gh api --paginate --slurp "/repos/${repo}/actions/workflows/${workflow}/runs?event=issues&status=completed&per_page=100")"
+  runs="${runs_cache[$workflow]:?Missing complete workflow census}"
+  run_rows="$(jq -r --arg prefix "$display_prefix" '.[]?.workflow_runs[]? | select((.display_title // "") | startswith($prefix)) | [.id, ((.run_attempt // 1)|tostring), (.conclusion // ""), (.display_title // "")] | @tsv' <<<"$runs")"
   while IFS=$'\t' read -r run_id run_attempt conclusion display; do
     [ -n "$run_id" ] || continue
     if [ "$conclusion" = "success" ] && [ "$run_attempt" = "1" ]; then
@@ -20,7 +42,7 @@ for spec in "${specs[@]}"; do
     fi
     issue="$(sed -nE "s/^${display_prefix//\#/\\#}([1-9][0-9]*) @ [0-9a-f]{40}$/\\1/p" <<<"$display")"
     [ -n "$issue" ] || continue
-    comments="$(gh api --paginate --slurp "/repos/${repo}/issues/${issue}/comments?per_page=100")"
+    comments="${comments_cache[$issue]:?Missing complete issue comment census}"
     armed_attempts="$(jq -r --arg p "$marker_prefix" --arg run "$run_id" '
       [.[][]
         | select(.user.login=="github-actions[bot]")
@@ -73,7 +95,7 @@ for spec in "${specs[@]}"; do
         exit 1
       }
     done <<<"$armed_attempts"
-  done < <(jq -r --arg prefix "$display_prefix" '.[]?.workflow_runs[]? | select((.display_title // "") | startswith($prefix)) | [.id, ((.run_attempt // 1)|tostring), (.conclusion // ""), (.display_title // "")] | @tsv' <<<"$runs")
+  done <<<"$run_rows"
 done
 # PAP-2606: active only when the exact guarded-wave workflow is admitted.
 # Older release-control revisions remain compatible; no guessed workflow query.

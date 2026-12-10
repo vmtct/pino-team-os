@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {providerPerimeterSha256,sortProviderRecords} from './team-wave-provider-perimeter.mjs';
 import {readSanitizedProviderEnvelope} from './team-wave-rehearsal-diagnostics.mjs';
+import {parseCensusFailureMarker} from './team-wave-legacy-recovery-census.mjs';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {assertWaveReleaseAdmission,RELEASE_REPO} from './team-wave-production-journal.mjs';
@@ -136,7 +137,13 @@ export function createProtectedReleaseBaselineIO({env=process.env,spawn=spawnSyn
  assert.equal(env.GITHUB_REPOSITORY,RELEASE_REPO);assert.equal(env.GITHUB_REF,'refs/heads/main');
  assert.equal(env.GITHUB_EVENT_NAME,'issues');assert.equal(env.GITHUB_RUN_ATTEMPT,'1');assert.match(env.GITHUB_RUN_ID,id);
  assert.equal(env.CF_ACCOUNT_ID,account);assert.ok(env.GH_TOKEN&&env.CORE_RELEASE_GH_TOKEN&&env.CF_API_TOKEN);
- const execute=(cmd,args,childEnv)=>{const r=spawn(cmd,args,{env:childEnv,encoding:'utf8',timeout:180000,maxBuffer:64*1024*1024});assert.equal(r.status,0,'canonical observation failed');return r.stdout.trim();};
+ const execute=(cmd,args,childEnv)=>{
+  const r=spawn(cmd,args,{env:childEnv,encoding:'utf8',timeout:180000,maxBuffer:64*1024*1024});
+  if(r.status!==0&&cmd==='bash'&&args[0]==='scripts/assert-no-unresolved-recovery.sh'){
+   const safe=parseCensusFailureMarker(r.stderr);if(safe)throw safe;
+  }
+  assert.equal(r.status,0,'canonical observation failed');return r.stdout.trim();
+ };
  const scrubbed={...env};for(const k of Object.keys(scrubbed))if(/(TOKEN|SECRET|PASSWORD|CF_|CLOUDFLARE_|CREDENTIAL|API_KEY)/i.test(k))delete scrubbed[k];
  const github=path=>{assert.match(path,/^(?:\/issues\/[1-9][0-9]*|\/actions\/runs\/[1-9][0-9]*|\/git\/ref\/heads\/main)$/);
   return JSON.parse(execute('gh',['api','-X','GET','/repos/'+RELEASE_REPO+path],{...scrubbed,GH_TOKEN:env.GH_TOKEN,GH_PROMPT_DISABLED:'1'}));};
