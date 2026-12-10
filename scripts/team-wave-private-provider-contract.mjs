@@ -25,7 +25,7 @@ function exactBindings(candidate){
  assert.deepEqual(sort(all.filter(b=>!kept.includes(b)).map(b=>[b.name,b.type])),sort(OMITTED_PRIVATE_BINDINGS));
  assert.ok(kept.every(b=>['assets','service','plain_text'].includes(b.type)),'unexpected private authority/effect binding');
  assert.deepEqual(kept.filter(b=>b.type==='assets').map(b=>b.name),['ASSETS']);
- return kept.map(b=>{
+ return [...kept].sort((a,b)=>a.name.localeCompare(b.name,'en')).map(b=>{
   if(b.type==='plain_text'){assert.equal(typeof b.text,'string');return {name:b.name,type:b.type,text:b.text};}
   if(b.type==='service'){assert.equal(typeof b.service,'string');assert.equal(typeof b.entrypoint,'string');return {name:b.name,type:b.type,service:b.service,entrypoint:b.entrypoint};}
   return {name:b.name,type:b.type};

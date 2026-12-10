@@ -217,3 +217,18 @@ test('promotion evidence reader never upgrades baseline/local proof into qualifi
  assert.equal(calls,0);
  await assert.rejects(readProtectedPromotionEvidence({event:f.event,runId:'72',io:f.io,evidenceIO:f.f.io}),/capability verification required/);
 });
+
+test('PAP-2643 rehearsal recheck accepts reordered equivalent provider inventory and still denies semantic drift',async()=>{
+ const reorder=f=>{
+  f.baseline.resources.bindings.reverse();f.version.resources.bindings.reverse();
+  const domainPath=f.base+'domains',domains=f.observations.get(domainPath);
+  f.observations.set(domainPath,domains.slice().reverse().map(x=>({service:x.service,hostname:x.hostname})));
+  f.observations.set(f.base+'scripts/pino-team-os/subdomain',{previews_enabled:false,enabled:false});
+ };
+ const f=rehearsalBaselineFixture(),before=f.io.canonicalAuthority;
+ f.io.canonicalAuthority=async(...args)=>{await before(...args);reorder(f);};
+ const r=await f.load();assert.equal(r.status,'EXACT_REHEARSAL_BASELINE_VERIFIED');assert.equal(r.releaseAuthorized,false);
+ const bad=rehearsalBaselineFixture(),old=bad.io.canonicalAuthority;
+ bad.io.canonicalAuthority=async(...args)=>{await old(...args);reorder(bad);bad.version.resources.bindings.find(b=>b.name==='CF_ACCESS_AUDIENCE').text='different';};
+ await assert.rejects(bad.load());
+});

@@ -22,7 +22,8 @@ const cleanError=stage=>Error('PRIVATE_REHEARSAL_HOLD: '+stage);
 /** Lifecycle is testable without deploying. All IO must originate in the
  * admitted protected operator, not supplied PASS claims. On a lost response,
  * reconcile exact run-owned provider state; never repeat a create/delete. */
-export async function executePrivateLifecycle({run,initial,pkg,provider,plan,secretFor,observeInventory,refreshAuthority,record,withTransport=withPrivateReadTransport}){
+export async function executePrivateLifecycle({run,initial,pkg,provider,plan,secretFor,observeInventory,refreshAuthority,record,withTransport=withPrivateReadTransport,onStage=()=>{}}){
+ onStage('LIFECYCLE_INPUT');
  const a=initial.authorization,e=initial.evidence,candidate=e.candidate,prepared=initial.observed.prepared;
  assert.equal(a.mode,GREENFIELD_REHEARSAL_MODE);
  assert.equal(initial.status,'EXACT_REHEARSAL_BASELINE_VERIFIED');assert.equal(initial.releaseAuthorized,false);
@@ -39,13 +40,14 @@ export async function executePrivateLifecycle({run,initial,pkg,provider,plan,sec
  const admission=async()=>{const live=await refreshAuthority();assert.equal(live.bodySha256,initial.bodySha256);assert.deepEqual(live.authorization,a);};
  // Fail before create if credentials/identity/inventory are not available.
  assert.equal(typeof secretFor,'function');assert.equal(typeof observeInventory,'function');assert.equal(typeof record,'function');
- const i=await observeInventory();assert.equal(i.kind,'GREENFIELD_FOUNDER_ONLY_INVENTORY');assert.equal(i.readOnly,true);assert.equal(i.founderUserId,plan.identity.userId);assert.deepEqual(i.activeCenterIds,[plan.centerId]);assert.equal(i.termWeekCount,0);
+ onStage('LIFECYCLE_INVENTORY');const i=await observeInventory();assert.equal(i.kind,'GREENFIELD_FOUNDER_ONLY_INVENTORY');assert.equal(i.readOnly,true);assert.equal(i.founderUserId,plan.identity.userId);assert.deepEqual(i.activeCenterIds,[plan.centerId]);assert.equal(i.termWeekCount,0);
  assert.equal(i.activeUsers,1);assert.equal(i.activeGlobalFounders,1);assert.equal(i.activePasswordCredentials,1);assert.deepEqual(i.core,a.core);assert.equal(i.databaseId,plan.databaseId);
  // The caller supplies an already admitted protected secret reference; no
  // credential values are retained in journal/receipt or CLI environment.
- const password=await secretFor('founder');assert.ok(typeof password==='string'&&password.length>0,'protected Founder credential missing');
- const initialSnapshot=await snapshot();assertPrivateResourcesAbsent(prepared.names,initialSnapshot);await admission();
+ onStage('LIFECYCLE_CUSTODY');const password=await secretFor('founder');assert.ok(typeof password==='string'&&password.length>0,'protected Founder credential missing');
+ onStage('LIFECYCLE_PREARM_PERIMETER');const initialSnapshot=await snapshot();assertPrivateResourcesAbsent(prepared.names,initialSnapshot);onStage('LIFECYCLE_PREARM_ADMISSION');await admission();
  let collected,owned,observed,stage='ARM',failed=false;
+ onStage('PRIVATE_LIFECYCLE');
  try{
   await note('PRIVATE_LIFECYCLE_ARMED');
   for(const n of names){
@@ -102,17 +104,17 @@ export async function executePrivateLifecycle({run,initial,pkg,provider,plan,sec
 }
 /** Actual protected runner wiring. No direct CLI entrypoint until approved
  * custody and workflow admission. Secrets remain in this process only. */
-export async function runProtectedPrivateRehearsal({event,run,baselineIO,evidenceIO,workRoot,output,token,founderIdentity,databaseId,secretFor,persistLifecycle}){
+export async function runProtectedPrivateRehearsal({event,run,baselineIO,evidenceIO,workRoot,output,token,founderIdentity,databaseId,secretFor,persistLifecycle,onStage=()=>{}}){
  assert.ok(typeof token==='string'&&token.length>0&&process.env.CLOUDFLARE_API_TOKEN===token&&process.env.CLOUDFLARE_ACCOUNT_ID===account,'protected provider transport custody not admitted');
  assert.equal(typeof secretFor,'function','protected Founder custody missing');
  assert.equal(typeof persistLifecycle,'function','durable private lifecycle journal missing');
- const initial=await readProtectedRehearsalBaseline({event,runId:run,io:baselineIO,evidenceIO});
+ const initial=await readProtectedRehearsalBaseline({event,runId:run,io:baselineIO,evidenceIO,onStage});
  assert.equal(initial.authorization.mode,GREENFIELD_REHEARSAL_MODE);
  const a=initial.authorization;
  const refreshAuthority=()=>refreshProtectedRehearsalAdmission({event,runId:run,io:baselineIO});
  const inventoryIO=createFounderOnlyInventoryIO({core:a.core,databaseId,token});
  const observeInventory=()=>readFounderOnlyInventory({core:a.core,databaseId,io:inventoryIO});
- const i=await observeInventory();
+ onStage('INVENTORY_INITIAL');const i=await observeInventory();
  assert.equal(i.founderUserId,founderIdentity.userId);
  const plan={identity:founderIdentity,centerId:i.activeCenterIds[0],core:a.core,databaseId};
  mkdirSync(output);let sequence=0;
@@ -122,12 +124,12 @@ export async function runProtectedPrivateRehearsal({event,run,baselineIO,evidenc
   // persistence fails, cleanup is already done, but no qualification is emitted.
   if(['PRIVATE_LIFECYCLE_ARMED','PRIVATE_CLEANUP_VERIFIED'].includes(o.stage))await persistLifecycle(o);
  };
- const result=await withTrustedRehearsalPackage({authorization:a,io:evidenceIO,workRoot,execute:async pkg=>{
-  const prepared=initial.observed.prepared,spec=preparePrivateReadTransport({run,prepared,candidate:initial.evidence.candidate,packageProof:pkg.packageProof,accountId:account});
+ onStage('PACKAGE_REOPEN');const result=await withTrustedRehearsalPackage({authorization:a,io:evidenceIO,workRoot,execute:async pkg=>{
+  onStage('PROVIDER_ADAPTER_PREPARE');const prepared=initial.observed.prepared,spec=preparePrivateReadTransport({run,prepared,candidate:initial.evidence.candidate,packageProof:pkg.packageProof,accountId:account});
   const provider=createPrivateProviderIO({authorization:a,run,prepared,packageProof:pkg.packageProof,layout:pkg.layout,temp:pkg.temp,spec,token,refreshAuthority:async()=>{const p=await refreshAuthority();assert.deepEqual(p.authorization,a);assert.equal(p.bodySha256,initial.bodySha256);}});
-  return executePrivateLifecycle({run,initial,pkg,provider,plan,secretFor,observeInventory,refreshAuthority,record});
+  return executePrivateLifecycle({run,initial,pkg,provider,plan,secretFor,observeInventory,refreshAuthority,record,onStage});
  }});
- const qualified=join(output,'qualified');mkdirSync(qualified);
+ onStage('QUALIFIED_RECEIPT_WRITE');const qualified=join(output,'qualified');mkdirSync(qualified);
  for(const [name,body] of Object.entries(result.files))writeFileSync(join(qualified,name),body,{flag:'wx',mode:0o600});
  return {status:'QUALIFIED_PRIVATE_REHEARSAL_PASS',receiptSha256:result.receiptSha256,releaseAuthorized:false,productionAcceptance:false};
 }

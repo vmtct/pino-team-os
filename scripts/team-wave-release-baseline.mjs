@@ -2,7 +2,8 @@
  * actual GitHub and Cloudflare GET evidence and existing canonical authority
  * scripts. It does not execute rehearsal, postflight or traffic promotion. */
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {providerPerimeterSha256,sortProviderRecords} from './team-wave-provider-perimeter.mjs';
+import {readSanitizedProviderEnvelope} from './team-wave-rehearsal-diagnostics.mjs';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {assertWaveReleaseAdmission,RELEASE_REPO} from './team-wave-production-journal.mjs';
@@ -17,8 +18,7 @@ const account='952c3c8a236f8e4cbcf6ee10b86ad70c',zone='48b2809afabf3d65d30f80f34
 const id=/^[1-9][0-9]*$/,sha=/^[0-9a-f]{40}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const base='/accounts/'+account+'/workers/';
 const names=['pino-team-os','pino-core','pino-access-evaluator'];
-const hash=x=>createHash('sha256').update(x).digest('hex');
-const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b),'en'));
+const sort=sortProviderRecords;
 const runPath=n=>{assert.match(String(n),id);return '/actions/runs/'+n;};
 const issuePath=n=>{assert.match(String(n),id);return '/issues/'+n;};
 async function admission({event,runId,io,rehearsal=false}){
@@ -46,7 +46,8 @@ function rejectPrivateIngress({scripts,domains,routes,rehearsalRun}){
  assert.ok(!routes.some(x=>privateNames.has(x.script)),'unexpected private zone route');
  for(const host of ['bo.pinohouse.art','tos.pinohouse.art'])assert.equal(domains.filter(x=>x.hostname===host&&x.service===names[0]).length,1,'canonical Team domain drift');
 }
-async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,configBody}={}){
+async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,configBody,onStage=()=>{},prefix='BASELINE_FIRST'}={}){
+ onStage(prefix+'_FETCH');
  const [team,core,evaluator,baseline,version,preview,scripts,domains,routes]=await Promise.all([
   ...names.map(n=>io.provider(base+'scripts/'+n+'/deployments')),
   io.provider(base+'scripts/'+names[0]+'/versions/'+a.baseline.version),
@@ -54,18 +55,21 @@ async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,confi
   io.provider(base+'scripts/'+names[0]+'/subdomain'),
   io.provider(base+'scripts'),io.provider(base+'domains'),io.provider('/zones/'+zone+'/workers/routes')
  ]);
+ onStage(prefix+'_PINS');
  assertServingPin(team,a.baseline);assertServingPin(core,a.core);assertServingPin(evaluator,a.evaluator);
  assertNoPreview(preview);assert.equal(baseline.id,a.baseline.version);
- const bindingInventory=assertCandidateProvider({candidate:version,baseline,config,version:a.candidateVersion,tag:candidate.tag,message:candidate.message});
+ onStage(prefix+'_BINDINGS');
+ const bindingInventory=sort(assertCandidateProvider({candidate:version,baseline,config,version:a.candidateVersion,tag:candidate.tag,message:candidate.message}));
  assert.deepEqual(sort(bindingInventory),sort(candidate.bindingInventory),'receipt binding inventory drift');
- rejectPrivateIngress({scripts,domains,routes,rehearsalRun});
+ onStage(prefix+'_INGRESS');rejectPrivateIngress({scripts,domains,routes,rehearsalRun});
  const requiredFlags=new Set(['APP_ENV','BO_PRODUCTION_NATIVE_READS','HO_PRODUCTION_ADMISSION','HO_PRODUCTION_FOUNDER_USER_IDS']);
- const safeVersion={id:version.id,annotations:{'workers/tag':version.annotations?.['workers/tag'],'workers/message':version.annotations?.['workers/message']},resources:{bindings:version.resources.bindings.map(b=>b.type==='service'?{name:b.name,type:b.type,service:b.service,entrypoint:b.entrypoint}:b.type==='plain_text'&&requiredFlags.has(b.name)?{name:b.name,type:b.type,text:b.text}:{name:b.name,type:b.type})}};
+ const safeVersion={id:version.id,annotations:{'workers/tag':version.annotations?.['workers/tag'],'workers/message':version.annotations?.['workers/message']},resources:{bindings:sort(version.resources.bindings.map(b=>b.type==='service'?{name:b.name,type:b.type,service:b.service,entrypoint:b.entrypoint}:b.type==='plain_text'&&requiredFlags.has(b.name)?{name:b.name,type:b.type,text:b.text}:{name:b.name,type:b.type}))}};
+ onStage(prefix+'_CONFIG');
  const prepared=configBody===undefined?undefined:preparePrivateRehearsalConfig({run:rehearsalRun,source:a.source,configBytes:Buffer.from(configBody),candidateVersion:version,candidateReceipt:candidate});
  // Only sanitized pins and a perimeter digest escape the observation adapter.
  // Binding values are used solely for checking, not serialized into evidence.
  return {main:a.source,team:a.baseline,core:a.core,evaluator:a.evaluator,candidateVersion:a.candidateVersion,
-  privateResourcesAbsent:true,providerPerimeterVerified:true,perimeterSha256:hash(JSON.stringify({domains:sort(domains),routes:sort(routes),preview})),bindingInventory,version:safeVersion,...(prepared?{prepared}:{})};
+  privateResourcesAbsent:true,providerPerimeterVerified:true,perimeterSha256:providerPerimeterSha256({domains,routes,preview}),bindingInventory,version:safeVersion,...(prepared?{prepared}:{})};
 }
 export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
  for(const f of [io?.github,io?.checkout,io?.canonicalAuthority,io?.provider,io?.config])assert.equal(typeof f,'function','trusted adapter required');
@@ -86,17 +90,20 @@ export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
 export async function refreshProtectedRehearsalAdmission({event,runId,io}){
  return admission({event,runId,io,rehearsal:true});
 }
-export async function readProtectedRehearsalBaseline({event,runId,io,evidenceIO}){
+export async function readProtectedRehearsalBaseline({event,runId,io,evidenceIO,onStage=()=>{}}){
  for(const f of [io?.github,io?.checkout,io?.canonicalAuthority,io?.provider,io?.config])assert.equal(typeof f,'function','trusted adapter required');
+ onStage('BASELINE_INITIAL_ADMISSION');
  const first=await admission({event,runId,io,rehearsal:true}),a=first.authorization;
+ onStage('BASELINE_CANDIDATE_EVIDENCE');
  const evidence=await readTrustedCandidateEvidence({authorization:a,io:evidenceIO});
  const configBody=prepareCandidateConfig(await io.config()).body,config=JSON.parse(configBody);
- const options={rehearsalRun:runId,configBody};
- const initial=await snapshot(a,evidence.candidate,io,config,options);
- await io.canonicalAuthority(a,evidence.candidateAuthority);
+ const options={rehearsalRun:runId,configBody,onStage};
+ const initial=await snapshot(a,evidence.candidate,io,config,{...options,prefix:'BASELINE_FIRST'});
+ await io.canonicalAuthority(a,evidence.candidateAuthority,onStage);
+ onStage('BASELINE_RECHECK_ADMISSION');
  assert.deepEqual(await admission({event,runId,io,rehearsal:true}),first,'rehearsal authority drift');
- const refreshed=await snapshot(a,evidence.candidate,io,config,options);
- assert.deepEqual(refreshed,initial,'private rehearsal perimeter drift');
+ const refreshed=await snapshot(a,evidence.candidate,io,config,{...options,prefix:'BASELINE_RECHECK'});
+ onStage('BASELINE_COMPARE');assert.deepEqual(refreshed,initial,'private rehearsal perimeter drift');
  // Prepared private config is in-process only: do not retain or print it.
  return {status:'EXACT_REHEARSAL_BASELINE_VERIFIED',authorization:a,bodySha256:first.bodySha256,evidence,observed:refreshed,releaseAuthorized:false,productionAcceptance:false};
 }
@@ -129,21 +136,21 @@ export function createProtectedReleaseBaselineIO({env=process.env,spawn=spawnSyn
   return JSON.parse(execute('gh',['api','-X','GET','/repos/'+RELEASE_REPO+path],{...scrubbed,GH_TOKEN:env.GH_TOKEN,GH_PROMPT_DISABLED:'1'}));};
  const git=(...args)=>execute('git',args,scrubbed);
  const checkout=()=>({head:git('rev-parse','HEAD'),tree:git('rev-parse','HEAD^{tree}'),clean:git('status','--porcelain')===''});
- const canonicalAuthority=(a,ca)=>{
+ const canonicalAuthority=(a,ca,onStage=()=>{})=>{
   const shell=(script,args=[])=>execute('bash',['scripts/'+script,...args],env);
-  shell('assert-main-validation.sh',[RELEASE_REPO,a.source]);
-  const core=shell('assert-team-core-authority.sh',['GREENFIELD_OPEN_20261208',a.core.source,a.core.deployment,ca.coreReleaseIssue,ca.coreReleaseRun]);
+  onStage('CANONICAL_MAIN');shell('assert-main-validation.sh',[RELEASE_REPO,a.source]);
+  onStage('CANONICAL_CORE');const core=shell('assert-team-core-authority.sh',['GREENFIELD_OPEN_20261208',a.core.source,a.core.deployment,ca.coreReleaseIssue,ca.coreReleaseRun]);
   assert.equal(core,'GREENFIELD_CORE_AUTHORITY_VERIFIED: exact current OPEN serving proof; no new release authority');
-  const e=JSON.parse(shell('assert-evaluator-provider-authority.sh',[ca.evaluatorIssue,ca.evaluatorRun]));
+  onStage('CANONICAL_EVALUATOR');const e=JSON.parse(shell('assert-evaluator-provider-authority.sh',[ca.evaluatorIssue,ca.evaluatorRun]));
   assert.equal(e.teamSha,a.source);assert.deepEqual({source:e.evaluatorSha,version:e.version,deployment:e.deployment},a.evaluator);
-  shell('assert-no-core-verification-in-flight.sh');shell('assert-no-unresolved-recovery.sh');
+  onStage('CANONICAL_CORE_RECOVERY');shell('assert-no-core-verification-in-flight.sh');onStage('CANONICAL_TEAM_RECOVERY');shell('assert-no-unresolved-recovery.sh');
  };
  const provider=async path=>{
   const allowed=[base+'scripts',base+'domains','/zones/'+zone+'/workers/routes',...names.map(n=>base+'scripts/'+n+'/deployments'),base+'scripts/'+names[0]+'/subdomain'];
   const vPrefix=base+'scripts/'+names[0]+'/versions/';
   assert.ok(allowed.includes(path)||(path.startsWith(vPrefix)&&uuid.test(path.slice(vPrefix.length))),'unexpected provider path');
-  const response=await fetchImpl('https://api.cloudflare.com/client/v4'+path,{method:'GET',headers:{Authorization:'Bearer '+env.CF_API_TOKEN},signal:AbortSignal.timeout(20000)});
-  assert.ok(response.ok,'provider GET failed');const body=await response.json();assert.equal(body.success,true);return body.result;
+  const endpoint=path===base+'scripts'?'SCRIPT_INVENTORY':path===base+'domains'?'DOMAIN_INVENTORY':path.endsWith('/workers/routes')?'ROUTE_INVENTORY':path===base+'scripts/'+names[0]+'/subdomain'?'TEAM_SUBDOMAIN':path.startsWith(vPrefix)?'TEAM_VERSION':path===base+'scripts/'+names[0]+'/deployments'?'TEAM_DEPLOYMENTS':path===base+'scripts/'+names[1]+'/deployments'?'CORE_DEPLOYMENTS':'EVALUATOR_DEPLOYMENTS';
+  const body=await readSanitizedProviderEnvelope(endpoint,()=>fetchImpl('https://api.cloudflare.com/client/v4'+path,{method:'GET',headers:{Authorization:'Bearer '+env.CF_API_TOKEN},signal:AbortSignal.timeout(20000)}));return body.result;
  };
  return {github,checkout,canonicalAuthority,provider,config:readConfig};
 }

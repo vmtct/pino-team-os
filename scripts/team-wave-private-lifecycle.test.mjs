@@ -69,3 +69,17 @@ test('CLI without protected custody exits before provider operation and emits sa
  const r=spawnSync(process.execPath,['scripts/team-wave-private-rehearsal-cli.mjs'],{env:clean,encoding:'utf8',timeout:10000});
  assert.equal(r.status,1);assert.match(r.stderr,/PRIVATE_REHEARSAL_HOLD/);assert.equal(r.stdout,'');
 });
+
+test('failed protected workflow retains sanitized pre-arm failure receipt',()=>{const w=readFileSync('.github/workflows/team-wave-qualified-private-rehearsal.yml','utf8');assert.match(w,/team-wave-private-rehearsal\/failure\.json/);const cli=readFileSync('scripts/team-wave-private-rehearsal-cli.mjs','utf8');assert.doesNotMatch(cli,/console\.error\([^\n]*(?:error\.message|error\.stack)/);});
+
+test('missing provider custody writes a pre-arm failure file without qualification or credentials',()=>{
+ const temp=mkdtempSync(join(tmpdir(),'wave-prearm-failure-'));
+ try{
+  const env={};for(const k of ['PATH','Path','SystemRoot','SYSTEMROOT','WINDIR','TEMP','TMP','TMPDIR','HOME','USERPROFILE','LOCALAPPDATA'])if(process.env[k])env[k]=process.env[k];
+  Object.assign(env,{GITHUB_REPOSITORY:'vmtct/pino-team-os',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ATTEMPT:'1',GITHUB_RUN_ID:'42',GITHUB_SHA:'a'.repeat(40),RUNNER_TEMP:temp,PINO_GREENFIELD_FOUNDER_PASSWORD:'SECRET_FIXTURE'});
+  const r=spawnSync(process.execPath,['scripts/team-wave-private-rehearsal-cli.mjs'],{env,encoding:'utf8',timeout:10000});
+  assert.equal(r.status,1);assert.equal(r.stdout,'');assert.doesNotMatch(r.stderr,/SECRET_FIXTURE/);
+  const receipt=JSON.parse(readFileSync(join(temp,'team-wave-private-rehearsal','failure.json'),'utf8'));
+  assert.deepEqual(receipt,{schemaVersion:1,kind:'SANITIZED_PRIVATE_REHEARSAL_FAILURE',status:'HOLD',stage:'PROVIDER_CUSTODY',run:'42',source:'a'.repeat(40),qualified:false,releaseAuthorized:false,reason:'GUARD_OR_OTHER_FAILURE'});
+ }finally{rmSync(temp,{recursive:true,force:true});}
+});

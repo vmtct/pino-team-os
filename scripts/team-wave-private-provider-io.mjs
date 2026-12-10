@@ -3,6 +3,7 @@
  * DNS, public routes or secrets. Exact live admission is supplied by caller. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {providerPerimeterSha256} from './team-wave-provider-perimeter.mjs';
 import {spawnSync} from 'node:child_process';
 import {cpSync,mkdirSync,writeFileSync,readFileSync,lstatSync,readdirSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -13,7 +14,6 @@ const account='952c3c8a236f8e4cbcf6ee10b86ad70c',zone='48b2809afabf3d65d30f80f34
 const base='/accounts/'+account+'/workers/',scripts=base+'scripts',domains=base+'domains',routes='/zones/'+zone+'/workers/routes';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b),'en'));
 const namesOf=x=>x.map(v=>v.id??v.name);
 function childEnv(env){const e={};for(const k of ['PATH','Path','SystemRoot','SYSTEMROOT','WINDIR','TEMP','TMP','TMPDIR','HOME','USERPROFILE','LOCALAPPDATA','LANG','LC_ALL','CI'])if(typeof env[k]==='string')e[k]=env[k];return {...e,CI:'true',WRANGLER_SEND_METRICS:'false'};}
 async function bytes(r,max){
@@ -52,7 +52,7 @@ export function createPrivateProviderIO({authorization:a,run,prepared,packagePro
   assert.ok([s,d,r].every(Array.isArray));assert.ok(namesOf(s).every(x=>typeof x==='string'));assert.equal(new Set(namesOf(s)).size,s.length);
   assert.ok(d.every(x=>typeof x.service==='string'&&typeof x.hostname==='string'));assert.ok(!d.some(x=>privateNames.includes(x.service))&&!r.some(x=>privateNames.includes(x.script)),'unexpected private ingress');
   assertServingPin(t,pins.team);assertServingPin(c,pins.core);assertServingPin(e,pins.evaluator);assertNoPreview(p);
-  return {scripts:s,domains:d,routes:r,pins:structuredClone(pins),perimeterSha256:hash(JSON.stringify({domains:sort(d),routes:sort(r),preview:p}))};
+  return {scripts:s,domains:d,routes:r,pins:structuredClone(pins),perimeterSha256:providerPerimeterSha256({domains:d,routes:r,preview:p})};
  };
  const readOwned=async n=>{
   const before=await perimeter();if(!namesOf(before.scripts).includes(n))return null;
