@@ -104,7 +104,7 @@ export async function executePrivateLifecycle({run,initial,pkg,provider,plan,sec
 }
 /** Actual protected runner wiring. No direct CLI entrypoint until approved
  * custody and workflow admission. Secrets remain in this process only. */
-export async function runProtectedPrivateRehearsal({event,run,baselineIO,evidenceIO,workRoot,output,token,founderIdentity,databaseId,secretFor,persistLifecycle,onStage=()=>{}}){
+export async function runProtectedPrivateRehearsal({event,run,baselineIO,evidenceIO,workRoot,output,token,d1ReadToken,founderIdentity,databaseId,secretFor,persistLifecycle,onStage=()=>{}}){
  assert.ok(typeof token==='string'&&token.length>0&&process.env.CLOUDFLARE_API_TOKEN===token&&process.env.CLOUDFLARE_ACCOUNT_ID===account,'protected provider transport custody not admitted');
  assert.equal(typeof secretFor,'function','protected Founder custody missing');
  assert.equal(typeof persistLifecycle,'function','durable private lifecycle journal missing');
@@ -112,7 +112,7 @@ export async function runProtectedPrivateRehearsal({event,run,baselineIO,evidenc
  assert.equal(initial.authorization.mode,GREENFIELD_REHEARSAL_MODE);
  const a=initial.authorization;
  const refreshAuthority=()=>refreshProtectedRehearsalAdmission({event,runId:run,io:baselineIO});
- const inventoryIO=createFounderOnlyInventoryIO({core:a.core,databaseId,token});
+ const inventoryIO=createFounderOnlyInventoryIO({core:a.core,databaseId,token,d1ReadToken});
  const observeInventory=()=>readFounderOnlyInventory({core:a.core,databaseId,io:inventoryIO});
  onStage('INVENTORY_INITIAL');const i=await observeInventory();
  assert.equal(i.founderUserId,founderIdentity.userId);

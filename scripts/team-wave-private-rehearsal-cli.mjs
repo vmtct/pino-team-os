@@ -8,6 +8,7 @@ import {resolve,join} from 'node:path';
 import {createProtectedReleaseBaselineIO} from './team-wave-release-baseline.mjs';
 import {createProtectedCandidateEvidenceIO} from './team-wave-release-candidate-evidence.mjs';
 import {runProtectedPrivateRehearsal} from './team-wave-private-lifecycle.mjs';
+import {takeFounderOnlyD1ReadToken} from './team-wave-founder-only-inventory.mjs';
 import {RELEASE_REPO} from './team-wave-production-journal.mjs';
 const account='952c3c8a236f8e4cbcf6ee10b86ad70c';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -18,6 +19,7 @@ async function main(){
  const env=process.env;
  assert.ok(env.GITHUB_REPOSITORY===RELEASE_REPO&&env.GITHUB_REF==='refs/heads/main'&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_RUN_ATTEMPT==='1'&&digits.test(env.GITHUB_RUN_ID??''),'protected workflow only');
  onStage('PROVIDER_CUSTODY');assert.ok(env.CF_ACCOUNT_ID===account&&env.CLOUDFLARE_ACCOUNT_ID===account&&env.CF_API_TOKEN&&env.CF_API_TOKEN===env.CLOUDFLARE_API_TOKEN,'protected provider custody unavailable');
+ const d1ReadToken=takeFounderOnlyD1ReadToken(env,env.CF_API_TOKEN);
  onStage('FOUNDER_CUSTODY');const email=env.PINO_GREENFIELD_FOUNDER_EMAIL,password=env.PINO_GREENFIELD_FOUNDER_PASSWORD,userId=env.PINO_GREENFIELD_FOUNDER_USER_ID,staffMemberId=env.PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID||null,databaseId=env.PINO_GREENFIELD_D1_ID;
  // Keep Founder values out of child environment, including canonical shell checks.
  for(const k of Object.keys(env))if(k.startsWith('PINO_GREENFIELD_'))delete env[k];
@@ -37,7 +39,7 @@ async function main(){
   assert.equal(check.status,200);const back=await check.json();assert.equal(back.id,c.id);assert.equal(back.body,body);assert.equal(back.user?.login,'github-actions[bot]');assert.equal(back.created_at,back.updated_at);
  };
  const output=join(resolve(env.RUNNER_TEMP),'team-wave-private-rehearsal');
- const result=await runProtectedPrivateRehearsal({event,run:env.GITHUB_RUN_ID,baselineIO,evidenceIO,workRoot:resolve(env.RUNNER_TEMP),output,token:env.CF_API_TOKEN,founderIdentity:{email,userId,staffMemberId},databaseId,persistLifecycle,onStage,secretFor:async role=>{assert.equal(role,'founder');return password;}});
+ const result=await runProtectedPrivateRehearsal({event,run:env.GITHUB_RUN_ID,baselineIO,evidenceIO,workRoot:resolve(env.RUNNER_TEMP),output,token:env.CF_API_TOKEN,d1ReadToken,founderIdentity:{email,userId,staffMemberId},databaseId,persistLifecycle,onStage,secretFor:async role=>{assert.equal(role,'founder');return password;}});
  console.log(JSON.stringify(result));
 }
 try{await main();}

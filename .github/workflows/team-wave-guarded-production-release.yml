@@ -43,6 +43,7 @@ jobs:
           PINO_GREENFIELD_FOUNDER_USER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_USER_ID }}
           PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID }}
           PINO_GREENFIELD_D1_ID: ${{ secrets.PINO_GREENFIELD_D1_ID }}
+          PINO_GREENFIELD_D1_READ_TOKEN: ${{ secrets.PINO_GREENFIELD_D1_READ_TOKEN }}
         run: node scripts/team-wave-guarded-production-cli.mjs
       - name: Retain actual serving observation and terminal journal receipt
         if: success()

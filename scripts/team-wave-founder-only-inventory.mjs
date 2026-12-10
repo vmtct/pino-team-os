@@ -52,14 +52,21 @@ export async function readFounderOnlyInventory({core,databaseId,io}){
 /** Actual protected HTTP adapter, restricted to this exact read-only observation.
  * Credential custody and active rehearsal admission are the caller's responsibility;
  * this function neither reads local credential stores nor accepts arbitrary SQL. */
-export function createFounderOnlyInventoryIO({core,databaseId,token,fetchImpl=fetch}){
+export function takeFounderOnlyD1ReadToken(env,workerToken){
+ const value=env.PINO_GREENFIELD_D1_READ_TOKEN;
+ delete env.PINO_GREENFIELD_D1_READ_TOKEN;
+ assert.ok(typeof value==='string'&&value.trim().length>0&&value!==workerToken,'distinct protected D1 read credential required');
+ return value;
+}
+export function createFounderOnlyInventoryIO({core,databaseId,token,d1ReadToken,fetchImpl=fetch}){
  assert.match(core.version,uuid);assert.match(databaseId,uuid);
  assert.ok(typeof token==='string'&&token.length>0,'missing protected provider credential');
+ assert.ok(typeof d1ReadToken==='string'&&d1ReadToken.trim().length>0&&d1ReadToken!==token,'distinct protected D1 read credential required');
  const getPaths=new Set([corePath+'/deployments',corePath+'/versions/'+core.version]);
  const queryPath=base+'/d1/database/'+databaseId+'/query';
  async function request(path,method,body){
   const endpoint=path===queryPath?'D1_INVENTORY':path.endsWith('/deployments')?'CORE_DEPLOYMENTS':'CORE_VERSION';
-  const j=await readSanitizedProviderEnvelope(endpoint,()=>fetchImpl('https://api.cloudflare.com/client/v4'+path,{method,redirect:'error',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)}));return j.result;
+  const j=await readSanitizedProviderEnvelope(endpoint,()=>fetchImpl('https://api.cloudflare.com/client/v4'+path,{method,redirect:'error',headers:{Authorization:'Bearer '+(path===queryPath?d1ReadToken:token),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)}));return j.result;
  }
  return {get:async path=>{assert.ok(getPaths.has(path),'unexpected inventory GET path');return request(path,'GET');},
   query:async(path,body)=>{assert.equal(path,queryPath);assert.deepEqual(body,{sql:FOUNDER_ONLY_INVENTORY_SQL});return request(path,'POST',body);}};

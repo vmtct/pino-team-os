@@ -41,6 +41,7 @@ jobs:
           PINO_GREENFIELD_FOUNDER_USER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_USER_ID }}
           PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID }}
           PINO_GREENFIELD_D1_ID: ${{ secrets.PINO_GREENFIELD_D1_ID }}
+          PINO_GREENFIELD_D1_READ_TOKEN: ${{ secrets.PINO_GREENFIELD_D1_READ_TOKEN }}
         run: node scripts/team-wave-private-rehearsal-cli.mjs
       - name: Retain only qualified sanitized receipts
         if: success()
