@@ -46,7 +46,7 @@ function rejectPrivateIngress({scripts,domains,routes,rehearsalRun}){
  assert.ok(!routes.some(x=>privateNames.has(x.script)),'unexpected private zone route');
  for(const host of ['bo.pinohouse.art','tos.pinohouse.art'])assert.equal(domains.filter(x=>x.hostname===host&&x.service===names[0]).length,1,'canonical Team domain drift');
 }
-async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,configBody,onStage=()=>{},prefix='BASELINE_FIRST'}={}){
+async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,configBody,onStage=()=>{},prefix='BASELINE_FIRST',servingTeam=a.baseline}={}){
  onStage(prefix+'_FETCH');
  const [team,core,evaluator,baseline,version,preview,scripts,domains,routes]=await Promise.all([
   ...names.map(n=>io.provider(base+'scripts/'+n+'/deployments')),
@@ -56,7 +56,7 @@ async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,confi
   io.provider(base+'scripts'),io.provider(base+'domains'),io.provider('/zones/'+zone+'/workers/routes')
  ]);
  onStage(prefix+'_PINS');
- assertServingPin(team,a.baseline);assertServingPin(core,a.core);assertServingPin(evaluator,a.evaluator);
+ assertServingPin(team,servingTeam);assertServingPin(core,a.core);assertServingPin(evaluator,a.evaluator);
  assertNoPreview(preview);assert.equal(baseline.id,a.baseline.version);
  onStage(prefix+'_BINDINGS');
  const bindingInventory=sort(assertCandidateProvider({candidate:version,baseline,config,version:a.candidateVersion,tag:candidate.tag,message:candidate.message}));
@@ -68,7 +68,7 @@ async function snapshot(a,candidate,io,config,{rehearsalRun=a.rehearsalRun,confi
  const prepared=configBody===undefined?undefined:preparePrivateRehearsalConfig({run:rehearsalRun,source:a.source,configBytes:Buffer.from(configBody),candidateVersion:version,candidateReceipt:candidate});
  // Only sanitized pins and a perimeter digest escape the observation adapter.
  // Binding values are used solely for checking, not serialized into evidence.
- return {main:a.source,team:a.baseline,core:a.core,evaluator:a.evaluator,candidateVersion:a.candidateVersion,
+ return {main:a.source,team:servingTeam,core:a.core,evaluator:a.evaluator,candidateVersion:a.candidateVersion,
   privateResourcesAbsent:true,providerPerimeterVerified:true,perimeterSha256:providerPerimeterSha256({domains,routes,preview}),bindingInventory,version:safeVersion,...(prepared?{prepared}:{})};
 }
 export async function readProtectedReleaseBaseline({event,runId,io,evidenceIO}){
@@ -107,6 +107,12 @@ export async function readProtectedRehearsalBaseline({event,runId,io,evidenceIO,
  // Prepared private config is in-process only: do not retain or print it.
  return {status:'EXACT_REHEARSAL_BASELINE_VERIFIED',authorization:a,bodySha256:first.bodySha256,evidence,observed:refreshed,releaseAuthorized:false,productionAcceptance:false};
 }
+/** PAP-2644: read the live, exact promoted version using the same perimeter guard; the original candidate/rollback pin remains immutable. */
+export async function observeProtectedServingWave({authorization:a,candidate,ownedDeployment,io}){
+ assert.match(ownedDeployment,uuid);assert.notEqual(ownedDeployment,a.baseline.deployment);
+ const config=JSON.parse(prepareCandidateConfig(await io.config()).body);
+ return snapshot(a,candidate,io,config,{servingTeam:{version:a.candidateVersion,deployment:ownedDeployment}});
+}
 export async function readProtectedPromotionEvidence({event,runId,io,evidenceIO,verifyCapabilities}){
  assert.equal(typeof verifyCapabilities,'function','independent protected recovery/postflight capability verification required');
  const initial=await readProtectedReleaseBaseline({event,runId,io,evidenceIO}),a=initial.authorization,e=initial.evidence;
@@ -119,7 +125,7 @@ export async function readProtectedPromotionEvidence({event,runId,io,evidenceIO,
  const live=await readProtectedReleaseBaseline({event,runId,io,evidenceIO});
  assert.deepEqual(live,initial,'release baseline or candidate receipt drift');
  const observed={...live.observed,...e.provenance,...q.provenance,candidateTrusted:true,rehearsalTrusted:q.rehearsalTrusted,isolatedRoleProof:e.isolatedRoleProof,authorizationLive:true,oneShot:true,unresolvedRecovery:false,privateRehearsalProvenanceVerified:q.rehearsalTrusted,qualifiedPrivateWorker:q.rehearsal.privateWorker,recoveryArmedCapabilityVerified:capability.recoveryArmedCapabilityVerified,guardedPostflightCapabilityVerified:capability.guardedPostflightCapabilityVerified};
- const evidence={authorization:a,candidate:e.candidate,candidateBytes:e.candidateBytes,localProof:e.localProof,manifest:e.manifest,rehearsal:q.rehearsal,rehearsalBytes:q.rehearsalBytes,observed};
+ const evidence={authorization:a,candidate:e.candidate,candidateBytes:e.candidateBytes,localProof:e.localProof,manifest:e.manifest,packageProof:e.packageProof,rehearsal:q.rehearsal,rehearsalBytes:q.rehearsalBytes,observed};
  assertPromotionEvidence(evidence);
  return evidence;
 }

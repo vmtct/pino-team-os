@@ -53,10 +53,19 @@ function founderOnlyFixture(){
  let reads=0;const flags={},secretCalls=[];
  const transport=async req=>{const r=await f.transport(req);if(new URL(req.url).pathname.endsWith('/global-weeks')&&r.status===200&&!flags.nonempty){await r.body?.cancel();return Response.json({data:{termWeeks:[]}});}return r;};
  const observeInventory=async()=>{reads++;return flags.postDrift&&reads===2?{...state,activeUsers:2}:structuredClone(state);};
- const run=()=>runProtectedFounderOnlyReads({plan,transport,observeInventory,secretFor:async r=>{secretCalls.push(r);return f.secretFor(r);}});
+ const run=observeAuthenticatedBrowser=>runProtectedFounderOnlyReads({plan,transport,observeInventory,observeAuthenticatedBrowser,secretFor:async r=>{secretCalls.push(r);return f.secretFor(r);}});
  return {f,plan,state,flags,secretCalls,run,get reads(){return reads;}};
 }
 test('Founder-only empty Greenfield reads real Founder once and never asks for Manager/Staff or invented weeks',async()=>{const f=founderOnlyFixture();const r=await f.run();assert.equal(r.status,'FOUNDER_READS_PASS');assert.equal(r.checks.founderEmptyTermWeeks,'PASS');assert.equal(r.checks.weeklyRead,'NOT_APPLICABLE_NO_TERM_WEEK');assert.equal(r.checks.managerSelectedCenterRead,'DEFERRED_NO_ACTIVE_IDENTITY');assert.equal(r.checks.staffDenied,'DEFERRED_NO_ACTIVE_IDENTITY');assert.equal(r.checks.foreignCenterDenied,'DEFERRED_NO_ACTIVE_IDENTITY_OR_FOREIGN_CENTER');assert.deepEqual(f.secretCalls,['founder']);assert.equal(f.reads,2);assert.equal(f.f.sessions.size,0);assert.equal(f.f.calls.filter(c=>c.method==='POST').length,2);assert.ok(f.f.calls.every(c=>!c.path.endsWith('/weekly')));assert.equal(r.qualifiedProviderRehearsal,false);assert.equal(r.productionAcceptance,false);assert.ok(!JSON.stringify(r).includes('example.invalid'));});
 for(const [name,mutate] of [['active non-Founder',f=>f.state.activeUsers=2],['wrong Founder',f=>f.state.founderUserId=uid(77)],['wrong Center',f=>f.state.activeCenterIds=[uid(77)]],['wrong Core',f=>f.state.core={...f.state.core,version:uid(77)}],['nonempty D1 weeks',f=>f.state.termWeekCount=1]])test('Founder-only refuses '+name+' before any login',async()=>{const f=founderOnlyFixture();mutate(f);await assert.rejects(f.run(),/ROLE_READ_MATRIX_HOLD/);assert.deepEqual(f.secretCalls,[]);assert.equal(f.f.calls.length,0);});
 test('Founder-only refuses unexpected live weeks and cleans its session',async()=>{const f=founderOnlyFixture();f.flags.nonempty=true;await assert.rejects(f.run(),/ROLE_READ_MATRIX_HOLD/);assert.equal(f.f.sessions.size,0);});
 test('Founder-only refuses post-journey inventory drift',async()=>{const f=founderOnlyFixture();f.flags.postDrift=true;await assert.rejects(f.run(),/ROLE_READ_MATRIX_HOLD/);assert.equal(f.f.sessions.size,0);});
+
+test('Founder browser shares only the live admitted session and logout is proven afterward',async()=>{
+ const f=founderOnlyFixture();let calls=0;
+ const r=await f.run(async token=>{calls++;assert.equal(token,'fixture-founder');assert.equal(f.f.sessions.has('founder'),true);return {status:'BROWSER_READ_ACCEPTANCE_PASS',ownedPageClosed:true,founderEmptyStateBrowserAcceptance:true};});
+ assert.equal(calls,1);assert.equal(r.browserObservation.founderEmptyStateBrowserAcceptance,true);assert.equal(f.f.sessions.size,0);assert.doesNotMatch(JSON.stringify(r),/fixture-founder/);
+});
+test('Founder browser failure never skips session revocation or creates a PASS',async()=>{
+ const f=founderOnlyFixture();await assert.rejects(f.run(async()=>{throw Error('synthetic-cookie-secret');}),/authenticated journey failed/);assert.equal(f.f.sessions.size,0);
+});

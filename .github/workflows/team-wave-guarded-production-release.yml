@@ -1,0 +1,62 @@
+name: Team wave guarded production release
+run-name: "${{ github.event.issue.title == '[GPT] Team wave guarded production release' && github.event.issue.user.login == 'vmtct' && format('Team wave guarded production release #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave guarded production release' }}"
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: read
+jobs:
+  release:
+    if: github.event.issue.title == '[GPT] Team wave guarded production release' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: pino-team-production
+      cancel-in-progress: false
+    environment: g5-team-wave-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Install exact locked operator
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium and operating system dependencies
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Execute exact guarded release and read back terminal journal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_RELEASE_GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          PINO_GREENFIELD_FOUNDER_EMAIL: ${{ secrets.PINO_GREENFIELD_FOUNDER_EMAIL }}
+          PINO_GREENFIELD_FOUNDER_PASSWORD: ${{ secrets.PINO_GREENFIELD_FOUNDER_PASSWORD }}
+          PINO_GREENFIELD_FOUNDER_USER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_USER_ID }}
+          PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID: ${{ secrets.PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID }}
+          PINO_GREENFIELD_D1_ID: ${{ secrets.PINO_GREENFIELD_D1_ID }}
+        run: node scripts/team-wave-guarded-production-cli.mjs
+      - name: Retain actual serving observation and terminal journal receipt
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-wave-guarded-production-postflight
+          path: ${{ runner.temp }}/team-wave-production-receipts/*.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain nonqualifying failure evidence
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: team-wave-production-unqualified
+          path: ${{ runner.temp }}/team-wave-production-receipts/*.json
+          if-no-files-found: warn
+          retention-days: 7

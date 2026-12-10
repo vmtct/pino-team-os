@@ -76,7 +76,7 @@ async function withSession(transport,secretFor,identity,role,fn){
   const fetchRead=path=>transport(request(path,{token}));
   const status=await data(await fetchRead('/api/staff-auth/status'),role+' authenticated status');
   require(status.authenticated===true&&exactIdentity(status,identity),role+' session identity');
-  result=await fn(fetchRead);
+  result=await fn(fetchRead,token);
  }catch{failed=true;}
  finally{
   if(token){
@@ -171,7 +171,8 @@ export async function runProtectedRoleReadMatrix({plan,transport,secretFor}){
  * weeks. The independently read inventory must match immediately before and
  * after the journey. No test accounts, fabricated week IDs, or role substitution.
  * This observation cannot qualify a three-role rehearsal or authorize release. */
-export async function runProtectedFounderOnlyReads({plan,transport,secretFor,observeInventory}){
+export async function runProtectedFounderOnlyReads({plan,transport,secretFor,observeInventory,observeAuthenticatedBrowser}){
+ require(observeAuthenticatedBrowser===undefined||typeof observeAuthenticatedBrowser==='function','protected browser adapter');
  require(typeof transport==='function'&&typeof secretFor==='function'&&typeof observeInventory==='function','protected adapters');
  require(isObject(plan)&&Object.keys(plan).sort().join(',')==='centerId,core,databaseId,identity','exact Founder-only plan');
  const {identity,centerId,core,databaseId}=plan;
@@ -184,7 +185,7 @@ export async function runProtectedFounderOnlyReads({plan,transport,secretFor,obs
   require(v.activeUsers===1&&v.activeGlobalFounders===1&&v.activePasswordCredentials===1&&v.founderUserId===identity.userId,'Founder-only inventory changed');
   require(Array.isArray(v.activeCenterIds)&&v.activeCenterIds.length===1&&v.activeCenterIds[0]===centerId&&v.termWeekCount===0,'initial Center/week inventory changed');
  };
- const selected={centerId};
+ const selected={centerId};let browserObservation;
  try{
   await inventory();
   await data(await transport(request(context)),'anonymous context',401);
@@ -194,13 +195,14 @@ export async function runProtectedFounderOnlyReads({plan,transport,secretFor,obs
    require([origin+'/staff-login','/staff-login'].includes(r.headers.get('location')),'anonymous redirect target');
    await cancel(r,'anonymous route',307);
   }
-  await withSession(transport,secretFor,identity,'founder',async read=>{
+  await withSession(transport,secretFor,identity,'founder',async (read,token)=>{
    checkContext(await data(await read(get(context,selected)),'founder context'),identity,'founder');
    const cs=activeCenters(await data(await read(base+'bootstrap'),'founder bootstrap'),'founder');
    require(cs.length===1&&cs[0]===centerId,'founder initial Center mismatch');
    const weeks=await data(await read(get(base+'global-weeks',selected)),'founder global weeks');
    require(Array.isArray(weeks.termWeeks)&&weeks.termWeeks.length===0,'expected empty Term-week inventory');
    await checkPages(read,centerId,'founder');
+   if(observeAuthenticatedBrowser){browserObservation=await observeAuthenticatedBrowser(token);require(browserObservation?.status==='BROWSER_READ_ACCEPTANCE_PASS'&&browserObservation.ownedPageClosed===true&&browserObservation.founderEmptyStateBrowserAcceptance===true,'Founder browser acceptance');}
   });
   await inventory();
  }catch(e){
@@ -209,5 +211,5 @@ export async function runProtectedFounderOnlyReads({plan,transport,secretFor,obs
  }
  return {schemaVersion:1,kind:'TEAM_WAVE_GREENFIELD_FOUNDER_READ_OBSERVATION',status:'FOUNDER_READS_PASS',
   identityPolicy:'GREENFIELD_FOUNDER_ONLY',checks:{founderRead:'PASS',anonymousDenied:'PASS',founderInitialCenterRead:'PASS',founderEmptyTermWeeks:'PASS',sessionLogoutAndOldTokenRejection:'PASS',managerSelectedCenterRead:'DEFERRED_NO_ACTIVE_IDENTITY',foreignCenterDenied:'DEFERRED_NO_ACTIVE_IDENTITY_OR_FOREIGN_CENTER',staffDenied:'DEFERRED_NO_ACTIVE_IDENTITY',weeklyRead:'NOT_APPLICABLE_NO_TERM_WEEK',writeDenied:'NOT_RUN',otherHostDenied:'NOT_RUN',hoDenied:'NOT_RUN',tosBoundaryPreserved:'NOT_RUN',assetsVerified:'NOT_RUN',browserAcceptance:'NOT_RUN'},
-  productionInventoryVerifiedBeforeAfter:true,productionBusinessWrites:false,authenticationSessionLifecycleOnly:true,durableSessionRevocationVerified:false,qualifiedProviderRehearsal:false,productionAcceptance:false,releaseAuthorized:false};
+  ...(observeAuthenticatedBrowser?{browserObservation}:{}),productionInventoryVerifiedBeforeAfter:true,productionBusinessWrites:false,authenticationSessionLifecycleOnly:true,durableSessionRevocationVerified:false,qualifiedProviderRehearsal:false,productionAcceptance:false,releaseAuthorized:false};
 }
