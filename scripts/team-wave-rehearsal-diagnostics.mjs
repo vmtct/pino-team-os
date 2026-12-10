@@ -2,6 +2,7 @@
  * validated HTTP status. Never emit exception messages, response bodies,
  * credentials, SQL, identities, stack traces or assertion operands. */
 import assert from 'node:assert/strict';
+import {CensusReadError} from './team-wave-legacy-recovery-census.mjs';
 const stages=new Set([
  'PROTECTED_CONTEXT','PROVIDER_CUSTODY','FOUNDER_CUSTODY','ISSUE_CONTEXT','ADAPTER_SETUP',
  'BASELINE_INITIAL_ADMISSION','BASELINE_CANDIDATE_EVIDENCE',
@@ -37,6 +38,7 @@ export function makeRehearsalFailureReceipt({stage,error,run,source}){
  assertRehearsalStage(stage);
  const receipt={schemaVersion:1,kind:'SANITIZED_PRIVATE_REHEARSAL_FAILURE',status:'HOLD',stage,run:/^[1-9][0-9]*$/.test(run??'')?run:null,source:/^[0-9a-f]{40}$/.test(source??'')?source:null,qualified:false,releaseAuthorized:false};
  if(error instanceof SafeProviderReadError)receipt.provider={endpoint:error.endpoint,reason:error.reason,httpStatus:error.httpStatus};
+ else if(error instanceof CensusReadError)receipt.recoveryCensus={reason:error.reason,httpStatus:error.httpStatus};
  else receipt.reason='GUARD_OR_OTHER_FAILURE';
  return receipt;
 }
