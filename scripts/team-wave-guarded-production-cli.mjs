@@ -10,7 +10,7 @@ import {createProtectedReleaseBaselineIO,readProtectedPromotionEvidence,observeP
 import {createProtectedCandidateEvidenceIO} from './team-wave-release-candidate-evidence.mjs';
 import {executeProtectedJournaledTeamWaveRelease} from './team-wave-production-orchestration.mjs';
 import {createWaveRecoveryProvider,classifyWaveRecovery} from './team-wave-production-recovery.mjs';
-import {createFounderOnlyInventoryIO,readFounderOnlyInventory} from './team-wave-founder-only-inventory.mjs';
+import {createFounderOnlyInventoryIO,readFounderOnlyInventory,takeFounderOnlyD1ReadToken} from './team-wave-founder-only-inventory.mjs';
 import {createPublicServingReadTransport,liveTeamBoundaryConfig,withLiveTeamBoundary,assertLiveTeamTransportReady,executeFounderServingPostflight} from './team-wave-production-postflight.mjs';
 import {RELEASE_REPO,RELEASE_WORKFLOW,RELEASE_TITLE,parseWaveReleaseAuthority} from './team-wave-production-journal.mjs';
 import {GREENFIELD_RELEASE_MODE,GREENFIELD_POLICY} from './team-wave-greenfield-evidence.mjs';
@@ -39,6 +39,7 @@ async function main(){
  const env=process.env,runId=env.GITHUB_RUN_ID;
  assert.equal(env.GITHUB_REPOSITORY,RELEASE_REPO);assert.equal(env.GITHUB_REF,'refs/heads/main');assert.equal(env.GITHUB_EVENT_NAME,'issues');assert.equal(env.GITHUB_WORKFLOW,RELEASE_WORKFLOW);assert.equal(env.GITHUB_RUN_ATTEMPT,'1');assert.match(runId??'',digits);
  stage='PROVIDER_CUSTODY';assert.ok(env.CF_ACCOUNT_ID===account&&env.CLOUDFLARE_ACCOUNT_ID===account&&env.CF_API_TOKEN&&env.CF_API_TOKEN===env.CLOUDFLARE_API_TOKEN&&env.GH_TOKEN&&env.CORE_RELEASE_GH_TOKEN);
+ const d1ReadToken=takeFounderOnlyD1ReadToken(env,env.CF_API_TOKEN);
  stage='FOUNDER_CUSTODY';
  const email=env.PINO_GREENFIELD_FOUNDER_EMAIL,password=env.PINO_GREENFIELD_FOUNDER_PASSWORD,userId=env.PINO_GREENFIELD_FOUNDER_USER_ID,staffMemberId=env.PINO_GREENFIELD_FOUNDER_STAFF_MEMBER_ID||null,databaseId=env.PINO_GREENFIELD_D1_ID;
  for(const k of Object.keys(env))if(k.startsWith('PINO_GREENFIELD_'))delete env[k];
@@ -57,7 +58,7 @@ async function main(){
  const r=recovery(a,runId),expectedPromotion={strategy:'percentage',versions:[{version_id:a.candidateVersion,percentage:100}],annotations:{'workers/message':r.marker}},expectedRestore={strategy:'percentage',versions:[{version_id:a.baseline.version,percentage:100}],annotations:{'workers/message':r.marker.replace('PINO_TEAM_WAVE_PRODUCTION:','PINO_TEAM_WAVE_RECOVERY:')}};
  let promoted=false,restored=false;
  const provider={read:rawProvider.read,promote:async body=>{assert.deepEqual(body,expectedPromotion);assert.equal(promoted,false);assert.equal(classifyWaveRecovery(r,await rawProvider.read()).action,'NOOP_BASELINE');promoted=true;return rawProvider.restore(body);},restore:async body=>{assert.deepEqual(body,expectedRestore);assert.equal(restored,false);assert.equal(classifyWaveRecovery(r,await rawProvider.read()).action,'RESTORE');restored=true;return rawProvider.restore(body);}};
- const inventoryIO=createFounderOnlyInventoryIO({core:a.core,databaseId,token:env.CF_API_TOKEN});
+ const inventoryIO=createFounderOnlyInventoryIO({core:a.core,databaseId,token:env.CF_API_TOKEN,d1ReadToken});
  const observeInventory=()=>readFounderOnlyInventory({core:a.core,databaseId,io:inventoryIO});
  const secretFor=async role=>{assert.equal(role,'founder');return password;};
  const tmp=mkdtempSync(join(resolve(env.RUNNER_TEMP),'team-wave-production-control-'));
