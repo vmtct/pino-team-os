@@ -5,6 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {executePrivateLifecycle} from './team-wave-private-lifecycle.mjs';
+import {assertRehearsalStage,makeRehearsalFailureReceipt} from './team-wave-rehearsal-diagnostics.mjs';
 import {GREENFIELD_REHEARSAL_MODE,ISOLATED_CHECKS} from './team-wave-greenfield-evidence.mjs';
 import {privateRehearsalNames} from './team-wave-private-provider-contract.mjs';
 import {CONFIG_SHA,SCOPE} from './team-wave-contract.mjs';
@@ -36,8 +37,8 @@ function fixture(){
  const inventory={kind:'GREENFIELD_FOUNDER_ONLY_INVENTORY',readOnly:true,core:a.core,databaseId,activeUsers:1,activeGlobalFounders:1,activePasswordCredentials:1,founderUserId:identity.userId,activeCenterIds:[centerId],termWeekCount:0};
  let active=false;
  const transport=async req=>{const path=new URL(req.url).pathname;
-  if(path==='/a.js')return new Response(asset);
-  if(path==='/api/staff-auth/login'){active=true;return Response.json({data:{...identity,passwordChangeRequired:false}},{headers:{'set-cookie':'pino_staff_password_session=synthetic; Path=/; Secure; HttpOnly'}});}
+  if(path==='/a.js')return new Response(flags.assetFail?'PRIVATE_FIXTURE_ASSET_BODY':asset);
+  if(path==='/api/staff-auth/login'){if(flags.roleFail)throw Error('PRIVATE_FIXTURE_ROLE_ERROR');active=true;return Response.json({data:{...identity,passwordChangeRequired:false}},{headers:{'set-cookie':'pino_staff_password_session=synthetic; Path=/; Secure; HttpOnly'}});}
   if(path==='/api/staff-auth/logout'){active=false;return Response.json({data:{revoked:true}});}
   if(path==='/api/staff-auth/status')return Response.json({data:active?{authenticated:true,...identity}:{authenticated:false}});
   if(path.startsWith('/bo/'))return active?new Response('x'.repeat(1200),{headers:{'content-type':'text/html'}}):new Response(null,{status:307,headers:{location:'/staff-login'}});
@@ -47,7 +48,7 @@ function fixture(){
   if(path.endsWith('/global-weeks'))return Response.json({data:{termWeeks:[]}});
   throw Error('unexpected request');
  };
- const boundary=async()=>({kind:'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION',productionBusinessWrites:false,synthetic:false,writeDenialNoEffectVerified:true,checks:Object.fromEntries(['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))});
+ const boundary=async()=>{if(flags.boundaryFail)throw Error('PRIVATE_FIXTURE_BOUNDARY_ERROR');return {kind:'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION',productionBusinessWrites:false,synthetic:false,writeDenialNoEffectVerified:true,checks:Object.fromEntries(['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};};
  const opts={run,initial,pkg,provider,plan,secretFor:async()=>flags.noPassword?'':'fixture-only',observeInventory:async()=>inventory,refreshAuthority:async()=>({authorization:a,bodySha256:initial.bodySha256}),record:async r=>log.push(r.stage),withTransport:async o=>{if(flags.transportFail)throw Error('provider transport failed');return o.execute(transport,boundary);}};
  return {opts,map,log,flags,names,run:()=>executePrivateLifecycle(opts),close:()=>rmSync(temp,{recursive:true,force:true})};
 }
@@ -55,6 +56,25 @@ test('composed rehearsal lifecycle binds observation, removes caller then target
 for(const [flag,expect] of [['lost','CALLER_CREATE'],['workerDrift','PROVIDER_READBACK'],['transportFail','ACTUAL_PRIVATE_OBSERVATION']])test('failure '+flag+' cleans owned resources without replay',async()=>{const f=fixture();try{f.flags[flag]=true;await assert.rejects(f.run(),new RegExp(expect));assert.equal(f.map.size,0);assert.equal(f.log.filter(x=>x.startsWith('create:')).length,2);}finally{f.close();}});
 test('lost delete response reconciles actual absence without retry',async()=>{const f=fixture();try{f.flags.lostDelete=true;await f.run();assert.equal(f.log.filter(x=>x.startsWith('remove:')).length,2);assert.equal(f.map.size,0);}finally{f.close();}});
 test('failed cleanup never qualifies',async()=>{const f=fixture();try{f.flags.cleanupFail=true;await assert.rejects(f.run(),/CLEANUP_OR_FINAL_EVIDENCE_UNRESOLVED/);assert.equal(f.map.size,2);}finally{f.close();}});
+for(const [flag,expected] of [
+ ['lost','LIFECYCLE_CALLER_CREATE'],['workerDrift','LIFECYCLE_WORKER_SOURCE'],
+ ['transportFail','LIFECYCLE_TRANSPORT_SETUP'],['boundaryFail','LIFECYCLE_BOUNDARY'],
+ ['assetFail','LIFECYCLE_ASSETS'],['roleFail','LIFECYCLE_FOUNDER_READS'],
+ ['cleanupFail','LIFECYCLE_CLEANUP_RESOURCE']
+])test('post-arm failure localizes '+flag+' without disclosure or replay',async()=>{
+ const f=fixture();let stage;const stages=[];
+ try{
+  f.flags[flag]=true;f.opts.onStage=s=>{stage=assertRehearsalStage(s);stages.push(s);};
+  let failure;try{await f.run();}catch(e){failure=e;}
+  assert.ok(failure);assert.equal(stage,expected);
+  const receipt=makeRehearsalFailureReceipt({stage,error:failure,run:'42',source:sha});
+  assert.deepEqual(receipt,{schemaVersion:1,kind:'SANITIZED_PRIVATE_REHEARSAL_FAILURE',status:'HOLD',stage:expected,run:'42',source:sha,qualified:false,releaseAuthorized:false,reason:'GUARD_OR_OTHER_FAILURE'});
+  assert.doesNotMatch(JSON.stringify(receipt),/PRIVATE_FIXTURE|fixture-only|founder@example/);
+  assert.equal(f.log.filter(x=>x.startsWith('create:')).length,2);
+  if(flag!=='cleanupFail'){assert.equal(f.map.size,0);assert.ok(stages.includes('LIFECYCLE_CLEANUP_JOURNAL'));}
+ }finally{f.close();}
+});
+test('post-arm diagnostic allowlist rejects raw input',()=>{assert.throws(()=>assertRehearsalStage('PRIVATE_FIXTURE_DYNAMIC'));});
 test('missing Founder custody fails before private creation',async()=>{const f=fixture();try{f.flags.noPassword=true;await assert.rejects(f.run(),/protected Founder credential missing/);assert.equal(f.map.size,0);assert.equal(f.log.length,0);}finally{f.close();}});
 
 import {readFileSync} from 'node:fs';
