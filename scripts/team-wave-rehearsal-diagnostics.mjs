@@ -34,11 +34,36 @@ export async function readSanitizedProviderEnvelope(endpoint,request){
  if(body?.success!==true||!Object.hasOwn(body,'result'))throw new SafeProviderReadError(endpoint,'PROVIDER_ENVELOPE',response.status);
  return body;
 }
+/** PAP-2664. Only closed, numeric/static boundary evidence survives cleanup.
+ * No response body, URL, request header, exception text or identity is retained. */
+const targetReasons=new Set(['TARGET_TRANSPORT','TARGET_RESPONSE','TARGET_STATUS','TARGET_WRITE_RECEIPT','TARGET_BODY']);
+const probeReasons=new Set(['PROBE_TRANSPORT','PROBE_RESPONSE','PROBE_STATUS','PROBE_JSON','PROBE_SHAPE']);
+const httpStatus=x=>Number.isInteger(x)&&x>=100&&x<=599;
+export function isSafeBoundaryFailure({index,reason,httpStatus:status}={}){
+ const target=targetReasons.has(reason);
+ if(target||reason==='PROBE_CHECK'){if(!Number.isInteger(index)||index<0||index>6)return false;}
+ else if(!probeReasons.has(reason)||index!==null)return false;
+ if(['TARGET_TRANSPORT','TARGET_RESPONSE','PROBE_TRANSPORT','PROBE_RESPONSE'].includes(reason))return status===null;
+ if(reason==='PROBE_CHECK')return status===null||httpStatus(status);
+ if(!httpStatus(status))return false;
+ if(reason==='TARGET_WRITE_RECEIPT')return index===0&&status===400;
+ if(reason==='PROBE_JSON'||reason==='PROBE_SHAPE')return status===200;
+ if(reason==='PROBE_STATUS')return status!==200;
+ return true;
+}
+export class SafeBoundaryReadError extends Error{
+ constructor(index,reason,httpStatus=null){
+  super('SAFE_PRIVATE_BOUNDARY_HOLD');
+  const evidence={index,reason,httpStatus};assert.ok(isSafeBoundaryFailure(evidence),'invalid static boundary evidence');
+  this.evidence=Object.freeze(evidence);Object.freeze(this);
+ }
+}
 export function makeRehearsalFailureReceipt({stage,error,run,source}){
  assertRehearsalStage(stage);
  const receipt={schemaVersion:1,kind:'SANITIZED_PRIVATE_REHEARSAL_FAILURE',status:'HOLD',stage,run:/^[1-9][0-9]*$/.test(run??'')?run:null,source:/^[0-9a-f]{40}$/.test(source??'')?source:null,qualified:false,releaseAuthorized:false};
  if(error instanceof SafeProviderReadError)receipt.provider={endpoint:error.endpoint,reason:error.reason,httpStatus:error.httpStatus};
  else if(error instanceof CensusReadError)receipt.recoveryCensus={reason:error.reason,httpStatus:error.httpStatus};
+ else if(stage==='LIFECYCLE_BOUNDARY'&&error instanceof SafeBoundaryReadError&&isSafeBoundaryFailure(error.evidence))receipt.boundary={...error.evidence};
  else receipt.reason='GUARD_OR_OTHER_FAILURE';
  return receipt;
 }

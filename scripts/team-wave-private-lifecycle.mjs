@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {readProtectedRehearsalBaseline,refreshProtectedRehearsalAdmission} from './team-wave-release-baseline.mjs';
 import {withTrustedRehearsalPackage} from './team-wave-private-package-reopen.mjs';
 import {preparePrivateReadTransport,withPrivateReadTransport} from './team-wave-private-read-transport.mjs';
+import {SafeBoundaryReadError} from './team-wave-rehearsal-diagnostics.mjs';
 import {assertPrivateProviderObservation,assertPrivateResourcesAbsent} from './team-wave-private-provider-contract.mjs';
 import {createPrivateProviderIO} from './team-wave-private-provider-io.mjs';
 import {runProtectedFounderOnlyReads} from './team-wave-protected-role-reads.mjs';
@@ -48,7 +49,7 @@ export async function executePrivateLifecycle({run,initial,pkg,provider,plan,sec
  onStage('LIFECYCLE_PREARM_PERIMETER');const initialSnapshot=await snapshot();assertPrivateResourcesAbsent(prepared.names,initialSnapshot);onStage('LIFECYCLE_PREARM_ADMISSION');await admission();
  // Preserve the first failing allowlisted substage across mandatory cleanup.
  // Never retain or emit an exception message, operands, response or stack.
- let collected,owned,observed,stage='ARM',failed=false,diagnosticStage,failedStage;
+ let collected,owned,observed,stage='ARM',failed=false,diagnosticStage,failedStage,boundaryFailure;
  const mark=s=>{diagnosticStage=s;onStage(s);};
  mark('LIFECYCLE_ARM');
  try{
@@ -77,7 +78,7 @@ export async function executePrivateLifecycle({run,initial,pkg,provider,plan,sec
   collected={shared,roleObservation:{...result.role,...shared},assetObservation:{...result.assets,...shared},boundaryObservation:{...result.boundary,...shared},
    workerObservation:{...shared,kind:'EXACT_PRIVATE_WORKER_UPLOAD_OBSERVATION',exactWorkerBytes:true,workerSha256:candidate.workerSha256,packageManifestSha256:candidate.packageManifestSha256,sealSha256:candidate.sealSha256},
    transportObservation:{...shared,kind:'ADMITTED_PRIVATE_READ_ONLY_TRANSPORT',authorityBodySha256:initial.bodySha256,privateIngressVerified:true,callerIngressProtected:true,noCredentialDisclosure:true,productionBusinessWrites:false,synthetic:false}};
- }catch{failed=true;failedStage=diagnosticStage;}
+ }catch(error){failed=true;failedStage=diagnosticStage;if(failedStage==="LIFECYCLE_BOUNDARY"&&error instanceof SafeBoundaryReadError)boundaryFailure=error;}
  finally{
   // Cleanup is authorized by the immutable run's exact names/markers, even if
   // the live issue is closed after creation. Never delete an unrelated script.
@@ -103,7 +104,7 @@ export async function executePrivateLifecycle({run,initial,pkg,provider,plan,sec
    }
   }catch{throw cleanError('CLEANUP_OR_FINAL_EVIDENCE_UNRESOLVED');}
  }
- if(failed||!collected){onStage(failedStage??diagnosticStage);throw cleanError(stage);}
+ if(failed||!collected){onStage(failedStage??diagnosticStage);throw boundaryFailure??cleanError(stage);}
  return collected;
 }
 /** Actual protected runner wiring. No direct CLI entrypoint until approved

@@ -5,7 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {executePrivateLifecycle} from './team-wave-private-lifecycle.mjs';
-import {assertRehearsalStage,makeRehearsalFailureReceipt} from './team-wave-rehearsal-diagnostics.mjs';
+import {assertRehearsalStage,makeRehearsalFailureReceipt,SafeBoundaryReadError} from './team-wave-rehearsal-diagnostics.mjs';
 import {GREENFIELD_REHEARSAL_MODE,ISOLATED_CHECKS} from './team-wave-greenfield-evidence.mjs';
 import {privateRehearsalNames} from './team-wave-private-provider-contract.mjs';
 import {CONFIG_SHA,SCOPE} from './team-wave-contract.mjs';
@@ -48,7 +48,7 @@ function fixture(){
   if(path.endsWith('/global-weeks'))return Response.json({data:{termWeeks:[]}});
   throw Error('unexpected request');
  };
- const boundary=async()=>{if(flags.boundaryFail)throw Error('PRIVATE_FIXTURE_BOUNDARY_ERROR');return {kind:'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION',productionBusinessWrites:false,synthetic:false,writeDenialNoEffectVerified:true,checks:Object.fromEntries(['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};};
+ const boundary=async()=>{if(flags.boundaryEvidence)throw new SafeBoundaryReadError(2,'TARGET_STATUS',403);if(flags.boundaryFail)throw Error('PRIVATE_FIXTURE_BOUNDARY_ERROR');return {kind:'ACTUAL_PRIVATE_BOUNDARY_NEGATIVE_OBSERVATION',productionBusinessWrites:false,synthetic:false,writeDenialNoEffectVerified:true,checks:Object.fromEntries(['writeDenied','otherHostDenied','hoDenied','tosBoundaryPreserved'].map(k=>[k,'PASS']))};};
  const opts={run,initial,pkg,provider,plan,secretFor:async()=>flags.noPassword?'':'fixture-only',observeInventory:async()=>inventory,refreshAuthority:async()=>({authorization:a,bodySha256:initial.bodySha256}),record:async r=>log.push(r.stage),withTransport:async o=>{if(flags.transportFail)throw Error('provider transport failed');return o.execute(transport,boundary);}};
  return {opts,map,log,flags,names,run:()=>executePrivateLifecycle(opts),close:()=>rmSync(temp,{recursive:true,force:true})};
 }
@@ -102,4 +102,22 @@ test('missing provider custody writes a pre-arm failure file without qualificati
   const receipt=JSON.parse(readFileSync(join(temp,'team-wave-private-rehearsal','failure.json'),'utf8'));
   assert.deepEqual(receipt,{schemaVersion:1,kind:'SANITIZED_PRIVATE_REHEARSAL_FAILURE',status:'HOLD',stage:'PROVIDER_CUSTODY',run:'42',source:'a'.repeat(40),qualified:false,releaseAuthorized:false,reason:'GUARD_OR_OTHER_FAILURE'});
  }finally{rmSync(temp,{recursive:true,force:true});}
+});
+
+test('static boundary error survives successful cleanup without qualifying or retrying',async()=>{
+ const f=fixture();let stage;try{
+  f.flags.boundaryEvidence=true;f.opts.onStage=s=>stage=assertRehearsalStage(s);
+  let error;try{await f.run();}catch(e){error=e;}
+  assert.ok(error instanceof SafeBoundaryReadError);assert.equal(stage,'LIFECYCLE_BOUNDARY');assert.equal(f.map.size,0);
+  assert.deepEqual(makeRehearsalFailureReceipt({stage,error,run:'42',source:sha}).boundary,{index:2,reason:'TARGET_STATUS',httpStatus:403});
+  assert.equal(f.log.filter(x=>x.startsWith('create:')).length,2);assert.equal(f.log.filter(x=>x.startsWith('remove:')).length,2);
+ }finally{f.close();}
+});
+test('unresolved cleanup takes precedence over an earlier static boundary error',async()=>{
+ const f=fixture();let stage;try{
+  f.flags.boundaryEvidence=true;f.flags.cleanupFail=true;f.opts.onStage=s=>stage=assertRehearsalStage(s);
+  let error;try{await f.run();}catch(e){error=e;}
+  assert.match(error.message,/CLEANUP_OR_FINAL_EVIDENCE_UNRESOLVED/);assert.equal(stage,'LIFECYCLE_CLEANUP_RESOURCE');
+  const receipt=makeRehearsalFailureReceipt({stage,error,run:'42',source:sha});assert.equal(receipt.boundary,undefined);assert.equal(receipt.qualified,false);assert.equal(f.map.size,2);
+ }finally{f.close();}
 });
