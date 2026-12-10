@@ -62,3 +62,25 @@ test('baseline reader deliberately has no activation or postflight entrypoint',(
  assert.ok(source.includes('promotionAuthorized:false,productionAcceptance:false'));
  assert.doesNotMatch(source,/method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]|executeGuardedTeamWaveRelease\(/);
 });
+
+import {providerPerimeterSha256} from './team-wave-provider-perimeter.mjs';
+import {readSanitizedProviderEnvelope,makeRehearsalFailureReceipt} from './team-wave-rehearsal-diagnostics.mjs';
+test('unordered provider inventory and JSON object key order are semantically stable; real drift is not',()=>{
+ const x={domains:[{hostname:'bo.example.invalid',service:'team',meta:{a:1,b:2}},{hostname:'tos.example.invalid',service:'team'}],routes:[{pattern:'a/*',script:'web'},{pattern:'b/*',script:'other'}],preview:{enabled:false,previews_enabled:false}};
+ const y={domains:[{service:'team',hostname:'tos.example.invalid'},{meta:{b:2,a:1},service:'team',hostname:'bo.example.invalid'}],routes:[{script:'other',pattern:'b/*'},{script:'web',pattern:'a/*'}],preview:{previews_enabled:false,enabled:false}};
+ const before=providerPerimeterSha256(x);assert.equal(providerPerimeterSha256(y),before);
+ for(const change of [z=>z.domains[0].service='wrong',z=>z.routes[0].pattern='changed/*',z=>z.preview.enabled=true,z=>z.domains[0].extra=true,z=>z.routes.push({pattern:'new/*',script:'other'})]){
+  const z=structuredClone(y);change(z);assert.notEqual(providerPerimeterSha256(z),before);
+ }
+});
+test('safe provider diagnostics report fixed endpoint/status and never response body, message or assertion operands',async()=>{
+ for(const [fetch,reason,status] of [[async()=>{throw Error('SECRET_FIXTURE');},'TRANSPORT',null],[async()=>new Response('SECRET_FIXTURE',{status:403}),'HTTP_STATUS',403],[async()=>new Response('SECRET_FIXTURE',{status:200}),'INVALID_JSON',200],[async()=>Response.json({success:false,errors:['SECRET_FIXTURE']}),'PROVIDER_ENVELOPE',200]]){
+  try{await readSanitizedProviderEnvelope('TEAM_SUBDOMAIN',fetch);assert.fail('unexpected success');}catch(error){
+   const receipt=makeRehearsalFailureReceipt({stage:'BASELINE_RECHECK_FETCH',error,run:'42',source:'a'.repeat(40)});
+   assert.deepEqual(receipt.provider,{endpoint:'TEAM_SUBDOMAIN',reason,httpStatus:status});assert.doesNotMatch(JSON.stringify(receipt),/SECRET_FIXTURE/);
+  }
+ }
+ const receipt=makeRehearsalFailureReceipt({stage:'BASELINE_COMPARE',error:Error('SECRET_FIXTURE'),run:'42',source:'a'.repeat(40)});
+ assert.equal(receipt.reason,'GUARD_OR_OTHER_FAILURE');assert.doesNotMatch(JSON.stringify(receipt),/SECRET_FIXTURE/);
+});
+test('canonical guard emits only fixed stage labels on failure',()=>{const f=fixture(),stages=[];f.exitScript='scripts/assert-evaluator-provider-authority.sh';assert.throws(()=>f.create().canonicalAuthority(f.a,f.ca,s=>stages.push(s)));assert.deepEqual(stages,['CANONICAL_MAIN','CANONICAL_CORE','CANONICAL_EVALUATOR']);});

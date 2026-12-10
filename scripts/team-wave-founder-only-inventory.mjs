@@ -3,6 +3,7 @@
  * hash, cookie, token, session or account mutation. A changed inventory fails
  * closed rather than provisioning a test account or inventing a Term week. */
 import assert from 'node:assert/strict';
+import {readSanitizedProviderEnvelope} from './team-wave-rehearsal-diagnostics.mjs';
 import {assertServingPin} from './team-wave-protected-candidate-authority.mjs';
 const account='952c3c8a236f8e4cbcf6ee10b86ad70c';
 const base='/accounts/'+account,corePath=base+'/workers/scripts/pino-core';
@@ -57,10 +58,8 @@ export function createFounderOnlyInventoryIO({core,databaseId,token,fetchImpl=fe
  const getPaths=new Set([corePath+'/deployments',corePath+'/versions/'+core.version]);
  const queryPath=base+'/d1/database/'+databaseId+'/query';
  async function request(path,method,body){
-  try{
-   const response=await fetchImpl('https://api.cloudflare.com/client/v4'+path,{method,redirect:'error',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
-   assert.ok(response.ok);const j=await response.json();assert.equal(j.success,true);return j.result;
-  }catch{throw Error('FOUNDER_ONLY_INVENTORY_PROVIDER_HOLD');}
+  const endpoint=path===queryPath?'D1_INVENTORY':path.endsWith('/deployments')?'CORE_DEPLOYMENTS':'CORE_VERSION';
+  const j=await readSanitizedProviderEnvelope(endpoint,()=>fetchImpl('https://api.cloudflare.com/client/v4'+path,{method,redirect:'error',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)}));return j.result;
  }
  return {get:async path=>{assert.ok(getPaths.has(path),'unexpected inventory GET path');return request(path,'GET');},
   query:async(path,body)=>{assert.equal(path,queryPath);assert.deepEqual(body,{sql:FOUNDER_ONLY_INVENTORY_SQL});return request(path,'POST',body);}};

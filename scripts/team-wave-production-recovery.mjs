@@ -56,7 +56,7 @@ export function createWaveRecoveryProvider({accountId,token,fetchImpl=fetch}){
  assert.ok(typeof token==='string'&&token.length>0,'provider credential unavailable');
  const url='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/'+worker+'/deployments';
  async function request(method,body){
-  const res=await fetchImpl(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
+  const res=await fetchImpl(url,{method,redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
   assert.ok(res.ok,'Cloudflare recovery request failed');
   const j=await res.json();assert.equal(j.success,true);return j.result;
  }
