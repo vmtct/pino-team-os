@@ -7,30 +7,35 @@ import { handleBoOperationalReadRequest } from "./bo-read-handler";
 import { authorizeTosV4Production,authorizeTosV4Staging,TosV4GateError,type TosV4GateEnv } from "./tos-v4-staging-gate";
 import { decideHostBoundary } from "./host-boundary";
 import type { HoEnv } from "./ho-auth";
-const enabled={APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:"synthetic-founder",HO_PRODUCTION_ACCESS_READS:"users-audit-read-v1"};
+const enabled={APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:"synthetic-founder",HO_PRODUCTION_ACCESS_READS:"users-roles-audit-read-v1"};
 const req=(path:string,method="GET",host="ho.pinohouse.art")=>new Request("https://"+host+path,{method,headers:{host,cookie:"pino_staff_password_session=synthetic-session",origin:"https://"+host}});
-test("M11 HO new read wave default off; only two exact read-only module families",()=>{
+test("M11 HO new read wave default off; only three exact read-only module families",()=>{
  const legacy={...enabled,HO_PRODUCTION_ACCESS_READS:undefined};
- for(const p of ["/ho/system/users","/ho/system/audit","/api/bo/access/users","/api/bo/access/audit"]){
+ assert.equal(decideHoProductionIngress(req("/ho/system/roles"),{...enabled,HO_PRODUCTION_ACCESS_READS:"users-audit-read-v1"}),"deny");
+ for(const p of ["/ho/system/users","/ho/system/roles","/ho/system/audit","/api/bo/access/users","/api/bo/access/roles","/api/bo/access/permissions","/api/bo/access/audit","/api/bo/access/roles/00000000-0000-4000-8000-000000000001"]){
   assert.equal(decideHoProductionIngress(req(p),legacy),"deny");
   assert.equal(decideHoProductionIngress(req(p),enabled),"application");
   for(const method of ["POST","PATCH","PUT","DELETE","OPTIONS"])assert.equal(decideHoProductionIngress(req(p,method),enabled),"deny");
  }
- for(const p of ["/ho/system/roles","/api/bo/access/roles","/ho/staff","/ho/system/users/child","/api/bo/access/users?centerId=wrong","/api/bo/access/audit?limit=101","/api/bo/access/audit?limit=10&limit=20","/api/bo/access/audit?payload=1","/ho/system/audit?record=abc"])assert.equal(decideHoProductionIngress(req(p),enabled),"deny",p);
+ for(const p of ["/api/ho/system/roles/create","/api/bo/access/roles/not-a-uuid","/api/bo/access/roles/00000000-0000-4000-8000-000000000001/update","/api/bo/access/permissions?limit=10","/ho/staff","/ho/system/users/child","/api/bo/access/users?centerId=wrong","/api/bo/access/audit?limit=101","/api/bo/access/audit?limit=10&limit=20","/api/bo/access/audit?payload=1","/ho/system/audit?record=abc"])assert.equal(decideHoProductionIngress(req(p),enabled),"deny",p);
  assert.equal(decideHoProductionIngress(req("/api/bo/access/audit?limit=25&offset=0&outcome=denied"),enabled),"application");
  assert.equal(decideHoProductionIngress(req("/ho/centers"),legacy),"application");
  assert.equal(safeHoProductionReturnTo("/ho/system/users?record=abc"),null);
  assert.equal(safeHoProductionReturnTo("/ho/system/users?record=abc",true),"/ho/system/users?record=abc");
  assert.equal(safeHoProductionReturnTo("/ho/system/users?record=%2F",true),null);
+ assert.equal(safeHoProductionReturnTo("/ho/system/roles?record=00000000-0000-4000-8000-000000000001",true),"/ho/system/roles?record=00000000-0000-4000-8000-000000000001");
+ assert.equal(safeHoProductionReturnTo("/ho/system/roles?record=not-a-uuid",true),null);
  assert.equal(decideHoProductionIngress(req("/staff-login?returnTo=%2Fho%2Fsystem%2Fusers"),legacy),"deny");
 });
 function hoEnv(actor="synthetic-founder",proof=true){
  const calls:string[]=[];
  const env:HoEnv={...enabled,PINO_BO_CORE:{async executeWithStaffPassword(request,token){
   assert.equal(token,"synthetic-session");assert.equal(request.method,"GET");calls.push(request.path);
-  if(request.path==="context")return{status:200,requestId:"context",body:{data:{userId:actor,email:"test@example.invalid",surface:"BO",entitled:true,permissionKeys:["access.audit.view"]}}};
+  if(request.path==="context")return{status:200,requestId:"context",body:{data:{userId:actor,email:"test@example.invalid",surface:"BO",entitled:true,permissionKeys:["access.user.view","access.role.view","access.audit.view"]}}};
   if(request.path==="ho/admission")return{status:proof?200:403,requestId:"admission",body:{data:{admitted:proof}}};
   if(request.path==="access/users")return{status:200,requestId:"users",body:{data:[{id:"synthetic-user"}]}};
+  if(request.path==="access/roles"||request.path==="access/permissions")return{status:200,requestId:"roles",body:{data:[]}};
+  if(request.path==="access/roles/00000000-0000-4000-8000-000000000001")return{status:200,requestId:"role",body:{data:{id:"00000000-0000-4000-8000-000000000001",permissionKeys:["team.bo.access"]}}};
   if(request.path==="access/audit")return{status:200,requestId:"audit",body:{data:[{id:"e",occurredAt:"time",requestId:"r",actorType:"staff",actorId:"synthetic-user",action:"access.test",subjectType:"role",subjectId:"x",outcome:"denied",payload:{sensitive:"must-not-return"}}],page:{limit:25,offset:0,total:1,page:1,pageCount:1,hasPrevious:false,hasNext:false}}};
   throw Error("unexpected read "+request.path);
  }}};
@@ -43,6 +48,9 @@ test("M11 HO BFF reuses real canonical Founder proof and preserves audit redacti
  const audit=await handleBoOperationalReadRequest(req("/api/bo/access/audit?limit=25&offset=0"),f.env,"access/audit");
  assert.equal(audit.status,200);assert.equal((await audit.json()).data[0].payload,undefined);
  assert.deepEqual(f.calls,["context","ho/admission","access/users","context","ho/admission","access/audit"]);
+ for(const path of ["access/roles","access/roles/00000000-0000-4000-8000-000000000001","access/permissions"]){
+  const r=await handleBoOperationalReadRequest(req("/api/bo/"+path),f.env,path);assert.equal(r.status,200);assert.deepEqual(f.calls.slice(-3),["context","ho/admission",path]);
+ }
 });
 test("M11 HO BFF denies non-Founder, revoked proof, wrong origin/Host, missing flag and malformed query",async()=>{
  const manager=hoEnv("synthetic-manager");

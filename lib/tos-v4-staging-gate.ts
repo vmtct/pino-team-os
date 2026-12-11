@@ -27,7 +27,7 @@ async function authorizeTosV4Context(headers:Headers,env:TosV4GateEnv,production
   const centers=body.data.centers;
   const ids=centers.map(c=>c&&typeof c==="object"&&typeof c.id==="string"?c.id:"");
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if(body.data.founderMode===true||typeof body.data.staffMemberId!=="string"||!body.data.staffMemberId||
+  if(body.data.founderMode!==false||typeof body.data.staffMemberId!=="string"||!body.data.staffMemberId||
     ids.length===0||ids.some(id=>!uuid.test(id))||new Set(ids.map(id=>id.toLowerCase())).size!==ids.length)
     throw new TosV4GateError(403,"STAFF_CENTER_REQUIRED");
  }

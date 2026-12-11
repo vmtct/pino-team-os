@@ -1,4 +1,6 @@
 import { HoRolesTdd } from "./HoRolesTdd";
+import { HoWorkspace } from "@/app/ho/HoWorkspace";
+import { hoAccessDirectoryRenderMode } from "@/lib/ho-access-directory-render.server";
 import { parseNativeRoleQuery } from "./native-role-query";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
@@ -15,6 +17,9 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
     else if(Array.isArray(value))for(const item of value)params.append(key,item);
   }
   if(!parseNativeRoleQuery(params))notFound();
+  // PAP-1008 grants read-only list/detail, not the native lifecycle writer.
+  if(await hoAccessDirectoryRenderMode("/ho/system/roles"))
+    return <HoWorkspace module="roles" productionReadOnly productionAccessReadOnly/>;
   const incoming = new Headers(await headers());
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:HoEnv};
   if(env.APP_ENV!=="staging"||normalizeHostname(incoming.get("host")||"")!==HO_STAGING_HOSTNAME)notFound();

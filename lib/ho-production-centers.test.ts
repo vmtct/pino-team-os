@@ -60,6 +60,6 @@ test("PAP-1017 login continuation stays within exact Centers, and private UI sup
   assert.match(centers,/productionCenters: productionReadOnly/);
   assert.match(centers,/detailOverview=\{productionReadOnly \? undefined :/);
   assert.match(workspace,/if\(productionReadOnly\)return;/);
-  assert.match(workspace,/if\(productionReadOnly\)return \{\.\.\.source,modules:productionAccessReadOnly\?\{centers:source\.modules\.centers!,users:source\.modules\.users!,audits:source\.modules\.audits!\}:\{centers:source\.modules\.centers!\}\}/);
+  assert.match(workspace,/if\(productionReadOnly\)return \{\.\.\.source,modules:productionAccessReadOnly\?\{centers:source\.modules\.centers!,users:source\.modules\.users!,roles:source\.modules\.roles!,audits:source\.modules\.audits!\}:\{centers:source\.modules\.centers!\}\}/);
   assert.match(workspace,/!productionReadOnly && typeof context\?\.staffMemberId/);
 });

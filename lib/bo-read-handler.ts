@@ -1,4 +1,5 @@
 import { authorizeHoProductionRead, authorizeHoShell, targetsHoProduction, type HoEnv } from "./ho-auth";
+import { isHoProductionAccessReadApi } from "./ho-production-admission";
 import { BoShellGateError } from "./bo-shell-gate";
 import { BO_STAGING_HOSTNAME, HO_STAGING_HOSTNAME } from "./host-boundary";
 import { hoAccessReadAllowed, validateHoAuditQuery, projectHoAuditResponse } from "./ho-access-guard";
@@ -84,8 +85,8 @@ export async function handleBoOperationalReadRequest(
     if (!isOperationalReadPath(path)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
     const url = new URL(request.url);
     if (targetsHoProduction(request, url)) {
-      if (path !== "centers" && path !== "access/users" && path !== "access/audit") return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
-      const apiPath = path === "centers" ? "/api/bo/centers" : path === "access/users" ? "/api/bo/access/users" : "/api/bo/access/audit";
+      const apiPath = "/api/bo/" + path;
+      if (path !== "centers" && !isHoProductionAccessReadApi(apiPath)) return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
       await authorizeHoProductionRead(request, url, env, apiPath);
       if (path === "access/audit") validateHoAuditQuery(url.searchParams);
     } else if (url.hostname === HO_STAGING_HOSTNAME) {

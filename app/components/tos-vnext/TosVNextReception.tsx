@@ -18,9 +18,11 @@ import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,initialTab,canonicalCenterId,
 }: {
   centerId: string;
+  initialTab?:"overview"|"arrivals"|"pinoria";
+  canonicalCenterId?:string;
   guestHouse?: GuestHouseRuntimePort;
   guestActorId?: string;
   workDate: string;
@@ -86,6 +88,8 @@ export function TosVNextReception({
     centerName={centerName}
     profileLabel={profileLabel}
     workDate={workDate}
+    initialTab={initialTab}
+    canonicalCenterId={canonicalCenterId}
     shiftTime={shiftTime}
     slots={Array.from(new Map(today.map(a=>[a.shiftTemplateId,{centerId,workDate,shiftTemplateId:a.shiftTemplateId,
       label:(a.shift?.displayLabel??"Ca tiếp tân")+" · "+(a.shift?.startLocalTime??"")+" — "+(a.shift?.endLocalTime??"")}])).values())}

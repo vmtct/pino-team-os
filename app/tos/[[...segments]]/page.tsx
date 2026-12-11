@@ -15,7 +15,7 @@ import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/Tos
 import {TOS_STAGING_RETURN_HOST,tosStagingAuthPath} from "@/lib/tos-staging-return-to";
 
 export const dynamic="force-dynamic";
-/** PAP-2450 first canonical entry; the existing Core gate remains authoritative. */
+/** PAP-2450 canonical six-app navigation; existing Core authorization remains authoritative. */
 export default async function TosCanonicalPage({params,searchParams}:{
  params:Promise<{segments?:string[]}>;searchParams:Promise<Record<string,string|string[]|undefined>>;
 }){
@@ -33,7 +33,8 @@ export default async function TosCanonicalPage({params,searchParams}:{
 
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
-  if("view" in entry.route&&(actor.founderMode===true||typeof actor.staffMemberId!=="string"||!actor.staffMemberId||typeof actor.userId!=="string"||!actor.userId))forbidden();
+  const newStaffEntry=entry.route.app!=="home"&&entry.route.app!=="shift"&&entry.route.app!=="classroom";
+  if(("view" in entry.route||newStaffEntry)&&(actor.founderMode===true||typeof actor.staffMemberId!=="string"||!actor.staffMemberId||typeof actor.userId!=="string"||!actor.userId))forbidden();
   const checklist=configuredChecklistStage(env);
   if(checklist&&entry.route.app==="classroom"&&"view" in entry.route&&entry.route.view==="opening"&&entry.centerId===checklist.centerId&&actor.userId===checklist.tosActorId&&incoming.get("host")===CHECKLIST_STAGE_HOST.TOS){
    checklistProof=await authorizeTosChecklistStage({centerId:entry.centerId,runningClassId:entry.route.runningClassId,localDate:entry.route.localDate},incoming,env);

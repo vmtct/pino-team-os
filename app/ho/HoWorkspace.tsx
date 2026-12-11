@@ -43,7 +43,7 @@ export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSch
    return ()=>ctl.abort();
  },[productionReadOnly]);
  const admittedSource=useMemo<BoWorkspaceSource>(()=>{
-   if(productionReadOnly)return {...source,modules:productionAccessReadOnly?{centers:source.modules.centers!,users:source.modules.users!,audits:source.modules.audits!}:{centers:source.modules.centers!}};
+   if(productionReadOnly)return {...source,modules:productionAccessReadOnly?{centers:source.modules.centers!,users:source.modules.users!,roles:source.modules.roles!,audits:source.modules.audits!}:{centers:source.modules.centers!}};
    if(workshopVisible&&personVisible)return source;
    return {...source,modules:Object.fromEntries(Object.entries(source.modules).filter(([key])=>(key!=="mytimeWorkshops"||workshopVisible||module==="mytimeWorkshops")&&(key!=="people"||personVisible||module==="people")))};
  },[workshopVisible,personVisible,module,productionReadOnly,productionAccessReadOnly]);

@@ -36,19 +36,24 @@ const readPages = new Set(["/", "/ho", "/ho/centers", "/staff-login", "/staff-pa
 const readApis = new Set(["/api/staff-auth/status", "/api/bo/context", "/api/bo/centers"]);
 const sessionCommands = new Set(["/api/staff-auth/login", "/api/staff-auth/logout", "/api/staff-auth/change-password"]);
 
-const accessReadPages = new Set(["/ho/system/users", "/ho/system/audit"]);
-const accessReadApis = new Set(["/api/bo/access/users", "/api/bo/access/audit"]);
+const accessReadPages = new Set(["/ho/system/users", "/ho/system/roles", "/ho/system/audit"]);
+const accessReadApis = new Set(["/api/bo/access/users", "/api/bo/access/roles", "/api/bo/access/permissions", "/api/bo/access/audit"]);
+const roleRecordPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function isHoProductionAccessReadApi(pathname: string): boolean {
+  return accessReadApis.has(pathname) ||
+    (pathname.startsWith("/api/bo/access/roles/") && roleRecordPattern.test(pathname.slice("/api/bo/access/roles/".length)));
+}
 /** Optional read wave; never an ACL grant. Default off. */
 export function hoProductionAccessReadsEnabled(env: HoProductionAdmissionEnv): boolean {
   return env.APP_ENV === "production" && env.HO_PRODUCTION_ADMISSION === "enabled" &&
-    env.HO_PRODUCTION_ACCESS_READS === "users-audit-read-v1";
+    env.HO_PRODUCTION_ACCESS_READS === "users-roles-audit-read-v1";
 }
 export function isHoProductionContentPage(path: string, accessReads = false): boolean {
   return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path));
 }
 export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false): boolean {
   if (method === "GET") return readPages.has(pathname) || readApis.has(pathname) ||
-    (accessReads && (accessReadPages.has(pathname) || accessReadApis.has(pathname)));
+    (accessReads && (accessReadPages.has(pathname) || isHoProductionAccessReadApi(pathname)));
   if (method === "HEAD") return readPages.has(pathname) || (accessReads && accessReadPages.has(pathname));
   return method === "POST" && sessionCommands.has(pathname);
 }
@@ -66,7 +71,10 @@ export function safeHoProductionReturnTo(raw: string | null | undefined, accessR
     if (parsed.origin !== HO_PRODUCTION_ORIGIN || parsed.pathname !== path || parsed.hash) return null;
     const entries = [...parsed.searchParams.entries()];
     if (entries.length === 0) return path;
-    if ((path !== "/ho/centers" && !(accessReads && path === "/ho/system/users")) || entries.length !== 1 || entries[0]![0] !== "record" || !centerRecordPattern.test(entries[0]![1])) return null;
+    const roles = accessReads && path === "/ho/system/roles";
+    if ((path !== "/ho/centers" && !(accessReads && path === "/ho/system/users") && !roles) ||
+        entries.length !== 1 || entries[0]![0] !== "record" ||
+        !(roles ? roleRecordPattern : centerRecordPattern).test(entries[0]![1])) return null;
     return path + "?record=" + encodeURIComponent(entries[0]![1]);
   } catch { return null; }
 }
@@ -108,8 +116,8 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
   if (!hoProductionRouteAllowed(pathname, method, accessReads)) return "deny";
   if (method === "POST") return !url.search && request.headers.get("origin") === HO_PRODUCTION_ORIGIN ? "application" : "deny";
   if (readApis.has(pathname)) return url.search ? "deny" : "application";
-  if (accessReads && accessReadApis.has(pathname)) {
-    if (pathname === "/api/bo/access/users") return url.search ? "deny" : "application";
+  if (accessReads && isHoProductionAccessReadApi(pathname)) {
+    if (pathname !== "/api/bo/access/audit") return url.search ? "deny" : "application";
     try { validateHoAuditQuery(url.searchParams); return "application"; } catch { return "deny"; }
   }
   const params = new URLSearchParams(url.searchParams);
