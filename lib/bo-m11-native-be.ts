@@ -47,9 +47,11 @@ export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM
  let decoded=u.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact grammar denies malformed aliases */}
  const normalized=decoded.toLowerCase().replace(/\/+$/,"");
  if(m11BoOperationsTarget(normalized)){
-  if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin||request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin")return {kind:"deny"};
-  if(m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return {kind:"bo-native-api"};
+  if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin)return {kind:"deny"};
+  if(m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"?{kind:"deny"}:{kind:"bo-native-api"};
   if(!["GET","HEAD"].includes(request.method))return {kind:"deny"};
+  const fetchSite=request.headers.get("sec-fetch-site");
+  if(fetchSite&&fetchSite!=="same-origin"&&!(["none","same-site","cross-site"].includes(fetchSite)&&request.headers.get("sec-fetch-mode")==="navigate"))return {kind:"deny"};
   const params=nativeBoPageParams(u,request.headers.get("rsc"));const page=params&&m11BoOperationsPage(u.pathname,params);
   return page?{kind:"bo-native",path:page.path,centerId:page.centerId}:{kind:"deny"};
  }

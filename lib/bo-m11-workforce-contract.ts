@@ -1,16 +1,18 @@
 /** PAP-2706 / PAP-1125 / PAP-1111 / PAP-1970: exact native BO page/read apertures.
  * No Stage fixture admission. Existing Core owns all permissions, records and durable writes. */
 import {nativePayrollModule,isNativePayrollApi,isNativePayrollNamespace} from "./bo-native-payroll-route";
+import {M11_PAYROLL_PERIOD_PAGE,m11PayrollPeriodPage,m11PayrollPeriodReadApi,targetsM11PayrollPeriodRead} from "./bo-m11-payroll-period-contract";
 export const M11_WORKFORCE_NOTE_API="/api/bo/workforce/planning/assignment/note";
 const workforce=["workforce-shift-plans","workforce-availability","workforce-assignments"] as const;
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const id=(v:unknown):v is string=>typeof v==="string"&&new RegExp("^"+UUID+"$").test(v);
 export function m11WorkforceModule(path:string){return workforce.find(k=>path==="/bo/"+k)??null;}
-export function m11BoOperationsModule(path:string){return m11WorkforceModule(path)??nativePayrollModule(path);}
+export function m11BoOperationsModule(path:string){return path===M11_PAYROLL_PERIOD_PAGE?"payroll-periods":m11WorkforceModule(path)??nativePayrollModule(path);}
 export function m11BoOperationsTarget(path:string){
- return workforce.some(k=>path==="/bo/"+k||path.startsWith("/bo/"+k+"/"))||isNativePayrollNamespace(path)||path===M11_WORKFORCE_NOTE_API||path.startsWith(M11_WORKFORCE_NOTE_API+"/");
+ return path===M11_PAYROLL_PERIOD_PAGE||path.startsWith(M11_PAYROLL_PERIOD_PAGE+"/")||targetsM11PayrollPeriodRead(path)||workforce.some(k=>path==="/bo/"+k||path.startsWith("/bo/"+k+"/"))||isNativePayrollNamespace(path)||path===M11_WORKFORCE_NOTE_API||path.startsWith(M11_WORKFORCE_NOTE_API+"/");
 }
 export function m11BoOperationsPage(path:string,q:URLSearchParams){
+ if(path===M11_PAYROLL_PERIOD_PAGE)return m11PayrollPeriodPage(q);
  const key=m11BoOperationsModule(path);if(!key)return null;
  const selected=q.get("centerId");
  if(selected!==null&&!id(selected))return null;
@@ -34,6 +36,7 @@ export function m11BoOperationsPage(path:string,q:URLSearchParams){
 const integer=(v:string|null,min:number,max:number)=>v===null||/^(0|[1-9][0-9]*)$/.test(v)&&Number.isSafeInteger(Number(v))&&Number(v)>=min&&Number(v)<=max;
 function day(v:string|null):v is string{if(v===null||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.valueOf())&&d.toISOString().slice(0,10)===v;}
 export function m11PayrollReadApi(url:URL,method:string){
+ if(targetsM11PayrollPeriodRead(url.pathname))return m11PayrollPeriodReadApi(url,method);
  const p=url.pathname,q=url.searchParams;
  if(method!=="GET"||!isNativePayrollApi(p)||!id(q.get("centerId")))return null;
  const daily="/api/bo/workforce/payroll/daily",exception="/api/bo/workforce/payroll/read-only/extra-time/reviews";
@@ -61,5 +64,5 @@ export function validM11WorkforceNoteBody(raw:unknown){
 }
 export function m11BoOperationsPermission(path:string){
  const module=m11BoOperationsModule(path);
- return module==="payroll-daily"?"payroll.daily.view":module==="payroll-exceptions"?"payroll.extra_time.review.view":module?"workforce.plan.view":null;
+ return module==="payroll-periods"?"payroll.period.view":module==="payroll-daily"?"payroll.daily.view":module==="payroll-exceptions"?"payroll.extra_time.review.view":module?"workforce.plan.view":null;
 }

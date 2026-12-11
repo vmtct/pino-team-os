@@ -4,8 +4,10 @@ import {authorizeBoShell,BoShellGateError} from "./bo-shell-gate";
 import {BO_STAGING_HOSTNAME,normalizeHostname} from "./host-boundary";
 import {handleProductAdjustmentCommand} from "./bo-payroll-adjustment-command";
 import {matchesProductPayrollAdjustmentPath} from "./bo-payroll-adjustment-host-contract";
+import {guardM11PayrollRead} from "./bo-m11-workforce-auth";
+import type {BoM11NativeEnv} from "./bo-m11-native-be";
 
-export interface BoPayrollPeriodEnv extends TeamAccessEnv {
+export interface BoPayrollPeriodEnv extends TeamAccessEnv,BoM11NativeEnv {
  PINO_BO_CORE:BoAccessCoreBinding;
  APP_ENV?:string;
  HO_PILOT_FOUNDER_USER_IDS?:string;
@@ -94,6 +96,7 @@ export async function handleBoPayrollPeriodRequest(request:Request,env:BoPayroll
   const key=request.headers.get("idempotency-key")??"";
   if(method==="POST"&&!KEY.test(key))
    return response({error:{code:"PLATFORM_INVALID_INPUT",message:"Idempotency key required"}},400);
+  if(HISTORY.test(path)||INCOME.test(path)){const denied=await guardM11PayrollRead(request,env);if(denied)return denied;}
   const credential=await teamCredential(request,env,"BO",resolver);
   const outbound:BoAccessRequest={method,path:path+"?"+query.toString(),resource:{centerId},
    ...(body?{body}:{}),...(method==="POST"?{idempotencyKey:key}:{})};

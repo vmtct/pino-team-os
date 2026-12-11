@@ -27,14 +27,14 @@ export function periodRecord(row:NativePeriodRow):BoRecord{
   createdAt:row.createdTime,createdBy:row.createdActor,updatedAt:row.modifiedTime,updatedBy:row.modifiedActor};
 }
 function text(e:unknown){return e instanceof Error?e.message:"Không thể lưu kỳ lương.";}
-export function PeriodProperties({row,variant,onSaved}:{row:NativePeriodRow;variant:"drawer"|"detail";onSaved:()=>void}){
+export function PeriodProperties({row,variant,onSaved,readOnly=false}:{row:NativePeriodRow;variant:"drawer"|"detail";onSaved:()=>void;readOnly?:boolean}){
  const [edit,setEdit]=useState<{field:BoField;anchor:HTMLElement}|null>(null);
  const [error,setError]=useState(""),[busy,setBusy]=useState(false);
  const saving=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const close=useCallback(()=>{if(!saving.current)setEdit(null);},[]);
- const allowed=row.canEdit===true&&row.status==="ACTIVE"&&!row.dateLocked;
- const canCancel=mayCancelNativePeriod(row);
+ const allowed=!readOnly&&row.canEdit===true&&row.status==="ACTIVE"&&!row.dateLocked;
+ const canCancel=!readOnly&&mayCancelNativePeriod(row);
  const [confirmCancel,setConfirmCancel]=useState(false);
  const cancelKeyRef=useRef<string|null>(null);
  async function cancel(){

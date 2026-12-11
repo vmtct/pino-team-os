@@ -16,7 +16,7 @@ import type {NativeReviewedException} from "@/lib/bo-payroll-exceptions-read";
 const date=(v:string)=>v.split("-").reverse().join("/");
 const dayLabel=(status:string)=>({READY:"Đã tính",NO_ATTENDANCE:"Chưa chấm công",NO_ASSIGNMENT:"Thiếu phân công",PENDING_CHECKOUT:"Chưa checkout",RATE_MISSING:"Thiếu Rate HO",RECONCILIATION_REQUIRED:"Cần đối soát"} as Record<string,string>)[status]??"—";
 const statusLabels={DRAFT:"Bản nháp",PENDING:"Chờ duyệt",FINALIZED:"Đã chốt",PAID:"Đã thanh toán",ARCHIVED_UNAVAILABLE:"Không đủ dữ liệu"};
-export function SettlementIncomeDrawer({centerId,period,staffId,onClose,onFinalized,submitAdjustment,onAdjusted,localReview}:{centerId:string;period:PeriodStaffPage["period"];staffId:string;onClose:()=>void;onFinalized:()=>void;submitAdjustment?:(command:AdjustmentCommand)=>Promise<unknown>;onAdjusted?:()=>void;localReview?:PayrollPiiReviewPort}){
+export function SettlementIncomeDrawer({centerId,period,staffId,onClose,onFinalized,submitAdjustment,onAdjusted,localReview,readOnly=false}:{centerId:string;period:PeriodStaffPage["period"];staffId:string;onClose:()=>void;onFinalized:()=>void;submitAdjustment?:(command:AdjustmentCommand)=>Promise<unknown>;onAdjusted?:()=>void;localReview?:PayrollPiiReviewPort;readOnly?:boolean}){
  if(localReview)assertPayrollPiiReviewRoute(localReview,centerId,period.id,staffId);
  const [result,setResult]=useState<{source:ReturnType<typeof settlementDrawerSource>;exceptions:NativeReviewedException[];exceptionError:string;capability:unknown}|null>(null);
  const [error,setError]=useState("");
@@ -38,11 +38,11 @@ export function SettlementIncomeDrawer({centerId,period,staffId,onClose,onFinali
   return()=>{live=false;};
  },[centerId,period.id,period.startDate,period.endDate,period.status,staffId,localReview]);
  const source=result?.source;
- const readiness=source&&result?settlementReadiness(source,result.capability,centerId,result.exceptions,result.exceptionError):null;
- const adjustmentEligible=!localReview&&!!source&&!!result&&canPreviewAdjustment(source,result.capability,centerId)&&source.staff.staffMemberId===staffId&&source.period.id===period.id&&!uncertain;
+ const readiness=!readOnly&&source&&result?settlementReadiness(source,result.capability,centerId,result.exceptions,result.exceptionError):null;
+ const adjustmentEligible=!readOnly&&!localReview&&!!source&&!!result&&canPreviewAdjustment(source,result.capability,centerId)&&source.staff.staffMemberId===staffId&&source.period.id===period.id&&!uncertain;
  const pending=!!source&&!source.frozen&&!!result&&pendingSettlementException(source.preview.warnings,result.exceptions);
  async function previewSettlement(){
-  if(localReview||!source||readiness!=="PREVIEW_REQUIRED"||inFlight.current||uncertain)return;
+  if(readOnly||localReview||!source||readiness!=="PREVIEW_REQUIRED"||inFlight.current||uncertain)return;
   inFlight.current=true;setBusy(true);setActionError("");setAck(false);setConfirmation(null);setAdjustmentDraft(null);
   try{
    const {data}=await periodApi.preview(centerId,period.id,staffId);
@@ -52,7 +52,7 @@ export function SettlementIncomeDrawer({centerId,period,staffId,onClose,onFinali
   finally{inFlight.current=false;if(mounted.current)setBusy(false);}
  }
  async function confirmSettlement(){
-  if(localReview||!source||!confirmation||!ack||readiness!=="PREVIEW_REQUIRED"||inFlight.current||uncertain)return;
+  if(readOnly||localReview||!source||!confirmation||!ack||readiness!=="PREVIEW_REQUIRED"||inFlight.current||uncertain)return;
   inFlight.current=true;setBusy(true);setActionError("");
   try{
    const verified=verifiedSettlementPreview(source,confirmation);
@@ -70,7 +70,7 @@ export function SettlementIncomeDrawer({centerId,period,staffId,onClose,onFinali
   }finally{inFlight.current=false;if(mounted.current)setBusy(false);}
  }
  async function confirmAdjustmentDraft(){
-  if(localReview||!source||!adjustmentDraft||!adjustmentEligible||!submitAdjustment||!result||confirmation||inFlight.current||uncertain)return;
+  if(readOnly||localReview||!source||!adjustmentDraft||!adjustmentEligible||!submitAdjustment||!result||confirmation||inFlight.current||uncertain)return;
   inFlight.current=true;setBusy(true);setActionError("");setAdjustmentError("");
   try{
    const after=await confirmAdjustment(source,adjustmentDraft,{read:loadIncomeHistory,submit:submitAdjustment,active:()=>mounted.current,nonce:()=>crypto.randomUUID()});
@@ -108,7 +108,7 @@ export function SettlementIncomeDrawer({centerId,period,staffId,onClose,onFinali
      {readiness==="PREVIEW_REQUIRED"?<p role="status">Cần xem trước và xác nhận dữ liệu trước khi quyết toán.</p>:null}
     </section>
     {actionError?<p role="alert">{actionError}</p>:null}
-    {confirmation?<section className="property-section" aria-label="Xác nhận quyết toán"><h3>Xác nhận quyết toán</h3>
+    {!readOnly&&confirmation?<section className="property-section" aria-label="Xác nhận quyết toán"><h3>Xác nhận quyết toán</h3>
      <BoProperties authority compact items={[{key:"staff",label:"PTE",value:payrollVerifiedName(source.staff.staffName)},{key:"amount",label:"Số tiền chốt",value:money(confirmation.amountMinor)}]}/>
      {confirmation.warnings.length?<ul>{confirmation.warnings.map(w=><li key={w}>{w}</li>)}</ul>:null}
      <p>Khoản thu nhập đã chốt sẽ không được sửa trực tiếp.</p>

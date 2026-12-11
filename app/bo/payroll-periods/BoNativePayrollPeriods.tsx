@@ -27,7 +27,7 @@ const tableUrl=(center:string)=>ROOT+"?"+new URLSearchParams({centerId:center});
 const detailUrl=(center:string,id:string)=>ROOT+"?"+new URLSearchParams({centerId:center,record:id});
 
 function errorText(e:unknown){return e instanceof Error?e.message:"Không thể tải kỳ lương Core.";}
-export default function BoNativePayrollPeriods(){
+export default function BoNativePayrollPeriods({readOnly=false}:{readOnly?:boolean}={}){
  const localReview=usePayrollPiiReview();
  const scope=useBoCenterSelection(),query=useSearchParams();
  const center=scope?.centers.find(c=>c.id===scope.selected);
@@ -43,15 +43,15 @@ export default function BoNativePayrollPeriods(){
  if(query.has("incomeDrawer")&&(!record||!incomeDrawer||!uuid.test(incomeDrawer)||query.getAll("incomeDrawer").length!==1||query.has("incomeStaff")||query.get("tab")!=="settlements"))return <p role="alert">PTE không hợp lệ.</p>;
  if(query.has("incomeStaff")){
   if(!record||!incomeStaff||query.getAll("incomeStaff").length!==1||!uuid.test(incomeStaff))return <p role="alert">PTE không hợp lệ.</p>;
-  if(incomeException&&localReview)return <p role="alert">Không có ngoại lệ mẫu.</p>;if(incomeException)return <SettlementExceptionDetail key={JSON.stringify([center.id,record,incomeStaff,incomeException])} centerId={center.id} periodId={record} staffId={incomeStaff} requestId={incomeException} tab={query.get("tab")}/>;
+  if(incomeException&&localReview)return <p role="alert">Không có ngoại lệ mẫu.</p>;if(incomeException)return <SettlementExceptionDetail readOnly={readOnly} key={JSON.stringify([center.id,record,incomeStaff,incomeException])} centerId={center.id} periodId={record} staffId={incomeStaff} requestId={incomeException} tab={query.get("tab")}/>;
   const incomeDay=query.get("incomeDay");
   if(query.has("incomeDay")&&(query.getAll("incomeDay").length!==1||!incomeDay||!/^\d{4}-\d{2}-\d{2}$/.test(incomeDay)))return <p role="alert">Ngày công không hợp lệ.</p>;
   return <PayrollIncomeDetail localReview={localReview} dayDate={incomeDay} key={JSON.stringify([center.id,record,incomeStaff,incomeDay])} centerId={center.id} centerName={center.displayName} id={record} staffId={incomeStaff} tab={query.get("tab")} fromSettlement={query.getAll("fromSettlement").length===1&&query.get("fromSettlement")==="1"}/>;
  }
- if(record)return <PeriodDetail localReview={localReview} key={JSON.stringify([center.id,record])} centerId={center.id} centerName={center.displayName} id={record} tab={query.get("tab")} incomeDrawer={incomeDrawer}/>;
- return <PeriodTable localReview={localReview} key={center.id} centerId={center.id} centerName={center.displayName}/>;
+ if(record)return <PeriodDetail readOnly={readOnly} localReview={localReview} key={JSON.stringify([center.id,record])} centerId={center.id} centerName={center.displayName} id={record} tab={query.get("tab")} incomeDrawer={incomeDrawer}/>;
+ return <PeriodTable readOnly={readOnly} localReview={localReview} key={center.id} centerId={center.id} centerName={center.displayName}/>;
 }
-function PeriodTable({centerId,centerName,localReview}:{centerId:string;centerName:string;localReview?:PayrollPiiReviewPort}){
+function PeriodTable({centerId,centerName,localReview,readOnly}:{readOnly:boolean;centerId:string;centerName:string;localReview?:PayrollPiiReviewPort}){
  const read=localReview?.periodApi??periodApi;
  const [offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0);
  const [selected,setSelected]=useState<string|null>(null),[creating,setCreating]=useState(false);
@@ -71,27 +71,27 @@ function PeriodTable({centerId,centerName,localReview}:{centerId:string;centerNa
     periods.length>50||new Set(periods.map(p=>p.id)).size!==periods.length||
     periods.some(p=>p.centerId!==centerId||!uuid.test(p.id)))throw Error("PAYROLL_PERIOD_LIST_SCOPE_MISMATCH");
    const rows=await Promise.all(periods.map(async p=>nativePeriodRow(p,(await read.staff(centerId,p.id)).data,centerId,centerName)));
-   if(live)setResult({key,rows,total:reply.data.total,error:"",canCreate:reply.data.centerId===centerId&&reply.data.canCreate===true});
+   if(live)setResult({key,rows,total:reply.data.total,error:"",canCreate:!readOnly&&reply.data.centerId===centerId&&reply.data.canCreate===true});
   }).catch(e=>{if(live)setResult({key,rows:[],total:0,error:errorText(e),canCreate:false});});
   return()=>{live=false;};
- },[centerId,centerName,offset,key,read]);
+ },[centerId,centerName,offset,key,read,readOnly]);
  const current=result?.key===key?result:null;
  const rows=current?.rows??[];
  const row=rows.find(r=>r.id===selected);
  return <section aria-label="Kỳ lương" data-pap-ticket="PAP-1985">
-  <header className="page-heading"><div className="page-heading-left"><h1>Kỳ lương</h1></div><div className="heading-actions"><button type="button" className="secondary-btn" onClick={()=>{setCreating(false);setSelected(null);setRefresh(r=>r+1);}}>Tải lại</button>{current?.canCreate?<button type="button" className="primary-btn" onClick={()=>{setSelected(null);setCreating(true);}}>Tạo mới</button>:null}</div></header>
+  <header className="page-heading"><div className="page-heading-left"><h1>Kỳ lương</h1></div><div className="heading-actions"><button type="button" className="secondary-btn" onClick={()=>{setCreating(false);setSelected(null);setRefresh(r=>r+1);}}>Tải lại</button>{!readOnly&&current?.canCreate?<button type="button" className="primary-btn" onClick={()=>{setSelected(null);setCreating(true);}}>Tạo mới</button>:null}</div></header>
   <PayrollNativeTable module={periodModule} rows={rows.map(periodRecord)} loadState={!current?"loading":current.error||"ready"}
    onOpen={r=>{setCreating(false);setSelected(r.id);}} selected={selected}
    page={Math.floor(offset/50)+1} total={current?.total??0}
    onPageChange={n=>{setSelected(null);setOffset((n-1)*50);}}/>
-  {!localReview&&creating&&current?.canCreate?<CreatePeriod centerId={centerId} centerName={centerName} keyForPayload={keyForPayload} onClose={()=>setCreating(false)} onSaved={refreshAfterWrite}/>:null}
+  {!readOnly&&!localReview&&creating&&current?.canCreate?<CreatePeriod centerId={centerId} centerName={centerName} keyForPayload={keyForPayload} onClose={()=>setCreating(false)} onSaved={refreshAfterWrite}/>:null}
   {row&&!creating?<DrawerFrame title={row.name} path="Kỳ lương" onClose={()=>setSelected(null)}
    footer={<Link className="primary-btn" href={detailUrl(centerId,row.id)}>Full Detail</Link>}>
-   <PeriodProperties key={row.id+":"+row.version} row={row} variant="drawer" onSaved={refreshAfterWrite}/>
+   <PeriodProperties readOnly={readOnly} key={row.id+":"+row.version} row={row} variant="drawer" onSaved={refreshAfterWrite}/>
   </DrawerFrame>:null}
  </section>;
 }
-function PeriodDetail({centerId,centerName,id,tab,incomeDrawer,localReview}:{centerId:string;centerName:string;id:string;tab:string|null;incomeDrawer:string|null;localReview?:PayrollPiiReviewPort}){
+function PeriodDetail({centerId,centerName,id,tab,incomeDrawer,localReview,readOnly}:{readOnly:boolean;centerId:string;centerName:string;id:string;tab:string|null;incomeDrawer:string|null;localReview?:PayrollPiiReviewPort}){
  const read=localReview?.periodApi??periodApi;
  const [data,setData]=useState<{row:NativePeriodRow;rollup:PeriodStaffPage;refresh:number}|null>(null);
  const [refresh,setRefresh]=useState(0);
@@ -110,8 +110,8 @@ function PeriodDetail({centerId,centerName,id,tab,incomeDrawer,localReview}:{cen
  const {row,rollup}=data;
  return <BoFullDetail designVariant="business-v25" title={row.name} description={"Kỳ lương · "+centerName} currentUrl={detailUrl(centerId,id)} returnTo={tableUrl(centerId)} activeTab={tab}
   tabs={[
-   {id:"overview",label:"Tổng quan",content:<PeriodProperties key={row.id+":"+row.version} row={row} variant="detail" onSaved={()=>setRefresh(r=>r+1)}/>},
-   {id:"settlements",label:"Quyết Toán",content:<Settlements localReview={localReview} key={id+":"+refresh} centerId={centerId} id={id} initial={rollup} incomeDrawer={incomeDrawer} onFinalized={()=>setRefresh(r=>r+1)}/>},
+   {id:"overview",label:"Tổng quan",content:<PeriodProperties readOnly={readOnly} key={row.id+":"+row.version} row={row} variant="detail" onSaved={()=>setRefresh(r=>r+1)}/>},
+   {id:"settlements",label:"Quyết Toán",content:<Settlements readOnly={readOnly} localReview={localReview} key={id+":"+refresh} centerId={centerId} id={id} initial={rollup} incomeDrawer={incomeDrawer} onFinalized={()=>setRefresh(r=>r+1)}/>},
    {id:"history",label:"Lịch sử",content:<PeriodHistory localReview={localReview} key={centerId+":"+id+":"+row.version} centerId={centerId} id={id}/>},
   ]}/>;
 }
@@ -125,7 +125,7 @@ function settlementStatus(status:PeriodStaffPage["rows"][number]["status"]){
   default:return {text:"Không đủ dữ liệu",color:"gray"};
  }
 }
-function Settlements({centerId,id,initial,incomeDrawer,onFinalized,localReview}:{centerId:string;id:string;initial:PeriodStaffPage;incomeDrawer:string|null;onFinalized:()=>void;localReview?:PayrollPiiReviewPort}){
+function Settlements({centerId,id,initial,incomeDrawer,onFinalized,localReview,readOnly}:{readOnly:boolean;centerId:string;id:string;initial:PeriodStaffPage;incomeDrawer:string|null;onFinalized:()=>void;localReview?:PayrollPiiReviewPort}){
  const read=localReview?.periodApi??periodApi;
  const router=useRouter();
  const [page,setPage]=useState(initial),[rows,setRows]=useState(initial.rows);
@@ -164,7 +164,7 @@ function Settlements({centerId,id,initial,incomeDrawer,onFinalized,localReview}:
    loadState="ready" selected={incomeDrawer} onOpen={r=>router.push(detailUrl(centerId,id)+"&tab=settlements&incomeDrawer="+encodeURIComponent(r.id))}/>
   {page.nextOffset!==null?<button type="button" disabled={busy} onClick={()=>void more()}>Tải thêm PTE</button>:null}
   {error?<p role="alert">{error}</p>:null}
-  {incomeDrawer?<SettlementIncomeDrawer localReview={localReview} key={JSON.stringify([centerId,id,initial.period.startDate,initial.period.endDate,initial.period.status,incomeDrawer])} centerId={centerId} period={initial.period} staffId={incomeDrawer} submitAdjustment={!localReview&&canSubmitPayrollAdjustmentScope(centerId,id,incomeDrawer)?submitPayrollAdjustment:undefined} onAdjusted={onFinalized} onClose={()=>router.replace(detailUrl(centerId,id)+"&tab=settlements")} onFinalized={()=>{router.replace(detailUrl(centerId,id)+"&tab=settlements");onFinalized();}}/>:null}
+  {incomeDrawer?<SettlementIncomeDrawer readOnly={readOnly} localReview={localReview} key={JSON.stringify([centerId,id,initial.period.startDate,initial.period.endDate,initial.period.status,incomeDrawer])} centerId={centerId} period={initial.period} staffId={incomeDrawer} submitAdjustment={!readOnly&&!localReview&&canSubmitPayrollAdjustmentScope(centerId,id,incomeDrawer)?submitPayrollAdjustment:undefined} onAdjusted={onFinalized} onClose={()=>router.replace(detailUrl(centerId,id)+"&tab=settlements")} onFinalized={()=>{router.replace(detailUrl(centerId,id)+"&tab=settlements");onFinalized();}}/>:null}
  </section></>;
 }
 
