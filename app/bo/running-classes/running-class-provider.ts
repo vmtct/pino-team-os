@@ -56,12 +56,12 @@ export function parseRunningClassBootstrap(value:unknown,centerId:string){
  const catalog:ClassCatalog={centers,paths,spaces};
  return {catalog,records,timeZone:centers[0].timeZone};
 }
-export async function openRunningClassProvider(options:{centerId:string;expectedActorId?:string;context:()=>Promise<Scope>;selectedCenter:()=>string;fetcher:typeof fetch;storage:StoragePort;newKey?:()=>string}){
+export async function openRunningClassProvider(options:{centerId:string;expectedActorId?:string;readOnly?:boolean;context:()=>Promise<Scope>;selectedCenter:()=>string;fetcher:typeof fetch;storage:StoragePort;newKey?:()=>string}){
  const centerId=id(options.centerId);
  const initial=await options.context();
  const actorId=id(initial.userId);
  if(options.expectedActorId!==undefined&&id(options.expectedActorId)!==actorId)fail("Running Class actor changed.");
- const writable=initial.permissionKeys?.includes("delivery.schedule.manage")===true;
+ const writable=!options.readOnly&&initial.permissionKeys?.includes("delivery.schedule.manage")===true;
  let disposed=false;
  const verify=async()=>{
   if(disposed||options.selectedCenter()!==centerId)fail("Running Class scope changed.");

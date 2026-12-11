@@ -2,7 +2,9 @@
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {billUuid} from "./bo-bills-api";
-type Env=TeamAccessEnv&{PINO_BO_CORE:BoAccessCoreBinding};
+import {guardM11SchoolRead} from "./bo-m11-workforce-auth";
+import type {BoM11NativeEnv} from "./bo-m11-native-be";
+type Env=TeamAccessEnv&BoM11NativeEnv&{PINO_BO_CORE:BoAccessCoreBinding};
 import {billMethodAllowed} from "./bo-bills-paths";
 export {isBoBillsPath,billMethodAllowed} from "./bo-bills-paths";
 const root="billing/bill-drafts";
@@ -14,7 +16,9 @@ const error=(status:number,message:string)=>json({error:{message}},status);
 export async function handleBoBillsRequest(request:Request,env:Env,path:string):Promise<Response>{
  try{
   // This slice is staging-only; HO/TOS cannot use the new BO facade.
-  if(new URL(request.url).hostname!=="bo.staging.pinohouse.art")return error(404,"Not found");
+  const nativeRead=new URL(request.url).hostname==="bo.pinohouse.art";
+  if(nativeRead){const denied=await guardM11SchoolRead(request,env);if(denied)return denied;}
+  else if(new URL(request.url).hostname!=="bo.staging.pinohouse.art")return error(404,"Not found");
   if(!billMethodAllowed(path,request.method))return error(405,"Method not allowed");
   const params=new URL(request.url).searchParams,center=params.get("centerId")??"";
   if([...params.keys()].length!==1||params.getAll("centerId").length!==1||!billUuid.test(center))return error(400,"Exactly one Center is required");
@@ -35,7 +39,7 @@ export async function handleBoBillsRequest(request:Request,env:Env,path:string):
   const key=request.headers.get("idempotency-key")?.trim();
   if(request.method==="POST"&&(!key||key.length>200))return error(400,"Idempotency-Key required");
   if(match){
-   const owner=await call({method:"GET",path:root+"/"+match[1]});
+   const owner=await call({method:"GET",path:root+"/"+match[1],...(nativeRead?{resource:{centerId:center}}:{})});
    if(owner.status!==200)return json(owner.body,owner.status,owner.requestId);
    const data=(owner.body as {data?:{centerId?:string}})?.data;
    if(data?.centerId!==center)return error(403,"Wrong Center");

@@ -2,6 +2,7 @@
  * Presentation/query admission never substitutes for domain Core authority. */
 import {m11BoOperationsTarget,m11BoOperationsPage,m11PayrollReadApi,m11WorkforceNoteRequest} from "./bo-m11-workforce-contract";
 import {m11DirectoryReadApi} from "./bo-m11-directory-contract";
+import {m11SchoolReadApi,targetsM11IssuedBill} from "./bo-m11-school-contract";
 import {leadHouseholdRoute} from "./bo-lead-household-route";
 import {parseNativeLeadQuery} from "../app/bo/sales/leads/native-lead-query";
 import {parseNativePostQuery,nativePostId} from "../app/bo/piner-posts/native-post-query";
@@ -47,9 +48,9 @@ export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM
  if(!m11BoNativeBeEnabled(env,M11_BO_PROD_HOST)||(u.hostname!==M11_BO_PROD_HOST&&normalizedHost!==M11_BO_PROD_HOST))return null;
  let decoded=u.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact grammar denies malformed aliases */}
  const normalized=decoded.toLowerCase().replace(/\/+$/,"");
- if(m11BoOperationsTarget(normalized)){
+ if(m11BoOperationsTarget(normalized)||targetsM11IssuedBill(u,request.method)){
   if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin)return {kind:"deny"};
-  if(m11DirectoryReadApi(u,request.method)||m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"?{kind:"deny"}:{kind:"bo-native-api"};
+  if(m11SchoolReadApi(u,request.method)||m11DirectoryReadApi(u,request.method)||m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"?{kind:"deny"}:{kind:"bo-native-api"};
   if(!["GET","HEAD"].includes(request.method))return {kind:"deny"};
   const fetchSite=request.headers.get("sec-fetch-site");
   if(fetchSite&&fetchSite!=="same-origin"&&!(["none","same-site","cross-site"].includes(fetchSite)&&request.headers.get("sec-fetch-mode")==="navigate"))return {kind:"deny"};

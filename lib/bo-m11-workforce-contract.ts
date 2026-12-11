@@ -3,18 +3,20 @@
 import {nativePayrollModule,isNativePayrollApi,isNativePayrollNamespace} from "./bo-native-payroll-route";
 import {M11_PAYROLL_PERIOD_PAGE,m11PayrollPeriodPage,m11PayrollPeriodReadApi,targetsM11PayrollPeriodRead} from "./bo-m11-payroll-period-contract";
 import {m11DirectoryModule,m11DirectoryPage,m11DirectoryReadApi,targetsM11Directory} from "./bo-m11-directory-contract";
+import {m11SchoolModule,m11SchoolPage,targetsM11School} from "./bo-m11-school-contract";
 export const M11_WORKFORCE_NOTE_API="/api/bo/workforce/planning/assignment/note";
 const workforce=["workforce-shift-plans","workforce-availability","workforce-assignments"] as const;
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const id=(v:unknown):v is string=>typeof v==="string"&&new RegExp("^"+UUID+"$").test(v);
 export function m11WorkforceModule(path:string){return workforce.find(k=>path==="/bo/"+k)??null;}
-export function m11BoOperationsModule(path:string){return path===M11_PAYROLL_PERIOD_PAGE?"payroll-periods":m11DirectoryModule(path)??m11WorkforceModule(path)??nativePayrollModule(path);}
+export function m11BoOperationsModule(path:string){return path===M11_PAYROLL_PERIOD_PAGE?"payroll-periods":m11SchoolModule(path)??m11DirectoryModule(path)??m11WorkforceModule(path)??nativePayrollModule(path);}
 export function m11BoOperationsTarget(path:string){
- return targetsM11Directory(path)||path===M11_PAYROLL_PERIOD_PAGE||path.startsWith(M11_PAYROLL_PERIOD_PAGE+"/")||targetsM11PayrollPeriodRead(path)||workforce.some(k=>path==="/bo/"+k||path.startsWith("/bo/"+k+"/"))||isNativePayrollNamespace(path)||path===M11_WORKFORCE_NOTE_API||path.startsWith(M11_WORKFORCE_NOTE_API+"/");
+ return targetsM11School(path)||targetsM11Directory(path)||path===M11_PAYROLL_PERIOD_PAGE||path.startsWith(M11_PAYROLL_PERIOD_PAGE+"/")||targetsM11PayrollPeriodRead(path)||workforce.some(k=>path==="/bo/"+k||path.startsWith("/bo/"+k+"/"))||isNativePayrollNamespace(path)||path===M11_WORKFORCE_NOTE_API||path.startsWith(M11_WORKFORCE_NOTE_API+"/");
 }
 export function m11BoOperationsPage(path:string,q:URLSearchParams){
  if(path===M11_PAYROLL_PERIOD_PAGE)return m11PayrollPeriodPage(q);
  if(m11DirectoryModule(path))return m11DirectoryPage(path,q);
+ if(m11SchoolModule(path))return m11SchoolPage(path,q);
  const key=m11BoOperationsModule(path);if(!key)return null;
  const selected=q.get("centerId");
  if(selected!==null&&!id(selected))return null;
@@ -66,5 +68,5 @@ export function validM11WorkforceNoteBody(raw:unknown){
 }
 export function m11BoOperationsPermission(path:string){
  const module=m11BoOperationsModule(path);
- return module==="afterschool-accounts"?"identity.parent_directory.view":module==="mytime-workshops"?"learning.mytime_workshop.bo_view":module==="payroll-periods"?"payroll.period.view":module==="payroll-daily"?"payroll.daily.view":module==="payroll-exceptions"?"payroll.extra_time.review.view":module?"workforce.plan.view":null;
+ return module==="running-classes"||module==="enrollments"?"membership.subscription.view":module==="bills"?"billing.view":module==="afterschool-accounts"?"identity.parent_directory.view":module==="mytime-workshops"?"learning.mytime_workshop.bo_view":module==="payroll-periods"?"payroll.period.view":module==="payroll-daily"?"payroll.daily.view":module==="payroll-exceptions"?"payroll.extra_time.review.view":module?"workforce.plan.view":null;
 }

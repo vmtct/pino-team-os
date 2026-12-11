@@ -2,13 +2,16 @@
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {billTableCenter,billTableQuery,parseBillTablePage} from "./bo-bill-table-contract";
-type Env=TeamAccessEnv&{PINO_BO_CORE:BoAccessCoreBinding};
+import {guardM11SchoolRead} from "./bo-m11-workforce-auth";
+import type {BoM11NativeEnv} from "./bo-m11-native-be";
+type Env=TeamAccessEnv&BoM11NativeEnv&{PINO_BO_CORE:BoAccessCoreBinding};
 const json=(body:unknown,status:number)=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
 const error=(status:number,message:string)=>json({error:{message}},status);
 export async function handleBoBillTableRequest(request:Request,env:Env):Promise<Response>{
  try{
   const url=new URL(request.url),center=billTableCenter(url.pathname);
-  if(url.protocol!=="https:"||url.host!=="bo.staging.pinohouse.art"||url.hash||url.username||url.password||
+  if(url.hostname==="bo.pinohouse.art"){const denied=await guardM11SchoolRead(request,env);if(denied)return denied;}
+  if(url.protocol!=="https:"||!["bo.staging.pinohouse.art","bo.pinohouse.art"].includes(url.host)||url.hash||url.username||url.password||
    request.headers.has("host")&&request.headers.get("host")!==url.host||!center)return error(404,"Not found");
   if(request.method!=="GET")return error(405,"Method not allowed");
   if(request.headers.has("origin")&&request.headers.get("origin")!==url.origin||request.headers.get("sec-fetch-site")==="cross-site")return error(403,"Wrong origin");

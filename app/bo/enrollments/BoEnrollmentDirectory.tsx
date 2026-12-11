@@ -6,13 +6,13 @@ import {TddDetail,RecordState,TddPreferencePolicy} from "@/app/components/worksp
 import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
 import {TddHostMenu} from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import type {AuthorizationContext,ModuleRow,ModuleSchema,TddRegistry,TableQuery} from "@/lib/workspace-schema";
-import {browserTddNavigation} from "@/lib/workspace-adapters/navigation";
+import {browserTddNavigation,boProductionSchoolNavigation} from "@/lib/workspace-adapters/navigation";
 import {registry,enrollmentSchema,enrollmentModule,queryDefault,canonicalEnrollmentSchema,type EnrollmentFields} from "./schema";
 export type EnrollmentRow = ModuleRow<EnrollmentFields>;
 type RelatedLink = Readonly<{label:string;href:string}>;
-export function BoEnrollmentDirectory({context,rows,relationLinks,binding,readRecord}:{context:AuthorizationContext;rows:readonly EnrollmentRow[];relationLinks?:(row:EnrollmentRow)=>readonly RelatedLink[];binding?:{registry:TddRegistry;schema:ModuleSchema<EnrollmentFields>};readRecord?:(id:string,signal:AbortSignal)=>Promise<EnrollmentRow|null>}) {
+export function BoEnrollmentDirectory({context,rows,relationLinks,binding,readRecord,productionRead=false}:{productionRead?:boolean;context:AuthorizationContext;rows:readonly EnrollmentRow[];relationLinks?:(row:EnrollmentRow)=>readonly RelatedLink[];binding?:{registry:TddRegistry;schema:ModuleSchema<EnrollmentFields>};readRecord?:(id:string,signal:AbortSignal)=>Promise<EnrollmentRow|null>}) {
  const activeRegistry=binding?.registry??registry,activeSchema=binding?.schema??enrollmentSchema;
- const navigation=useMemo(()=>binding?browserTddNavigation("BO","enrollments",queryDefault):null,[binding]);
+ const navigation=useMemo(()=>binding?(productionRead?boProductionSchoolNavigation("enrollments",queryDefault):browserTddNavigation("BO","enrollments",queryDefault)):null,[binding,productionRead]);
  const request=useRef<AbortController|null>(null);
  const [fresh,setFresh]=useState<EnrollmentRow|null>(null);
  const [error,setError]=useState("");

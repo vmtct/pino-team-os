@@ -1,5 +1,6 @@
 import { handleBoOperationalReadRequest, type BoReadEnv } from "./bo-read-handler";
 import { boSkeletonEnabled } from "./bo-skeleton";
+import {guardM11SchoolRead} from "./bo-m11-workforce-auth";
 import type { BoSubscriptionDirectoryPage, BoLearnerLifecycle, BoLearnerEnrollment } from "./bo-model";
 
 // Additive rollout: older Core receipts do not carry these projection fields.
@@ -19,7 +20,8 @@ class Denied { constructor(readonly response: Response) {} }
 // lifecycle fields to the table. The subscription page defines the visible IDs.
 export async function handleBoSchoolEnrollments(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  if (!boSkeletonEnabled(env, url.hostname)) return json({ error: { code: "NOT_FOUND" } }, 404);
+  if(url.hostname==="bo.pinohouse.art"){const denied=await guardM11SchoolRead(request,env);if(denied)return denied;}
+  else if (!boSkeletonEnabled(env, url.hostname)) return json({ error: { code: "NOT_FOUND" } }, 404);
   if (request.method !== "GET") return json({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
   const allowed = ["centerId", "limit", "beforeCreatedAt", "beforeSubscriptionId"];
   if ([...url.searchParams.keys()].some(key => !allowed.includes(key) || url.searchParams.getAll(key).length !== 1)) return json({ error: { code: "INVALID_QUERY" } }, 400);

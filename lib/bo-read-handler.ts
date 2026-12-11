@@ -7,7 +7,9 @@ import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
 import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
-import {guardM11DirectoryRead} from "./bo-m11-workforce-auth";
+import {guardM11DirectoryRead,guardM11SchoolRead} from "./bo-m11-workforce-auth";
+import {targetsM11IssuedBill,m11IssuedBillQuery} from "./bo-m11-school-contract";
+import {assertBillDraft} from "./bo-bills-api";
 import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
 import { AFTERSCHOOL_HISTORY_READ, afterschoolHistoryCoreRequest, validateAfterschoolHistoryPage } from "./bo-afterschool-history";
 import { boPublicViewCoreRoute } from "./bo-public-view-route-guard";
@@ -129,6 +131,27 @@ export async function handleBoOperationalReadRequest(
     }
 
     const readBody = readQueryBody(path, url);
+    const nativeBill=m11BoNativeBeEnabled(env,url.hostname)&&targetsM11IssuedBill(url,request.method);
+    if(nativeBill){
+      const denied=await guardM11SchoolRead(request,env);if(denied)return denied;
+      const scope=m11IssuedBillQuery(url,request.method);
+      const reject=(status:number)=>json({error:{code:"BILL_RELATION_UNVERIFIED"}},status);
+      if(!scope||path!=="billing/bills/"+scope.billId||credential.kind!=="password")return reject(403);
+      const resource={centerId:scope.centerId};
+      // Never infer issued-Draft ownership from caller Center or from a globally readable Bill.
+      // Verify the source Draft with the same private credential, then request the linked Bill only.
+      const proof=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"billing/bill-drafts/"+scope.draftId,resource},credential);
+      if(proof.status!==200)return reject([401,403,404,409,429,503].includes(proof.status)?proof.status:502);
+      const source=(proof.body as {data?:unknown}|null)?.data;
+      try{assertBillDraft(source,scope.centerId,scope.draftId);}catch{return reject(403);}
+      if(source.status!=="ISSUED"||source.issuedBillId!==scope.billId)return reject(403);
+      const summary=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path,resource},credential);
+      if(summary.status!==200)return reject([401,403,404,409,429,503].includes(summary.status)?summary.status:502);
+      const data=(summary.body as {data?:{bill?:{id?:string;payerParentUserId?:string;currency?:string};items?:{billId?:string;subscriptionId?:string;studentProfileId?:string}[];specialtyItems?:{billId?:string}[];transactions?:{billId?:string}[]}}|null)?.data;
+      if(data?.bill?.id!==scope.billId||data.bill.payerParentUserId!==source.payerParentUserId||data.bill.currency!==source.currency||!Array.isArray(data.items)||!Array.isArray(data.specialtyItems)||!Array.isArray(data.transactions))return reject(502);
+      if(data.items.length!==source.items.length||data.specialtyItems.length!==0||data.items.some(item=>!item||item.billId!==scope.billId||!source.items.some(line=>line.subscriptionId===item.subscriptionId&&line.studentProfileId===item.studentProfileId))||new Set(data.items.map(item=>item.subscriptionId)).size!==data.items.length||data.transactions.some(tx=>!tx||tx.billId!==scope.billId))return reject(502);
+      return json(summary.body,200,{"x-request-id":summary.requestId});
+    }
     const readResource = readQueryResource(path, url);
     // PAP-1536: the exact Center query is forwarded to the mounted Core
     // membership reader. Release only after its exact serving contract is verified.
