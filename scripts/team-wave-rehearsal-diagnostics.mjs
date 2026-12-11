@@ -37,7 +37,7 @@ export async function readSanitizedProviderEnvelope(endpoint,request){
 /** PAP-2664. Only closed, numeric/static boundary evidence survives cleanup.
  * No response body, URL, request header, exception text or identity is retained. */
 const targetReasons=new Set(['TARGET_TRANSPORT','TARGET_RESPONSE','TARGET_STATUS','TARGET_WRITE_RECEIPT','TARGET_BODY']);
-const probeReasons=new Set(['PROBE_TRANSPORT','PROBE_RESPONSE','PROBE_STATUS','PROBE_JSON','PROBE_SHAPE']);
+const probeReasons=new Set(['PROBE_TRANSPORT','PROBE_RESPONSE','PROBE_STATUS','PROBE_JSON','PROBE_SHAPE','PROBE_CALLER_ORIGIN','PROBE_CALLER_INPUT']);
 const httpStatus=x=>Number.isInteger(x)&&x>=100&&x<=599;
 export function isSafeBoundaryFailure({index,reason,httpStatus:status}={}){
  const target=targetReasons.has(reason);
@@ -49,6 +49,7 @@ export function isSafeBoundaryFailure({index,reason,httpStatus:status}={}){
  if(reason==='TARGET_WRITE_RECEIPT')return index===0&&status===400;
  if(reason==='PROBE_JSON'||reason==='PROBE_SHAPE')return status===200;
  if(reason==='PROBE_STATUS')return status!==200;
+ if(reason==='PROBE_CALLER_ORIGIN'||reason==='PROBE_CALLER_INPUT')return status===404;
  return true;
 }
 export class SafeBoundaryReadError extends Error{

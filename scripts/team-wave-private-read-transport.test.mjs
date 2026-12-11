@@ -143,3 +143,31 @@ test('boundary diagnostic allowlist rejects dynamic fields and out-of-range valu
  for(const evidence of [{index:-1,reason:'TARGET_STATUS',httpStatus:403},{index:1,reason:'TARGET_WRITE_RECEIPT',httpStatus:400},{index:0,reason:'TARGET_TRANSPORT',httpStatus:403},{index:null,reason:'PROBE_STATUS',httpStatus:200},{index:null,reason:'PROBE_STATUS',httpStatus:999},{index:0,reason:'SECRET',httpStatus:404}])assert.equal(isSafeBoundaryFailure(evidence),false);
  assert.throws(()=>new SafeBoundaryReadError(1,'PRIVATE_FIXTURE',403));
 });
+
+test('diagnostic caller denial marker only on anonymous fixed probe; unchanged status and no target effect',async()=>{
+ const c=await caller(),p='/__pino_private_boundary_probe';
+ const invalid=[
+  [new Request(origin+p,{headers:{host:'wrong.invalid'}}),'CALLER_ORIGIN'],
+  [new Request('https://wrong.invalid'+p),'CALLER_ORIGIN'],
+  [new Request(origin+p+'?unexpected=1'),'CALLER_INPUT'],
+  [new Request(origin+p,{method:'HEAD'}),'CALLER_INPUT']
+ ];
+ for(const [req,expected] of invalid){
+  const r=await c.direct(req);assert.equal(r.status,404);
+  assert.equal(r.headers.get('x-pino-private-probe-denial'),expected);assert.equal(await r.text(),'');
+ }
+ for(const req of [new Request(origin+p,{headers:{authorization:'fixture'}}),new Request(origin+p,{headers:{cookie:'fixture'}}),new Request(origin+p,{method:'POST',body:'fixture'}),new Request(origin+'/api/bo/context',{headers:{host:'wrong.invalid'}})]){
+  const r=await c.direct(req);assert.equal(r.status,404);assert.equal(r.headers.get('x-pino-private-probe-denial'),null);
+ }
+ assert.equal(c.seen.length,0);
+});
+test('outer 404 attribution uses closed marker only, never treats absence or arbitrary values as proof',async()=>{
+ for(const [status,marker,reason] of [[404,'CALLER_ORIGIN','PROBE_CALLER_ORIGIN'],[404,'CALLER_INPUT','PROBE_CALLER_INPUT'],[404,'PRIVATE_FIXTURE','PROBE_STATUS'],[404,null,'PROBE_STATUS'],[403,'CALLER_ORIGIN','PROBE_STATUS']]){
+  const {result,error}=await probe(()=>new Response('PRIVATE_FIXTURE',{status,headers:marker===null?{}:{'x-pino-private-probe-denial':marker}}));
+  assert.equal(result,undefined);assert.ok(error instanceof SafeBoundaryReadError);
+  const receipt=makeRehearsalFailureReceipt({stage:'LIFECYCLE_BOUNDARY',error,run,source});
+  assert.deepEqual(receipt.boundary,{index:null,reason,httpStatus:status});assert.equal(receipt.qualified,false);assert.equal(receipt.releaseAuthorized,false);assert.doesNotMatch(JSON.stringify(receipt),/PRIVATE_FIXTURE|https:|headers|stack|message/);
+ }
+ assert.equal(isSafeBoundaryFailure({index:null,reason:'PROBE_CALLER_ORIGIN',httpStatus:403}),false);
+ assert.equal(isSafeBoundaryFailure({index:0,reason:'PROBE_CALLER_INPUT',httpStatus:404}),false);
+});

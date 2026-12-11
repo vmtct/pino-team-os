@@ -15,7 +15,7 @@ function factory(policy){
  const origin='https://bo.pinohouse.art',auth='/api/staff-auth/',base='/api/bo/workforce/planning/';
  const assets=new Set(policy.assets),roles=new Set(policy.rolePaths),cookieName='pino_staff_password_session';
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
- const denied=(status=404)=>new Response(null,{status,headers:{'cache-control':'no-store'}});
+ const denied=(status=404,diagnostic=null)=>new Response(null,{status,headers:{'cache-control':'no-store',...(diagnostic===null?{}:{'x-pino-private-probe-denial':diagnostic})}});
  // A fixed, anonymous diagnostic dispatched directly to the target, never an
  // arbitrary proxy. The invalid POST has neither credentials, Idempotency-Key,
  // nor a payload; the handler rejects it before any business binding call.
@@ -67,9 +67,10 @@ function factory(policy){
   try{
    if(!(request instanceof Request)||!env?.TARGET||typeof env.TARGET.fetch!=='function')return denied(502);
    const u=new URL(request.url),p=u.pathname,m=request.method,host=request.headers.get('host');
-   if(u.origin!==origin||u.username||u.password||u.hash||(host!==null&&host!=='bo.pinohouse.art'))return denied();
+   const anonymousProbe=p==='/__pino_private_boundary_probe'&&!request.headers.has('cookie')&&!request.headers.has('authorization')&&!request.body;
+   if(u.origin!==origin||u.username||u.password||u.hash||(host!==null&&host!=='bo.pinohouse.art'))return denied(404,anonymousProbe?'CALLER_ORIGIN':null);
    if(p==='/__pino_private_boundary_probe'){
-    if(m!=='GET'||u.search||request.body||request.headers.has('cookie')||request.headers.has('authorization'))return denied();
+    if(m!=='GET'||u.search||request.body||request.headers.has('cookie')||request.headers.has('authorization'))return denied(404,anonymousProbe?'CALLER_INPUT':null);
     return await boundaryProbe(env.TARGET);
    }
    const rawCookie=request.headers.get('cookie');
@@ -155,7 +156,13 @@ export async function withPrivateReadTransport({run,prepared,candidate,packagePr
    try{r=await proxy.env.CALLER.fetch(new Request('https://bo.pinohouse.art/__pino_private_boundary_probe',{headers:{host:'bo.pinohouse.art','cache-control':'no-store'},redirect:'manual'}));}
    catch{throw new SafeBoundaryReadError(null,'PROBE_TRANSPORT');}
    if(!Number.isInteger(r?.status)||r.status<100||r.status>599)throw new SafeBoundaryReadError(null,'PROBE_RESPONSE');
-   if(r.status!==200){try{await r.body?.cancel();}catch{}throw new SafeBoundaryReadError(null,'PROBE_STATUS',r.status);}
+   if(r.status!==200){
+    let reason='PROBE_STATUS';
+    // Closed diagnostic labels only; never retain provider headers or bodies.
+    // Missing/unrecognized marker remains ambiguous, not qualification.
+    if(r.status===404){try{const m=r.headers.get('x-pino-private-probe-denial');if(m==='CALLER_ORIGIN')reason='PROBE_CALLER_ORIGIN';else if(m==='CALLER_INPUT')reason='PROBE_CALLER_INPUT';}catch{}}
+    try{await r.body?.cancel();}catch{}throw new SafeBoundaryReadError(null,reason,r.status);
+   }
    let b;try{b=await r.json();}catch{throw new SafeBoundaryReadError(null,'PROBE_JSON',200);}
    const keys=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)?Object.keys(o).sort().join(','):'';
    if(b?.kind==='FIXED_TARGET_BOUNDARY_FAILURE'){
