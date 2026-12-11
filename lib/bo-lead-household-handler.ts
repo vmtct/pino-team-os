@@ -2,7 +2,8 @@
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {BO_STAGING_HOSTNAME,normalizeHostname} from "./host-boundary";
-export interface LeadHouseholdEnv extends TeamAccessEnv {APP_ENV?:string;PINO_BO_CORE:BoAccessCoreBinding}
+import {decideM11BoNativeRequest,type BoM11NativeEnv} from "./bo-m11-native-be";
+export interface LeadHouseholdEnv extends TeamAccessEnv,BoM11NativeEnv {PINO_BO_CORE:BoAccessCoreBinding}
 import {leadHouseholdRoute} from "./bo-lead-household-route";
 import {parseLeadRecoveryInput,parseLeadRecoveryReceipt,type LeadRecoveryInput} from "./bo-lead-recovery-api";
 import {intentRejectionProof,isIntentAction,parseIntentCommand,parseIntentRecovery,parseIntentReceipt,type IntentAction,type IntentTarget} from "./bo-lead-intent-api";
@@ -23,7 +24,9 @@ async function readJson(request:Request){
 export async function handleLeadHousehold(request:Request,env:LeadHouseholdEnv):Promise<Response>{
  try{
  const url=new URL(request.url);
- if(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME||normalizeHostname(request.headers.get("host")??"")!==BO_STAGING_HOSTNAME||!url.pathname.startsWith(root)||url.hash||url.username||url.password)return fail(404,"PLATFORM_NOT_FOUND");
+ const production=decideM11BoNativeRequest(request,env)?.kind==="bo-native-api";
+ const staging=env.APP_ENV==="staging"&&url.origin==="https://"+BO_STAGING_HOSTNAME&&normalizeHostname(request.headers.get("host")??"")===BO_STAGING_HOSTNAME;
+ if((!production&&!staging)||!url.pathname.startsWith(root)||url.hash||url.username||url.password)return fail(404,"PLATFORM_NOT_FOUND");
  const path=url.pathname.slice(root.length),method=request.method;
  const route=leadHouseholdRoute(path);
  if(!route)return fail(404,"PLATFORM_NOT_FOUND");
@@ -77,8 +80,9 @@ export async function handleLeadHousehold(request:Request,env:LeadHouseholdEnv):
  const context=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"context"},credential);
  if(context.status===401||context.status===403)return fail(context.status,"ACCESS_PERMISSION_DENIED",context.requestId);
  if(context.status!==200)return fail(503,"PLATFORM_UNAVAILABLE",context.requestId);
- const actor=(context.body as {data?:{userId?:unknown;surface?:unknown;entitled?:unknown}}|null)?.data;
+ const actor=(context.body as {data?:{userId?:unknown;surface?:unknown;entitled?:unknown;staffMemberId?:unknown;permissionKeys?:unknown}}|null)?.data;
  if(!actor||actor.userId!==expectedActor||actor.surface!=="BO"||actor.entitled!==true)return fail(403,"LEAD_ACTOR_CHANGED",context.requestId);
+ if(production&&(typeof actor.staffMemberId!=="string"||!actor.staffMemberId||!Array.isArray(actor.permissionKeys)||!actor.permissionKeys.includes("acquisition.lead.manage")))return fail(403,"ACCESS_PERMISSION_DENIED",context.requestId);
  const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,core,credential);
  // Never forward upstream diagnostic message or raw user input in errors.
  if(manual==="submit"&&result.status===422&&manualCenter&&core.idempotencyKey){

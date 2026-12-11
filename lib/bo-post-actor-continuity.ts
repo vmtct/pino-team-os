@@ -10,7 +10,8 @@ export async function verifyPostActor(request:Request,binding:BoAccessCoreBindin
  const result=await callBoAccessCoreWithCredential(binding,{method:"GET",path:"context",resource:{centerId}},credential);
  if(result.status===401||result.status===403)return result.status;
  if(result.status!==200)return 503;
- const data=(result.body as {data?:{userId?:unknown;surface?:unknown;entitled?:unknown;permissionKeys?:unknown}}|null)?.data;
+ const data=(result.body as {data?:{userId?:unknown;surface?:unknown;entitled?:unknown;permissionKeys?:unknown;staffMemberId?:unknown}}|null)?.data;
  if(!data||data.surface!=="BO"||data.entitled!==true||data.userId!==actor||!Array.isArray(data.permissionKeys)||!data.permissionKeys.includes("piner.post.view")||!data.permissionKeys.includes(permission))return 403;
+ if(new URL(request.url).origin==="https://bo.pinohouse.art"&&(typeof data.staffMemberId!=="string"||!data.staffMemberId))return 403;
  return 200;
 }

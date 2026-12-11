@@ -3,7 +3,8 @@ import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessReq
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {verifyPostActor} from "./bo-post-actor-continuity";
 import {BO_STAGING_HOSTNAME} from "./host-boundary";
-export interface BoPostDraftEnv extends TeamAccessEnv{PINO_BO_CORE:BoAccessCoreBinding;APP_ENV?:string;}
+import {m11NativePostApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
+export interface BoPostDraftEnv extends TeamAccessEnv,BoM11NativeEnv{PINO_BO_CORE:BoAccessCoreBinding;}
 const base="learning/piner-posts",peoplePath=base+"/people",uuid="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",id=new RegExp("^"+uuid+"$"),detail=new RegExp("^"+base+"/"+uuid+"$");
 class BadInput extends Error{}
 function requireId(v:unknown):string{if(typeof v!=="string"||!id.test(v))throw new BadInput();return v;}
@@ -18,7 +19,7 @@ async function readBody(request:Request){
 export async function handleBoPostDraftRequest(request:Request,env:BoPostDraftEnv,path:string):Promise<Response>{
  try{
   const url=new URL(request.url),isDetail=detail.test(path),isPeople=path===peoplePath,method=request.method;
-  if(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME||url.pathname!=="/api/bo/"+path||(!isDetail&&path!==base&&!isPeople))return failure(404,"PLATFORM_NOT_FOUND");
+  if((!m11NativePostApiAllowed(request,env)&&(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME))||url.pathname!=="/api/bo/"+path||(!isDetail&&path!==base&&!isPeople))return failure(404,"PLATFORM_NOT_FOUND");
   if(isPeople?method!=="GET":method!=="GET"&&!(method==="POST"&&!isDetail&&path===base)&&!(method==="PATCH"&&isDetail))return failure(405,"PLATFORM_METHOD_NOT_ALLOWED");
   const allowed=method==="GET"&&path===base?["centerId","limit","beforeId"]:method==="GET"&&isPeople?["centerId","programKey","q","after","limit"]:["centerId"];
   for(const k of url.searchParams.keys())if(!allowed.includes(k)||url.searchParams.getAll(k).length!==1)throw new BadInput();

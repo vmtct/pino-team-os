@@ -1,7 +1,7 @@
 /** PAP-2134 / PNR-APP-HUB. Reuse actual Core-backed BO session boundary.
  * Feature remains unmounted until Core, shared route and host admission.
  * No synthetic grants and no raw fetch fallback. */
-import {surfaceSession,type CenterSource} from "@/lib/workspace-adapters/session";
+import {surfaceSession,boProductionPostSession,type CenterSource} from "@/lib/workspace-adapters/session";
 import {BoApiError} from "@/lib/bo-api-error";
 import {createDraftController,type DraftActorScope} from "./draft-controller";
 import {draftDigest,createSessionDraftJournal,type DraftRetryJournal} from "./draft-retry-journal";
@@ -19,8 +19,9 @@ import {BO_STAGING_HOSTNAME} from "@/lib/host-boundary";
 import type {PersonChoice,PostProgramKey} from "./data-port";
 export async function openNativeDraftSession(centerId:string,centerSource:CenterSource,signal:AbortSignal,options:{origin?:string;fetcher?:typeof fetch;journal?:DraftRetryJournal}={}){
  const origin=options.origin??window.location.origin;
- if(new URL(origin).origin!=="https://"+BO_STAGING_HOSTNAME)throw new CoreDraftRequestError(403);
- const session=surfaceSession("BO",origin,options.fetcher,{id:centerId,source:centerSource});
+ const production=origin==="https://bo.pinohouse.art";
+ if(origin!=="https://"+BO_STAGING_HOSTNAME&&!production)throw new CoreDraftRequestError(403);
+ const session=production?boProductionPostSession(origin,options.fetcher,{id:centerId,source:centerSource}):surfaceSession("BO",origin,options.fetcher,{id:centerId,source:centerSource});
  try{
   const principal=await session.refresh(signal);
   if(!session.context.authorize("piner.post.view"))throw new CoreDraftRequestError(403);

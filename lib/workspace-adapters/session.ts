@@ -4,6 +4,7 @@ import { isGlobalTermsRequest } from "../ho-global-terms-contract";
 import { decideHostBoundary, HO_STAGING_HOSTNAME, isBoHostname } from "../host-boundary";
 import type { AuthorizationContext } from "../workspace-schema";
 import { HO_PRODUCTION_ORIGIN, isHoProductionCentersRead } from "../ho-production-admission";
+import {isM11NativePostApi,M11_BO_PROD_HOST} from "../bo-m11-native-be";
 import type { SurfaceScope } from "./contracts";
 
 export const adapterError = (status: number) => new BoApiError(status, "Không thể truy cập dữ liệu được yêu cầu.", null);
@@ -20,9 +21,14 @@ export function hoProductionCentersSession(origin: string | undefined, fetcher: 
   return createSurfaceSession("HO", origin, fetcher, undefined, true);
 }
 
-function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean) {
+/** PAP-2706: Posts-only client aperture, server BFF independently requires exact release admission. */
+export function boProductionPostSession(origin:string,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource}){
+ return createSurfaceSession("BO",origin,fetcher??fetch,center,false,true);
+}
+function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionPost=false) {
   const base = new URL(origin ?? window.location.origin);
   if (productionHo && (surface !== "HO" || base.origin !== HO_PRODUCTION_ORIGIN)) throw adapterError(404);
+  if(productionPost&&(surface!=="BO"||base.origin!=="https://"+M11_BO_PROD_HOST||!center))throw adapterError(404);
   if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password ||
       (surface === "BO" ? !isBoHostname(base.hostname) : !productionHo && base.hostname !== HO_STAGING_HOSTNAME) ||
       (typeof window !== "undefined" && window.location.origin !== base.origin)) throw adapterError(404);
@@ -37,6 +43,9 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     lifetime.signal.throwIfAborted();
     const url = new URL(input instanceof Request ? input.url : String(input), base);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    const postScopeRead=productionPost&&method==="GET"&&!url.search&&(url.pathname==="/api/bo/context"||url.pathname==="/api/bo/"+center?.source);
+    const nativePostRoute=productionPost&&isM11NativePostApi(url,method,center?.id);
+    if(productionPost&&!postScopeRead&&!nativePostRoute)throw adapterError(404);
     // PAP-1017: only the two existing server-authorized Center reads; no client grant.
     if (productionHo && (url.search || !isHoProductionCentersRead(url.pathname, method))) throw adapterError(404);
     const admittedHoGlobalTerms = surface === "HO" && !url.search && isGlobalTermsRequest(url.pathname, method);
@@ -90,7 +99,7 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
         Number(url.searchParams.get("limit")) <= 50)) &&
       (!url.searchParams.has("cursor") || /^[A-Za-z0-9_-]{20,2048}$/.test(url.searchParams.get("cursor")!));
     if (url.origin !== base.origin || !(url.pathname.startsWith("/api/bo/") || admittedHoBills || admittedHoGlobalTerms || admittedHoPassInventory || admittedHoGlobalTermWeeksRead || admittedHoShiftTemplateRead || admittedHoDiary || admittedHoMissionDetail || admittedHoMissionPathDirectory || admittedHoMissionHistory || admittedHoStaffDirectory || admittedHoStaffLinkRead || admittedHoSpecialtyList || admittedHoSpecialtyDetail || admittedHoSpecialtyOptions || admittedHoSpecialtyHistory) || url.username || url.password || url.hash ||
-        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
+        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && !nativePostRoute && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
         (surface === "HO" && method !== "GET" && !admittedHoGlobalTerms)) throw adapterError(404);
     const headers = new Headers(init?.headers);
     if (["authorization", "cookie", "host", "x-pino-surface"].some(key => headers.has(key))) throw adapterError(403);

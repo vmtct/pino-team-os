@@ -3,6 +3,7 @@ import {callBoAccessCoreWithCredential,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError} from "./team-auth";
 import {verifyPostActor} from "./bo-post-actor-continuity";
 import {BO_STAGING_HOSTNAME} from "./host-boundary";
+import {m11NativePostApiAllowed} from "./bo-m11-native-be";
 import type {BoPostDraftEnv} from "./bo-post-draft-handler";
 const MAX=5*1024*1024,types=new Set(["image/jpeg","image/png","image/webp"]);
 const uuid="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
@@ -30,7 +31,7 @@ function preview(body:unknown,requestId:string):Response{
 export async function handleBoPostMediaRequest(request:Request,env:BoPostDraftEnv,path:string):Promise<Response>{
  try{
  const url=new URL(request.url),match=route.exec(path),method=request.method;
- if(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME||url.pathname!=="/api/bo/"+path||!match)return fail(404,"PLATFORM_NOT_FOUND");
+ if((!m11NativePostApiAllowed(request,env)&&(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME))||url.pathname!=="/api/bo/"+path||!match)return fail(404,"PLATFORM_NOT_FOUND");
  const operation=match[2];
  if(!(method==="GET"&&(!operation||operation==="preview"))&&!(method==="POST"&&operation!=="preview"))return fail(405,"PLATFORM_METHOD_NOT_ALLOWED");
  if([...url.searchParams.keys()].some(k=>k!=="centerId")||url.searchParams.getAll("centerId").length!==1)invalid();

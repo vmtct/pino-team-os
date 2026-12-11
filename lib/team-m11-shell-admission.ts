@@ -2,7 +2,8 @@
 import {boProductionNativeReadsEnabled,boProductionNativeReadPath,type BoProductionNativeReadEnv} from "./bo-production-native-read";
 import {resolveTosVNextStaticPath,TOS_VNEXT_DEFAULT_PATH} from "./tos-vnext-pathnames";
 import {resolveTosVNextHomeShiftEntry} from "./tos-vnext-canonical-entry";
-export type M11ShellEnv=BoProductionNativeReadEnv&{TEAM_M11_SHELL_ONLY?:string;TOS_PRODUCTION_ADMISSION?:string};
+import {decideM11BoNativeRequest,type BoM11NativeEnv,type BoM11NativeDecision} from "./bo-m11-native-be";
+export type M11ShellEnv=BoProductionNativeReadEnv&BoM11NativeEnv&{TOS_PRODUCTION_ADMISSION?:string};
 export const M11_SHELL_FLAG="ho-bo-tos-shell-v1";
 export const M11_BO_RENDER_PATH="/bo/m11-shell-render";
 export const M11_BO_ROUTE_HEADER="x-pino-m11-bo-route";
@@ -41,11 +42,12 @@ export function m11ShellCenterQuery(url:URL,rsc:string|null):string|null|undefin
  for(const k of q.keys())if(k!=="centerId"||q.getAll(k).length!==1)return undefined;
  const v=q.get("centerId");return v===null?null:uuid.test(v)?v:undefined;
 }
-export type M11ShellDecision={kind:"legacy"}|{kind:"deny"}|{kind:"redirect";path:"/tos"}|{kind:"bo"|"tos";path:string;centerId:string|null};
+export type M11ShellDecision=BoM11NativeDecision|{kind:"legacy"}|{kind:"deny"}|{kind:"redirect";path:"/tos"}|{kind:"bo"|"tos";path:string;centerId:string|null};
 export function decideM11ShellRequest(request:Request,env:M11ShellEnv):M11ShellDecision{
  const url=new URL(request.url);
  let decoded=url.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact path checks below */}
  if(decoded.toLowerCase().replace(/\/+$/,"")===M11_BO_RENDER_PATH)return {kind:"deny"};
+ const native=decideM11BoNativeRequest(request,env);if(native)return native;
  const host=request.headers.get("host")??"";
  // Recognize malformed aliases only to reject; never treat them as a grant.
  const normalizedHost=host.trim().toLowerCase().replace(/:\d+$/,"").replace(/\.$/,"");

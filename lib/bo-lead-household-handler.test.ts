@@ -111,3 +111,21 @@ test("PAP-2288 manual BFF projects exact initial no-commit proof only",async()=>
  const recovery=await handleLeadHousehold(req("POST","/manual-intake/recovery",{centerId:id,key}),make(proof));
  assert.equal(recovery.status,422);assert.deepEqual(await recovery.json(),{error:{code:"LEAD_REQUEST_FAILED"}});
 });
+
+test("PAP-2706 exact Production native Lead BFF retains actor, permission and Core command scope",async()=>{
+ const f=fixture();
+ const env:LeadHouseholdEnv={...f.env,APP_ENV:"production",TEAM_M11_SHELL_ONLY:"ho-bo-tos-shell-v1",BO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PINO_BO_CORE:{async executeWithStaffPassword(r,t){
+  if(r.path==="context")return {status:200,requestId:"context",body:{data:{userId:id,surface:"BO",entitled:true,staffMemberId:id,permissionKeys:["acquisition.lead.manage"]}}};
+  return f.env.PINO_BO_CORE.executeWithStaffPassword!(r,t);
+ }}};
+ const prod=(method:string,suffix:string,body?:unknown,extra:Record<string,string>={})=>req(method,suffix,body,extra,"bo.pinohouse.art");
+ assert.equal((await handleLeadHousehold(prod("GET","/"+id),{...env,BO_PRODUCTION_NATIVE_BE:"disabled"})).status,404);
+ assert.equal((await handleLeadHousehold(prod("GET","/"+id),env)).status,200);
+ assert.equal((await handleLeadHousehold(prod("POST","/"+id+"/contact",{expectedVersion:1,contact:{phone:"0900000000"}}),env)).status,200);
+ const count=f.calls.length;
+ for(const r of [prod("POST","/"+id+"/contact",{expectedVersion:1},{origin:"https://evil.invalid"}),prod("GET","/"+id,undefined,{host:"bo.staging.pinohouse.art"}),prod("GET","/"+id,undefined,{cookie:"pino_support_session=x"}),prod("GET","/"+id,undefined,{"x-pino-expected-actor":"00000000-0000-4000-8000-000000000001"}),prod("POST","/"+id+"/contact",{expectedVersion:0}),prod("GET","/"+id+"/extra")])assert.ok([400,401,403,404,405].includes((await handleLeadHousehold(r,env)).status));
+ assert.equal(f.calls.length,count);
+ const noGrant={...env,PINO_BO_CORE:{async executeWithStaffPassword(r:BoAccessRequest){assert.equal(r.path,"context");return {status:200,requestId:"context",body:{data:{userId:id,surface:"BO",entitled:true,staffMemberId:id,permissionKeys:[]}}}}}};
+ assert.equal((await handleLeadHousehold(prod("GET","/"+id),noGrant)).status,403);
+ assert.equal(f.calls.length,count);
+});

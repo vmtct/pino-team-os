@@ -4,6 +4,7 @@ import {teamCredential,TeamAuthError} from "./team-auth";
 import type {BoPostDraftEnv} from "./bo-post-draft-handler";
 import {verifyPostActor} from "./bo-post-actor-continuity";
 import {BO_STAGING_HOSTNAME} from "./host-boundary";
+import {m11NativePostApiAllowed} from "./bo-m11-native-be";
 const uuid="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const id=new RegExp("^"+uuid+"$"),route=new RegExp("^learning/piner-posts/"+uuid+"/(submission-state|workflow-state|diaries(?:/"+uuid+"/photos(?:/"+uuid+")?)?)$");
 export function matchPostWorkflowRead(path:string){return route.exec(path)?.[1]??null;}
@@ -12,7 +13,7 @@ const fail=(status:number,code:string)=>json({error:{code}},status);
 export async function handleBoPostWorkflowRead(request:Request,env:BoPostDraftEnv,path:string){
  try{
   const url=new URL(request.url),operation=matchPostWorkflowRead(path);
-  if(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME||url.pathname!=="/api/bo/"+path||!operation)return fail(404,"PLATFORM_NOT_FOUND");
+  if((!m11NativePostApiAllowed(request,env)&&(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME))||url.pathname!=="/api/bo/"+path||!operation)return fail(404,"PLATFORM_NOT_FOUND");
   if(request.method!=="GET")return fail(405,"PLATFORM_METHOD_NOT_ALLOWED");
   if((request.headers.has("origin")&&request.headers.get("origin")!==url.origin)||(request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return fail(403,"ACCESS_PERMISSION_DENIED");
   const allowed=operation==="diaries"?["centerId","after","limit"]:["centerId"];

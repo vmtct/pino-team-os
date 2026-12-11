@@ -1,0 +1,67 @@
+/** PAP-2706: independently disabled, exact BO native release apertures.
+ * Presentation/query admission never substitutes for domain Core authority. */
+import {leadHouseholdRoute} from "./bo-lead-household-route";
+import {parseNativeLeadQuery} from "../app/bo/sales/leads/native-lead-query";
+import {parseNativePostQuery,nativePostId} from "../app/bo/piner-posts/native-post-query";
+import {postDraftRouteDecision} from "./bo-post-draft-host-contract";
+export const M11_BO_NATIVE_FLAG="m11-native-be-v1";
+export const M11_BO_NATIVE_LEAD_PATH="/bo/sales/leads";
+export const M11_BO_NATIVE_LEAD_API="/api/bo/acquisition/households";
+export const M11_BO_PROD_HOST="bo.pinohouse.art";
+export const M11_BO_NATIVE_POST_PATH="/bo/piner-posts";
+export const M11_BO_NATIVE_POST_API="/api/bo/learning/piner-posts";
+export type BoM11NativeEnv={APP_ENV?:string;BO_UI_ONLY?:string;TEAM_M11_SHELL_ONLY?:string;BO_PRODUCTION_NATIVE_BE?:string};
+export function m11BoNativeBeEnabled(env:BoM11NativeEnv,host:string){
+ return host===M11_BO_PROD_HOST&&env.APP_ENV==="production"&&env.TEAM_M11_SHELL_ONLY==="ho-bo-tos-shell-v1"&&env.BO_PRODUCTION_NATIVE_BE===M11_BO_NATIVE_FLAG&&(env.BO_UI_ONLY===undefined||env.BO_UI_ONLY==="disabled");
+}
+export function exactM11BoNativeOrigin(request:Request,env:BoM11NativeEnv){
+ const u=new URL(request.url),host=request.headers.get("host")??"";
+ return m11BoNativeBeEnabled(env,host)&&u.origin==="https://"+M11_BO_PROD_HOST&&!u.username&&!u.password&&!u.hash&&!request.headers.has("next-action");
+}
+function nativeBoPageParams(url:URL,rsc:string|null){
+ const q=new URLSearchParams(url.search);
+ if(q.has("_rsc")){
+  const v=q.getAll("_rsc");
+  if(rsc!=="1"||v.length!==1||!/^[A-Za-z0-9_-]{1,128}$/.test(v[0]!))return null;
+  q.delete("_rsc");
+ }
+ return q;
+}
+export function nativeBoLeadPageQuery(url:URL,rsc:string|null){const q=nativeBoPageParams(url,rsc);return q?parseNativeLeadQuery(q):null;}
+export function nativeBoPostPageQuery(url:URL,rsc:string|null){const q=nativeBoPageParams(url,rsc);return q?parseNativePostQuery(q):null;}
+/** Exact Post API method and selected Center; feature BFF validates the remainder and reauthorizes. */
+export function isM11NativePostApi(url:URL,method:string,selectedCenter?:string){
+ const path=url.pathname;
+ return (path===M11_BO_NATIVE_POST_API||path.startsWith(M11_BO_NATIVE_POST_API+"/"))&&postDraftRouteDecision(path,method)==="next"&&url.searchParams.getAll("centerId").length===1&&nativePostId(url.searchParams.get("centerId"))&&(selectedCenter===undefined||url.searchParams.get("centerId")===selectedCenter);
+}
+export function m11NativePostApiAllowed(request:Request,env:BoM11NativeEnv){return isM11NativePostApi(new URL(request.url),request.method)&&decideM11BoNativeRequest(request,env)?.kind==="bo-native-api";}
+export type BoM11NativeDecision={kind:"deny"}|{kind:"bo-native";path:string;centerId:string|null}|{kind:"bo-native-api"};
+export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM11NativeDecision|null{
+ const u=new URL(request.url),host=request.headers.get("host")??"";
+ const normalizedHost=host.trim().toLowerCase().replace(/:\d+$/,"").replace(/\.$/,"");
+ if(!m11BoNativeBeEnabled(env,M11_BO_PROD_HOST)||(u.hostname!==M11_BO_PROD_HOST&&normalizedHost!==M11_BO_PROD_HOST))return null;
+ let decoded=u.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact grammar denies malformed aliases */}
+ const normalized=decoded.toLowerCase().replace(/\/+$/,"");
+ const leadPage=normalized===M11_BO_NATIVE_LEAD_PATH;
+ const leadApi=normalized===M11_BO_NATIVE_LEAD_API||normalized.startsWith(M11_BO_NATIVE_LEAD_API+"/");
+ const postPage=normalized.startsWith(M11_BO_NATIVE_POST_PATH);
+ const postApi=normalized.startsWith(M11_BO_NATIVE_POST_API);
+ if(!leadPage&&!leadApi&&!postPage&&!postApi)return null;
+ if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized)return {kind:"deny"};
+ if(leadPage||postPage){
+  if(!["GET","HEAD"].includes(request.method)||(postPage&&u.pathname!==M11_BO_NATIVE_POST_PATH))return {kind:"deny"};
+  const query=leadPage?nativeBoLeadPageQuery(u,request.headers.get("rsc")):nativeBoPostPageQuery(u,request.headers.get("rsc"));
+  return query?{kind:"bo-native",path:u.pathname,centerId:query.centerId}:{kind:"deny"};
+ }
+ if(postApi){
+  if(!isM11NativePostApi(u,request.method)||[...u.searchParams.keys()].some(k=>u.searchParams.getAll(k).length!==1))return {kind:"deny"};
+  if(request.method!=="GET"&&request.headers.get("origin")!==u.origin)return {kind:"deny"};
+  if(request.headers.has("origin")&&request.headers.get("origin")!==u.origin)return {kind:"deny"};
+  return {kind:"bo-native-api"};
+ }
+ const route=leadHouseholdRoute(u.pathname.slice("/api/bo/".length));
+ if(!route||route.method!==request.method)return {kind:"deny"};
+ if(request.method==="POST"&&request.headers.get("origin")!==u.origin)return {kind:"deny"};
+ for(const k of u.searchParams.keys())if(!route.hist||!["limit","cursor"].includes(k)||u.searchParams.getAll(k).length!==1)return {kind:"deny"};
+ return {kind:"bo-native-api"};
+}

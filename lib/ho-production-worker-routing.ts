@@ -41,7 +41,7 @@ export async function handleHoProductionWorkerRequest(
       const shell=decideM11ShellRequest(request,env);
       if(shell.kind==="deny")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
       if(shell.kind==="redirect")return new Response(null,{status:307,headers:{location:new URL(shell.path,request.url).href,"cache-control":"no-store"}});
-      if(shell.kind==="bo"||shell.kind==="tos")return application();
+      if(shell.kind==="bo"||shell.kind==="tos"||shell.kind==="bo-native"||shell.kind==="bo-native-api")return application();
       return boProductionNativeReadEntryDenial(request, env) ?? legacyAssetFirst();
     }
   }

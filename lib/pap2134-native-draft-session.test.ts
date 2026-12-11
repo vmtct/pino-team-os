@@ -11,7 +11,7 @@ function setup(grants:string[],center=A){
  return {calls,options:{origin,fetcher,journal}};
 }
 test("session candidate uses canonical actor and verified selected center; view-only cannot create",async()=>{const x=setup(["piner.post.view"]);const s=await openNativeDraftSession(A,"centers",signal,x.options);assert.equal(s.userId,U);assert.equal(s.controller.centerId,A);assert.equal(s.canCreate(),false);await assert.rejects(s.personChoices("AFTERSCHOOL",signal));assert.deepEqual(x.calls,["/api/bo/context","/api/bo/centers"]);s.dispose();assert.equal(s.context.authorize("piner.post.view"),false);});
-test("no preview discriminator grant, no foreign center, no production host",async()=>{const x=setup(["local.posts.preview"]);await assert.rejects(openNativeDraftSession(A,"centers",signal,x.options));const y=setup(["piner.post.view"],B);await assert.rejects(openNativeDraftSession(A,"centers",signal,y.options));const z=setup(["piner.post.view"]);await assert.rejects(openNativeDraftSession(A,"centers",signal,{...z.options,origin:"https://bo.pinohouse.art"}));assert.equal(z.calls.length,0);});
+test("no preview discriminator grant, no foreign center, no foreign host",async()=>{const x=setup(["local.posts.preview"]);await assert.rejects(openNativeDraftSession(A,"centers",signal,x.options));const y=setup(["piner.post.view"],B);await assert.rejects(openNativeDraftSession(A,"centers",signal,y.options));const z=setup(["piner.post.view"]);await assert.rejects(openNativeDraftSession(A,"centers",signal,{...z.options,origin:"https://evil.invalid"}));assert.equal(z.calls.length,0);});
 
 test("native Media read and edit use exact selected actor, not create capability",async()=>{
  const x=setup(["piner.post.view","piner.post.edit"]),P="01900000-0000-7000-8000-000000000004",I="01900000-0000-7000-8000-000000000005";
@@ -117,3 +117,20 @@ test("PAP-2386 native coordinator retains uncertain ordered submission until exa
  assert.deepEqual(await s.diaryUpload.pending(signal),{pending:true,retryPostId:null});
  await assert.rejects(s.diaryUpload.retry(P,signal));assert(!x.calls.some(p=>p.includes("/piner-posts")));s.dispose();
  });
+
+test("PAP-2706 exact BO Production Post session reuses verified Core scope; submit remains distinct",async()=>{
+ const P="01900000-0000-7000-8000-000000000004",I="01900000-0000-7000-8000-000000000005",prod="https://bo.pinohouse.art",x=setup(["piner.post.view","piner.post.submit"]);
+ const calls:string[]=[];
+ const s=await openNativeDraftSession(A,"centers",signal,{...x.options,origin:prod,fetcher:async(input,init)=>{
+  const url=new URL(String(input));assert.equal(url.origin,prod);
+  if(!url.pathname.includes("/piner-posts/"))return x.options.fetcher(input,init);
+  calls.push(url.pathname);assert.equal(url.searchParams.get("centerId"),A);assert.equal(new Headers(init?.headers).get("x-pino-expected-actor"),U);
+  if(url.pathname.endsWith("/submission-state"))return Response.json({data:{postId:P,centerId:A,status:"PENDING_APPROVAL",version:2,submittedAttachmentIds:[I]}});
+  return Response.json({data:{post:{id:P,centerId:A,status:"PENDING_APPROVAL",version:2},committedVersion:2,replayed:false}});
+ }});
+ assert.equal(s.canSubmit(),true);assert.equal(s.canCompose(),false);assert.equal(s.canEditMedia(),false);
+ await assert.rejects(s.workflowRead.state(P,signal));
+ const receipt=await s.workflow.run({kind:"submit",postId:P,attachmentIds:[I],expectedVersion:1,idempotencyKey:"workflow-test-2706"},signal);
+ assert.equal(receipt.committedVersion,2);assert.equal(await s.workflow.hasPending(signal),false);
+ assert.deepEqual(calls,["/api/bo/learning/piner-posts/"+P+"/submit","/api/bo/learning/piner-posts/"+P+"/submission-state"]);s.dispose();
+});

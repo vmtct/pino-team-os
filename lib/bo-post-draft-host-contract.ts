@@ -9,6 +9,10 @@ export function postDraftHostDecision(host:string,path:string,method:string):"ne
  const lower=path.toLowerCase();
  if(!lower.startsWith(PAGE)&&!lower.startsWith(BASE))return null;
  if(host!=="bo.staging.pinohouse.art")return "not_found";
+ return postDraftRouteDecision(path,method);
+}
+/** PAP-2706: shared route grammar only; independent server environment/host gates still apply. */
+export function postDraftRouteDecision(path:string,method:string):"next"|"not_found"{
  if(path===PAGE)return method==="GET"||method==="HEAD"?"next":"not_found";
  if(path===BASE)return method==="GET"||method==="POST"?"next":"not_found";
  if(path===PEOPLE)return method==="GET"?"next":"not_found";
