@@ -15,6 +15,8 @@ import {canonicalLeadStageQuery} from "@/app/bo/sales/leads/native-lead-query";
 import { parseNativePostQuery } from "@/app/bo/piner-posts/native-post-query";
 import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,parseCameraStageReview} from "@/lib/pap1612-camera-stage-route";
 import {invalidStaffPhaseOneRequest} from "@/app/ho/staff/staff-phase-one-route";
+import {staffCombinedM1BEnabled,staffCombinedM1BUrl,staffCombinedM1BRecoveryPath,STAFF_COMBINED_M1B_PATH} from "@/app/ho/staff/staff-combined-m1b-route";
+import type {StaffReviewEnv} from "@/app/ho/staff/staff-stage-review-route";
 
 export function middleware(request: NextRequest) {
   // Source assets are served only through the authenticated staging controller.
@@ -26,6 +28,11 @@ export function middleware(request: NextRequest) {
     try { env = (getCloudflareContext() as unknown as {env: HoProductionAdmissionEnv}).env; }
     catch { /* No trusted runtime context: deny. */ }
     return handleHoProductionMiddleware(request, env);
+  }
+  // PAP-2676 + PAP-2418: canonical grammar only after the HO Production guard.
+  let staffCombinedEnabled=false,staffCombinedSyntax=false,staffCombinedReturnTo:string|null=null;
+  if(normalizeHostname(host)===HO_STAGING_HOSTNAME&&request.nextUrl.pathname===STAFF_COMBINED_M1B_PATH&&["GET","HEAD"].includes(request.method)){
+    try{const {env}=getCloudflareContext() as unknown as {env:StaffReviewEnv};staffCombinedEnabled=staffCombinedM1BEnabled(env,normalizeHostname(host));if(staffCombinedEnabled){const q=new URLSearchParams(request.nextUrl.searchParams);if(request.headers.get("rsc")==="1")q.delete("_rsc");const canonical=staffCombinedM1BUrl(q);staffCombinedSyntax=Boolean(canonical);if(canonical)staffCombinedReturnTo=staffCombinedM1BRecoveryPath(canonical);}}catch{/* Existing page admission still requires server proof. */}
   }
   // PAP-2451: only a server-owned staging binding can admit fixture navigation.
   // Page-level auth/actor/Center proof remains mandatory. No caller-supplied flags.
@@ -87,7 +94,7 @@ export function middleware(request: NextRequest) {
   forwarded.delete("x-pino-ho-auth-page");
   forwarded.delete("x-pino-ho-return-to");
   if (normalizeHostname(host) === HO_STAGING_HOSTNAME && request.nextUrl.pathname.startsWith("/ho")) {
-    const ret = safeHoReturnTo(request.nextUrl.pathname + request.nextUrl.search);
+    const ret = staffCombinedEnabled?staffCombinedReturnTo:safeHoReturnTo(request.nextUrl.pathname + request.nextUrl.search);
     if (ret) forwarded.set("x-pino-ho-return-to",ret);
   }
   if (requiresBoStagingPageSession(host, request.nextUrl.pathname) || requiresBoStaffPasswordSession(host, request.nextUrl.pathname)) forwarded.set("x-pino-bo-runtime-path", request.nextUrl.pathname);
@@ -121,7 +128,7 @@ export function middleware(request: NextRequest) {
   if (decision.action === "next") {
     if (normalizeHostname(host) === HO_STAGING_HOSTNAME && request.nextUrl.pathname.startsWith("/ho") && !request.cookies.get("pino_staff_password_session")?.value) {
       const login = new URL("/staff-login", request.url);
-      const ret = safeHoReturnTo(request.nextUrl.pathname + request.nextUrl.search);
+      const ret = staffCombinedEnabled?staffCombinedReturnTo:safeHoReturnTo(request.nextUrl.pathname + request.nextUrl.search);
       if (ret) login.searchParams.set("returnTo", ret);
       return NextResponse.redirect(login, 307);
     }
@@ -161,7 +168,7 @@ export function middleware(request: NextRequest) {
       if(canonicalLeadStageQuery(params)===null)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
     }
     // PAP-2395: once native Staff is admitted, reject malformed links before streaming.
-    if(invalidStaffPhaseOneRequest(normalizeHostname(host),request.nextUrl.pathname,request.method,request.nextUrl.searchParams,request.headers.get("rsc")))
+    if(staffCombinedEnabled?!staffCombinedSyntax:invalidStaffPhaseOneRequest(normalizeHostname(host),request.nextUrl.pathname,request.method,request.nextUrl.searchParams,request.headers.get("rsc")))
       return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
     // PAP-2369: exact canonical synthetic-only HO preview, reject invalid links before streaming.
     if(normalizeHostname(host)===HO_STAGING_HOSTNAME && request.nextUrl.pathname==="/ho/learning-spaces" && ["GET","HEAD"].includes(request.method)){
