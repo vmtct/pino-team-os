@@ -94,18 +94,18 @@ async function locateAccount(centerId: string, parentId: string) {
 
 const overview = [{ id: "account", label: "Thông tin tài khoản", fields: directory.fields.map((field) => field.key) }];
 
-export function AfterschoolAccounts({localPiiReview=false,stagePiiReview}:{localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope}={}) {
+export function AfterschoolAccounts({localPiiReview=false,stagePiiReview,readOnly=false}:{localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope;readOnly?:boolean}={}) {
   const selection = useBoCenterSelection();
   if(localPiiReview){if(typeof window==="undefined"||!isLocalAccountPiiReview(location.origin,location.pathname,location.search,location.hash,self.origin)||selection?.selected!==ACCOUNT_MOCK_CENTER)throw Error("Local synthetic account review only");return <ScopedAccounts key={ACCOUNT_MOCK_CENTER} centerId={ACCOUNT_MOCK_CENTER} localPiiReview/>;}
   if(stagePiiReview){if(typeof window==="undefined"||stagePiiReview.centerId!==selection?.selected||!selection.centers.some(c=>c.id===stagePiiReview.centerId)||!isAccountPiiStageLocation(location.origin,location.pathname,location.search,location.hash,stagePiiReview.centerId))throw Error("Scoped Staging account review only");return <ScopedAccounts key={stagePiiReview.centerId+":"+stagePiiReview.canOpenPicker} centerId={stagePiiReview.centerId} stagePiiReview={stagePiiReview}/>;}
   if (selection?.error) return <p role="alert">{selection.error}</p>;
   if (selection?.loading) return <p role="status">Đang xác thực cơ sở…</p>;
   if (!selection?.selected) return <p role="status">Chọn cơ sở để xem tài khoản.</p>;
-  return <ScopedAccounts key={selection.selected} centerId={selection.selected} />;
+  return <ScopedAccounts key={selection.selected} centerId={selection.selected} readOnly={readOnly}/>;
 }
 
 const initial = () => ({ ...defaultTable(directory.fields), pageSize: 15 });
-function ScopedAccounts({ centerId,localPiiReview=false,stagePiiReview }: { centerId: string;localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope }) {
+function ScopedAccounts({ centerId,localPiiReview=false,stagePiiReview,readOnly=false }: { centerId: string;localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope;readOnly?:boolean }) {
   const preview=localPiiReview||Boolean(stagePiiReview);
   const menu = useContext(BoApplicationShellContext);
   const stagingUser = useBoStagingUser();
@@ -151,9 +151,9 @@ function ScopedAccounts({ centerId,localPiiReview=false,stagePiiReview }: { cent
     setPage(1);
     setActiveView(view?.id ?? null);
   };
-  const actionsEnabled = !preview && Boolean(stagingUser && result && !error);
-  const pickerEnabled=preview?Boolean(result&&!error&&(localPiiReview||stagePiiReview?.canOpenPicker)):actionsEnabled;
-  const pinActionDrawer = !preview && pinDrawer && <AfterschoolPinDrawer centerId={centerId} parent={pinDrawer.parent}
+  const actionsEnabled = !readOnly && !preview && Boolean(stagingUser && result && !error);
+  const pickerEnabled=!readOnly&&(preview?Boolean(result&&!error&&(localPiiReview||stagePiiReview?.canOpenPicker)):actionsEnabled);
+  const pinActionDrawer = !readOnly && !preview && pinDrawer && <AfterschoolPinDrawer centerId={centerId} parent={pinDrawer.parent}
     onClose={() => setPinDrawer(null)}
     onChanged={() => {
       setCursor(undefined); setRetry((value) => value + 1);

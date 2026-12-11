@@ -7,6 +7,7 @@ import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
 import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
+import {guardM11DirectoryRead} from "./bo-m11-workforce-auth";
 import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
 import { AFTERSCHOOL_HISTORY_READ, afterschoolHistoryCoreRequest, validateAfterschoolHistoryPage } from "./bo-afterschool-history";
 import { boPublicViewCoreRoute } from "./bo-public-view-route-guard";
@@ -98,6 +99,7 @@ export async function handleBoOperationalReadRequest(
       if (auditRead) validateHoAuditQuery(url.searchParams);
       validateHoA1Query(path,url.searchParams);
     }
+    if(path===AFTERSCHOOL_DIRECTORY_READ||AFTERSCHOOL_HISTORY_READ.test(path)){const denied=await guardM11DirectoryRead(request,env);if(denied)return denied;}
     const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(url.hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
     if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
     const credential = await teamCredential(request, env, "BO");
@@ -113,7 +115,7 @@ export async function handleBoOperationalReadRequest(
       return json(result.body, result.status, { "x-request-id": result.requestId });
     }
     if (AFTERSCHOOL_HISTORY_READ.test(path)) {
-      if (url.hostname !== BO_STAGING_HOSTNAME) return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
+      if (url.hostname !== BO_STAGING_HOSTNAME && url.hostname !== "bo.pinohouse.art") return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
       const history=afterschoolHistoryCoreRequest(path,url);
       const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,history.request,credential);
       if(result.status!==200) return json({error:{code:"AFTERSCHOOL_HISTORY_UNAVAILABLE",message:"History unavailable"}},result.status,{"x-request-id":result.requestId});

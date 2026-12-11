@@ -1,7 +1,7 @@
 "use client";
 /** PAP-2161 / MT-WORKSHOP. Reusable native FE; no persistence, identity or business policy invented here. */
 import {useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
-import {browserTddNavigation} from "@/lib/workspace-adapters/navigation";
+import {browserTddNavigation,boProductionWorkshopNavigation} from "@/lib/workspace-adapters/navigation";
 import {TddRenderer} from "@/app/components/workspace-renderer/Renderer";
 import {TddDetail,RecordState,TddPreferencePolicy} from "@/app/components/workspace-renderer/Record";
 import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
@@ -24,9 +24,9 @@ export function checkWorkshop(input:WorkshopInput){
  if(input.capacity!==null&&(!Number.isInteger(input.capacity)||input.capacity<1))return "Sức chứa phải là số nguyên dương.";
  return "";
 }
-export function WorkshopWorkspace({binding,context,initialRows,port,read,nativeNavigation=false}:{binding:WorkshopBinding;context:AuthorizationContext;initialRows:readonly VersionedWorkshop[];port?:WorkshopPort;read?:(id:string)=>Promise<VersionedWorkshop>;nativeNavigation?:boolean}){
+export function WorkshopWorkspace({binding,context,initialRows,port,read,nativeNavigation=false,productionRead=false}:{binding:WorkshopBinding;context:AuthorizationContext;initialRows:readonly VersionedWorkshop[];port?:WorkshopPort;read?:(id:string)=>Promise<VersionedWorkshop>;nativeNavigation?:boolean;productionRead?:boolean}){
  const {registry,schema,module,fields}=binding,menu=useContext(TddHostMenu);
- const navigation=useMemo(()=>nativeNavigation?browserTddNavigation(schema.surface,schema.surface==="HO"?"mytimeWorkshops":"mytime-workshops",binding.query):null,[nativeNavigation,schema.surface,binding.query]);
+ const navigation=useMemo(()=>nativeNavigation?(productionRead?boProductionWorkshopNavigation(binding.query):browserTddNavigation(schema.surface,schema.surface==="HO"?"mytimeWorkshops":"mytime-workshops",binding.query)):null,[nativeNavigation,schema.surface,binding.query,productionRead]);
  const [rows,setRows]=useState(initialRows),[query,setQuery]=useState<TableQuery<WorkshopFields>>(()=>navigation?.read().query??binding.query);
  const [tab,setTab]=useState("overview");
  const [selected,setSelected]=useState<string|null>(null),[detail,setDetail]=useState(false);

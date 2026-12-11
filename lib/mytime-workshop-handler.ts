@@ -5,7 +5,9 @@ import {callFounderCoreWithStaffPassword,type PinoCoreBinding,type FounderReques
 import {callBoAccessCoreWithCredential,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError} from "./team-auth";
 import {HO_STAGING_HOSTNAME,BO_STAGING_HOSTNAME,normalizeHostname} from "./host-boundary";
-export interface WorkshopEnv extends HoEnv {PINO_CORE?:PinoCoreBinding}
+import {guardM11DirectoryRead} from "./bo-m11-workforce-auth";
+import type {BoM11NativeEnv} from "./bo-m11-native-be";
+export interface WorkshopEnv extends HoEnv,BoM11NativeEnv {PINO_CORE?:PinoCoreBinding}
 const base="learning/mytime-workshops";
 const uuid="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const id=new RegExp("^"+uuid+"$");
@@ -28,7 +30,9 @@ const isWrite=(method:string)=>method==="POST"||method==="PATCH";
 export async function handleMyTimeWorkshop(request:Request,env:WorkshopEnv,surface:"HO"|"BO"):Promise<Response>{
  try{
   const url=new URL(request.url),host=surface==="HO"?HO_STAGING_HOSTNAME:BO_STAGING_HOSTNAME,root="/api/"+surface.toLowerCase()+"/";
-  if(env.APP_ENV!=="staging"||url.origin!=="https://"+host||normalizeHostname(request.headers.get("host")??"")!==host||!url.pathname.startsWith(root)||url.hash||url.username||url.password)return fail(404,"PLATFORM_NOT_FOUND");
+  const nativeRead=surface==="BO"&&url.hostname==="bo.pinohouse.art";
+  if(nativeRead){const denied=await guardM11DirectoryRead(request,env);if(denied)return denied;}
+  if(!nativeRead&&(env.APP_ENV!=="staging"||url.origin!=="https://"+host||normalizeHostname(request.headers.get("host")??"")!==host||!url.pathname.startsWith(root)||url.hash||url.username||url.password))return fail(404,"PLATFORM_NOT_FOUND");
   const path=url.pathname.slice(root.length),m=record.exec(path),l=lookup.exec(path),list=path===base,method=request.method;
   if(!list&&!m&&!l)return fail(404,"PLATFORM_NOT_FOUND");
   const history=m?.[2]==="/history",cancel=m?.[2]==="/cancel";
@@ -59,7 +63,7 @@ export async function handleMyTimeWorkshop(request:Request,env:WorkshopEnv,surfa
    if(!env.PINO_CORE?.executeWithStaffPassword)return fail(503,"PLATFORM_UNAVAILABLE");
    const result=await callFounderCoreWithStaffPassword(env.PINO_CORE,core,credential.token);return json(result.status,result.body);
   }
-  const credential=await teamCredential(request,env,"BO");if(credential.kind==="support")return fail(403,"ACCESS_PERMISSION_DENIED");
+  const credential=await teamCredential(request,env,"BO");if(credential.kind==="support"||nativeRead&&credential.kind!=="password")return fail(403,"ACCESS_PERMISSION_DENIED");
   const req:BoAccessRequest={method,path:core.path,resource:{centerId:center!}};
   const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,req,credential);return json(result.status,result.body);
  }catch(e){if(e instanceof BadInput)return fail(400,"PLATFORM_INVALID_INPUT");if(e instanceof BoShellGateError||e instanceof TeamAuthError)return fail(e.status,"ACCESS_PERMISSION_DENIED");return fail(503,"PLATFORM_UNAVAILABLE");}
