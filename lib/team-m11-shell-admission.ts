@@ -7,6 +7,7 @@ export type M11ShellEnv=BoProductionNativeReadEnv&BoM11NativeEnv&{TOS_PRODUCTION
 export const M11_SHELL_FLAG="ho-bo-tos-shell-v1";
 export const M11_BO_RENDER_PATH="/bo/m11-shell-render";
 export const M11_BO_ROUTE_HEADER="x-pino-m11-bo-route";
+export const M11_BO_CENTER_HEADER="x-pino-m11-bo-center";
 export const M11_TOS_ROUTE_HEADER="x-pino-m11-tos-route";
 export const M11_BO_SHELL_MODULES=[
  ["/bo","Home","Workspace"],

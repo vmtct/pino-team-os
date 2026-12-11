@@ -2,7 +2,8 @@
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {BO_STAGING_HOSTNAME} from "./host-boundary";
-export interface BoMyTimeGuestEnv extends TeamAccessEnv{PINO_BO_CORE:BoAccessCoreBinding;APP_ENV?:string;}
+import {m11NativeGuestApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
+export interface BoMyTimeGuestEnv extends TeamAccessEnv,BoM11NativeEnv{PINO_BO_CORE:BoAccessCoreBinding;}
 const base="identity/mytime-guests",uuid="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",id=new RegExp("^"+uuid+"$"),detail=new RegExp("^"+base+"/"+uuid+"$"),history=new RegExp("^"+base+"/"+uuid+"/history$");
 import {validIntakeBoundary} from "./guest-intake-contract";
 class BadInput extends Error{}
@@ -18,7 +19,8 @@ async function readBody(request:Request){
 export async function handleBoMyTimeGuestRequest(request:Request,env:BoMyTimeGuestEnv,path:string):Promise<Response>{
  try{
   const url=new URL(request.url),isDetail=detail.test(path),isHistory=history.test(path),method=request.method,isList=path===base;
-  if(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME||url.pathname!=="/api/bo/"+path||(!isDetail&&!isHistory&&!isList))return failure(404,"PLATFORM_NOT_FOUND");
+  const production=m11NativeGuestApiAllowed(request,env);
+  if((!production&&(env.APP_ENV!=="staging"||url.origin!=="https://"+BO_STAGING_HOSTNAME))||url.pathname!=="/api/bo/"+path||(!isDetail&&!isHistory&&!isList))return failure(404,"PLATFORM_NOT_FOUND");
   if(method!=="GET"&&!(method==="POST"&&isList)&&!(method==="PATCH"&&isDetail))return failure(405,"PLATFORM_METHOD_NOT_ALLOWED");
   const allowed=method==="GET"&&isList?["centerId","limit","beforeId"]:["centerId"];
   for(const k of url.searchParams.keys())if(!allowed.includes(k)||url.searchParams.getAll(k).length!==1)throw new BadInput();
@@ -34,6 +36,14 @@ export async function handleBoMyTimeGuestRequest(request:Request,env:BoMyTimeGue
    const key=request.headers.get("idempotency-key");if(!key||!/^[A-Za-z0-9_-]{16,128}$/.test(key))throw new BadInput();
    const input=await readBody(request);if(!validIntakeBoundary(input,method==="PATCH"?"PATCH":"POST"))throw new BadInput();
    core.body=input;core.idempotencyKey=key;
+  }
+  if(production){
+   const actor=request.headers.get("x-pino-expected-actor");if(!actor||!id.test(actor))return failure(400,"PLATFORM_INVALID_INPUT");
+   const proof=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"context",resource:{centerId}},credential);
+   if(proof.status!==200)return failure(proof.status===401?401:proof.status===403?403:503,"ACCESS_PERMISSION_DENIED");
+   const value=(proof.body as {data?:{userId?:unknown;staffMemberId?:unknown;surface?:unknown;entitled?:unknown;permissionKeys?:unknown}}|null)?.data;
+   const grant=method==="POST"?"identity.mytime_guest.create":method==="PATCH"?"identity.mytime_guest.edit":isHistory?"access.audit.view":"identity.mytime_guest.view";
+   if(!value||value.userId!==actor||typeof value.staffMemberId!=="string"||!value.staffMemberId||value.surface!=="BO"||value.entitled!==true||!Array.isArray(value.permissionKeys)||!value.permissionKeys.includes("identity.mytime_guest.view")||!value.permissionKeys.includes(grant))return failure(403,"ACCESS_PERMISSION_DENIED");
   }
   const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,core,credential);
   return json(result.body,result.status,result.requestId);

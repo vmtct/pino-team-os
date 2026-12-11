@@ -5,6 +5,7 @@ import { decideHostBoundary, HO_STAGING_HOSTNAME, isBoHostname } from "../host-b
 import type { AuthorizationContext } from "../workspace-schema";
 import { HO_PRODUCTION_ORIGIN, isHoProductionCentersRead } from "../ho-production-admission";
 import {isM11NativePostApi,M11_BO_PROD_HOST} from "../bo-m11-native-be";
+import {isM11GuestApi,isM11ParentApi} from "../bo-m11-guest-parent-contract";
 import type { SurfaceScope } from "./contracts";
 
 export const adapterError = (status: number) => new BoApiError(status, "Không thể truy cập dữ liệu được yêu cầu.", null);
@@ -23,12 +24,16 @@ export function hoProductionCentersSession(origin: string | undefined, fetcher: 
 
 /** PAP-2706: Posts-only client aperture, server BFF independently requires exact release admission. */
 export function boProductionPostSession(origin:string,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource}){
- return createSurfaceSession("BO",origin,fetcher??fetch,center,false,true);
+ return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"posts");
 }
-function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionPost=false) {
+export function boProductionGuestSession(origin:string,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){
+ return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"guests",expectedActor);
+}
+function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|null=null,expectedActor?:string) {
   const base = new URL(origin ?? window.location.origin);
   if (productionHo && (surface !== "HO" || base.origin !== HO_PRODUCTION_ORIGIN)) throw adapterError(404);
-  if(productionPost&&(surface!=="BO"||base.origin!=="https://"+M11_BO_PROD_HOST||!center))throw adapterError(404);
+  if(productionFeature&&(surface!=="BO"||base.origin!=="https://"+M11_BO_PROD_HOST||!center))throw adapterError(404);
+  if(productionFeature==="guests"&&(!expectedActor||!/^[-0-9a-f]{36}$/.test(expectedActor)))throw adapterError(403);
   if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password ||
       (surface === "BO" ? !isBoHostname(base.hostname) : !productionHo && base.hostname !== HO_STAGING_HOSTNAME) ||
       (typeof window !== "undefined" && window.location.origin !== base.origin)) throw adapterError(404);
@@ -43,9 +48,12 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     lifetime.signal.throwIfAborted();
     const url = new URL(input instanceof Request ? input.url : String(input), base);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    const postScopeRead=productionPost&&method==="GET"&&!url.search&&(url.pathname==="/api/bo/context"||url.pathname==="/api/bo/"+center?.source);
-    const nativePostRoute=productionPost&&isM11NativePostApi(url,method,center?.id);
-    if(productionPost&&!postScopeRead&&!nativePostRoute)throw adapterError(404);
+    const scopeRead=!!productionFeature&&method==="GET"&&!url.search&&(url.pathname==="/api/bo/context"||url.pathname==="/api/bo/"+center?.source);
+    const nativePostRoute=productionFeature==="posts"&&isM11NativePostApi(url,method,center?.id);
+    const nativeGuestRoute=productionFeature==="guests"&&isM11GuestApi(url,method,center?.id);
+    const guestParentRoute=productionFeature==="guests"&&isM11ParentApi(url,method,center?.id,true);
+    if(productionFeature&&!scopeRead&&!nativePostRoute&&!nativeGuestRoute&&!guestParentRoute)throw adapterError(404);
+    if(productionFeature==="guests"&&!scopeRead&&(!principal||principal.userId!==expectedActor||revoked))throw adapterError(403);
     // PAP-1017: only the two existing server-authorized Center reads; no client grant.
     if (productionHo && (url.search || !isHoProductionCentersRead(url.pathname, method))) throw adapterError(404);
     const admittedHoGlobalTerms = surface === "HO" && !url.search && isGlobalTermsRequest(url.pathname, method);
@@ -99,9 +107,10 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
         Number(url.searchParams.get("limit")) <= 50)) &&
       (!url.searchParams.has("cursor") || /^[A-Za-z0-9_-]{20,2048}$/.test(url.searchParams.get("cursor")!));
     if (url.origin !== base.origin || !(url.pathname.startsWith("/api/bo/") || admittedHoBills || admittedHoGlobalTerms || admittedHoPassInventory || admittedHoGlobalTermWeeksRead || admittedHoShiftTemplateRead || admittedHoDiary || admittedHoMissionDetail || admittedHoMissionPathDirectory || admittedHoMissionHistory || admittedHoStaffDirectory || admittedHoStaffLinkRead || admittedHoSpecialtyList || admittedHoSpecialtyDetail || admittedHoSpecialtyOptions || admittedHoSpecialtyHistory) || url.username || url.password || url.hash ||
-        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && !nativePostRoute && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
+        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && !nativePostRoute && !nativeGuestRoute && !guestParentRoute && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
         (surface === "HO" && method !== "GET" && !admittedHoGlobalTerms)) throw adapterError(404);
     const headers = new Headers(init?.headers);
+    if(nativeGuestRoute){if(headers.has("x-pino-expected-actor")&&headers.get("x-pino-expected-actor")!==expectedActor)throw adapterError(403);headers.set("x-pino-expected-actor",expectedActor!);}
     if (["authorization", "cookie", "host", "x-pino-surface"].some(key => headers.has(key))) throw adapterError(403);
     const signal = init?.signal ? AbortSignal.any([init.signal, lifetime.signal]) : lifetime.signal;
     const result = await fetcher(url.toString(), { ...init, method, headers, credentials: "same-origin", cache: "no-store", redirect: "error", signal });
@@ -123,7 +132,7 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     // HO uses the existing server HO gate before receiving this BO Core principal.
     if (!data || data.surface !== "BO" || data.entitled !== true || typeof data.userId !== "string" || !data.userId.trim() ||
         !Array.isArray(data.permissionKeys) || data.permissionKeys.some(p => typeof p !== "string")) throw adapterError(403);
-    if (principal && principal.userId !== data.userId) { grants.clear(); revoked = true; throw adapterError(401); }
+    if (expectedActor&&data.userId!==expectedActor||principal && principal.userId !== data.userId) { grants.clear(); revoked = true; throw adapterError(401); }
     if (revoked) throw adapterError(403);
     const next = new Set(data.permissionKeys as string[]);
     if (!next.has("team.bo.access")) { grants.clear(); revoked = true; throw adapterError(403); }

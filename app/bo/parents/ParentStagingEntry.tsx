@@ -1,7 +1,7 @@
 "use client";
 /** PAP-2387 / SCH-PARENTS-GUARDIANS: authenticated Staging-only live Parent integration. */
 import {useEffect,useMemo,useState} from "react";
-import {useBoStagingUser} from "../components/registration/BoRuntimeBoundary";
+import {useBoStagingUser,useBoM11NativeParentUser} from "../components/registration/BoRuntimeBoundary";
 import {useBoCenterSelection} from "../components/registration/BoCenterSelection";
 import {BoRegistrationWorkspace,type BoWorkspaceSource} from "../components/registration/BoRegistrationWorkspace";
 import {unifiedBoWorkspaceSource} from "../architecture/bo-unified-workspace-source";
@@ -11,8 +11,8 @@ import {ParentLiveScope} from "./parent-live-context";
 import {loadNativeParentLiveGrants} from "./parent-native-data";
 import {parentNativeModule} from "./parent-native-model";
 const source:BoWorkspaceSource={...unifiedBoWorkspaceSource,readOnly:true,modules:{...unifiedBoWorkspaceSource.modules,parents:parentNativeModule},load:async()=>{throw Error("Parent owns scoped native record transport");}};
-export function ParentStagingEntry({actorEmail,actorId,canCreate,canEdit}:{actorEmail:string;actorId:string;canCreate:boolean;canEdit:boolean}){
- const user=useBoStagingUser(),center=useBoCenterSelection(),selected=center?.selected??"";
+export function ParentStagingEntry({actorEmail,actorId,canCreate,canEdit,production=false}:{actorEmail:string;actorId:string;canCreate:boolean;canEdit:boolean;production?:boolean}){
+ const stagingUser=useBoStagingUser(),productionUser=useBoM11NativeParentUser(),user=production?productionUser:stagingUser,center=useBoCenterSelection(),selected=center?.selected??"";
  if(!user||user.email!==actorEmail||!center||center.error)return <RecordState status="denied"/>;
  if(center.loading)return <RecordState status="loading"/>;
  if(!selected||!center.centers.some(c=>c.id===selected))return <RecordState status="denied"/>;

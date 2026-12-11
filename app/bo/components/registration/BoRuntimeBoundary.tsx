@@ -23,6 +23,8 @@ const SubscriptionDirectoryDsa = dynamic(() => import("../../subscriptions/Subsc
 const MissionsTdd = dynamic(() => import("../../missions/BoMissionsTdd").then(module => module.BoMissionsTdd), { ssr: false });
 const RuntimeContext = createContext<Pick<BoShellContext, "displayName" | "email"> | null>(null);
 const ProductionNativeReadContext = createContext<Pick<BoShellContext, "displayName" | "email"> | null>(null);
+const ProductionNativeParentContext = createContext<Pick<BoShellContext, "displayName" | "email"> | null>(null);
+export function useBoM11NativeParentUser(){const user=useContext(ProductionNativeParentContext),path=usePathname();return path==="/bo/parents"?user:null;}
 // PAP-1545 / PAP-1316: Access audit is a Core GLOBAL collection. Keep the
 // master workspace Center for navigation but never imply that it filters Audits.
 // Immutable audit events have no generic Create/Edit writer.
@@ -39,8 +41,8 @@ export function useBoProductionNativeReadUser(moduleKey: string) {
   const pathname = usePathname();
   return currentUser && boProductionNativeReadPath(pathname, moduleKey) ? currentUser : null;
 }
-export function BoRuntimeBoundary({ currentUser, children, staging = true, productionNativeReads = false }: { currentUser: Pick<BoShellContext, "displayName" | "email">; children: React.ReactNode; staging?: boolean; productionNativeReads?: boolean }) {
-  return <ProductionNativeReadContext.Provider value={!staging && productionNativeReads ? currentUser : null}><RuntimeContext.Provider value={staging ? currentUser : null}><BoCenterSelectionProvider>{children}</BoCenterSelectionProvider><BoAuthenticatedAccount displayName={currentUser.displayName} email={currentUser.email} profileHref={staging ? undefined : "/bo/profile"} /></RuntimeContext.Provider></ProductionNativeReadContext.Provider>;
+export function BoRuntimeBoundary({ currentUser, children, staging = true, productionNativeReads = false, productionNativeParent=false }: { currentUser: Pick<BoShellContext, "displayName" | "email">; children: React.ReactNode; staging?: boolean; productionNativeReads?: boolean; productionNativeParent?:boolean }) {
+  return <ProductionNativeParentContext.Provider value={!staging&&productionNativeParent?currentUser:null}><ProductionNativeReadContext.Provider value={!staging && productionNativeReads ? currentUser : null}><RuntimeContext.Provider value={staging ? currentUser : null}><BoCenterSelectionProvider>{children}</BoCenterSelectionProvider><BoAuthenticatedAccount displayName={currentUser.displayName} email={currentUser.email} profileHref={staging ? undefined : "/bo/profile"} /></RuntimeContext.Provider></ProductionNativeReadContext.Provider></ProductionNativeParentContext.Provider>;
 }
 function CenterReadPending({ message, denied }: { message: string; denied: boolean }) {
   const menu = useContext(TddHostMenu);

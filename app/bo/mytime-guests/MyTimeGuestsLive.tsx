@@ -5,7 +5,7 @@ import {TddHostMenu} from "@/app/components/workspace-adapters/SurfaceWorkspace"
 import {RecordState} from "@/app/components/workspace-renderer/Record";
 import {TddRegistry} from "@/lib/workspace-schema";
 import {bindSurface} from "@/lib/workspace-adapters/adapter";
-import {surfaceSession,adapterError} from "@/lib/workspace-adapters/session";
+import {surfaceSession,boProductionGuestSession,adapterError} from "@/lib/workspace-adapters/session";
 import type {AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import {useBoCenterSelection} from "../components/registration/BoCenterSelection";
 import {BoMyTimeGuests,type GuestPort,type VersionedGuest} from "./BoMyTimeGuests";
@@ -18,17 +18,17 @@ import {BoApiError} from "@/lib/bo-api-error";
 import {finishGuestWithParent} from "./guardian-recovery";
 import type {GuardianOption} from "./GuardianPreview";
 type Ready={scopeKey:string;adapter:AuthenticatedSurfaceAdapter<GuestFields>;rows:VersionedGuest[];port:GuestPort;canCreate:boolean};
-export function BoMyTimeGuestsTdd(){
+export function BoMyTimeGuestsTdd({production=false,actorId=""}:{production?:boolean;actorId?:string}={}){
  const selection=useBoCenterSelection(),menu=useContext(TddHostMenu);
  const centerId=!selection?.loading&&!selection?.error&&selection?.centers.some(c=>c.id===selection.selected)?selection.selected:"",source=selection?.source??"centers";
  const [retry,setRetry]=useState(0),[ready,setReady]=useState<Ready|null>(null),[failed,setFailed]=useState("");
- const scopeKey=centerId+":"+source+":"+retry;
+ const scopeKey=centerId+":"+source+":"+retry+":"+String(production)+":"+actorId;
  useEffect(()=>{
   if(!centerId)return;
   const ctl=new AbortController();
   let session:ReturnType<typeof surfaceSession>|undefined;
   void (async()=>{
-   session=surfaceSession("BO",undefined,fetch,{id:centerId,source});
+   session=production?boProductionGuestSession(window.location.origin,fetch,{id:centerId,source},actorId):surfaceSession("BO",undefined,fetch,{id:centerId,source});
    const active=session;
    // Create remains an explicit separately guarded domain command, not a generic TDD capability.
    const adapter=await bindSurface(active,{registry:new TddRegistry(),definition:{...definition,capabilities:{read:READ,edit:EDIT,history:"access.audit.view"}},provider:guestProvider()},ctl.signal);
@@ -79,8 +79,8 @@ export function BoMyTimeGuestsTdd(){
    setReady({scopeKey,adapter,rows,port,canCreate:active.context.authorize(CREATE)});
   })().catch(()=>{if(!ctl.signal.aborted){session?.dispose();setFailed(scopeKey);}});
   return ()=>{ctl.abort();session?.dispose();};
- },[centerId,source,scopeKey]);
+ },[centerId,source,scopeKey,production,actorId]);
  const available=ready?.scopeKey===scopeKey?ready:null;
  if(!available)return <>{menu("mytime-guests-menu")}{selection?.loading?<p role="status">Đang tải cơ sở…</p>:selection?.error?<p role="alert">{selection.error}</p>:!centerId?<p role="status">Chọn cơ sở để xem khách.</p>:failed===scopeKey?<><RecordState status="denied"/><button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></>:<p role="status">Đang tải khách…</p>}</>;
- return <BoMyTimeGuests key={scopeKey} context={available.adapter.context} binding={available.adapter} centerLabel={selection?.centers.find(c=>c.id===centerId)?.displayName??""} initialRows={available.rows} port={available.port} canCreate={available.canCreate} canCreateNow={()=>available.adapter.context.authorize(CREATE)}/>;
+ return <BoMyTimeGuests key={scopeKey} production={production} context={available.adapter.context} binding={available.adapter} centerLabel={selection?.centers.find(c=>c.id===centerId)?.displayName??""} initialRows={available.rows} port={available.port} canCreate={available.canCreate} canCreateNow={()=>available.adapter.context.authorize(CREATE)}/>;
 }

@@ -7,7 +7,7 @@ import { boSkeletonRoute, isBoStagingHost, requiresBoStagingPageSession } from "
 import { safeHoReturnTo } from "@/lib/ho-routes";
 import { targetsHoProductionHost, type HoProductionAdmissionEnv } from "@/lib/ho-production-admission";
 import { handleHoProductionMiddleware } from "@/lib/ho-production-middleware";
-import {decideM11ShellRequest,M11_BO_RENDER_PATH,M11_BO_ROUTE_HEADER,M11_TOS_ROUTE_HEADER,type M11ShellEnv} from "@/lib/team-m11-shell-admission";
+import {decideM11ShellRequest,M11_BO_RENDER_PATH,M11_BO_ROUTE_HEADER,M11_BO_CENTER_HEADER,M11_TOS_ROUTE_HEADER,type M11ShellEnv} from "@/lib/team-m11-shell-admission";
 import { BO_RETURN_HEADER, BO_STAGING_RETURN_HOST, safeBoStagingReturnTo } from "@/lib/bo-staging-return-to";
 
 import {RC_REVIEW_PATH} from "@/app/bo/running-classes/running-class-review-query";
@@ -36,15 +36,15 @@ export function middleware(request: NextRequest) {
   if(shell.kind==="redirect")return NextResponse.redirect(new URL(shell.path,request.url),307);
   if(shell.kind==="bo-native-api"){
     const forwarded=new Headers(request.headers);
-    for(const key of [M11_BO_ROUTE_HEADER,M11_TOS_ROUTE_HEADER,"x-pino-bo-runtime-path",BO_RETURN_HEADER,"x-pino-ho-auth-page","x-pino-ho-return-to"])forwarded.delete(key);
+    for(const key of [M11_BO_ROUTE_HEADER,M11_BO_CENTER_HEADER,M11_TOS_ROUTE_HEADER,"x-pino-bo-runtime-path",BO_RETURN_HEADER,"x-pino-ho-auth-page","x-pino-ho-return-to"])forwarded.delete(key);
     return NextResponse.next({request:{headers:forwarded},headers:{"cache-control":"no-store"}});
   }
   if(shell.kind==="bo"||shell.kind==="tos"||shell.kind==="bo-native"){
-    const forwarded=new Headers(request.headers);forwarded.delete(M11_BO_ROUTE_HEADER);forwarded.delete(M11_TOS_ROUTE_HEADER);
+    const forwarded=new Headers(request.headers);forwarded.delete(M11_BO_ROUTE_HEADER);forwarded.delete(M11_BO_CENTER_HEADER);forwarded.delete(M11_TOS_ROUTE_HEADER);
     if(!request.cookies.get("pino_staff_password_session")?.value)return NextResponse.redirect(new URL("/staff-login",request.url),307);
     if(shell.kind==="bo-native"){
       forwarded.delete(BO_RETURN_HEADER);forwarded.delete("x-pino-ho-auth-page");forwarded.delete("x-pino-ho-return-to");
-      forwarded.set(M11_BO_ROUTE_HEADER,shell.path);forwarded.set("x-pino-bo-runtime-path",shell.path);
+      forwarded.set(M11_BO_ROUTE_HEADER,shell.path);forwarded.set(M11_BO_CENTER_HEADER,shell.centerId??"none");forwarded.set("x-pino-bo-runtime-path",shell.path);
       return NextResponse.next({request:{headers:forwarded},headers:{"cache-control":"no-store"}});
     }
     if(shell.kind==="bo"){
@@ -110,6 +110,7 @@ export function middleware(request: NextRequest) {
   const forwarded = new Headers(request.headers);
   forwarded.delete("x-pino-bo-runtime-path");
   forwarded.delete(M11_BO_ROUTE_HEADER);
+  forwarded.delete(M11_BO_CENTER_HEADER);
   forwarded.delete(M11_TOS_ROUTE_HEADER);
   forwarded.delete(BO_RETURN_HEADER);
   if(normalizeHostname(host)===BO_STAGING_RETURN_HOST){

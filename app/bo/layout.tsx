@@ -11,6 +11,7 @@ import { boProductionNativeReadsEnabled, type BoProductionNativeReadEnv } from "
 import { BoRuntimeBoundary } from "./components/registration/BoRuntimeBoundary";
 import {m11BoShellEnabled,m11BoShellModule,M11_BO_ROUTE_HEADER,type M11ShellEnv} from "@/lib/team-m11-shell-admission";
 import {BO_RETURN_HEADER,BO_STAGING_RETURN_HOST,boStagingAuthPath,safeBoStagingReturnTo} from "@/lib/bo-staging-return-to";
+import {m11BoNativeBeEnabled} from "@/lib/bo-m11-native-be";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export default async function BoLayout({ children }: { children: React.ReactNode
   let productionNativeReads = false;
   let routePath = "";
   let shellPath:string|undefined;
+  let productionNativeParent=false;
   let returnTo:string|null=null;
   try {
     const incoming = await headers();
@@ -32,6 +34,7 @@ export default async function BoLayout({ children }: { children: React.ReactNode
     routePath = requestHeaders.get("x-pino-bo-runtime-path") || "";
     const candidate=requestHeaders.get(M11_BO_ROUTE_HEADER)??"";
     if(m11BoShellEnabled(env,requestHeaders.get("host")??"")&&m11BoShellModule(candidate)&&candidate===routePath)shellPath=candidate;
+    productionNativeParent=m11BoNativeBeEnabled(env,requestHeaders.get("host")??"");
   } catch (error) {
     if (error instanceof BoShellGateError && error.code === "ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED" && returnTo) redirect(boStagingAuthPath("/staff-password/change",returnTo));
     if (error instanceof BoShellGateError && error.status === 401 && returnTo) redirect(boStagingAuthPath("/staff-login",returnTo));
@@ -47,7 +50,7 @@ export default async function BoLayout({ children }: { children: React.ReactNode
     {/* Still consumed by retained V2.3 data-grid interiors, never the outer chrome. */}
     <link rel="stylesheet" href="/bo-legacy-foundation.css" />
     <BoSessionBoundary />
-    <BoRuntimeBoundary currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads}>
+    <BoRuntimeBoundary currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads} productionNativeParent={productionNativeParent}>
       <BoApplicationShell currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads} shellPath={shellPath}>
         {children}
       </BoApplicationShell>

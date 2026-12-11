@@ -7,7 +7,7 @@ import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
 import {TddHostMenu} from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import {fieldValueErrors,type TddRegistry,type AuthorizationContext,type ModuleRow,type ModuleSchema,type MutationAdapter,type TableQuery} from "@/lib/workspace-schema";
 import {GuestParentCommitted,guestKnownFailure} from "./guardian-recovery";
-import {browserTddNavigation} from "@/lib/workspace-adapters/navigation";
+import {browserTddNavigation,boProductionGuestNavigation} from "@/lib/workspace-adapters/navigation";
 import type {BoRecord,BoValue} from "@/lib/bo-registration";
 import {GuardianPreview,blankGuardian,guardianIssue,type GuardianDraft,type GuardianOption} from "./GuardianPreview";
 import {EDIT,READ,fields,queryDefault,registry,guestSchema,guestModule,type GuestFields} from "./schema";
@@ -17,11 +17,11 @@ export type GuestCreateInput={name:string;gender:string;phone:string;birthDate:s
 export type GuestPort={create:(input:GuestCreateInput,key:string)=>Promise<VersionedGuest>;read?:(id:string)=>Promise<VersionedGuest|null>;update:MutationAdapter<GuestFields>;guardians?:{options:()=>Promise<GuardianOption[]>;contact:(id:string)=>Promise<string>;allowNew:()=>boolean}};
 const empty=(center:string):BoRecord=>({id:"",category:"",name:"",gender:"",phone:"",birthDate:"",email:"",note:"",center,createdAt:null,createdBy:null,updatedAt:null,updatedBy:null});
 const editableKeys=["name","gender","phone","birthDate","email","note"] as const;
-export function BoMyTimeGuests({context,centerLabel,initialRows,port,binding,canCreate,canCreateNow,guardianPreview}:{context:AuthorizationContext;centerLabel:string;initialRows:readonly VersionedGuest[];port:GuestPort;binding?:{registry:TddRegistry;schema:ModuleSchema<GuestFields>};canCreate?:boolean;canCreateNow?:()=>boolean;guardianPreview?:{options:readonly GuardianOption[];initial:Readonly<Record<string,GuardianDraft>>}}){
+export function BoMyTimeGuests({context,centerLabel,initialRows,port,binding,canCreate,canCreateNow,guardianPreview,production=false}:{production?:boolean;context:AuthorizationContext;centerLabel:string;initialRows:readonly VersionedGuest[];port:GuestPort;binding?:{registry:TddRegistry;schema:ModuleSchema<GuestFields>};canCreate?:boolean;canCreateNow?:()=>boolean;guardianPreview?:{options:readonly GuardianOption[];initial:Readonly<Record<string,GuardianDraft>>}}){
  const activeRegistry=binding?.registry??registry,activeSchema=binding?.schema??guestSchema;
  const menu=useContext(TddHostMenu);
  const [rows,setRows]=useState(initialRows);
- const navigation=useMemo(()=>binding?browserTddNavigation("BO","guests",queryDefault):null,[binding]);
+ const navigation=useMemo(()=>binding?(production?boProductionGuestNavigation(queryDefault):browserTddNavigation("BO","guests",queryDefault)):null,[binding,production]);
  const [query,setQuery]=useState<TableQuery<GuestFields>>(()=>navigation?.read().query??queryDefault);
  const preview=guardianPreview&&!binding?guardianPreview:null;
  const [lookupOptions,setLookupOptions]=useState<GuardianOption[]>([]),[lookupBusy,setLookupBusy]=useState(false);

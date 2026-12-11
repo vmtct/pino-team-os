@@ -6,10 +6,12 @@ import { hoAccessReadAllowed, validateHoAuditQuery, projectHoAuditResponse } fro
 import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
+import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
+import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
 import { AFTERSCHOOL_HISTORY_READ, afterschoolHistoryCoreRequest, validateAfterschoolHistoryPage } from "./bo-afterschool-history";
 import { boPublicViewCoreRoute } from "./bo-public-view-route-guard";
 
-export type BoReadEnv = HoEnv;
+export type BoReadEnv = HoEnv & BoM11NativeEnv;
 
 const DELIVERY_FUTURE_RESERVATION_POLICY_READ = /^policies\/delivery\/future_reservation\.v1\/(effective|stream)$/;
 const OPEN_STUDIO_POLICY_READ = /^policies\/open_studio\/(monthly_path_pass\.v1|bring_a_friend\.v1|public_acquisition\.v1|cancellation\.v1)\/(effective|stream)$/;
@@ -96,7 +98,10 @@ export async function handleBoOperationalReadRequest(
       if (auditRead) validateHoAuditQuery(url.searchParams);
       validateHoA1Query(path,url.searchParams);
     }
+    const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(url.hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
+    if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
     const credential = await teamCredential(request, env, "BO");
+    if(nativeParent&&(credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session="))))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     // PAP-1886 · BO Users TDD / PAP-1832 Piner Identity.
     if (path === AFTERSCHOOL_DIRECTORY_READ || path === PERSON_PICKER_READ) {
       const directoryRequest = afterschoolDirectoryRequest(url, path === PERSON_PICKER_READ);

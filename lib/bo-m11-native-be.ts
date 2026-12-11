@@ -4,6 +4,7 @@ import {leadHouseholdRoute} from "./bo-lead-household-route";
 import {parseNativeLeadQuery} from "../app/bo/sales/leads/native-lead-query";
 import {parseNativePostQuery,nativePostId} from "../app/bo/piner-posts/native-post-query";
 import {postDraftRouteDecision} from "./bo-post-draft-host-contract";
+import {M11_GUEST_PAGE,M11_PARENT_PAGE,M11_GUEST_API,isM11GuestApi,isM11ParentApi,targetsM11ParentApi,m11GuestParentPageQuery} from "./bo-m11-guest-parent-contract";
 export const M11_BO_NATIVE_FLAG="m11-native-be-v1";
 export const M11_BO_NATIVE_LEAD_PATH="/bo/sales/leads";
 export const M11_BO_NATIVE_LEAD_API="/api/bo/acquisition/households";
@@ -35,6 +36,8 @@ export function isM11NativePostApi(url:URL,method:string,selectedCenter?:string)
  return (path===M11_BO_NATIVE_POST_API||path.startsWith(M11_BO_NATIVE_POST_API+"/"))&&postDraftRouteDecision(path,method)==="next"&&url.searchParams.getAll("centerId").length===1&&nativePostId(url.searchParams.get("centerId"))&&(selectedCenter===undefined||url.searchParams.get("centerId")===selectedCenter);
 }
 export function m11NativePostApiAllowed(request:Request,env:BoM11NativeEnv){return isM11NativePostApi(new URL(request.url),request.method)&&decideM11BoNativeRequest(request,env)?.kind==="bo-native-api";}
+export function m11NativeGuestApiAllowed(request:Request,env:BoM11NativeEnv){return isM11GuestApi(new URL(request.url),request.method)&&decideM11BoNativeRequest(request,env)?.kind==="bo-native-api";}
+export function m11NativeParentApiAllowed(request:Request,env:BoM11NativeEnv){return isM11ParentApi(new URL(request.url),request.method)&&decideM11BoNativeRequest(request,env)?.kind==="bo-native-api";}
 export type BoM11NativeDecision={kind:"deny"}|{kind:"bo-native";path:string;centerId:string|null}|{kind:"bo-native-api"};
 export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM11NativeDecision|null{
  const u=new URL(request.url),host=request.headers.get("host")??"";
@@ -46,8 +49,21 @@ export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM
  const leadApi=normalized===M11_BO_NATIVE_LEAD_API||normalized.startsWith(M11_BO_NATIVE_LEAD_API+"/");
  const postPage=normalized.startsWith(M11_BO_NATIVE_POST_PATH);
  const postApi=normalized.startsWith(M11_BO_NATIVE_POST_API);
- if(!leadPage&&!leadApi&&!postPage&&!postApi)return null;
+ const guestParentPage=[M11_GUEST_PAGE,M11_PARENT_PAGE].some(p=>normalized===p||normalized.startsWith(p+"/"));
+ const guestApi=normalized===M11_GUEST_API||normalized.startsWith(M11_GUEST_API+"/");
+ const parentApi=targetsM11ParentApi(normalized,request.method);
+ if(!leadPage&&!leadApi&&!postPage&&!postApi&&!guestParentPage&&!guestApi&&!parentApi)return null;
  if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized)return {kind:"deny"};
+ if(guestParentPage){
+  if(![M11_GUEST_PAGE,M11_PARENT_PAGE].includes(u.pathname)||!["GET","HEAD"].includes(request.method))return {kind:"deny"};
+  const params=nativeBoPageParams(u,request.headers.get("rsc"));const query=params&&m11GuestParentPageQuery(u.pathname,params);
+  return query?{kind:"bo-native",path:u.pathname,centerId:query.centerId}:{kind:"deny"};
+ }
+ if(guestApi||parentApi){
+  if(!(guestApi?isM11GuestApi(u,request.method):isM11ParentApi(u,request.method)))return {kind:"deny"};
+  if(request.method!=="GET"&&request.headers.get("origin")!==u.origin||request.headers.has("origin")&&request.headers.get("origin")!==u.origin||request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin")return {kind:"deny"};
+  return {kind:"bo-native-api"};
+ }
  if(leadPage||postPage){
   if(!["GET","HEAD"].includes(request.method)||(postPage&&u.pathname!==M11_BO_NATIVE_POST_PATH))return {kind:"deny"};
   const query=leadPage?nativeBoLeadPageQuery(u,request.headers.get("rsc")):nativeBoPostPageQuery(u,request.headers.get("rsc"));

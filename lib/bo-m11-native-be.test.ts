@@ -14,7 +14,7 @@ test("PAP-2706 exact native Lead renderer is selected only by trusted release fl
  for(const p of [page+"?m1Preview=1",page+"?lead=LEAD-MOCK-001",page+"?centerId="+id+"&centerId="+id,page+"/",page+"?returnTo=/ho"])assert.equal(decideM11ShellRequest(req(p),env).kind,"deny");
  assert.equal(decideM11ShellRequest(req(page,"POST"),env).kind,"deny");
  assert.equal(decideM11ShellRequest(req(page,"GET",{host:"bo.staging.pinohouse.art"}),env).kind,"deny");
- assert.equal(decideM11ShellRequest(req("/bo/parents"),env).kind,"bo");
+ assert.equal(decideM11ShellRequest(req("/bo/parents"),env).kind,"bo-native");
 });
 test("PAP-2706 exact native Lead API uses app not assets, denies unqualified commands",async()=>{
  const good=[req(api,"POST"),req(api+"/search","POST"),req(api+"/"+id),req(api+"/"+id+"/history?limit=2"),req(api+"/"+id+"/contact","POST"),req(api+"/manual-centers"),req(api+"/"+id+"/intents/"+id+"/recovery","POST")];

@@ -1,9 +1,11 @@
 import { callBoAccessCoreWithCredential, type BoAccessCoreBinding, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
+import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
+import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
 import { BO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import {handleRunningClassCommand,runningClassCommandMethod} from "./running-class-command-handler";
 
-export interface BoWriteEnv extends TeamAccessEnv {
+export interface BoWriteEnv extends TeamAccessEnv,BoM11NativeEnv {
   PINO_BO_CORE: BoAccessCoreBinding;
   APP_ENV?: string;
 }
@@ -207,7 +209,10 @@ export async function handleBoWriteRequest(
     ) return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
     if (!isAllowedPostPath(path) && !(request.method === "PATCH" && (RUNNING_CLASS_PATCH.test(path) || STUDENT_PROFILE_PATCH.test(path) || PARENT_NAME_PATCH.test(path) || STUDENT_GENDER_PATCH.test(path))) && !(request.method === "PATCH" && STUDENT_BIRTH_PATCH.test(path))) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
 
+    const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(new URL(request.url).hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
+    if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
     const credential = await teamCredential(request, env, "BO");
+    if(nativeParent&&(credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session="))))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
 
     const idempotencyKey = request.headers.get("idempotency-key")?.trim();
     if (((TV_SPATIAL_CONFIG_POST.has(path) || TV_DIALOGUE_CONFIG_POST.has(path)) || TV_POLICY_POST.has(path) || path === MISSION_CATALOG_CREATE || MISSION_CATALOG_UPDATE.test(path) || path === PAP21_LEGACY_IMPORT_EXECUTE || path === BILLING_SALE_PATH || BILLING_TRANSACTION_PATH.test(path) || path === SPECIALTY_PURCHASE_CREATE_PATH || SPECIALTY_CLAIM_PATH.test(path) || SPECIALTY_COMPLETE_PATH.test(path) || SUBSCRIPTION_NEUTRALIZE_PATH.test(path) || path === STAFF_ONBOARDING_PATH || path === PARENT_CREATE_PATH || path === STUDENT_INTAKE_PATH || path === STUDENT_INTAKE_CENTER_PATH || path === STAGING_CENTER_AFFILIATION_FIXTURE_PATH || path === STUDENT_VISIT_CHECK_IN || STUDENT_VISIT_COMMAND.test(path) || path === "delivery/calendar-exclusions" || STUDENT_INTAKE_VOID_PATH.test(path) || path === "delivery/terms" || path === "delivery/term-weeks" || TERM_WEEK_COMMAND.test(path) || TERM_NEUTRALIZE_COMMAND.test(path) || path === ACQUISITION_INTENT_CREATE || ACQUISITION_INTENT_COMMAND.test(path) || ACQUISITION_LEAD_ARCHIVE.test(path) || path === PANCAKE_SETTINGS_COMMAND || PANCAKE_CHANNEL_CONFIG.test(path) || STAFF_REGISTRATION_REVIEW_PATH.test(path) || STAFF_PASSWORD_RESET_PATH.test(path) || LEARNING_OWNER_PATH.test(path) || SESSION_SYLLABUS_BINDING_PATH.test(path) || STUDENT_COMPANION_FEED_PATH.test(path) || isPracticeWritePath(path) || isLearningSyllabusPostPath(path) || WEB_CMS_WRITE.test(path) || TIMEKEEPING_CORRECTION_PATH.test(path) || TIMEKEEPING_MISSED_CHECKOUT_PATH.test(path) || WORKFORCE_POLICY_VERSION.test(path) || WORKFORCE_POLICY_PUBLISH.test(path)) && !idempotencyKey) {
