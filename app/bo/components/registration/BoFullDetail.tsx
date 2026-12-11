@@ -46,7 +46,7 @@ const BoStudentSpecialtyTab = lazy(async () => {
 import type { BoModule, BoRecord } from "@/lib/bo-registration";
 
 export function BoFullDetail({
-  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, staffDetailLiveContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
+  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, staffDetailLiveContent, staffIncomeLoad, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
 }: {
   module: BoModule;
   moduleKey: string;
@@ -61,6 +61,7 @@ export function BoFullDetail({
   staffReviewOnly?: boolean;
   staffDetailContent?: React.ReactNode;
   staffDetailLiveContent?: React.ReactNode;
+  staffIncomeLoad?: (staffMemberId:string)=>Promise<import("@/lib/bo-model").BoStaffCompensationEntry[]>;
   runningClassReview?: RunningClassReview;
   runningClassLive?: RunningClassProvider;
   runningClassChecklistActorId?: string;
@@ -129,7 +130,7 @@ export function BoFullDetail({
             : activeTab === "Lịch tuần" && moduleKey === "workforce-shift-plans"
               ? <Suspense fallback={<p role="status">Đang tải lịch tuần…</p>}><BoWorkforcePlannerTab embedded scope={{ centerId: String(record.centerId ?? ""), termWeekId: String(record.termWeekId ?? "") }} /></Suspense>
             : moduleKey === "staffs" && activeTab === "Thu nhập"
-              ? <BoStaffIncomeReadTab staffMemberId={record.id} load={staffReviewOnly ? async () => [] : undefined} />
+              ? <BoStaffIncomeReadTab staffMemberId={record.id} load={staffReviewOnly ? async () => [] : staffIncomeLoad} />
             : activeTab === "Detail" && moduleKey === "subscriptions"
               ? <BoSubscriptionInformationTab subscriptionId={record.id} studentName={record.name} />
             : activeTab === "Detail" && moduleKey === "staffs" && staffReviewOnly && staffDetailContent

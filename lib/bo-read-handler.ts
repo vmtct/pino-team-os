@@ -7,7 +7,8 @@ import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
 import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
-import {guardM11DirectoryRead,guardM11SchoolRead} from "./bo-m11-workforce-auth";
+import {guardM11DirectoryRead,guardM11SchoolRead,authorizeM11StaffRead} from "./bo-m11-workforce-auth";
+import {targetsM11StaffScopedRead,verifyM11StaffCompensation} from "./bo-m11-staff-contract";
 import {targetsM11IssuedBill,m11IssuedBillQuery} from "./bo-m11-school-contract";
 import {assertBillDraft} from "./bo-bills-api";
 import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
@@ -152,11 +153,25 @@ export async function handleBoOperationalReadRequest(
       if(data.items.length!==source.items.length||data.specialtyItems.length!==0||data.items.some(item=>!item||item.billId!==scope.billId||!source.items.some(line=>line.subscriptionId===item.subscriptionId&&line.studentProfileId===item.studentProfileId))||new Set(data.items.map(item=>item.subscriptionId)).size!==data.items.length||data.transactions.some(tx=>!tx||tx.billId!==scope.billId))return reject(502);
       return json(summary.body,200,{"x-request-id":summary.requestId});
     }
-    const readResource = readQueryResource(path, url);
+    const nativeStaff=url.hostname==="bo.pinohouse.art"&&targetsM11StaffScopedRead(url,request.headers);
+    const staffProof=nativeStaff?await authorizeM11StaffRead(request,env):null;
+    if(staffProof&&(credential.kind!=="password"||url.pathname!=="/api/bo/"+path))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
+    const readResource = staffProof?{centerId:staffProof.scope.centerId}:readQueryResource(path, url);
     // PAP-1536: the exact Center query is forwarded to the mounted Core
     // membership reader. Release only after its exact serving contract is verified.
     const corePath = readCorePath(path, url);
     const result = await callBoAccessCoreWithCredential(env.PINO_BO_CORE, { method: "GET", path: corePath, ...(readResource ? { resource: readResource } : {}), ...(readBody ? { body: readBody } : {}) }, credential);
+    if(staffProof&&result.status===200){
+      const fresh=await authorizeM11StaffRead(request,env);
+      if(fresh.actor.userId!==staffProof.actor.userId||fresh.actor.staffMemberId!==staffProof.actor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
+      if(staffProof.scope.staffMemberId){
+        const membership=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"workforce/staff-records",resource:{centerId:staffProof.scope.centerId}},credential);
+        const members=(membership.body as {data?:unknown}|null)?.data;
+        if(membership.status!==200||!Array.isArray(members)||members.filter(m=>m&&typeof m==="object"&&m.id===staffProof.scope.staffMemberId&&Object.keys(m).sort().join(",")==="department,displayLabel,id,roleLabel,status").length!==1)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
+        try{const rows=(result.body as {data?:unknown}|null)?.data;const verified=verifyM11StaffCompensation(rows,staffProof.scope.staffMemberId);return json({data:verified},200,{"x-request-id":result.requestId});}
+        catch{return json({error:{code:"PLATFORM_INTERNAL_ERROR",message:"Unverified compensation response"}},502);}
+      }
+    }
     if (path === "workforce/staff-records" && readResource?.centerId && result.status === 200) {
       // Never expose unexpected private fields or an invalid projection.
       const rows = (result.body as { data?: unknown } | null)?.data;

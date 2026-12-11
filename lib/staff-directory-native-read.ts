@@ -1,6 +1,7 @@
 import { adapterError, type SurfaceSession } from "./workspace-adapters/session";
 import { readSelectedRegistrationDossier, type StaffEvidenceSelection } from "./staff-registration-evidence-read";
 import type { BoRecord } from "./bo-registration";
+import {verifyM11StaffCompensation} from "./bo-m11-staff-contract";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const FIELDS = ["department", "displayLabel", "id", "roleLabel", "status"].sort().join(",");
@@ -23,12 +24,12 @@ export function decodeNativeStaffDirectory(value: unknown): BoRecord[] {
 }
 
 export async function readNativeStaffDirectory(input: {
-  session: SurfaceSession; actorId: string; centerId: string; signal: AbortSignal;
+  session: SurfaceSession; actorId: string; centerId: string; signal: AbortSignal;productionRead?:boolean;
 }): Promise<BoRecord[]> {
   const { session, actorId, centerId, signal } = input;
   const verify = async () => {
     signal.throwIfAborted();
-    if (!actorId.trim() || !UUID.test(centerId) || session.origin !== "https://bo.staging.pinohouse.art" ||
+    if (!actorId.trim() || !UUID.test(centerId) || session.origin !== (input.productionRead?"https://bo.pinohouse.art":"https://bo.staging.pinohouse.art") ||
       session.scope.surface !== "BO" || !("centerId" in session.scope) || session.scope.centerId !== centerId)
       throw adapterError(403);
     const actor = await session.refresh(signal);
@@ -57,4 +58,14 @@ export function readNativeStaffDossier(input: {
       "workforce/staff-records/" + encodeURIComponent(selected.staffMemberId) + "/private/registrations/" +
       encodeURIComponent(selected.registrationId) + "?centerId=" + encodeURIComponent(selected.selectedCenterId), signal),
   });
+}
+
+/** Explicit reveal only; no compensation data in directory projection or unscoped fallback. */
+export async function readM11StaffCompensation(input:{session:SurfaceSession;actorId:string;centerId:string;staffMemberId:string;signal:AbortSignal}){
+ const {session,actorId,centerId,staffMemberId,signal}=input;
+ if(!UUID.test(staffMemberId)||!UUID.test(centerId)||session.origin!=="https://bo.pinohouse.art"||session.scope.surface!=="BO"||session.scope.centerId!==centerId)throw adapterError(403);
+ const verify=async()=>{const actor=await session.refresh(signal);if(actor.userId!==actorId||!session.context.authorize("staff.record.view")||!session.context.authorize("staff.record.private.view"))throw adapterError(403);};
+ await verify();
+ const data=verifyM11StaffCompensation(await session.json("workforce/staff-records/"+staffMemberId+"/private/compensation?centerId="+centerId,signal),staffMemberId);
+ await verify();signal.throwIfAborted();return data;
 }
