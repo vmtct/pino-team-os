@@ -11,9 +11,9 @@ export interface OwnIncomePage {data:OwnIncomePeriod[];total:number;nextOffset:n
 export class OwnIncomeApiError extends Error {
  constructor(readonly status:number,message:string){super(message);this.name="OwnIncomeApiError";}
 }
-export async function ownIncome(centerId:string,limit=20,offset=0):Promise<OwnIncomePage>{
+export async function ownIncome(centerId:string,limit=20,offset=0,fetcher:typeof fetch=fetch):Promise<OwnIncomePage>{
   const query=new URLSearchParams({centerId,limit:String(limit),offset:String(offset)});
-  const response=await fetch("/api/tos-learning/workforce/payroll/income?"+query,{
+  const response=await fetcher("/api/tos-learning/workforce/payroll/income?"+query,{
     method:"GET",cache:"no-store",headers:{"cache-control":"no-store"},
   });
   const body=await response.json() as {data?:OwnIncomePage;error?:{message?:string}};
@@ -30,9 +30,9 @@ export interface OwnDailyIncomeRow {
  extraTimeMinor:number|null;extraTimePending:boolean;amountMinor:number|null;
 }
 export interface OwnDailyIncomePage {data:OwnDailyIncomeRow[]}
-export async function ownDailyIncome(centerId:string,startDate:string,endDate:string):Promise<OwnDailyIncomePage>{
+export async function ownDailyIncome(centerId:string,startDate:string,endDate:string,fetcher:typeof fetch=fetch):Promise<OwnDailyIncomePage>{
  const query=new URLSearchParams({centerId,startDate,endDate});
- const response=await fetch("/api/tos-learning/workforce/payroll/income/daily?"+query,{
+ const response=await fetcher("/api/tos-learning/workforce/payroll/income/daily?"+query,{
   method:"GET",cache:"no-store",headers:{"cache-control":"no-store"},
  });
  const body=await response.json() as {data?:OwnDailyIncomePage;error?:{message?:string}};

@@ -13,6 +13,7 @@ import {authorizeShiftRuntime,type ShiftServerEnv} from "@/lib/pap1431-shift-run
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
 import {TosM11Shell} from "@/app/components/tos-vnext/TosM11Shell";
+import {nativeTosShiftEnabled,m11TosShiftScope} from "@/lib/tos-m11-native-shift";
 import {m11TosShellEnabled,validateM11ShellCenters,m11SelectCenter,M11_TOS_ROUTE_HEADER} from "@/lib/team-m11-shell-admission";
 import {resolveTosVNextStaticPath} from "@/lib/tos-vnext-pathnames";
 import {TOS_STAGING_RETURN_HOST,tosStagingAuthPath} from "@/lib/tos-staging-return-to";
@@ -41,7 +42,11 @@ export default async function TosCanonicalPage({params,searchParams}:{
    const centers=validateM11ShellCenters(actor.centers);
    const center=centers?m11SelectCenter(centers,entry.centerId):null;
    if(!centers||!center)throw new TosV4GateError(403,"CENTER_SCOPE_DENIED");
-   // No Staging review, fixture, or operational integration component is mounted.
+   if(nativeTosShiftEnabled(env,"tos.pinohouse.art")&&(route.app==="home"||route.app==="shift")){
+    const scope=m11TosShiftScope(actor,center.id);if(!scope)throw new TosV4GateError(403,"STAFF_SCOPE_INVALID");
+    return <TosVNextIntegrationClient key={scope.actorId+":"+scope.centerId+":"+route.path} progressiveHome canonicalEntry={{route,centerId:center.id}} nativeShiftScope={scope}/>;
+   }
+   // Unqualified other app integrations remain locked until their scoped contracts are ready.
    return <TosM11Shell path={route.path} center={center} centers={centers}/>;
   }
   const actor=await authorizeTosV4Staging(incoming,env);

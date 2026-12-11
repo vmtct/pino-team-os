@@ -6,10 +6,11 @@ import {receptionHandoverBoundary} from "@/lib/tos-reception-handover-boundary";
 import {handleTosReceptionGuest,isReceptionGuestPath} from "@/lib/tos-reception-guest-handler";
 import { tosLearningCoreTarget } from "@/lib/tos-completion-get-bridge";
 
+import {guardM11TosShiftFacade,type M11TosShiftFacadeEnv} from "@/lib/tos-m11-native-shift.server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
-type TosLearningEnv = TeamAccessEnv & { PINO_TOS_LEARNING_CORE: TosLearningCoreBinding };
+type TosLearningEnv = TeamAccessEnv & M11TosShiftFacadeEnv & { PINO_TOS_LEARNING_CORE: TosLearningCoreBinding };
 
 async function handle(request: Request, context: Context) {
   try {
@@ -32,10 +33,12 @@ async function handle(request: Request, context: Context) {
     const idempotencyKey = request.headers.get("idempotency-key") ?? undefined;
     const target = tosLearningCoreTarget(request.method, normalizedPath, url, body);
     const coreRequest = { method: request.method, ...target, ...(idempotencyKey ? { idempotencyKey } : {}) };
+    const credential=await teamCredential(request,env,"TOS");
+    const denied=await guardM11TosShiftFacade(request,env,credential,body,"/api/tos-learning/"+normalizedPath);if(denied)return denied;
     const result = await callTosLearningCoreWithCredential(
       env.PINO_TOS_LEARNING_CORE,
       coreRequest,
-      await teamCredential(request, env, "TOS"),
+      credential,
     );
     return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store", "x-request-id": result.requestId } });
   } catch (error) {

@@ -22,9 +22,10 @@ export type FounderCenterDuty = {centerId:string;workDate:string;truncated:boole
 export type FounderCenterTraining = {centerId:string;scope:string;assignmentsTruncated:boolean;catalogTruncated:boolean;assignments:Array<{id:string;staffLabel:string;moduleTitle:string;status:string;assignedAt:string;completedAt:string|null}>;catalog:Array<{moduleKey:string;title:string;track:string|null}>};
 export type FounderCenterStation = {centerId:string;truncated:boolean;devices:Array<{id:string;displayName:string;status:string;lastSeenAt:string|null}>};
 export class WorkforceApiError extends Error{constructor(readonly status:number,readonly code:string,message:string,readonly details?:unknown){super(message);}}
-async function request<T>(path:string,init:RequestInit={}):Promise<T>{const response=await fetch(`/api/workforce${path}`,{cache:"no-store",...init,headers:{...(init.body?{"content-type":"application/json"}:{}),...init.headers}});const body=await response.json() as T&{error?:{code:string;message:string;details?:unknown}};if(!response.ok)throw new WorkforceApiError(response.status,body.error?.code??"UNKNOWN",body.error?.message??"Không thể hoàn tất yêu cầu.",body.error?.details);return body;}
+export function createWorkforceApi(fetcher:typeof fetch=(...a)=>fetch(...a)){
+async function request<T>(path:string,init:RequestInit={}):Promise<T>{const response=await fetcher(`/api/workforce${path}`,{cache:"no-store",...init,headers:{...(init.body?{"content-type":"application/json"}:{}),...init.headers}});const body=await response.json() as T&{error?:{code:string;message:string;details?:unknown}};if(!response.ok)throw new WorkforceApiError(response.status,body.error?.code??"UNKNOWN",body.error?.message??"Không thể hoàn tất yêu cầu.",body.error?.details);return body;}
 const query=(value:Record<string,string|undefined>)=>new URLSearchParams(Object.entries(value).filter((entry):entry is[string,string]=>Boolean(entry[1]))).toString();
-export const workforceApi={
+return {
  context:()=>request<{data:WorkforceContext}>("/context"),profile:()=>request<{data:StaffProfile}>("/profile"),updateProfile:(body:{email?:string;mobile?:string;legalAddress?:string})=>request<{data:StaffProfile}>("/profile",{method:"PATCH",body:JSON.stringify(body)}),
  founderCenterSchedule:(body:{centerId:string;startDate:string;endDate:string})=>request<{data:{centerId:string;assignments:Array<Assignment&{staffMemberId:string;staffLabel:string}>;truncated:boolean}}>(`/founder/center-schedule?${query(body)}`),
  founderCenterVisits:(body:{centerId:string;status?:"ALL"|"OPEN"|"CLOSED";offset?:string})=>request<{data:{centerId:string;data:Array<{id:string;student:{id:string;displayName:string};status:"OPEN"|"CLOSED";checkedInAt:string;checkedOutAt:string|null}>;total:number;summary:{totalVisits:number;openVisits:number;closedVisits:number}}}>(`/founder/center-visits?${query(body)}`),
@@ -47,3 +48,6 @@ export const workforceApi={
  acknowledgeDutyBriefing:(body:{centerId:string;workDate:string;briefingRef:string;briefingRevision:string})=>request<{data:StaffDutyAcknowledgement}>("/duty/briefing/acknowledge",{method:"POST",body:JSON.stringify(body)}),
  requestCheckoutException:(reason:string)=>request<{data:StaffDutyCheckoutException}>("/duty/checkout-exceptions",{method:"POST",body:JSON.stringify({reason})}),
 };
+
+}
+export const workforceApi=createWorkforceApi();

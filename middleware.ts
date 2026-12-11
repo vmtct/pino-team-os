@@ -34,7 +34,7 @@ export function middleware(request: NextRequest) {
   const shell=decideM11ShellRequest(request,shellEnv);
   if(shell.kind==="deny")return new NextResponse(null,{status:404,headers:{"cache-control":"no-store"}});
   if(shell.kind==="redirect")return NextResponse.redirect(new URL(shell.path,request.url),307);
-  if(shell.kind==="bo-native-api"){
+  if(shell.kind==="bo-native-api"||shell.kind==="tos-native-api"){
     const forwarded=new Headers(request.headers);
     for(const key of [M11_BO_ROUTE_HEADER,M11_BO_CENTER_HEADER,M11_TOS_ROUTE_HEADER,"x-pino-bo-runtime-path",BO_RETURN_HEADER,"x-pino-ho-auth-page","x-pino-ho-return-to"])forwarded.delete(key);
     return NextResponse.next({request:{headers:forwarded},headers:{"cache-control":"no-store"}});

@@ -10,6 +10,8 @@ import {tosLearningApi,type DaySession,type SessionRoster} from "@/lib/tos-learn
 import {workforceTraining} from "@/lib/workforce-training-client";
 import type {TrainingSelfProjection} from "@/lib/training-model";
 import type {TosVNextAppId} from "./identity";
+import {defaultShiftReadPorts,type ShiftReadPorts} from "@/lib/tos-m11-native-shift-ports";
+import {m11TosShiftScopeMatches} from "@/lib/tos-m11-native-shift";
 
 export type TosBackendReadiness="WIRED_READ"|"LEGACY_ONLY"|"CORE_PR_PENDING"|"MISSING_CONTRACT"|"SECURITY_DEPENDENCY";
 export interface TosBackendSurface {app:TosVNextAppId;capability:string;status:TosBackendReadiness;owner:string;description:string}
@@ -32,7 +34,7 @@ export const TOS_BACKEND_MATRIX=[
 export class TosVNextScopeError extends Error {
  constructor(message="Cơ sở này không thuộc phạm vi được cấp quyền."){super(message);this.name="TosVNextScopeError"}
 }
-export async function staffContext():Promise<WorkforceContext>{return (await workforceApi.context()).data}
+export async function staffContext(api=workforceApi):Promise<WorkforceContext>{return (await api.context()).data}
 export function assertOwnCenter(context:WorkforceContext,centerId:string){
  const center=context.centers.find(x=>x.id===centerId);
  if(!center)throw new TosVNextScopeError();
@@ -51,7 +53,7 @@ async function settleShiftRead<T>(read:Promise<T>,failFast:boolean):Promise<Prom
   return {status:"rejected",reason};
  }
 }
-export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress):Promise<{
+export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,ports:ShiftReadPorts=defaultShiftReadPorts):Promise<{
  context:WorkforceContext;
  assignments:Assignment[];
  current:TimekeepingSession|null;
@@ -60,13 +62,16 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  dailyIncome:OwnDailyIncomePage|null;
  warnings:TosVNextShiftReadWarnings;
 }>{
- const context=await staffContext();
+ const {workforce:workforceApi,ownIncome,ownDailyIncome,scope}=ports;
+ const context=await staffContext(workforceApi);
  assertOwnCenter(context,centerId);
+ if(scope&&(centerId!==scope.centerId||!m11TosShiftScopeMatches(context,scope)))throw new TosVNextScopeError();
  if(progress&&(context.founderMode||!context.staffMemberId||context.userId!==progress.expectedStaff.userId||context.staffMemberId!==progress.expectedStaff.staffMemberId))throw new TosVNextScopeError();
  // Schedule is the mandatory source of shift-role access. NEVER infer permissions
  // from optional payroll/timekeeping success or preserve stale shift assignments.
  const assignments=await workforceApi.schedule({centerId,startDate:fromDate,endDate:toDate});
- progress?.onSchedule(assignments.data);
+ if(scope&&(!Array.isArray(assignments.data)||assignments.data.some(a=>a.centerId!==centerId)))throw new TosVNextScopeError();
+ if(!scope)progress?.onSchedule(assignments.data);
  const failFast=Boolean(progress);
  const [current,history,income,dailyIncome]=await Promise.all([
   settleShiftRead(workforceApi.currentTimekeeping(centerId),failFast),
@@ -79,6 +84,11 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  // preserving Core-backed schedule access to otherwise authorized apps.
  for(const result of [current,history,income,dailyIncome]){
   if(result.status==="rejected"&&result.reason?.status===401)throw result.reason;
+ }
+ if(scope){
+  if(current.status==="fulfilled"&&current.value.data!==null&&current.value.data.centerId!==centerId||history.status==="fulfilled"&&(!Array.isArray(history.value.data)||history.value.data.some(row=>row.centerId!==centerId)))throw new TosVNextScopeError();
+  const fresh=await staffContext(workforceApi);if(!m11TosShiftScopeMatches(fresh,scope))throw new TosVNextScopeError();
+  progress?.onSchedule(assignments.data);
  }
  const warnings:TosVNextShiftReadWarnings={};
  const unavailable=(name:keyof TosVNextShiftReadWarnings,reason:unknown)=>{
