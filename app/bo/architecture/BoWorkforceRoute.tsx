@@ -1,7 +1,7 @@
 "use client";
 import { useContext, useMemo } from "react";
 import { BoRegistrationWorkspace, type BoWorkspaceSource } from "@/app/bo/components/registration/BoRegistrationWorkspace";
-import { useBoStagingUser, useBoProductionNativeReadUser } from "@/app/bo/components/registration/BoRuntimeBoundary";
+import { useBoStagingUser, useBoProductionNativeReadUser,useBoM11WorkforceUser } from "@/app/bo/components/registration/BoRuntimeBoundary";
 import { useBoCenterSelection } from "@/app/bo/components/registration/BoCenterSelection";
 import { boCenterModuleScope, boScopedModuleHref } from "@/app/bo/components/registration/BoGlobalCenterPolicy";
 import { TddHostMenu } from "@/app/components/workspace-adapters/SurfaceWorkspace";
@@ -20,19 +20,21 @@ export function BoWorkforceRoute({ moduleKey, adapter }: { moduleKey: string; ad
   // The two explicitly admitted Production readers are not Staging review users.
   const stagingUser = useBoStagingUser();
   const nativeReadUser = useBoProductionNativeReadUser(moduleKey);
-  const currentUser = stagingUser ?? nativeReadUser;
-  const productionRead = !stagingUser && !!nativeReadUser;
+  const m11User=useBoM11WorkforceUser(moduleKey);
+  const currentUser = stagingUser ?? m11User ?? nativeReadUser;
+  const productionRead = !stagingUser && !m11User && !!nativeReadUser;
   const center = useBoCenterSelection();
   const selected = center?.selected ?? "";
   const options = useMemo(() => ({ centerId: selected }), [selected]);
   const authorizedIds = center?.centers.map(c => c.id) ?? [];
   const source = useMemo<BoWorkspaceSource>(() => ({
     ...unifiedBoWorkspaceSource,
+    ...(m11User?{async load(key:string,fetcher:typeof fetch,requestedOptions:Record<string,string>){if(key!==moduleKey||!selected||!authorizedIds.includes(selected)||requestedOptions.centerId!==selected)throw Error("M11_WORKFORCE_SCOPE_DENIED");return unifiedBoWorkspaceSource.load(key,fetcher,{centerId:selected});}}:{}),
     routeForModule: (key: string) => {
       const href = unifiedBoWorkspaceSource.routeForModule?.(key) ?? "/bo?module=" + encodeURIComponent(key);
       return boScopedModuleHref(href, key, selected, authorizedIds);
     },
-  }), [selected, center?.centers]);
+  }), [selected, center?.centers,m11User,moduleKey]);
   const productionReadSource = useMemo(() => productionRead
     ? createBoProductionNativeReadSource(moduleKey, selected, authorizedIds) : null,
     [productionRead, moduleKey, selected, center?.centers]);

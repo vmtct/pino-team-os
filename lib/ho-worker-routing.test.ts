@@ -72,6 +72,12 @@ test("PAP-2450 Worker preserves registered canonical TOS paths for the protected
     for(const method of ["POST","PATCH","DELETE"]) {const r=await route(tos,path,method);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
     for(const host of [ho,bo,"tos.pinohouse.art","unknown.example"]){const r=await route(host,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
   }
-  for(const path of ["/tos/shift/no-such-tab","/tos/shift/%74oday","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/certificates"]){const r=await route(tos,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+  for(const path of ["/tos/shift/no-such-tab","/tos/shift/%74oday","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/classroom/record"]){const r=await route(tos,path);assert.equal(r.status,404);assert.deepEqual(r.calls,[]);}
+  // Canonical scoped child paths reach the protected page-level Staff/Center gate; this mock is not an auth bypass.
+  for(const path of ["/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/training/certificates"]){
+    for(const method of ["GET","HEAD"]){const r=await route(tos,path,method);assert.equal(r.status,200,path);assert.deepEqual(r.calls,["application"]);}
+    for(const method of ["POST","PATCH","DELETE"]){const r=await route(tos,path,method);assert.equal(r.status,404,path);assert.deepEqual(r.calls,[]);}
+    for(const host of [ho,bo,"tos.pinohouse.art","unknown.example"]){const r=await route(host,path);assert.equal(r.status,404,path);assert.deepEqual(r.calls,[]);}
+  }
   assert.equal((await route(tos,"/")).location,"https://"+tos+"/tos-v4");
 });

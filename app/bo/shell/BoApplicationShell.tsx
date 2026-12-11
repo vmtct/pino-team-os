@@ -142,7 +142,7 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
         const path=M11_BO_SHELL_MODULES.find(([p])=>m11BoShellKey(p)===key)?.[0]??"/bo";
         return path+(approvedCenter?"?"+new URLSearchParams({centerId:approvedCenter}).toString():"");
       },
-      readOnly:true,scopeLabel:()=>"",load:async()=>{throw Error("Deferred shell has no domain reader");},
+      fullDocumentNavigation:true,readOnly:true,scopeLabel:()=>"",load:async()=>{throw Error("Deferred shell has no domain reader");},
     };
     return <BoRegistrationWorkspace shellOnly currentUser={currentUser} moduleKey={m11BoShellKey(shellPath)} source={source} content={children}/>;
   }

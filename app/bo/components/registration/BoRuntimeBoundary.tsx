@@ -9,6 +9,7 @@ import { unifiedBoWorkspaceSource } from "../../architecture/bo-unified-workspac
 import { BoOperationalView } from "../../BoOperationalView";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import {m11WorkforceModule} from "@/lib/bo-m11-workforce-contract";
 import { boProductionNativeReadPath } from "@/lib/bo-production-native-read";
 import { BoAuthenticatedAccount } from "@/app/bo/shell/BoAuthenticatedAccount";
 import { BoCenterSelectionProvider, useBoCenterSelection } from "./BoCenterSelection";
@@ -23,6 +24,8 @@ const SubscriptionDirectoryDsa = dynamic(() => import("../../subscriptions/Subsc
 const MissionsTdd = dynamic(() => import("../../missions/BoMissionsTdd").then(module => module.BoMissionsTdd), { ssr: false });
 const RuntimeContext = createContext<Pick<BoShellContext, "displayName" | "email"> | null>(null);
 const ProductionNativeReadContext = createContext<Pick<BoShellContext, "displayName" | "email"> | null>(null);
+const ProductionNativeWorkforceContext = createContext<Pick<BoShellContext,"displayName"|"email">|null>(null);
+export function useBoM11WorkforceUser(moduleKey:string){const user=useContext(ProductionNativeWorkforceContext),path=usePathname();return m11WorkforceModule(path)===moduleKey?user:null;}
 const ProductionNativeParentContext = createContext<Pick<BoShellContext, "displayName" | "email"> | null>(null);
 export function useBoM11NativeParentUser(){const user=useContext(ProductionNativeParentContext),path=usePathname();return path==="/bo/parents"?user:null;}
 // PAP-1545 / PAP-1316: Access audit is a Core GLOBAL collection. Keep the
@@ -41,8 +44,8 @@ export function useBoProductionNativeReadUser(moduleKey: string) {
   const pathname = usePathname();
   return currentUser && boProductionNativeReadPath(pathname, moduleKey) ? currentUser : null;
 }
-export function BoRuntimeBoundary({ currentUser, children, staging = true, productionNativeReads = false, productionNativeParent=false }: { currentUser: Pick<BoShellContext, "displayName" | "email">; children: React.ReactNode; staging?: boolean; productionNativeReads?: boolean; productionNativeParent?:boolean }) {
-  return <ProductionNativeParentContext.Provider value={!staging&&productionNativeParent?currentUser:null}><ProductionNativeReadContext.Provider value={!staging && productionNativeReads ? currentUser : null}><RuntimeContext.Provider value={staging ? currentUser : null}><BoCenterSelectionProvider>{children}</BoCenterSelectionProvider><BoAuthenticatedAccount displayName={currentUser.displayName} email={currentUser.email} profileHref={staging ? undefined : "/bo/profile"} /></RuntimeContext.Provider></ProductionNativeReadContext.Provider></ProductionNativeParentContext.Provider>;
+export function BoRuntimeBoundary({ currentUser, children, staging = true, productionNativeReads = false, productionNativeParent=false, productionNativeWorkforce=false }: { currentUser: Pick<BoShellContext, "displayName" | "email">; children: React.ReactNode; staging?: boolean; productionNativeReads?: boolean; productionNativeParent?:boolean; productionNativeWorkforce?:boolean }) {
+  return <ProductionNativeWorkforceContext.Provider value={!staging&&productionNativeWorkforce?currentUser:null}><ProductionNativeParentContext.Provider value={!staging&&productionNativeParent?currentUser:null}><ProductionNativeReadContext.Provider value={!staging && productionNativeReads ? currentUser : null}><RuntimeContext.Provider value={staging ? currentUser : null}><BoCenterSelectionProvider>{children}</BoCenterSelectionProvider><BoAuthenticatedAccount displayName={currentUser.displayName} email={currentUser.email} profileHref={staging ? undefined : "/bo/profile"} /></RuntimeContext.Provider></ProductionNativeReadContext.Provider></ProductionNativeParentContext.Provider></ProductionNativeWorkforceContext.Provider>;
 }
 function CenterReadPending({ message, denied }: { message: string; denied: boolean }) {
   const menu = useContext(TddHostMenu);

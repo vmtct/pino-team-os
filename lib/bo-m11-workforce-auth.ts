@@ -1,0 +1,20 @@
+import {authorizeBoShell,BoShellGateError,type BoShellGateEnv} from "./bo-shell-gate";
+import {authorizeM11BoShell} from "./team-m11-bo-shell-auth";
+import {m11BoNativeBeEnabled,decideM11BoNativeRequest,type BoM11NativeEnv} from "./bo-m11-native-be";
+import {m11BoOperationsPermission,m11PayrollReadApi} from "./bo-m11-workforce-contract";
+/** Presentation gate and same-session Core reproof. The actual read/command still
+ * goes through its existing domain-specific BFF and Core resource authorization. */
+export async function authorizeM11BoOperations(headers:Headers,env:BoShellGateEnv&BoM11NativeEnv,path:string,centerId:string|null){
+ const permission=m11BoOperationsPermission(path);
+ if(!permission||!m11BoNativeBeEnabled(env,headers.get("host")??"")||headers.get("cookie")?.split(";").some(c=>c.trim().startsWith("pino_support_session=")))throw new BoShellGateError(403,"Native BO operation not admitted");
+ const actor=await authorizeBoShell(headers,env);
+ if(!actor.staffMemberId||!actor.permissionKeys.includes(permission))throw new BoShellGateError(403,"Native BO permission required");
+ return authorizeM11BoShell(headers,env,path,centerId);
+}
+export async function guardM11PayrollRead(request:Request,env:BoShellGateEnv&BoM11NativeEnv):Promise<Response|null>{
+ if(new URL(request.url).hostname!=="bo.pinohouse.art")return null;
+ const scope=m11PayrollReadApi(new URL(request.url),request.method);
+ if(!scope||decideM11BoNativeRequest(request,env)?.kind!=="bo-native-api")return Response.json({error:{code:"PLATFORM_NOT_FOUND"}},{status:404,headers:{"cache-control":"no-store"}});
+ try{await authorizeM11BoOperations(request.headers,env,scope.path,scope.centerId);return null;}
+ catch(e){return Response.json({error:{code:"ACCESS_PERMISSION_DENIED",message:"Native payroll read not admitted"}},{status:e instanceof BoShellGateError?e.status:503,headers:{"cache-control":"no-store"}});}
+}

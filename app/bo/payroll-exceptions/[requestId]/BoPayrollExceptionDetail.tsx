@@ -11,14 +11,14 @@ import {exceptionPresentation} from "../BoPayrollExceptionsReadView";
 import {PayrollExceptionDetailReview} from "../PayrollExceptionDetailReview";
 import {decisionPayload,localClock,reviewApi} from "@/lib/bo-payroll-extra-review-api";
 import {verifiedReviewReceipt} from "@/lib/bo-payroll-settlement-drawer";
-type ExceptionDetailProps={requestId:string;activeTab?:string};
+type ExceptionDetailProps={requestId:string;activeTab?:string;readOnly?:boolean};
 export default function BoPayrollExceptionDetail(props:ExceptionDetailProps){
  const scope=useBoCenterSelection(),centerId=scope?.selected??"";
  const allowed=Boolean(scope&&!scope.loading&&!scope.error&&centerId&&scope.centers.some(c=>c.id===centerId));
  // PAP-1972: discard prior record/error state when authorization or identity changes.
  return <ExceptionDetailScope key={JSON.stringify([centerId,allowed,props.requestId])} {...props}/>;
 }
-function ExceptionDetailScope({requestId,activeTab}:ExceptionDetailProps){
+function ExceptionDetailScope({requestId,activeTab,readOnly=false}:ExceptionDetailProps){
  const scope=useBoCenterSelection(),centerId=scope?.selected??"";
  const authorized=Boolean(scope&&!scope.loading&&!scope.error&&centerId&&scope.centers.some(c=>c.id===centerId));
  const [record,setRecord]=useState<{centerId:string;row:ExceptionReadRow}|null>(null);
@@ -46,7 +46,7 @@ function ExceptionDetailScope({requestId,activeTab}:ExceptionDetailProps){
  const fields=exceptionPresentation.module.fields;
  const tabs=[
   {id:"detail",label:"Th\u00f4ng tin",
-   content:<><PropertySections variant="detail" fields={fields} record={exceptionPresentation.record(r)} sections={[{id:"request",label:"Yêu cầu",fields:fields.slice(0,7).map(f=>f.key)},{id:"decision",label:"Quyết định",fields:fields.slice(7,-4).map(f=>f.key)},{id:"audit",label:"Lịch sử bản ghi",fields:fields.slice(-4).map(f=>f.key)}]}/>{canReviewStandalone(r.source,centerId,requestId)?<StandaloneReview key={r.id} row={r} onReviewed={row=>setRecord({centerId,row})}/>:null}</>},
+   content:<><PropertySections variant="detail" fields={fields} record={exceptionPresentation.record(r)} sections={[{id:"request",label:"Yêu cầu",fields:fields.slice(0,7).map(f=>f.key)},{id:"decision",label:"Quyết định",fields:fields.slice(7,-4).map(f=>f.key)},{id:"audit",label:"Lịch sử bản ghi",fields:fields.slice(-4).map(f=>f.key)}]}/>{!readOnly&&canReviewStandalone(r.source,centerId,requestId)?<StandaloneReview key={r.id} row={r} onReviewed={row=>setRecord({centerId,row})}/>:null}</>},
   {id:"history",label:"Lịch Sử",content:<section>
    <h2>Quyết định Core</h2>
    {r.source.decision?<BoProperties authority compact items={[

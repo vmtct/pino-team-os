@@ -1,4 +1,6 @@
 import { teamCredential, TeamAuthError, type TeamAccessEnv, type TeamCredential, type VerifiedTeamIdentity } from "./team-auth";
+import {decideM11BoNativeRequest,type BoM11NativeEnv} from "./bo-m11-native-be";
+import {validM11WorkforceNoteBody} from "./bo-m11-workforce-contract";
 import { workforceTransportContextFromRequest, type WorkforceTransportContext } from "./workforce-core";
 
 export interface WorkforcePlanningRequest {
@@ -19,7 +21,7 @@ export interface WorkforcePlanningCoreBinding {
   executePlanningWithStaffPassword(request: WorkforcePlanningRequest, token: string, transport?: WorkforceTransportContext): Promise<WorkforcePlanningResponse>;
 }
 
-export interface BoWorkforcePlanningEnv extends TeamAccessEnv {
+export interface BoWorkforcePlanningEnv extends TeamAccessEnv,BoM11NativeEnv {
   PINO_WORKFORCE_CORE: WorkforcePlanningCoreBinding;
 }
 
@@ -56,6 +58,8 @@ export async function handleBoWorkforcePlanningRequest(
 ): Promise<Response> {  try {
     if (!path.startsWith(PREFIX)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO workforce planning operation not found" } }, 404);
     const method = request.method.toUpperCase();
+    const nativeNote=path===POST_UPDATE_NOTE&&new URL(request.url).hostname==="bo.pinohouse.art";
+    if(nativeNote&&(decideM11BoNativeRequest(request,env)?.kind!=="bo-native-api"||request.headers.get("cookie")?.split(";").some(c=>c.trim().startsWith("pino_support_session="))))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
     // PAP-1199: BO cannot change ShiftTemplate state, including Founder/legacy clients.
     if (method === "POST" && (path === SHIFT_TEMPLATES || SHIFT_TEMPLATE_STATUS.test(path))) {
       return json({ error: { code: "ACCESS_PERMISSION_DENIED", message: "Shift Templates are managed in HO" } }, 403);
@@ -80,6 +84,7 @@ export async function handleBoWorkforcePlanningRequest(
       if (!idempotencyKey) return json({ error: { code: "PLATFORM_INVALID_INPUT", message: "Idempotency-Key is required" } }, 400);
       const parsed = await request.json().catch(() => null);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: { code: "PLATFORM_INVALID_INPUT", message: "A JSON request body is required" } }, 400);
+      if(nativeNote&&!validM11WorkforceNoteBody(parsed))return json({error:{code:"PLATFORM_INVALID_INPUT",message:"Invalid native assignment note"}},400);
       body = AVAILABILITY_VOID.test(path) ? { reason: (parsed as Record<string, unknown>).reason } : parsed as Record<string, unknown>;
     }
 

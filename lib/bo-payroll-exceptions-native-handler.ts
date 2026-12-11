@@ -1,5 +1,7 @@
 /** PAP-1970 · Strict native GET-only facade; preserve existing Core review authorization and DTO. */
 import {handleBoPayrollReviewRequest,type BoPayrollReviewEnv} from "./bo-payroll-extra-review-handler";
+import {guardM11PayrollRead} from "./bo-m11-workforce-auth";
+import type {BoM11NativeEnv} from "./bo-m11-native-be";
 import {validExceptionRange} from "./bo-payroll-exceptions-model";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ROOT="workforce/payroll/extra-time/reviews";
@@ -19,8 +21,9 @@ export function nativeExceptionReadPath(request:Request,requestId?:string):strin
  if(offset!==null&&(!/^(0|[1-9]\d*)$/.test(offset)||Number(offset)>1000000))return null;
  return ROOT;
 }
-export async function handleNativeExceptionRead(request:Request,env:BoPayrollReviewEnv,requestId?:string):Promise<Response>{
+export async function handleNativeExceptionRead(request:Request,env:BoPayrollReviewEnv&BoM11NativeEnv,requestId?:string):Promise<Response>{
  const corePath=nativeExceptionReadPath(request,requestId);
  if(!corePath)return Response.json({error:{code:"PLATFORM_INVALID_INPUT",message:"Invalid native payroll read"}},{status:request.method==="GET"?400:405,headers:{"cache-control":"no-store"}});
+ const denied=await guardM11PayrollRead(request,env);if(denied)return denied;
  return handleBoPayrollReviewRequest(request,env,corePath);
 }

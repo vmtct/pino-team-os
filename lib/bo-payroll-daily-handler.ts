@@ -1,8 +1,10 @@
 /** PAP-1954 · BO Daily Payroll read-only facade. Core owns all money and Center authorization. */
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
+import {guardM11PayrollRead} from "./bo-m11-workforce-auth";
+import type {BoM11NativeEnv} from "./bo-m11-native-be";
 
-export interface BoPayrollDailyEnv extends TeamAccessEnv {PINO_BO_CORE:BoAccessCoreBinding}
+export interface BoPayrollDailyEnv extends TeamAccessEnv,BoM11NativeEnv {PINO_BO_CORE:BoAccessCoreBinding}
 const ROOT="workforce/payroll/daily";
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UID=new RegExp("^"+UUID+"$");
@@ -66,6 +68,7 @@ export async function handleBoPayrollDailyRead(
  const input=parseBoPayrollDailyRead(request,path);
  if(!input.ok)return response({error:{code:input.code,message:input.message}},input.status);
  try {
+  const denied=await guardM11PayrollRead(request,env);if(denied)return denied;
   const credential=await teamCredential(request,env,"BO",keyResolver);
   const outbound:BoAccessRequest={method:"GET",path:input.forwardPath,
     resource:{centerId:input.centerId}};

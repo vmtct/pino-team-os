@@ -66,7 +66,7 @@ test("PAP-1111 note-only edit forwards idempotency, expected concurrency token a
   const b = binding(async (request) => { forwarded.push(request); return {status:409,body:{error:{code:"CONFLICT",message:"Assignment changed"}},requestId:"note-conflict"}; });
   const path = "workforce/planning/assignment/note";
   const input = {assignmentId:"01999999-9999-7999-8999-999999999999",expectedUpdatedAt:"2026-10-29T04:00:00.000Z",note:"Cập nhật ca"};
-  const request = new Request("https://bo.pinohouse.art/api/bo/"+path,{method:"POST",headers:headers({"content-type":"application/json","idempotency-key":"note-edit-1"}),body:JSON.stringify(input)});
+  const request = new Request("https://bo.staging.pinohouse.art/api/bo/"+path,{method:"POST",headers:headers({"content-type":"application/json","idempotency-key":"note-edit-1"}),body:JSON.stringify(input)});
   const response=await handleBoWorkforcePlanningRequest(request,env(b),path);
   assert.equal(response.status,409); assert.equal(response.headers.get("x-request-id"),"note-conflict");
   assert.deepEqual(forwarded,[{method:"POST",path:"assignment/note",body:input,idempotencyKey:"note-edit-1"}]);

@@ -1,5 +1,6 @@
 /** PAP-2706: independently disabled, exact BO native release apertures.
  * Presentation/query admission never substitutes for domain Core authority. */
+import {m11BoOperationsTarget,m11BoOperationsPage,m11PayrollReadApi,m11WorkforceNoteRequest} from "./bo-m11-workforce-contract";
 import {leadHouseholdRoute} from "./bo-lead-household-route";
 import {parseNativeLeadQuery} from "../app/bo/sales/leads/native-lead-query";
 import {parseNativePostQuery,nativePostId} from "../app/bo/piner-posts/native-post-query";
@@ -45,6 +46,13 @@ export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM
  if(!m11BoNativeBeEnabled(env,M11_BO_PROD_HOST)||(u.hostname!==M11_BO_PROD_HOST&&normalizedHost!==M11_BO_PROD_HOST))return null;
  let decoded=u.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact grammar denies malformed aliases */}
  const normalized=decoded.toLowerCase().replace(/\/+$/,"");
+ if(m11BoOperationsTarget(normalized)){
+  if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin||request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin")return {kind:"deny"};
+  if(m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return {kind:"bo-native-api"};
+  if(!["GET","HEAD"].includes(request.method))return {kind:"deny"};
+  const params=nativeBoPageParams(u,request.headers.get("rsc"));const page=params&&m11BoOperationsPage(u.pathname,params);
+  return page?{kind:"bo-native",path:page.path,centerId:page.centerId}:{kind:"deny"};
+ }
  const leadPage=normalized===M11_BO_NATIVE_LEAD_PATH;
  const leadApi=normalized===M11_BO_NATIVE_LEAD_API||normalized.startsWith(M11_BO_NATIVE_LEAD_API+"/");
  const postPage=normalized.startsWith(M11_BO_NATIVE_POST_PATH);
