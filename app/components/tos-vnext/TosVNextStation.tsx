@@ -16,7 +16,7 @@ type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
-export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",canonicalCenterId}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;canonicalCenterId?:string}){
+export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",canonicalCenterId,nativeStationRead}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;canonicalCenterId?:string;nativeStationRead?:typeof readStaffStationTvs}){
  const state=model,guests=model.guests,assetNames=model.assetNames,outfits=model.outfits;
  const [tab,setTab]=useTosCanonicalTab("station",initialTab,canonicalCenterId);
  const [studentId,setStudentId]=useState<string|null>(model.guests[0]?.id??null);
@@ -37,11 +37,12 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  useEffect(()=>{
   if(tab!=="tv"||!centerId||!tvCenterAuthorized)return;
   const controller=new AbortController();
-  void readStaffStationTvs(centerId,authorizedCenterIds,{signal:controller.signal})
+  const read=nativeStationRead?nativeStationRead(centerId,authorizedCenterIds,{signal:controller.signal}):readStaffStationTvs(centerId,authorizedCenterIds,{signal:controller.signal});
+  void read
    .then(rows=>{if(!controller.signal.aborted)setTvRead({centerId,status:"ready",rows});})
    .catch(()=>{if(!controller.signal.aborted)setTvRead({centerId,status:"error",rows:[]});});
   return()=>controller.abort();
- },[tab,centerId,tvCenterAuthorized]);
+ },[tab,centerId,tvCenterAuthorized,nativeStationRead]);
  const currentTvRead=tvRead.centerId===centerId?tvRead:
   {status:"loading" as const,rows:[] as readonly LogicalTvListItem[]};
  const navigate=(next:Tab)=>{
@@ -126,6 +127,6 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
   </>}
   {tab==="tv"&&<StationLogicalTv centerId={centerId} centerName={centerName}
     authorizedCenterIds={authorizedCenterIds} tvs={currentTvRead.rows}
-    readStatus={currentTvRead.status} />}
+    readStatus={currentTvRead.status} viewerEnabled={!nativeStationRead} />}
  </StationDesktopFrame>;
 }

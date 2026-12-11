@@ -121,12 +121,22 @@ export async function classroomLegacyRoster(sessionId:string):Promise<SessionRos
  if(!sessionId.trim())throw new Error("Thiếu ngữ cảnh phiên lớp.");
  return (await tosLearningApi.roster(sessionId)).data;
 }
-export async function ownLegacyTrainingReadModel():Promise<TrainingSelfProjection>{
- await staffContext(); // Authenticated own-staff scope, never ask for another staff ID.
- return workforceTraining.self();
+export async function ownLegacyTrainingReadModel(ports?:ShiftReadPorts):Promise<TrainingSelfProjection>{
+ const context=await staffContext(ports?.workforce??workforceApi); // Authenticated own-staff scope, never ask for another staff ID.
+ if(!ports?.scope)return workforceTraining.self();
+ if(!ports.contextReads||!m11TosShiftScopeMatches(context,ports.scope))throw new TosVNextScopeError();
+ const value=await ports.contextReads.training.self();
+ if(!Array.isArray(value.qualifications)||value.qualifications.some(row=>row.staffMemberId!==ports.scope?.staffId)||!Array.isArray(value.assignments)||value.assignments.some(row=>row.assignment.staffMemberId!==ports.scope?.staffId))throw new TosVNextScopeError();
+ const fresh=await staffContext(ports.workforce);if(!m11TosShiftScopeMatches(fresh,ports.scope))throw new TosVNextScopeError();
+ return value;
 }
 /** Only contextual Duty read: no standalone task application. */
-export async function dutyContextReadModel(centerId:string,localDate:string):Promise<StaffDutyBoard>{
- assertOwnCenter(await staffContext(),centerId);
- return (await workforceApi.dutyBoard({centerId,workDate:localDate})).data;
+export async function dutyContextReadModel(centerId:string,localDate:string,ports?:ShiftReadPorts):Promise<StaffDutyBoard>{
+ const context=await staffContext(ports?.workforce??workforceApi);assertOwnCenter(context,centerId);
+ if(!ports?.scope)return (await workforceApi.dutyBoard({centerId,workDate:localDate})).data;
+ if(!ports.contextReads||!m11TosShiftScopeMatches(context,ports.scope)||centerId!==ports.scope.centerId)throw new TosVNextScopeError();
+ const board=(await ports.contextReads.duty(centerId,localDate)).data;
+ if(!board||board.staffMemberId!==ports.scope.staffId||board.centerId!==centerId||board.workDate!==localDate)throw new TosVNextScopeError();
+ const fresh=await staffContext(ports.workforce);if(!m11TosShiftScopeMatches(fresh,ports.scope))throw new TosVNextScopeError();
+ return board;
 }

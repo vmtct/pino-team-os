@@ -26,6 +26,9 @@ export function parseStaffTvRead(value:unknown,selectedCenterId:string):readonly
        (raw.scope!=="CENTER"||tvPolicyViewerCenter(raw.id)!==selectedCenterId))||
      typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||
      (raw.scope!=="CENTER"&&raw.scope!=="DEFAULT")||seen.has(raw.id))return invalid();
+  // tvp1 Policy origin is immutable, not visibility scope: Core has already filtered assignments.
+  // House Ambient is a selected-Center instance, unlike an ordinary shared logical Policy.
+  if(raw.id==="tvp1-default"&&raw.scope!=="DEFAULT")return invalid();
   seen.add(raw.id);
   return {tvId:raw.id,name:raw.name,visibilityScope:raw.scope,
     // Core has already filtered CENTER assignments against selectedCenterId.

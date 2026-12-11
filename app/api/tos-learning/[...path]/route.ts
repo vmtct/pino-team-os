@@ -8,6 +8,8 @@ import { tosLearningCoreTarget } from "@/lib/tos-completion-get-bridge";
 
 import {guardM11TosShiftFacade,type M11TosShiftFacadeEnv} from "@/lib/tos-m11-native-shift.server";
 import {guardM11ReceptionFacade,type M11ReceptionFacadeEnv} from "@/lib/tos-m11-native-reception.server";
+import {M11_TOS_SHIFT_HEADER,parseM11TosShiftScope} from "@/lib/tos-m11-native-shift";
+import {parseStaffTvRead} from "@/lib/pnr-tv-station-read";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
@@ -42,6 +44,10 @@ async function handle(request: Request, context: Context) {
       coreRequest,
       credential,
     );
+    if(normalizedPath==="pinoria/tv-policies/visible"&&request.headers.has(M11_TOS_SHIFT_HEADER)&&result.status===200){
+      const scope=parseM11TosShiftScope(request.headers.get(M11_TOS_SHIFT_HEADER));
+      try{if(!scope)throw Error("INVALID_STATION_SCOPE");parseStaffTvRead(result.body,scope.centerId);}catch{return Response.json({error:{code:"PLATFORM_UNAVAILABLE",message:"TV projection not verified"}},{status:503,headers:{"cache-control":"private, no-store"}});}
+    }
     return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store", "x-request-id": result.requestId } });
   } catch (error) {
     if (error instanceof TeamAuthError) return Response.json({ error: { code: "IDENTITY_AUTHENTICATION_FAILED", message: error.message } }, { status: error.status, headers: { "cache-control": "no-store" } });

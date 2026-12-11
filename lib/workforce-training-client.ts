@@ -1,14 +1,15 @@
 import type { TrainingAssignmentDetail, TrainingSelfProjection } from "./training-model";
 
+export function createWorkforceTraining(fetcher:typeof fetch=(...a)=>fetch(...a)){
 async function readOne<T>(path: string): Promise<T> {
-  const response = await fetch(`/api/workforce/${path}`, { cache: "no-store" });
+  const response = await fetcher(`/api/workforce/${path}`, { cache: "no-store" });
   const body = await response.json() as { data?: T; error?: { message?: string } };
   if (!response.ok || body.data === undefined) throw new Error(body.error?.message ?? "Không thể tải training.");
   return body.data;
 }
 
 async function writeOne<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`/api/workforce/${path}`, {
+  const response = await fetcher(`/api/workforce/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
     body: JSON.stringify(body),
@@ -18,8 +19,11 @@ async function writeOne<T>(path: string, body: unknown): Promise<T> {
   return payload.data;
 }
 
-export const workforceTraining = {
+return {
   self: () => readOne<TrainingSelfProjection>("training/self"),
   completeLesson: (assignmentId: string, lessonKey: string) => writeOne<TrainingAssignmentDetail>(`training/assignments/${encodeURIComponent(assignmentId)}/lessons/complete`, { lessonKey }),
   submitAssessment: (assignmentId: string, score: number) => writeOne<TrainingAssignmentDetail>(`training/assignments/${encodeURIComponent(assignmentId)}/assessment`, { score }),
 };
+
+}
+export const workforceTraining=createWorkforceTraining();

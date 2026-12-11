@@ -1,7 +1,7 @@
 /** PAP-2706 / PAP-2429: exact native Shift scope. A client marker is never authority. */
 export const M11_TOS_HOST="tos.pinohouse.art",M11_TOS_ORIGIN="https://"+M11_TOS_HOST;
-export const M11_TOS_SHIFT_FLAG="m11-native-shift-v1",M11_TOS_SHIFT_HEADER="x-pino-m11-tos-shift";
-export type M11TosShiftEnv={APP_ENV?:string;TEAM_M11_SHELL_ONLY?:string;TOS_PRODUCTION_ADMISSION?:string;TOS_PRODUCTION_NATIVE_BE?:string};
+export const M11_TOS_SHIFT_FLAG="m11-native-shift-v1",M11_TOS_SHIFT_HEADER="x-pino-m11-tos-shift",M11_TOS_CONTEXT_READ_FLAG="m11-context-reads-v1",M11_TOS_STATION_READ_FLAG="m11-station-read-v1";
+export type M11TosShiftEnv={APP_ENV?:string;TEAM_M11_SHELL_ONLY?:string;TOS_PRODUCTION_ADMISSION?:string;TOS_PRODUCTION_NATIVE_BE?:string;TOS_PRODUCTION_CONTEXT_READS?:string;TOS_PRODUCTION_STATION_READS?:string};
 export type M11TosShiftScope=Readonly<{actorId:string;staffId:string;centerId:string}>;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const id=(v:unknown):v is string=>typeof v==="string"&&uuid.test(v);
@@ -13,6 +13,8 @@ function int(v:unknown,min:number,max:number){return (typeof v==="number"||typeo
 export function nativeTosShiftEnabled(env:M11TosShiftEnv,host:string){
  return host===M11_TOS_HOST&&env.APP_ENV==="production"&&env.TEAM_M11_SHELL_ONLY==="ho-bo-tos-shell-v1"&&env.TOS_PRODUCTION_ADMISSION==="m11-shell-only-v1"&&env.TOS_PRODUCTION_NATIVE_BE===M11_TOS_SHIFT_FLAG;
 }
+export function nativeTosContextReadsEnabled(env:M11TosShiftEnv,host:string){return nativeTosShiftEnabled(env,host)&&env.TOS_PRODUCTION_CONTEXT_READS===M11_TOS_CONTEXT_READ_FLAG;}
+export function nativeTosStationReadsEnabled(env:M11TosShiftEnv,host:string){return nativeTosShiftEnabled(env,host)&&env.TOS_PRODUCTION_STATION_READS===M11_TOS_STATION_READ_FLAG;}
 export function parseM11TosShiftScope(value:string|null):M11TosShiftScope|null{
  const parts=value?.split(":")??[];return parts.length===3&&parts.every(id)?{actorId:parts[0]!,staffId:parts[1]!,centerId:parts[2]!}:null;
 }
@@ -28,7 +30,7 @@ export function m11TosShiftScope(value:unknown,centerId:string):M11TosShiftScope
  return m11TosShiftScopeMatches(value,scope)?scope:null;
 }
 /** Same native Core methods; no direct check-in, evidence, exception, or unrelated action aperture. */
-export function validM11TosShiftCall(url:URL,method:string,scope:M11TosShiftScope,body:unknown):boolean{
+export function validM11TosShiftCall(url:URL,method:string,scope:M11TosShiftScope,body:unknown,contextReads=false,stationReads=false):boolean{
  if(url.origin!==M11_TOS_ORIGIN||url.username||url.password||url.hash)return false;
  const p=url.pathname;
  if(method==="GET"){
@@ -36,7 +38,10 @@ export function validM11TosShiftCall(url:URL,method:string,scope:M11TosShiftScop
   const q=Object.fromEntries(url.searchParams);
   if(body!==undefined&&(!obj(body)||Object.keys(body).length!==Object.keys(q).length||Object.keys(q).some(k=>String(body[k])!==q[k])))return false;
   if(p==="/api/workforce/context"||p==="/api/workforce/profile")return exact(q,[]);
+  if(p==="/api/workforce/training/self")return contextReads&&exact(q,[]);
   if(q.centerId!==scope.centerId)return false;
+  if(p==="/api/tos-learning/pinoria/tv-policies/visible")return stationReads&&exact(q,["centerId"]);
+  if(p==="/api/workforce/duty/board")return contextReads&&exact(q,["centerId","workDate"])&&date(q.workDate);
   if(p==="/api/workforce/schedule"||p==="/api/workforce/timekeeping/history")
    return exact(q,["centerId","startDate","endDate"],p.endsWith("/schedule")?["termWeekId"]:[])&&range(q)&&(!Object.hasOwn(q,"termWeekId")||id(q.termWeekId));
   if(p==="/api/workforce/timekeeping/current"||p==="/api/workforce/availability/weeks")return exact(q,["centerId"]);
@@ -60,20 +65,20 @@ export function decideM11TosShiftIngress(request:Request,env:M11TosShiftEnv):{ki
  if(!request.headers.has(M11_TOS_SHIFT_HEADER))return null;
  const url=new URL(request.url),scope=parseM11TosShiftScope(request.headers.get(M11_TOS_SHIFT_HEADER));
  if(!scope||!nativeTosShiftEnabled(env,request.headers.get("host")??"")||url.origin!==M11_TOS_ORIGIN||url.hash||url.username||url.password||request.headers.has("next-action")||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==url.origin||request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin")return {kind:"deny"};
- if(request.method==="GET")return {kind:validM11TosShiftCall(url,"GET",scope,undefined)?"tos-native-api":"deny"};
+ if(request.method==="GET")return {kind:validM11TosShiftCall(url,"GET",scope,undefined,nativeTosContextReadsEnabled(env,url.hostname),nativeTosStationReadsEnabled(env,url.hostname))?"tos-native-api":"deny"};
  const writes=(url.pathname==="/api/workforce/availability/draft"||url.pathname==="/api/workforce/availability/submit")&&request.method==="POST"||url.pathname==="/api/workforce/availability/items"&&request.method==="PUT";
  return {kind:writes&&!url.search&&request.headers.get("origin")===url.origin?"tos-native-api":"deny"};
 }
 /** Feature client only; no global transport changes, no fallback to an unmarked request. */
-export function createM11TosShiftFetch(scope:M11TosShiftScope,fetcher:typeof fetch=(...a)=>fetch(...a)):typeof fetch{
+export function createM11TosShiftFetch(scope:M11TosShiftScope,fetcher:typeof fetch=(...a)=>fetch(...a),contextReads=false,stationReads=false):typeof fetch{
  const marker=encodeM11TosShiftScope(scope);
  return async(input,init={})=>{
   if(typeof input!=="string"||!input.startsWith("/api/")||input.startsWith("//"))throw Error("INVALID_NATIVE_SHIFT_PATH");
   const url=new URL(input,M11_TOS_ORIGIN),method=init.method??"GET";
   let body:unknown=undefined;
   if(init.body!==undefined&&init.body!==null){if(typeof init.body!=="string")throw Error("INVALID_NATIVE_SHIFT_BODY");body=JSON.parse(init.body);}
-  if(!validM11TosShiftCall(url,method,scope,body))throw Error("INVALID_NATIVE_SHIFT_CALL");
-  const headers=new Headers(init.headers);if(headers.has(M11_TOS_SHIFT_HEADER)||headers.has("authorization")||headers.has("cookie"))throw Error("INVALID_NATIVE_SHIFT_HEADERS");
+  if(!validM11TosShiftCall(url,method,scope,body,contextReads,stationReads))throw Error("INVALID_NATIVE_SHIFT_CALL");
+  const headers=new Headers(init.headers);if(method==="GET"&&headers.has("idempotency-key"))throw Error("INVALID_NATIVE_SHIFT_HEADERS");if(headers.has(M11_TOS_SHIFT_HEADER)||headers.has("authorization")||headers.has("cookie"))throw Error("INVALID_NATIVE_SHIFT_HEADERS");
   headers.set(M11_TOS_SHIFT_HEADER,marker);
   return fetcher(input,{...init,headers,credentials:"same-origin",cache:"no-store",redirect:"error"});
  };

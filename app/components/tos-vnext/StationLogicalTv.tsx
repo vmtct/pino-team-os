@@ -11,12 +11,12 @@ import {
 import { formatTvPolicyViewerPath } from "@/lib/pinoria-tv-viewer-link";
 import styles from "./StationLogicalTv.module.css";
 
-export function StationLogicalTv({tvs=[],centerId,centerName,authorizedCenterIds,readStatus="unverified"}:{
+export function StationLogicalTv({tvs=[],centerId,centerName,authorizedCenterIds,readStatus="unverified",viewerEnabled=true}:{
   tvs?: readonly LogicalTvListItem[];
   centerId: string | null;
   centerName: string;
   authorizedCenterIds: readonly string[];
-  readStatus?:"unverified"|"loading"|"ready"|"error";
+  readStatus?:"unverified"|"loading"|"ready"|"error";viewerEnabled?:boolean;
 }){
   const authorized=Boolean(centerId && authorizedCenterIds.includes(centerId));
   const rows=visibleLogicalTvs(tvs,centerId,authorizedCenterIds);
@@ -36,12 +36,13 @@ export function StationLogicalTv({tvs=[],centerId,centerName,authorizedCenterIds
         className={styles.card} data-pnr-tv-logical-id={row.tvId}>
         <span className={styles.icon} aria-hidden="true"><FontAwesomeIcon icon={faTv}/></span>
         <div className={styles.copy}><strong>{row.name}</strong><span>{centerName} · TV dùng chung nhiều Center</span></div>
-        {readStatus==="ready" && row.visibilityScope==="CENTER" && (row.tvId==="tvp1-center-"+centerId||row.tvId==="tvp2-house-ambient-"+centerId) && formatTvPolicyViewerPath(row.tvId)
+        {viewerEnabled&&readStatus==="ready" && row.visibilityScope==="CENTER" && (row.tvId==="tvp1-center-"+centerId||row.tvId==="tvp2-house-ambient-"+centerId) && formatTvPolicyViewerPath(row.tvId)
           ?<a className={styles.viewer} href={formatTvPolicyViewerPath(row.tvId)!} target="_blank" rel="noopener noreferrer" aria-label={"Mở TV "+row.name}>Mở TV</a>
           :<button type="button" className={styles.viewer} disabled aria-label={"Mở TV "+row.name}>Mở TV</button>}
       </article>)}</div>}
     </section>
     <aside className={styles.note} role="status"><strong><FontAwesomeIcon icon={faShieldHalved}/> Quyền xem</strong>
+      {!viewerEnabled&&<p role="status">{"Danh s\u00e1ch TV \u0111\u00e3 k\u1ebft n\u1ed1i; Viewer ch\u01b0a \u0111\u01b0\u1ee3c m\u1edf trong b\u1ea3n n\u00e0y."}</p>}
       <p>Core xác thực tài khoản TOS, Center và quyền xem Policy khi mở TV.</p>
     </aside>
   </div>;
