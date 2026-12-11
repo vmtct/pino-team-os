@@ -21,6 +21,7 @@ import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSel
 import {TIMEKEEPING_REVIEW_CENTER,TIMEKEEPING_REVIEW_DATE,isTimekeepingLocalReview,reviewTimekeepingPage,type TimekeepingCameraReview} from "./timekeeping-camera-local-review";
 import {parseBoDataGridUrlState,withBoDataGridFilter,withBoDataGridPatch} from "@/lib/bo-data-grid-state";
 import { isoToLocalInput, localInputToIso } from "@/lib/bo-timekeeping-local-time";
+import {assertM11TimekeepingAuthority,m11TimekeepingHref,verifyM11TimekeepingPage,type M11TimekeepingScope} from "@/lib/bo-m11-timekeeping-contract";
 // Attention cards share the Timekeeping stylesheet.
 
 type Mode = "today" | "history" | "attention";
@@ -28,7 +29,8 @@ type TimekeepingCenter = { id: string; displayName: string; timeZone: string };
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; page: BoTimekeepingPage };
 const PAGE_SIZES = [25, 50, 100] as const;
 
-export function TimekeepingView({localEvidenceReview,runtimeEvidence}:{localEvidenceReview?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof}={}) {
+export function TimekeepingView({localEvidenceReview,runtimeEvidence,productionScope}:{localEvidenceReview?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof;productionScope?:M11TimekeepingScope}={}) {
+  if(productionScope){if(localEvidenceReview||runtimeEvidence)throw Error("Timekeeping modes are exclusive");return <ScopedProductionTimekeeping scope={productionScope}/>;}
   if(localEvidenceReview){
     if(typeof window==="undefined"||!isTimekeepingLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash))throw Error("Local sandbox only");
     return <TimekeepingReviewContent review={localEvidenceReview}/>;
@@ -36,21 +38,28 @@ export function TimekeepingView({localEvidenceReview,runtimeEvidence}:{localEvid
   if(runtimeEvidence)return <ScopedRuntimeTimekeeping proof={runtimeEvidence}/>;
   return <LiveTimekeepingView/>;
 }
+function ScopedProductionTimekeeping({scope}:{scope:M11TimekeepingScope}){
+ const center=useBoCenterSelection();
+ const ready=!!center&&!center.loading&&!center.error&&center.centers.some(c=>c.id===center.selected);
+ useEffect(()=>{if(ready&&center!.selected!==scope.centerId){window.location.assign(m11TimekeepingHref(new URL(location.href).searchParams,center!.selected,true));}},[ready,center?.selected,scope.centerId]);
+ if(!ready||center!.selected!==scope.centerId)return <p role={center?.error?"alert":"status"}>{center?.error||"Verifying Timekeeping Center..."}</p>;
+ return <LiveTimekeepingView key={scope.actorId+":"+scope.centerId} productionScope={scope}/>;
+}
 function ScopedRuntimeTimekeeping({proof}:{proof:BoEvidenceRuntimeProof}){
   const center=useBoCenterSelection();
   const allowed=!!center&&!center.loading&&!center.error&&center.selected===proof.centerId;
   return <LiveTimekeepingView key={proof.actorId+":"+(center?.selected??"")+":"+String(allowed)} runtimeEvidence={allowed?proof:undefined}/>;
 }
-function LiveTimekeepingView({runtimeEvidence}:{runtimeEvidence?:BoEvidenceRuntimeProof}={}){
+function LiveTimekeepingView({runtimeEvidence,productionScope}:{runtimeEvidence?:BoEvidenceRuntimeProof;productionScope?:M11TimekeepingScope}={}){
   const grid=useBoDataGridUrlState({defaultPageSize:25,allowedPageSizes:PAGE_SIZES});
-  return <TimekeepingViewBody grid={grid} runtimeEvidence={runtimeEvidence}/>;
+  return <TimekeepingViewBody grid={grid} runtimeEvidence={runtimeEvidence} productionScope={productionScope}/>;
 }
 export function TimekeepingReviewContent({review}:{review:TimekeepingCameraReview}){
   const [state,setState]=useState(()=>parseBoDataGridUrlState("",{defaultPageSize:25,allowedPageSizes:PAGE_SIZES}));
   const grid={state,setPage:(page:number)=>setState(s=>withBoDataGridPatch(s,{page},false)),setPageSize:(pageSize:number)=>setState(s=>withBoDataGridPatch(s,{pageSize})),setFilter:(key:string,value:string|null)=>setState(s=>withBoDataGridFilter(s,key,value))};
   return <TimekeepingViewBody grid={grid} review={review}/>;
 }
-function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType<typeof useBoDataGridUrlState>,"state"|"setPage"|"setPageSize"|"setFilter">;review?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof}) {
+function TimekeepingViewBody({grid,review,runtimeEvidence,productionScope}:{grid:Pick<ReturnType<typeof useBoDataGridUrlState>,"state"|"setPage"|"setPageSize"|"setFilter">;review?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof;productionScope?:M11TimekeepingScope}) {
   const [evidenceOpen,setEvidenceOpen]=useState(false);
   const [centers, setCenters] = useState<TimekeepingCenter[]>(()=>review?[TIMEKEEPING_REVIEW_CENTER]:[]);
   const [selectedId, setSelectedId] = useState("");
@@ -61,14 +70,19 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
   setPageRef.current = setPage;
 
   const mode: Mode = state.filters.mode === "history" ? "history" : state.filters.mode === "attention" ? "attention" : "today";
-  const centerId = state.filters.center ?? centers[0]?.id ?? "";
-  const selectedCenter = centers.find((center) => center.id === centerId) ?? centers[0] ?? null;
+  const centerId = productionScope?.centerId ?? state.filters.center ?? centers[0]?.id ?? "";
+  const selectedCenter = centers.find((center) => center.id === centerId) ?? (productionScope?null:centers[0]) ?? null;
   const today = review ? TIMEKEEPING_REVIEW_DATE : selectedCenter ? localDate(selectedCenter.timeZone) : "";
   const startDate = state.filters.from ?? (mode === "attention" ? dateDaysBefore(today, 30) : today);
   const endDate = state.filters.to ?? today;
-  const invalidRange = mode !== "today" && (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate);
+  const invalidRange = mode !== "today" && (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate || Boolean(productionScope&&Date.parse(endDate)-Date.parse(startDate)>30*86400000));
   const status = state.filters.status === "OPEN" || state.filters.status === "CLOSED" ? state.filters.status : "";
   const staffId = state.filters.staff ?? "";
+  async function verifyScope(write=false){if(productionScope){const current=()=>location.origin==="https://bo.pinohouse.art"&&location.pathname==="/bo/workforce/timekeeping"&&new URL(location.href).searchParams.get("centerId")===productionScope.centerId;if(!current())throw Error("Timekeeping Center changed");const [actor,allowed]=await Promise.all([boApi.context(),boApi.timekeepingCenters()]);if(!current())throw Error("Timekeeping Center changed");assertM11TimekeepingAuthority(actor,productionScope,allowed,write);}}
+  async function loadScopedPage(params:Parameters<typeof boApi.timekeeping>[0]){
+    if(!productionScope)return boApi.timekeeping(params);
+    await verifyScope();const result=verifyM11TimekeepingPage(await boApi.timekeeping(params),productionScope,params);await verifyScope();return result;
+  }
   const page = review ? reviewTimekeepingPage(review,{centerId,startDate:mode==="today"?today:startDate,endDate:mode==="today"?today:endDate,staffId,status:mode==="attention"?"OPEN":status}) : load.state === "ready" ? load.page : null;
   const timeZone = selectedCenter?.timeZone ?? "UTC";
   const selected = page?.data.find((session) => session.id === selectedId) ?? null;
@@ -95,10 +109,11 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
     let active = true;
     void boApi.timekeepingCenters().then((items) => {
       if (!active) return;
+      if(productionScope&&!items.some(c=>c.id===productionScope.centerId)){setCenters([]);setLoad({state:"error",message:"Timekeeping Center unavailable."});return;}
       setCenters(items.map((center) => ({ id: center.id, displayName: center.displayLabel, timeZone: center.timeZone })));
     }).catch((error) => active && setLoad({ state: "error", message: message(error) }));
     return () => { active = false; };
-  }, [review]);
+  }, [review,productionScope]);
 
   useEffect(() => {
     if (review || !centerId || !selectedCenter || !today || invalidRange) return;
@@ -113,7 +128,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
         ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}),
         ...(staffId ? { staffMemberId: staffId } : {}),
       },
-      load: boApi.timekeeping,
+      load: productionScope?loadScopedPage:boApi.timekeeping,
     }).then((result) => {
       if (!active) return;
       if (result.kind === "reconcile-page") {
@@ -126,7 +141,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
       if (active) setLoad({ state: "error", message: message(error) });
     });
     return () => { active = false; };
-  }, [centerId, endDate, mode, refreshToken, staffId, startDate, state.page, state.pageSize, status, selectedCenter, today, invalidRange, review]);
+  }, [centerId, endDate, mode, refreshToken, staffId, startDate, state.page, state.pageSize, status, selectedCenter, today, invalidRange, review,productionScope]);
 
   function setMode(next: Mode) {
     setFilter("mode", next === "today" ? null : next);
@@ -180,7 +195,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
           <button type="button" className={mode === "history" ? styles.activeTab : ""} onClick={() => setMode("history")}>History</button>
           <button type="button" className={mode === "attention" ? styles.activeTab : ""} onClick={() => setMode("attention")}>Needs Attention</button>
         </div>
-        <label>Center<select aria-label="Filter Timekeeping by center" value={centerId} onChange={(event) => { setFilter("center", event.target.value || null); setFilter("staff", null); }}><option value="">Select center</option>{centers.map((center) => <option key={center.id} value={center.id}>{center.displayName}</option>)}</select></label>
+        <label>Center<select aria-label="Filter Timekeeping by center" value={centerId} onChange={(event) => { if(productionScope){if(centers.some(c=>c.id===event.target.value))window.location.assign(m11TimekeepingHref(new URL(location.href).searchParams,event.target.value,true));return;}setFilter("center", event.target.value || null); setFilter("staff", null); }}><option value="">Select center</option>{centers.map((center) => <option key={center.id} value={center.id}>{center.displayName}</option>)}</select></label>
         {mode !== "today" ? <>
           <label>From<input aria-label="Timekeeping history from" type="date" value={startDate} onChange={(event) => setFilter("from", event.target.value || null)} /></label>
           <label>To<input aria-label="Timekeeping history to" type="date" value={endDate} onChange={(event) => setFilter("to", event.target.value || null)} /></label>
@@ -198,7 +213,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
     />
 
     {!review && selected ? <BoDataGridSidePeek title={selected.staff.displayLabel} eyebrow={`TimekeepingSession · ${selected.workDate}`} onClose={() => setSelectedId("")}>
-      <Detail row={selected} timeZone={timeZone} onSaved={async () => { const params = mode === "today" ? { centerId, workDate: today } : { centerId, startDate, endDate }; const result = await loadBoTimekeepingPageForState({ page: state.page, pageSize: state.pageSize, query: { ...params, ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}), ...(staffId ? { staffMemberId: staffId } : {}) }, load: boApi.timekeeping }); if (result.kind === "reconcile-page") { setPage(result.page); return; } setLoad({ state: "ready", page: result.data }); setSelectedId((current) => result.data.data.some((session) => session.id === current) ? current : ""); }} />
+      <Detail row={selected} timeZone={timeZone} canCorrect={!productionScope||productionScope.canCorrect} verifyWrite={productionScope?()=>verifyScope(true):undefined} onSaved={async () => { const params = mode === "today" ? { centerId, workDate: today } : { centerId, startDate, endDate }; const result = await loadBoTimekeepingPageForState({ page: state.page, pageSize: state.pageSize, query: { ...params, ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}), ...(staffId ? { staffMemberId: staffId } : {}) }, load: productionScope?loadScopedPage:boApi.timekeeping }); if (result.kind === "reconcile-page") { setPage(result.page); return; } setLoad({ state: "ready", page: result.data }); setSelectedId((current) => result.data.data.some((session) => session.id === current) ? current : ""); }} />
     </BoDataGridSidePeek> : null}
   </main>;
 }
@@ -207,7 +222,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   return <div className={styles.metric}><span>{label}</span><strong>{value}</strong></div>;
 }
 
-function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZone: string; onSaved: () => Promise<void> }) {
+function Detail({ row, timeZone, onSaved,canCorrect=true,verifyWrite }: { row: BoTimekeepingSession; timeZone: string; onSaved: () => Promise<void>;canCorrect?:boolean;verifyWrite?:()=>Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const [correctionType, setCorrectionType] = useState<"CHECK_IN_AT" | "CHECK_OUT_AT">("CHECK_IN_AT");
   const [correctedAt, setCorrectedAt] = useState(() => isoToLocalInput(row.effective.checkInAt, timeZone));
@@ -239,7 +254,7 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
   }
 
   async function resolveMissingCheckout() {
-    if (!resolveReason.trim() || !resolvedCheckOutAt) return;
+    if (!canCorrect || busy || !resolveReason.trim() || !resolvedCheckOutAt) return;
     const checkoutIso = localInputToIso(resolvedCheckOutAt, timeZone);
     if (!checkoutIso || new Date(checkoutIso).getTime() <= new Date(row.effective.checkInAt).getTime()) { setNotice("Checkout must be later than check-in and valid in the center timezone."); return; }
     const command = { checkOutAt: checkoutIso, reason: resolveReason.trim() };
@@ -249,6 +264,7 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
     setBusy(true);
     setNotice("");
     try {
+      await verifyWrite?.();
       await boApi.resolveMissedCheckout(row.id, command, idempotencyKey);
       await onSaved();
       missedCheckoutAttempt.current = null;
@@ -262,7 +278,7 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
   }
 
   async function save() {
-    if (!reason.trim() || !correctedAt) return;
+    if (!canCorrect || busy || !reason.trim() || !correctedAt) return;
     const correctedIso = localInputToIso(correctedAt, timeZone);
     if (!correctedIso) { setNotice("Invalid or ambiguous local date/time for the center timezone."); return; }
     const other = correctionType === "CHECK_IN_AT" ? row.effective.checkOutAt : row.effective.checkInAt;
@@ -279,6 +295,7 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
     setBusy(true);
     setNotice("");
     try {
+      await verifyWrite?.();
       await boApi.correctTimekeeping(row.id, command, idempotencyKey);
       await onSaved();
       correctionAttempt.current = null;
@@ -333,7 +350,7 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
     <section><h3>UI review signals (derived)</h3>{reviewSignals(row, localDate(timeZone), timeZone).length ? reviewSignals(row, localDate(timeZone), timeZone).map((signal) => <span key={signal} className={styles.anomaly}>{signal}</span>) : <p className={styles.muted}>No UI-derived review signals.</p>}</section>
     <section className={styles.timeline}><h3>Timeline</h3><div><i /><span>Recorded check-in · {datetime(row.recorded.checkInAt, timeZone)}</span></div>{row.recorded.checkOutAt ? <div><i /><span>Recorded check-out · {datetime(row.recorded.checkOutAt, timeZone)}</span></div> : <div><i /><span>Session remains OPEN</span></div>}{row.latestCorrection ? <div><i /><span>Correction appended · {datetime(row.latestCorrection.createdAt, timeZone)}</span></div> : null}</section>
 
-    {row.status === "CLOSED" ? <section className={styles.correctionSection}>
+    {!canCorrect?<p role="status">Attendance corrections require separate authorization.</p>:row.status === "CLOSED" ? <section className={styles.correctionSection}>
       {!editing ? <button className={styles.correctButton} onClick={() => setEditing(true)}>Correct attendance</button> : <div className={styles.correctionForm}>
         <div className={styles.correctionHeading}><div><strong>Correct attendance</strong><span>Creates a new append-only correction. Recorded values above do not change.</span></div><button onClick={() => setEditing(false)}>Cancel</button></div>
         <label>Correction type<select value={correctionType} onChange={(event) => changeType(event.target.value as "CHECK_IN_AT" | "CHECK_OUT_AT")}><option value="CHECK_IN_AT">Check-in time</option><option value="CHECK_OUT_AT">Check-out time</option></select></label>
