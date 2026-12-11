@@ -24,9 +24,9 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,
+  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,nativeRead,
 }:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};readOnly?:boolean;visible?:boolean;
-  createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void}){
+  createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;nativeRead?:Parameters<typeof startMissionAssignmentTabRead>[2]}){
   const [read,setRead]=useState<MissionTabReadState>({state:"LOADING",groups:[]});
   const [attempt,setAttempt]=useState(0);
   const [editor,setEditor]=useState<Editor|null>(null);
@@ -45,11 +45,11 @@ export default function MissionAssignmentTab({
   const groups=read.state==="READY"||read.state==="EMPTY"?read.groups:[];
   const count=read.state==="READY"||read.state==="EMPTY"?
     groups.reduce((n,g)=>n+g.cards.length,0):"—";
-  const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
+  const canWrite=!!pathProgramId&&!nativeRead&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
     groups.length>0;
   useEffect(()=>startMissionAssignmentTabRead({
     centerId,localDate,runningClassId,teachingContextKey,
-  },setRead),[centerId,localDate,runningClassId,teachingContextKey,attempt]);
+  },setRead,nativeRead),[centerId,localDate,runningClassId,teachingContextKey,attempt,nativeRead]);
   const scopeFor=(studentId:string)=>({...scope,studentId});
   useEffect(()=>{
     if(!editor||!pathProgramId)return;
@@ -97,7 +97,7 @@ export default function MissionAssignmentTab({
   },[createRequest,canWrite,groups,open,onCreateRequestConsumed]);
   const close=()=>{if(!submitting.current){setEditor(null);setError("")}};
   const submit=async()=>{
-    if(!editor||submitting.current||readOnly||(!editor.old&&createGate!=="clear")||choices.phase!=="ready"||
+    if(!editor||submitting.current||nativeRead||readOnly||(!editor.old&&createGate!=="clear")||choices.phase!=="ready"||
        !selectedAvailable)return;
     submitting.current=true;setBusy(true);setError("");
     try{

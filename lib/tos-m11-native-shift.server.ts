@@ -1,5 +1,5 @@
 /** PAP-2706: same-credential Core reauthorization before each native Shift operation. */
-import {M11_TOS_SHIFT_HEADER,decideM11TosShiftIngress,parseM11TosShiftScope,validM11TosShiftCall,m11TosShiftScopeMatches,nativeTosContextReadsEnabled,nativeTosStationReadsEnabled,type M11TosShiftEnv,type M11TosShiftScope} from "./tos-m11-native-shift";
+import {M11_TOS_SHIFT_HEADER,decideM11TosShiftIngress,parseM11TosShiftScope,validM11TosShiftCall,m11TosShiftScopeMatches,nativeTosContextReadsEnabled,nativeTosStationReadsEnabled,nativeTosClassroomReadsEnabled,type M11TosShiftEnv,type M11TosShiftScope} from "./tos-m11-native-shift";
 import {callWorkforceCoreWithCredential,type WorkforceCoreBinding} from "./workforce-core";
 import type {TeamCredential} from "./team-auth";
 export type M11TosShiftFacadeEnv=M11TosShiftEnv&{PINO_WORKFORCE_CORE:WorkforceCoreBinding};
@@ -18,7 +18,7 @@ export async function guardM11TosShiftFacade(request:Request,env:M11TosShiftFaca
  if(decision.kind!=="tos-native-api")return failure(404);
  const scope=parseM11TosShiftScope(request.headers.get(M11_TOS_SHIFT_HEADER)),url=new URL(request.url);
  if(!scope||credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(c=>c.trim().startsWith("pino_support_session=")))return failure(401);
- if(url.pathname!==actualPath||!validM11TosShiftCall(url,request.method,scope,body,nativeTosContextReadsEnabled(env,url.hostname),nativeTosStationReadsEnabled(env,url.hostname))||request.method==="GET"&&request.headers.has("idempotency-key"))return failure(400);
+ if(url.pathname!==actualPath||!validM11TosShiftCall(url,request.method,scope,body,nativeTosContextReadsEnabled(env,url.hostname),nativeTosStationReadsEnabled(env,url.hostname),nativeTosClassroomReadsEnabled(env,url.hostname))||request.method==="GET"&&request.headers.has("idempotency-key"))return failure(400);
  try{
   const proof=await callWorkforceCoreWithCredential(env.PINO_WORKFORCE_CORE,{method:"GET",path:"/context"},credential);
   if(proof.status!==200)return failure(proof.status===401?401:proof.status===403?403:503);

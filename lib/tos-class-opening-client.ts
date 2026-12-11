@@ -69,8 +69,8 @@ function photoData(data:string){
   if(!m||!m[2]||m[2].length>Math.ceil(2*1024*1024/3)*4)throw new Error("Ảnh setup không hợp lệ hoặc vượt 2 MB.");
   return {mimeType:m[1],base64:m[2]};
 }
-async function request(path:string,scope:ClassOpeningScope,body?:object,signal?:AbortSignal){
-  const res=await fetch(ROOT+path+(body?"":"?"+new URLSearchParams(scope)),{
+async function request(path:string,scope:ClassOpeningScope,body?:object,signal?:AbortSignal,fetcher:typeof fetch=fetch){
+  const res=await fetcher(ROOT+path+(body?"":"?"+new URLSearchParams(scope)),{
     method:body?"POST":"GET",cache:"no-store",credentials:"same-origin",...(signal?{signal}:{}),
     ...(body?{headers:{"content-type":"application/json"},body:JSON.stringify({...scope,...body})}:{})});
   if(!res.ok){
@@ -117,8 +117,8 @@ export function parseClassOpeningForPresentation(value:unknown,scope:ClassOpenin
  if(!requirements||!checklist)throw checklistError();
  return presentChecklistClassOpening(scope,parseChecklistClassOpening(value,scope));
 }
-export async function readClassOpeningForPresentation(scope:ClassOpeningScope,signal?:AbortSignal){
- return parseClassOpeningForPresentation(await request("",scope,undefined,signal),scope);
+export async function readClassOpeningForPresentation(scope:ClassOpeningScope,signal?:AbortSignal,fetcher:typeof fetch=fetch){
+ return parseClassOpeningForPresentation(await request("",scope,undefined,signal,fetcher),scope);
 }
 export async function readChecklistClassOpening(scope:ClassOpeningScope,signal?:AbortSignal){
  return parseChecklistClassOpening(await request("",scope,undefined,signal),scope);
@@ -157,10 +157,10 @@ export async function appendClassOpening(scope:ClassOpeningScope,opening:Opening
   if(!result.opening||result.checklistContract?.checklist||result.opening.receiptId!==opening.receiptId||result.opening.version<=opening.version)throw error();
   return result;
 }
-export async function classOpeningPhoto(scope:ClassOpeningScope,receiptId:string,assetId:string,signal?:AbortSignal){
+export async function classOpeningPhoto(scope:ClassOpeningScope,receiptId:string,assetId:string,signal?:AbortSignal,fetcher:typeof fetch=fetch){
   if(!uuid.test(receiptId)||!uuid.test(assetId))throw error();
   const query=new URLSearchParams({...scope,openingReceiptId:receiptId,assetId});
-  const res=await fetch(ROOT+"/photo?"+query,{cache:"no-store",credentials:"same-origin",...(signal?{signal}:{})});
+  const res=await fetcher(ROOT+"/photo?"+query,{cache:"no-store",credentials:"same-origin",...(signal?{signal}:{})});
   if(!res.ok)throw new Error("Không thể xác minh ảnh private.");
   const {data}=await res.json() as {data?:{mimeType?:string;base64?:string}};
   if(!data||!["image/jpeg","image/png","image/webp"].includes(data.mimeType??"")||typeof data.base64!=="string")throw error();

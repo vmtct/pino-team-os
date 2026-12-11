@@ -11,7 +11,9 @@ export function classroomReadErrorMessage(status:unknown):string {
  }
 }
 /** A successful but mismatched response must never be rendered as an authorized classroom. */
-export async function loadClassroomV4(centerId:string,localDate:string,staffLabel:string){
+export type ClassroomV4ReaderPorts={classroom:Pick<typeof tosClassroomV18bApi,"today"|"diariesForOccurrence"|"missionLinks">;learning:Pick<typeof tosLearningApi,"sessionsDay">};
+export async function loadClassroomV4(centerId:string,localDate:string,staffLabel:string,ports:ClassroomV4ReaderPorts={classroom:tosClassroomV18bApi,learning:tosLearningApi}){
+ const {classroom:tosClassroomV18bApi,learning:tosLearningApi}=ports;
  const day=await tosClassroomV18bApi.today(centerId,localDate);
  if(day.centerId!==centerId||day.localDate!==localDate||!Array.isArray(day.occurrences))throw new V18bCoreError(502,"CLASSROOM_SCOPE_RESPONSE_MISMATCH","Dữ liệu lớp học không khớp cơ sở hoặc ngày được chọn.");
  const model=classroomV4ReadModel(day,staffLabel);
