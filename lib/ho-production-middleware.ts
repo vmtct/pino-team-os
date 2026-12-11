@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decideHoProductionIngress, HO_PRODUCTION_ORIGIN, safeHoProductionReturnTo, isHoProductionContentPage, hoProductionAccessReadsEnabled, type HoProductionAdmissionEnv } from "./ho-production-admission";
+import { decideHoProductionIngress, HO_PRODUCTION_ORIGIN, safeHoProductionReturnTo, isHoProductionContentPage, hoProductionAccessReadsEnabled, hoProductionNativeBeEnabled, type HoProductionAdmissionEnv } from "./ho-production-admission";
 
 /** PAP-1017: only trusted server bindings can enter this branch. Session presence
  * is a navigation hint; the protected layout and BFF independently prove Founder. */
@@ -13,10 +13,11 @@ export function handleHoProductionMiddleware(request: NextRequest, env: HoProduc
   const path = request.nextUrl.pathname;
   if (path === "/staff-login" || path === "/staff-password/change") forwarded.set("x-pino-ho-auth-page", "1");
   const accessReads = hoProductionAccessReadsEnabled(env);
-  if (isHoProductionContentPage(path, accessReads)) {
+  const nativeBe = hoProductionNativeBeEnabled(env);
+  if (isHoProductionContentPage(path, accessReads, nativeBe)) {
     const params = new URLSearchParams(request.nextUrl.searchParams);
     if (request.headers.get("rsc") === "1") params.delete("_rsc");
-    const ret = safeHoProductionReturnTo(path + (params.size ? "?" + params.toString() : ""), accessReads);
+    const ret = safeHoProductionReturnTo(path + (params.size ? "?" + params.toString() : ""), accessReads, nativeBe);
     if (!ret) return denied();
     if (!request.cookies.get("pino_staff_password_session")?.value) {
       const login = new URL("/staff-login", HO_PRODUCTION_ORIGIN);

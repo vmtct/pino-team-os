@@ -1,5 +1,6 @@
 // PAP-2365 / PLT-PRODUCT-PLAN: feature-owned authenticated HO facade, not generic mutation.
-import {authorizeHoShell} from "./ho-auth";
+import {authorizeHoShell,authorizeHoProductionShell} from "./ho-auth";
+import {decideHoProductionIngress,hoProductionNativeBeEnabled,HO_PRODUCTION_ORIGIN} from "./ho-production-admission";
 import type {HoWorldEnv} from "./ho-world-handler";
 import {BoShellGateError} from "./bo-shell-gate";
 import {teamCredential,TeamAuthError} from "./team-auth";
@@ -45,7 +46,9 @@ export async function handleHoProductPlans(request:Request,env:HoWorldEnv):Promi
  try{
   const url=new URL(request.url);
   const route=planRequest(url.pathname+url.search,request.method);
-  if(env.APP_ENV!=="staging"||url.origin!=="https://"+planHost||request.headers.get("host")!==planHost||url.hash||!route)return fail(404);
+  const production=hoProductionNativeBeEnabled(env)&&url.origin===HO_PRODUCTION_ORIGIN&&decideHoProductionIngress(request,env)==="application";
+  const staging=env.APP_ENV==="staging"&&url.origin==="https://"+planHost&&request.headers.get("host")===planHost;
+  if((!production&&!staging)||url.hash||!route)return fail(404);
   const write=request.method==="PATCH",expected=request.headers.get(planActorHeader);
   if(!isPlanId(expected))return fail(403);
   if(write&&(request.headers.get("origin")!==url.origin||request.headers.get("content-type")?.split(";")[0].trim()!=="application/json"))return fail(403);
@@ -55,7 +58,7 @@ export async function handleHoProductPlans(request:Request,env:HoWorldEnv):Promi
    const raw=await request.text();if(raw.length>4096)return fail(413);
    try{body=parseCatalogBody(JSON.parse(raw));}catch{return fail(400);}if(!body)return fail(400);
   }
-  const shell=await authorizeHoShell(request.headers,env);
+  const shell=await (production?authorizeHoProductionShell:authorizeHoShell)(request.headers,env);
   const grants=["team.bo.access","billing.view",...(write?["billing.manage"]:[])];
   if(shell.userId!==expected||!grants.every(k=>shell.permissionKeys.includes(k)))return fail(403);
   const credential=await teamCredential(request,env,"BO");

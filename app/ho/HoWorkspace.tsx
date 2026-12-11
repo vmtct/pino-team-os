@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TddStage } from "@/app/components/workspace-renderer/Renderer";
 import type { FieldSchema } from "@/lib/workspace-schema";
 import {canOpenWorkshop} from "@/app/components/mytime-workshop/nav-access";
+import {useHoReleaseProductPlans} from "./HoReleaseNavigation";
+import {hoProductionModuleKeys} from "@/lib/ho-production-navigation";
 import type { SurfaceWorkspaceProps } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 const source: BoWorkspaceSource = {
  modules:{...hoModules,languageMappings:{label:"Language Mapping",group:"System",fields:[]}}, surface:"ho",readOnly:true,
@@ -32,6 +34,7 @@ const source: BoWorkspaceSource = {
  },
 };
 export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSchema[]>({module,content,tdd,tddAdapter,productionReadOnly=false,productionAccessReadOnly=false}:{module:HoModule|"languageMappings";content?:ReactNode;tdd?:TddStage<F>;tddAdapter?:SurfaceWorkspaceProps<F>;productionReadOnly?:boolean;productionAccessReadOnly?:boolean}) {
+ const productPlans=useHoReleaseProductPlans();
  const [displayName, setDisplayName] = useState<string | null>(null);
  const [workshopVisible,setWorkshopVisible]=useState(false);
  const [personVisible,setPersonVisible]=useState(false);
@@ -43,10 +46,10 @@ export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSch
    return ()=>ctl.abort();
  },[productionReadOnly]);
  const admittedSource=useMemo<BoWorkspaceSource>(()=>{
-   if(productionReadOnly)return {...source,modules:productionAccessReadOnly?{centers:source.modules.centers!,users:source.modules.users!,roles:source.modules.roles!,audits:source.modules.audits!}:{centers:source.modules.centers!}};
+   if(productionReadOnly)return {...source,modules:Object.fromEntries(hoProductionModuleKeys(productionAccessReadOnly,productPlans).map(key=>[key,source.modules[key]!]))};
    if(workshopVisible&&personVisible)return source;
    return {...source,modules:Object.fromEntries(Object.entries(source.modules).filter(([key])=>(key!=="mytimeWorkshops"||workshopVisible||module==="mytimeWorkshops")&&(key!=="people"||personVisible||module==="people")))};
- },[workshopVisible,personVisible,module,productionReadOnly,productionAccessReadOnly]);
+ },[workshopVisible,personVisible,module,productionReadOnly,productionAccessReadOnly,productPlans]);
  useEffect(() => {
    const controller = new AbortController();
    void fetch("/api/bo/context", { cache: "no-store", signal: controller.signal })

@@ -67,3 +67,20 @@ test("PAP-1017 protected CSS requires exact gate, cohort and canonical Founder p
   assert.equal(ok.status,200);assert.equal(ok.headers.get("cache-control"),"private, no-store");
   assert.deepEqual(calls,["context","ho/admission","/ho-authority-source/ho-scoped.css"]);
 });
+
+test("PAP-2706 integrated native Product Plans middleware keeps exact guarded continuation",()=>{
+ const id="01900000-0000-7000-8000-000000000001";
+ const path="/ho/billing/product-plans?record="+id+"&tab=history";
+ const admitted={...env,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"};
+ assert.equal(handleHoProductionMiddleware(req(path),env).status,404);
+ const anon=handleHoProductionMiddleware(req(path),admitted);
+ assert.equal(anon.status,307);
+ assert.equal(new URL(anon.headers.get("location")!).searchParams.get("returnTo"),path);
+ const session=handleHoProductionMiddleware(req(path,{cookie:"pino_staff_password_session=fixture-only","x-pino-ho-return-to":"/ho/staff","x-pino-ho-auth-page":"1"}),admitted);
+ assert.equal(session.headers.get("x-middleware-next"),"1");
+ assert.equal(session.headers.get("x-middleware-request-x-pino-ho-return-to"),path);
+ assert.equal(session.headers.get("x-middleware-request-x-pino-ho-auth-page"),null);
+ assert.equal(handleHoProductionMiddleware(req("/staff-login?returnTo="+encodeURIComponent(path)),env).status,404);
+ assert.equal(handleHoProductionMiddleware(req("/staff-login?returnTo="+encodeURIComponent(path)),admitted).headers.get("x-middleware-next"),"1");
+ assert.equal(handleHoProductionMiddleware(req("/ho/billing/product-plans?m1Preview=1"),admitted).status,404);
+});

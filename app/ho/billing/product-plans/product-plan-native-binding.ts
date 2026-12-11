@@ -3,20 +3,7 @@ import {TddRegistry,type AuthorizationContext,type ModuleSchema,type HistoryEven
 import {planDefinition,PLAN_READ,PLAN_EDIT,type PlanFields} from "./schema";
 import {CatalogRequestError,isPlanId,type createProductPlanClient} from "./product-plan-native-contract";
 export type PlanClient=ReturnType<typeof createProductPlanClient>;
-export const nativePath="/ho/billing/product-plans";
-export const planTabs=["overview","subscriptions","history"] as const;
-export type PlanTab=typeof planTabs[number];
-export function parseNativePlanQuery(query:URLSearchParams){
- if([...query.keys()].some(k=>!["record","tab"].includes(k)||query.getAll(k).length!==1))return null;
- const record=query.get("record"),tab=query.get("tab");
- if(record!==null&&!isPlanId(record)||tab!==null&&(!record||!planTabs.includes(tab as PlanTab)))return null;
- return {record,tab:(tab??"overview") as PlanTab};
-}
-export function nativePlanUrl(record:string|null,tab:PlanTab="overview"){
- if(record!==null&&!isPlanId(record)||!planTabs.includes(tab)||record===null&&tab!=="overview")throw Error("Invalid Product Plan navigation");
- const q=new URLSearchParams();if(record)q.set("record",record);if(tab!=="overview")q.set("tab",tab);
- return nativePath+(q.size?"?"+q:"");
-}
+export {nativePath,planTabs,parseNativePlanQuery,nativePlanUrl,type PlanTab} from "./product-plan-navigation";
 const fields={displayName:"name",cadence:"cadence",termWeeks:"termWeeks",listPriceMinor:"price",enabled:"enabled",badge:"badge"} as const;
 const clientCapability=Symbol("product-plan-client");
 export function createPlanContext(client:PlanClient,authorize:(key:string)=>boolean):AuthorizationContext{

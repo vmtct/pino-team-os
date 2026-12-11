@@ -1,6 +1,7 @@
 // PAP-2365 / PLT-PRODUCT-PLAN: exact HO Product Plan transport boundary.
 import {catalogPath,isPlanId,encodePlanPatch,type CatalogPort} from "./product-plan-native-contract";
 export const planHost="ho.staging.pinohouse.art";
+export const planProductionHost="ho.pinohouse.art";
 export const planActorHeader="x-pino-expected-principal";
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 export function planRequest(path:string,method:string){
@@ -32,7 +33,7 @@ export function parseCatalogBody(x:unknown){
  return encodePlanPatch(patch,String(x.expectedVersion))?.body??null;
 }
 export function createPlanBrowserPort(actor:string,origin:string,fetcher:typeof fetch=fetch):CatalogPort{
- if(!isPlanId(actor)||origin!=="https://"+planHost||(typeof window!=="undefined"&&window.location.origin!==origin))throw Error("Invalid HO Product Plan context");
+ if(!isPlanId(actor)||!["https://"+planHost,"https://"+planProductionHost].includes(origin)||(typeof window!=="undefined"&&window.location.origin!==origin))throw Error("Invalid HO Product Plan context");
  return async(path,init)=>{
   if(!planRequest(path,init.method)||(init.method==="PATCH"&&!parseCatalogBody(init.body))||(init.method==="GET"&&init.body!==undefined))throw Error("Invalid catalog request");
   init.signal.throwIfAborted();

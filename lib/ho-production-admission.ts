@@ -1,4 +1,6 @@
 import { validateHoAuditQuery } from "./ho-access-guard";
+import {planRequest} from "../app/ho/billing/product-plans/product-plan-http-contract";
+import {nativePath as productPlanPage,parseNativePlanQuery,nativePlanUrl} from "../app/ho/billing/product-plans/product-plan-navigation";
 
 export const HO_PRODUCTION_HOSTNAME = "ho.pinohouse.art";
 
@@ -7,6 +9,7 @@ export interface HoProductionAdmissionEnv {
   HO_PRODUCTION_ADMISSION?: string;
   HO_PRODUCTION_FOUNDER_USER_IDS?: string;
   HO_PRODUCTION_ACCESS_READS?: string;
+  HO_PRODUCTION_NATIVE_BE?: string;
 }
 
 export function isHoProductionHost(host: string): boolean {
@@ -48,10 +51,14 @@ export function hoProductionAccessReadsEnabled(env: HoProductionAdmissionEnv): b
   return env.APP_ENV === "production" && env.HO_PRODUCTION_ADMISSION === "enabled" &&
     env.HO_PRODUCTION_ACCESS_READS === "users-roles-audit-read-v1";
 }
-export function isHoProductionContentPage(path: string, accessReads = false): boolean {
-  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path));
+export function hoProductionNativeBeEnabled(env:HoProductionAdmissionEnv):boolean {
+  return env.APP_ENV === "production" && env.HO_PRODUCTION_ADMISSION === "enabled" && env.HO_PRODUCTION_NATIVE_BE === "m11-native-be-v1";
 }
-export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false): boolean {
+export function isHoProductionContentPage(path: string, accessReads = false, nativeBe = false): boolean {
+  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && path === productPlanPage);
+}
+export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false, nativeBe = false): boolean {
+  if(nativeBe && ((pathname===productPlanPage && (method==="GET"||method==="HEAD")) || planRequest(pathname,method)))return true;
   if (method === "GET") return readPages.has(pathname) || readApis.has(pathname) ||
     (accessReads && (accessReadPages.has(pathname) || isHoProductionAccessReadApi(pathname)));
   if (method === "HEAD") return readPages.has(pathname) || (accessReads && accessReadPages.has(pathname));
@@ -62,13 +69,17 @@ export const HO_PRODUCTION_ORIGIN = "https://" + HO_PRODUCTION_HOSTNAME;
 const centerRecordPattern = /^[A-Za-z0-9_-]{1,100}$/;
 
 /** Same-origin, exact Centers continuation. This is navigation, never authorization. */
-export function safeHoProductionReturnTo(raw: string | null | undefined, accessReads = false): string | null {
+export function safeHoProductionReturnTo(raw: string | null | undefined, accessReads = false, nativeBe = false): string | null {
   if (!raw || raw.length > 512 || !raw.startsWith("/") || raw.startsWith("//") || /[\\\x00-\x20\x7f#]/.test(raw)) return null;
   const path = raw.split("?")[0];
-  if (!isHoProductionContentPage(path, accessReads)) return null;
+  if (!isHoProductionContentPage(path, accessReads, nativeBe)) return null;
   try {
     const parsed = new URL(raw, HO_PRODUCTION_ORIGIN);
     if (parsed.origin !== HO_PRODUCTION_ORIGIN || parsed.pathname !== path || parsed.hash) return null;
+    if(nativeBe && path===productPlanPage){
+      const state=parseNativePlanQuery(parsed.searchParams);
+      return state?nativePlanUrl(state.record,state.tab):null;
+    }
     const entries = [...parsed.searchParams.entries()];
     if (entries.length === 0) return path;
     const roles = accessReads && path === "/ho/system/roles";
@@ -82,7 +93,7 @@ export function safeHoProductionReturnTo(raw: string | null | undefined, accessR
 export function hoProductionReturnFromSearch(search: string): string | null {
   const values = new URLSearchParams(search).getAll("returnTo");
   // Navigation syntax only. Worker and render gate independently check the enabled wave.
-  return values.length === 1 ? safeHoProductionReturnTo(values[0], true) : null;
+  return values.length === 1 ? safeHoProductionReturnTo(values[0], true, true) : null;
 }
 
 export function hoProductionAuthContinuation(path: "/staff-login" | "/staff-password/change", search: string): string {
@@ -113,7 +124,15 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
   }
   if (read && pathname === "/bo-skeleton/ho-scoped.css") return url.search ? "deny" : "application";
   const accessReads = hoProductionAccessReadsEnabled(env);
-  if (!hoProductionRouteAllowed(pathname, method, accessReads)) return "deny";
+  const nativeBe = hoProductionNativeBeEnabled(env);
+  // PAP-2706: feature-owned parser, exact method/query and same-origin writer.
+  if(nativeBe && planRequest(pathname+url.search,method)) {
+    if(request.headers.has("next-action") || (method==="PATCH" && request.headers.get("origin")!==HO_PRODUCTION_ORIGIN)) return "deny";
+    return "application";
+  }
+  if (!hoProductionRouteAllowed(pathname, method, accessReads, nativeBe)) return "deny";
+  // A pathname-only match cannot authorize a malformed API query.
+  if(nativeBe && planRequest(pathname,method)) return "deny";
   if (method === "POST") return !url.search && request.headers.get("origin") === HO_PRODUCTION_ORIGIN ? "application" : "deny";
   if (readApis.has(pathname)) return url.search ? "deny" : "application";
   if (accessReads && isHoProductionAccessReadApi(pathname)) {
@@ -127,10 +146,10 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
     params.delete("_rsc");
   }
   if (pathname === "/") return params.size === 0 ? "redirect_centers" : "deny";
-  if (isHoProductionContentPage(pathname, accessReads)) {
+  if (isHoProductionContentPage(pathname, accessReads, nativeBe)) {
     const continuation = pathname + (params.size ? "?" + params.toString() : "");
-    return safeHoProductionReturnTo(continuation, accessReads) ? "application" : "deny";
+    return safeHoProductionReturnTo(continuation, accessReads, nativeBe) ? "application" : "deny";
   }
   if (params.size === 0) return "application";
-  return params.size === 1 && params.has("returnTo") && safeHoProductionReturnTo(params.get("returnTo"), accessReads) ? "application" : "deny";
+  return params.size === 1 && params.has("returnTo") && safeHoProductionReturnTo(params.get("returnTo"), accessReads, nativeBe) ? "application" : "deny";
 }

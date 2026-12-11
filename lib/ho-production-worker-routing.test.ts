@@ -131,3 +131,13 @@ test("PAP-2606 production pilot missing-session denial precedes legacy asset-fir
   assert.equal((await f.run(req("/bo/workforce-availability"))).status,404);
   assert.deepEqual(f.calls,Array(4).fill("legacy"));
 });
+
+test("PAP-2706 integrated native Product Plans goes only to the authorized app delegate",async()=>{
+ const id="01900000-0000-7000-8000-000000000001";
+ const page="/ho/billing/product-plans",api="/api/ho/billing/product-plans";
+ const off=fixture();assert.equal((await off.run(req(page))).status,404);assert.deepEqual(off.calls,[]);
+ const f=fixture({...enabled,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"});
+ for(const r of [req(page),req(api),req(api+"/"+id,"PATCH",host,host,"https://"+host)])assert.equal(await (await f.run(r)).text(),"application");
+ for(const r of [req(page+"?m1Preview=1"),req(api,"PATCH",host,host,"https://"+host),req(api+"/"+id,"PATCH",host,host,"https://bo.pinohouse.art"),req(api+"/"+id+"/history","PATCH",host,host,"https://"+host),req("/api/ho/pinoria/worlds")])assert.equal((await f.run(r)).status,404);
+ assert.deepEqual(f.calls,["app","app","app"]);
+});
