@@ -18,5 +18,5 @@ export function HoStaffStageReview({proof,combined=false}:{proof:Extract<StaffSt
  },[proof.actorId,combined]);
  if(failed)return <p role="alert">Staff review admission unavailable.</p>;
  if(ready?.actorId!==proof.actorId)return <p role="status">Verifying Staff review admission...</p>;
- return <div data-staff-stage-review="ho"><HoStaffReviewContent controller={ready.controller} {...(combined?{localAccessExtension:(snapshot:Snapshot,roles:readonly RoleChoice[])=><NativeStaffEntitlementSample snapshot={snapshot} roles={roles}/>}:{})}/></div>;
+ return <div data-staff-stage-review="ho">{combined?<HoStaffReviewContent controller={ready.controller} localAccessExtension={(snapshot:Snapshot,roles:readonly RoleChoice[])=><NativeStaffEntitlementSample snapshot={snapshot} roles={roles}/>}/>:<HoStaffReviewContent controller={ready.controller}/>}</div>;
 }

@@ -192,7 +192,12 @@
         "app/ho/staff/staff-registration-queue-contract.ts",
         "app/ho/staff/staff-stage-review-admission.server.ts",
         "app/ho/staff/staff-stage-review-client.ts",
-        "app/ho/staff/staff-stage-review-route.ts"
+        "app/ho/staff/staff-stage-review-route.ts",
+        "app/ho/staff/StaffSurfaceEntitlementPreview.tsx",
+        "app/ho/staff/StaffSurfaceEntitlementSample.tsx",
+        "app/ho/staff/staff-combined-m1b-route.ts",
+        "app/ho/staff/staff-surface-entitlement-preview-model.ts",
+        "app/ho/staff/staff-v2-local-entitlement-fixture.ts"
       ],
       "externalReferences": [
         {
@@ -287,7 +292,8 @@
         "app/ho/staff/staff-record-sample.test.ts",
         "app/ho/staff/staff-profile-local.test.ts",
         "app/ho/staff/staff-access-scenario.test.ts",
-        "app/ho/staff/staff-activation-preview.test.ts"
+        "app/ho/staff/staff-activation-preview.test.ts",
+        "lib/pap2676-combined-staff-m1b.test.ts"
       ]
     },
     {

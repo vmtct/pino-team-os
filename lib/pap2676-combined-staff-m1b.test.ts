@@ -54,7 +54,8 @@ test("mount uses exact approved component and existing auth proof, not a live ad
  assert.match(server,/authorizeHoShell\(headers,env\)/);
  assert.match(stage,/await verifyStaffStageReview\(\{url,proof:/);
  assert.match(stage,/combined\?staffLocalRouteSearch:staffHoStageSearch/);
- assert.match(stage,/localAccessExtension:\(snapshot:Snapshot,roles:readonly RoleChoice\[\]\)=><NativeStaffEntitlementSample snapshot=\{snapshot\} roles=\{roles\}\/>/);
+ assert.match(stage,/combined\?<HoStaffReviewContent controller=\{ready\.controller\} localAccessExtension=\{\(snapshot:Snapshot,roles:readonly RoleChoice\[\]\)=><NativeStaffEntitlementSample snapshot=\{snapshot\} roles=\{roles\}\/>\}\/>:<HoStaffReviewContent controller=\{ready\.controller\}\/>/);
+ assert.doesNotMatch(stage,/\{\.\.\./);
  assert.match(content,/includeRegistration=\{!combined\}/);
  assert.match(content,/!combined&&view==="register"\?<StaffRegistrationQueue/);
  assert.match(content,/combined\?localAccessExtension\?\.\(snapshot,accessRoles\):null/);
@@ -62,4 +63,20 @@ test("mount uses exact approved component and existing auth proof, not a live ad
  assert.ok(middleware.indexOf("return handleHoProductionMiddleware(request, env);")<middleware.indexOf("let staffCombinedEnabled="));
  assert.match(middleware,/staffCombinedEnabled\?!staffCombinedSyntax:invalidStaffPhaseOneRequest/);
  assert.doesNotMatch(stage,/StaffNativeWorkspace|fetch\(|method:\s*["'](?:POST|PATCH|PUT|DELETE)["']/);
+});
+
+test("registered Staff TDD contract owns the exact combined M1B dependencies and its regression",()=>{
+ const registry=JSON.parse(readFileSync("config/tdd-admission.json","utf8"));
+ const entries=registry.modules.filter((m:{route:string})=>m.route==="/ho/staff");
+ assert.equal(entries.length,1);
+ const e=entries[0];
+ assert.equal(e.profile,"TDD_DEFAULT");
+ for(const f of ["app/ho/staff/StaffSurfaceEntitlementPreview.tsx","app/ho/staff/StaffSurfaceEntitlementSample.tsx","app/ho/staff/staff-combined-m1b-route.ts","app/ho/staff/staff-surface-entitlement-preview-model.ts","app/ho/staff/staff-v2-local-entitlement-fixture.ts"]){
+  assert.equal(e.files.filter((p:string)=>p===f).length,1);
+  assert.ok(!e.externalReferences.some((r:{file:string})=>r.file===f));
+ }
+ assert.equal(e.tests.filter((p:string)=>p==="lib/pap2676-combined-staff-m1b.test.ts").length,1);
+ const sample=readFileSync("app/ho/staff/StaffSurfaceEntitlementSample.tsx","utf8");
+ assert.match(sample,/fixture=\{bound\.fixture\} projection=\{bound\.projection\} at=\{bound\.at\}/);
+ assert.doesNotMatch(sample,/\{\.\.\./);
 });
