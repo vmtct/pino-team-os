@@ -164,8 +164,8 @@ test("BO root redirects on the same host and only governed BO routes are availab
   assert.deepEqual(decideHostBoundary("bo.pinohouse.art.", "/api/founder/ai/change-sets"), { action: "next" });
   assert.deepEqual(decideHostBoundary("BO.PINOHOUSE.ART.:443", "/api/founder/ai/change-sets"), { action: "next" });
   for (const pathname of [
-    "/bo", "/bo/", "/bo/profile", "/bo/staff", "/bo/workforce", "/bo/workforce/check-in-exceptions", "/bo/workforce/timekeeping", "/bo/workforce/duty-exceptions", "/bo/training", "/bo/training/builder", "/bo/training/builder/", "/bo/learners", "/bo/subscriptions", "/bo/open-studio", "/bo/delivery-activation", "/bo/calendar",
-    "/bo/running-classes", "/bo/sessions", "/bo/registrations", "/bo/syllabus", "/bo/practice", "/bo/pinoria-wish", "/bo/pinoria-companions", "/bo/pinoria-ward/learners", "/bo/pinoria-effects", "/bo/content",
+    "/bo", "/bo/", "/bo/profile", "/bo/staff", "/bo/workforce", "/bo/workforce/check-in-exceptions", "/bo/workforce/timekeeping", "/bo/workforce/duty-exceptions", "/bo/training", "/bo/learners", "/bo/subscriptions", "/bo/open-studio", "/bo/delivery-activation", "/bo/calendar",
+    "/bo/running-classes", "/bo/sessions", "/bo/registrations", "/bo/syllabus", "/bo/practice", "/bo/pinoria-wish", "/bo/pinoria-companions", "/bo/pinoria-ward/learners", "/bo/pinoria-effects",
     "/bo/system/audit", "/bo/system/ai-data",
     "/api/founder/ai/change-sets", "/api/founder/web-cms/manifests/sync", `/api/founder/ai/change-sets/${roleId}`, `/api/founder/ai/change-sets/${roleId}/approve`, `/api/founder/ai/change-sets/${roleId}/reject`, `/api/founder/ai/change-sets/${roleId}/reconcile`,
     "/api/founder/pinoria/wish/catalog", `/api/founder/pinoria/wish/catalog/bearers/${roleId}`, `/api/founder/pinoria/wish/catalog/wearables/${roleId}/projection`, "/api/founder/pinoria/wish/banners", `/api/founder/pinoria/wish/banners/${roleId}/validation`, "/api/founder/pinoria/wish/rules", "/api/founder/pinoria/wish/release-phases", `/api/founder/pinoria/wish/release-phases/${roleId}/assign`, "/api/founder/pinoria/wish/resources/energy-seeds/learners", `/api/founder/pinoria/wish/resources/energy-seeds/learners/${roleId}/corrections`, "/api/founder/pinoria/companions/species", `/api/founder/pinoria/companions/species/${roleId}/activate`, "/api/founder/pinoria/companions/eggs",
@@ -199,6 +199,9 @@ test("BO root redirects on the same host and only governed BO routes are availab
 });
 
 test("BO cannot reach TOS, Companion, Founder, or unapproved BO routes", () => {
+  for (const pathname of ["/bo/training/builder", "/bo/training/builder/", "/bo/content", "/bo/content/", "/bo/system/policies", "/bo/system/policies/"]) {
+    assert.deepEqual(decideHostBoundary(BO_HOSTNAME, pathname), { action: "not_found" }, pathname);
+  }
   for (const pathname of [
     "/bo/workforce-term-weeks", "/bo/pinoria-world", "/bo/pinoria-ward", "/bo/pinoria-ward/sets", "/bo/system/users", "/bo/system/roles",
     "/dashboard", "/schedule", "/classroom", "/timesheet", "/check-in", "/companion",

@@ -11,6 +11,7 @@ import { boScopedModuleHref } from "../components/registration/BoGlobalCenterPol
 import { BoContentCenterBoundary, useBoCenterSelection } from "../components/registration/BoCenterSelection";
 import { unifiedBoWorkspaceSource } from "../architecture/bo-unified-workspace-source";
 import { boNavigation } from "../navigation";
+import { isBoM11RetiredUiPath } from "@/lib/team-m11-product-scope";
 import {openingEvidenceBoModule} from "@/lib/opening-evidence-host-contract";
 import { nativePayrollModule } from "@/lib/bo-native-payroll-route";
 import { boProductionNativeReadPath, isBoProductionNativeReadModule } from "@/lib/bo-production-native-read";
@@ -20,7 +21,7 @@ import { boProductionNativeReadPath, isBoProductionNativeReadModule } from "@/li
 const destinations = boNavigation.flatMap(group => group.items.flatMap(item => [
   ...(item.href && item.href !== "/bo/open-studio-passes" && item.href !== "/bo/piner-posts" && item.href !== "/bo/guests" && item.href !== "/bo/mytime-workshops" && item.href !== "/bo/enrollments" ? [{ href: item.href, label: item.label, group: group.label }] : []),
   ...(item.children ?? []).filter(child => child.href !== item.href).map(child => ({ ...child, group: group.label })),
-]));
+])).filter(item => !isBoM11RetiredUiPath(item.href)).map(item => item.href === "/bo/training" ? {...item,label:"Training Assignment"} : item);
 const destinationKey = (href: string) => href === "/bo" ? "overview" : href.slice("/bo/".length);
 const productionSource: BoWorkspaceSource = {
   modules: Object.fromEntries(destinations.map(item => [destinationKey(item.href), { label: item.label, group: item.group, fields: [] }])),

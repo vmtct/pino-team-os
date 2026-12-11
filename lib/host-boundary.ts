@@ -20,6 +20,7 @@ import {isHoTvReadRequest} from "./ho-tv-read-contract";
 import {isHoTvVisibilityRequest} from "./ho-tv-visibility-contract";
 import {billMethodAllowed} from "./bo-bills-paths";
 import {billTableCenter,billTableRoot} from "./bo-bill-table-contract";
+import {isBoM11RetiredUiPath} from "./team-m11-product-scope";
 import {tosV4StagingHost} from "./tos-v4-staging-host";
 import {resolveTosVNextStaticPath,resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
 function isScopedTosCanonicalPath(pathname:string):boolean{
@@ -52,6 +53,8 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   // PAP-1017: an unmounted HO Production host must never use the generic BO fallback.
   // Keep this deny until the independently reviewed exact request gate is wired.
   if (targetsHoProductionHost(host)) return { action: "not_found" };
+  // PAP-2612: retire only the three BO UI families on the Production host.
+  if (hostname === BO_HOSTNAME && isBoM11RetiredUiPath(pathname)) return { action: "not_found" };
   if (/^\/api\/bo\/workforce\/staff-records\/[^/]*\/current-bank-(?:profile|correction)(?:\/|$)/i.test(pathname)) {
     const bank=matchStaffBankPath(pathname.slice("/api/bo/".length));
     return {action: hostname===BO_STAGING_HOSTNAME && bank && method===(bank.operation==="read"?"GET":"POST")?"next":"not_found"};

@@ -31,7 +31,7 @@ const source: BoWorkspaceSource = {
   return record;
  },
 };
-export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSchema[]>({module,content,tdd,tddAdapter,productionReadOnly=false}:{module:HoModule|"languageMappings";content?:ReactNode;tdd?:TddStage<F>;tddAdapter?:SurfaceWorkspaceProps<F>;productionReadOnly?:boolean}) {
+export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSchema[]>({module,content,tdd,tddAdapter,productionReadOnly=false,productionAccessReadOnly=false}:{module:HoModule|"languageMappings";content?:ReactNode;tdd?:TddStage<F>;tddAdapter?:SurfaceWorkspaceProps<F>;productionReadOnly?:boolean;productionAccessReadOnly?:boolean}) {
  const [displayName, setDisplayName] = useState<string | null>(null);
  const [workshopVisible,setWorkshopVisible]=useState(false);
  const [personVisible,setPersonVisible]=useState(false);
@@ -43,10 +43,10 @@ export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSch
    return ()=>ctl.abort();
  },[productionReadOnly]);
  const admittedSource=useMemo<BoWorkspaceSource>(()=>{
-   if(productionReadOnly)return {...source,modules:{centers:source.modules.centers!}};
+   if(productionReadOnly)return {...source,modules:productionAccessReadOnly?{centers:source.modules.centers!,users:source.modules.users!,audits:source.modules.audits!}:{centers:source.modules.centers!}};
    if(workshopVisible&&personVisible)return source;
    return {...source,modules:Object.fromEntries(Object.entries(source.modules).filter(([key])=>(key!=="mytimeWorkshops"||workshopVisible||module==="mytimeWorkshops")&&(key!=="people"||personVisible||module==="people")))};
- },[workshopVisible,personVisible,module,productionReadOnly]);
+ },[workshopVisible,personVisible,module,productionReadOnly,productionAccessReadOnly]);
  useEffect(() => {
    const controller = new AbortController();
    void fetch("/api/bo/context", { cache: "no-store", signal: controller.signal })

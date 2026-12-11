@@ -4,6 +4,7 @@ import {
   type HoProductionAdmissionEnv,
 } from "./ho-production-admission";
 
+import { isBoM11RetiredUiPath } from "./team-m11-product-scope";
 import { boProductionNativeReadEntryDenial, type BoProductionNativeReadEnv } from "./bo-production-native-read";
 
 export interface HoProductionWorkerEnv extends HoProductionAdmissionEnv, BoProductionNativeReadEnv {
@@ -32,8 +33,12 @@ export async function handleHoProductionWorkerRequest(
       return env.ASSETS.fetch(request);
     case "application":
       return application();
-    case "not_targeted":
+    case "not_targeted": {
+      const url = new URL(request.url);
+      if (url.hostname === "bo.pinohouse.art" && isBoM11RetiredUiPath(url.pathname))
+        return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
       return boProductionNativeReadEntryDenial(request, env) ?? legacyAssetFirst();
+    }
   }
 }
 

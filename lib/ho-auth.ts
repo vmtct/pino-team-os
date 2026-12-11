@@ -56,7 +56,7 @@ export async function authorizeHoProductionRead(
   request: Request,
   url: URL,
   env: HoEnv,
-  pathname: "/api/bo/context" | "/api/bo/centers",
+  pathname: "/api/bo/context" | "/api/bo/centers" | "/api/bo/access/users" | "/api/bo/access/audit",
 ) {
   if (decideHoProductionIngress(request, env) !== "application" || url.pathname !== pathname || request.method !== "GET") {
     throw new BoShellGateError(404, "Not found");

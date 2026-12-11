@@ -12,7 +12,7 @@ import { centerDefinition, centerFields, centerProvider, centerQuery } from "./s
 import { CenterStaffRegistrationSection } from "./CenterStaffRegistrationSection";
 type F = typeof centerFields;
 type Ready = { adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F> };
-export function HoCenters({ productionReadOnly = false }: { productionReadOnly?: boolean }) {
+export function HoCenters({ productionReadOnly = false, productionAccessReadOnly = false }: { productionReadOnly?: boolean; productionAccessReadOnly?: boolean }) {
   const [ready, setReady] = useState<Ready | null>(null);
   const [error, setError] = useState<"denied" | "error" | null>(null);
   const [retry, setRetry] = useState(0);
@@ -30,5 +30,5 @@ export function HoCenters({ productionReadOnly = false }: { productionReadOnly?:
   const content = error ? <p role="alert">{error === "denied" ? "Không có quyền xem Centers." : "Không tải được danh sách Centers."} <button type="button" onClick={() => { setReady(null); setError(null); setRetry(x => x + 1); }}>Thử lại</button></p>
     : ready ? <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={centerQuery}
         detailOverview={productionReadOnly ? undefined : record => <CenterStaffRegistrationSection key={record.id} centerId={record.id} />} /> : <p role="status">Đang tải Centers…</p>;
-  return <HoWorkspace module="centers" content={content} productionReadOnly={productionReadOnly} />;
+  return <HoWorkspace module="centers" content={content} productionReadOnly={productionReadOnly} productionAccessReadOnly={productionAccessReadOnly} />;
 }

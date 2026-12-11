@@ -1,9 +1,12 @@
+import { validateHoAuditQuery } from "./ho-access-guard";
+
 export const HO_PRODUCTION_HOSTNAME = "ho.pinohouse.art";
 
 export interface HoProductionAdmissionEnv {
   APP_ENV?: string;
   HO_PRODUCTION_ADMISSION?: string;
   HO_PRODUCTION_FOUNDER_USER_IDS?: string;
+  HO_PRODUCTION_ACCESS_READS?: string;
 }
 
 export function isHoProductionHost(host: string): boolean {
@@ -33,9 +36,20 @@ const readPages = new Set(["/", "/ho", "/ho/centers", "/staff-login", "/staff-pa
 const readApis = new Set(["/api/staff-auth/status", "/api/bo/context", "/api/bo/centers"]);
 const sessionCommands = new Set(["/api/staff-auth/login", "/api/staff-auth/logout", "/api/staff-auth/change-password"]);
 
-export function hoProductionRouteAllowed(pathname: string, method: string): boolean {
-  if (method === "GET") return readPages.has(pathname) || readApis.has(pathname);
-  if (method === "HEAD") return readPages.has(pathname);
+const accessReadPages = new Set(["/ho/system/users", "/ho/system/audit"]);
+const accessReadApis = new Set(["/api/bo/access/users", "/api/bo/access/audit"]);
+/** Optional read wave; never an ACL grant. Default off. */
+export function hoProductionAccessReadsEnabled(env: HoProductionAdmissionEnv): boolean {
+  return env.APP_ENV === "production" && env.HO_PRODUCTION_ADMISSION === "enabled" &&
+    env.HO_PRODUCTION_ACCESS_READS === "users-audit-read-v1";
+}
+export function isHoProductionContentPage(path: string, accessReads = false): boolean {
+  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path));
+}
+export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false): boolean {
+  if (method === "GET") return readPages.has(pathname) || readApis.has(pathname) ||
+    (accessReads && (accessReadPages.has(pathname) || accessReadApis.has(pathname)));
+  if (method === "HEAD") return readPages.has(pathname) || (accessReads && accessReadPages.has(pathname));
   return method === "POST" && sessionCommands.has(pathname);
 }
 
@@ -43,23 +57,24 @@ export const HO_PRODUCTION_ORIGIN = "https://" + HO_PRODUCTION_HOSTNAME;
 const centerRecordPattern = /^[A-Za-z0-9_-]{1,100}$/;
 
 /** Same-origin, exact Centers continuation. This is navigation, never authorization. */
-export function safeHoProductionReturnTo(raw: string | null | undefined): string | null {
+export function safeHoProductionReturnTo(raw: string | null | undefined, accessReads = false): string | null {
   if (!raw || raw.length > 512 || !raw.startsWith("/") || raw.startsWith("//") || /[\\\x00-\x20\x7f#]/.test(raw)) return null;
   const path = raw.split("?")[0];
-  if (path !== "/ho" && path !== "/ho/centers") return null;
+  if (!isHoProductionContentPage(path, accessReads)) return null;
   try {
     const parsed = new URL(raw, HO_PRODUCTION_ORIGIN);
     if (parsed.origin !== HO_PRODUCTION_ORIGIN || parsed.pathname !== path || parsed.hash) return null;
     const entries = [...parsed.searchParams.entries()];
     if (entries.length === 0) return path;
-    if (path !== "/ho/centers" || entries.length !== 1 || entries[0]![0] !== "record" || !centerRecordPattern.test(entries[0]![1])) return null;
+    if ((path !== "/ho/centers" && !(accessReads && path === "/ho/system/users")) || entries.length !== 1 || entries[0]![0] !== "record" || !centerRecordPattern.test(entries[0]![1])) return null;
     return path + "?record=" + encodeURIComponent(entries[0]![1]);
   } catch { return null; }
 }
 
 export function hoProductionReturnFromSearch(search: string): string | null {
   const values = new URLSearchParams(search).getAll("returnTo");
-  return values.length === 1 ? safeHoProductionReturnTo(values[0]) : null;
+  // Navigation syntax only. Worker and render gate independently check the enabled wave.
+  return values.length === 1 ? safeHoProductionReturnTo(values[0], true) : null;
 }
 
 export function hoProductionAuthContinuation(path: "/staff-login" | "/staff-password/change", search: string): string {
@@ -89,9 +104,14 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
     return !url.search && segments.length >= 2 && segments.every(part => /^[A-Za-z0-9._-]+$/.test(part) && part !== "." && part !== "..") ? "framework_static" : "deny";
   }
   if (read && pathname === "/bo-skeleton/ho-scoped.css") return url.search ? "deny" : "application";
-  if (!hoProductionRouteAllowed(pathname, method)) return "deny";
+  const accessReads = hoProductionAccessReadsEnabled(env);
+  if (!hoProductionRouteAllowed(pathname, method, accessReads)) return "deny";
   if (method === "POST") return !url.search && request.headers.get("origin") === HO_PRODUCTION_ORIGIN ? "application" : "deny";
   if (readApis.has(pathname)) return url.search ? "deny" : "application";
+  if (accessReads && accessReadApis.has(pathname)) {
+    if (pathname === "/api/bo/access/users") return url.search ? "deny" : "application";
+    try { validateHoAuditQuery(url.searchParams); return "application"; } catch { return "deny"; }
+  }
   const params = new URLSearchParams(url.searchParams);
   if (params.has("_rsc")) {
     const keys = params.getAll("_rsc");
@@ -99,10 +119,10 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
     params.delete("_rsc");
   }
   if (pathname === "/") return params.size === 0 ? "redirect_centers" : "deny";
-  if (pathname === "/ho" || pathname === "/ho/centers") {
+  if (isHoProductionContentPage(pathname, accessReads)) {
     const continuation = pathname + (params.size ? "?" + params.toString() : "");
-    return safeHoProductionReturnTo(continuation) ? "application" : "deny";
+    return safeHoProductionReturnTo(continuation, accessReads) ? "application" : "deny";
   }
   if (params.size === 0) return "application";
-  return params.size === 1 && params.has("returnTo") && safeHoProductionReturnTo(params.get("returnTo")) ? "application" : "deny";
+  return params.size === 1 && params.has("returnTo") && safeHoProductionReturnTo(params.get("returnTo"), accessReads) ? "application" : "deny";
 }

@@ -17,7 +17,7 @@ export default async function HoLayout({ children }: { children: React.ReactNode
   const requestHeaders = new Headers(await headers());
   const production = isHoProductionHost(requestHeaders.get("host") ?? "");
   const returnTo = production
-    ? safeHoProductionReturnTo(requestHeaders.get("x-pino-ho-return-to"))
+    ? safeHoProductionReturnTo(requestHeaders.get("x-pino-ho-return-to"), true)
     : safeHoReturnTo(requestHeaders.get("x-pino-ho-return-to"));
   try {
     if (production) await authorizeHoProductionCentersForRender();

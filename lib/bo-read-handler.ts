@@ -84,8 +84,10 @@ export async function handleBoOperationalReadRequest(
     if (!isOperationalReadPath(path)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
     const url = new URL(request.url);
     if (targetsHoProduction(request, url)) {
-      if (path !== "centers") return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
-      await authorizeHoProductionRead(request, url, env, "/api/bo/centers");
+      if (path !== "centers" && path !== "access/users" && path !== "access/audit") return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
+      const apiPath = path === "centers" ? "/api/bo/centers" : path === "access/users" ? "/api/bo/access/users" : "/api/bo/access/audit";
+      await authorizeHoProductionRead(request, url, env, apiPath);
+      if (path === "access/audit") validateHoAuditQuery(url.searchParams);
     } else if (url.hostname === HO_STAGING_HOSTNAME) {
       if (!hoAccessReadAllowed(path)) return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
       await authorizeHoShell(request.headers, env);
@@ -136,7 +138,7 @@ export async function handleBoOperationalReadRequest(
       }
       return json({ data: rows }, 200, { "x-request-id": result.requestId });
     }
-    return json(url.hostname === HO_STAGING_HOSTNAME && path === "access/audit" && result.status === 200 ? projectHoAuditResponse(result.body) : result.body, result.status, { "x-request-id": result.requestId });
+    return json((url.hostname === HO_STAGING_HOSTNAME || targetsHoProduction(request, url)) && path === "access/audit" && result.status === 200 ? projectHoAuditResponse(result.body) : result.body, result.status, { "x-request-id": result.requestId });
   } catch (error) {
     if (error instanceof BoShellGateError) return json({ error: { code: "HO_ACCESS_DENIED", message: error.message } }, error.status);
     if (error instanceof RangeError) return json({ error: { code: "PLATFORM_INVALID_INPUT", message: "Invalid directory filter" } }, 400);
