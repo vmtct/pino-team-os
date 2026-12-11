@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { Assignment, TimekeepingSession } from "@/lib/workforce-api";
 import {
-  walkinPassTosApi, type WalkinLookup,
+  walkinPassTosApi as defaultPassApi, type WalkinLookup,
 } from "@/lib/open-studio-walkin-tos-api";
 import {
   defaultWalkinStudentSelection, isConsumableWalkinLookup, optionalWalkinAuditShiftId,
@@ -21,13 +21,15 @@ type BusyAction = "lookup" | "upload" | "consume" | null;
  * No synthetic pass or payment receipt; Consume uses Center permission, not Workforce shift.
  */
 export function OpenStudioReceptionPanel({
-  centerId, workDate, assignments, session,
+  centerId, workDate, assignments, session,nativePass,writesEnabled=true,
 }: {
   centerId: string;
   workDate: string;
   assignments: readonly Assignment[];
   session: TimekeepingSession|null;
+  nativePass?:typeof defaultPassApi;writesEnabled?:boolean;
 }) {
+  const walkinPassTosApi=nativePass??defaultPassApi;
   const [code, setCode] = useState("");
   const [lookup, setLookup] = useState<WalkinLookup | null>(null);
   const [childSelection, setChildSelection] = useState("__manual__");
@@ -52,7 +54,7 @@ export function OpenStudioReceptionPanel({
   }, []);
   const normalizedCode = code.trim().toUpperCase();
   const optionalShiftId=optionalWalkinAuditShiftId(assignments,session,centerId,workDate);
-  const canConsume = Boolean(lookup && isConsumableWalkinLookup(lookup)
+  const canConsume = Boolean(writesEnabled && lookup && isConsumableWalkinLookup(lookup)
     && lookup.pass.code === normalizedCode
     && holderConfirmed && hasRequiredEPassPhoto(photo,photoConsent)
     && (childSelection === "__manual__" ? manualChild.trim().length > 0
@@ -174,6 +176,7 @@ export function OpenStudioReceptionPanel({
   return <TosVNextCard>
     <h3>Trạm Nghệ Thuật · Kiểm tra Pass</h3>
     <p className={styles.secondary}>Tra mã một lần và xác minh phụ huynh tại quầy. Không dùng để thu tiền walk-in.</p>
+    {!writesEnabled&&<p role="status">{"Tra c\u1ee9u Pass kh\u1ea3 d\u1ee5ng. X\u00e1c nh\u1eadn v\u00e0 l\u01b0u \u1ea3nh ch\u01b0a \u0111\u01b0\u1ee3c m\u1edf trong b\u1ea3n n\u00e0y."}</p>}
     <TosVNextField label="Mã Pass">
       <input aria-label="Mã Pass Trạm Nghệ Thuật" value={code} maxLength={30}
         disabled={Boolean(busy)} placeholder="Nhập mã trên e-pass"
@@ -213,15 +216,15 @@ export function OpenStudioReceptionPanel({
             <strong>Chụp bằng chứng e-pass · Bắt buộc</strong>
             <p className={styles.secondary}>Yêu cầu PH mở tin nhắn e-pass nhận trực tiếp từ channel PINO trên điện thoại PH. Chỉ chụp phần e-pass, không chụp nội dung chat khác. Ảnh là evidence, không thay thế đối chiếu chính chủ.</p>
             <label>
-              <input type="checkbox" checked={photoConsent} disabled={Boolean(busy)}
+              <input type="checkbox" checked={photoConsent} disabled={!writesEnabled||Boolean(busy)}
                 onChange={e=>{setPhotoConsent(e.target.checked);if(!e.target.checked)clearPhoto();}}/>
               {" "}PH đã đồng ý cho chụp tin nhắn e-pass.
             </label>
             <input className={styles.ePassPhotoInput} ref={photoInput} type="file"
               accept="image/jpeg,image/png,image/webp" capture="environment"
-              aria-label="Ảnh e-pass bắt buộc" disabled={Boolean(busy)}
+              aria-label="Ảnh e-pass bắt buộc" disabled={!writesEnabled||Boolean(busy)}
               onChange={e=>onPhotoSelected(e.target.files?.[0]??null)}/>
-            <TosVNextButton variant="secondary" disabled={Boolean(busy)||!photoConsent}
+            <TosVNextButton variant="secondary" disabled={!writesEnabled||Boolean(busy)||!photoConsent}
               onClick={()=>photoInput.current?.click()}>{photo?"Chụp lại ảnh e-pass":"Chụp bằng chứng e-pass"}</TosVNextButton>
             {photoPreview && <figure className={styles.ePassPhotoPreview}>
               <Image src={photoPreview} alt="Xem trước ảnh e-pass từ điện thoại PH" width={640} height={480} unoptimized/>
@@ -234,7 +237,7 @@ export function OpenStudioReceptionPanel({
               <p role="status" className={styles.secondary}>Chưa đủ bằng chứng ảnh và sự đồng ý của PH — không thể sử dụng Pass.</p>}
           </div>
           <label>
-            <input type="checkbox" checked={holderConfirmed} disabled={Boolean(busy)}
+            <input type="checkbox" checked={holderConfirmed} disabled={!writesEnabled||Boolean(busy)}
               onChange={e => setHolderConfirmed(e.target.checked)}/>
             {" "}Tôi đã kiểm tra mã Pass, Path, phụ huynh và trẻ thực tế tại quầy.
           </label>

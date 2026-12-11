@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TosVNextButton, TosVNextCard, TosVNextStatus } from "../tos-ds";
 import {
-  ReceptionHouseError, tosReceptionHouseApi, type ReceptionLearner,
+  ReceptionHouseError, tosReceptionHouseApi as defaultHouseApi, type ReceptionLearner,
 } from "@/lib/tos-reception-house-api";
 import {TosWishRuntime} from "./TosWishRuntime";
 import type {GuestHouseRow} from "@/lib/reception-guest-house-api";
@@ -14,15 +14,17 @@ import styles from "./reception-house.module.css";
 type Intent = { learnerId: string; centerId: string; key: string; checkedInAt: string };
 
 /** PAP-2131: optional read-only recent learner port; Core integration is a separate gate. */
-export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse }: {
+export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse,houseApi=defaultHouseApi }: {
   centerId: string;
   guestHouse?: GuestHouseRuntimePort;
+  houseApi?:typeof defaultHouseApi;
   onVisitChanged?: () => void;
   onWishCommitted?: () => void;
   visitRevision?: number;
   activeVisitIds?: Readonly<Record<string,string>>;
   loadRecentLearners?: (centerId: string, signal: AbortSignal) => Promise<ReceptionLearner[]>;
 }) {
+  const tosReceptionHouseApi=houseApi;
   const [query, setQuery] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const searchArea = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       } finally { if (!controller.signal.aborted) setLoading(false); }
     }, recent || refresh ? 0 : 250);
     return () => { window.clearTimeout(timeout); controller.abort(); };
-  }, [centerId, query, refresh, loadRecentLearners, visitRevision]);
+  }, [centerId, query, refresh, loadRecentLearners, visitRevision,houseApi]);
 
   const guestApi=guestHouse?.api;
   const guestActor=guestHouse?.actorId??"";

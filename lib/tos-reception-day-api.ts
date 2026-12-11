@@ -102,9 +102,9 @@ export function projectReceptionDay(snapshot: ReceptionDaySnapshot, centerId: st
   return {guests:visible.sort((a,b)=>a.name.localeCompare(b.name,"vi")),attendance,activeVisits,scheduledWindows,startsAt:snapshot.window.startsAt,events,timeZone:snapshot.timeZone,localDate:snapshot.localDate,hasRosterConflict:snapshot.learners.some(l=>l.hasRosterConflict),
     unresolvedRegistrations:snapshot.sessions.reduce((n,s)=>n+s.unresolvedRegistrations.length,0)};
 }
-export async function readReceptionDay(centerId: string, localDate: string, signal?: AbortSignal) {
+export async function readReceptionDay(centerId: string, localDate: string, signal?: AbortSignal,fetcher:typeof fetch=fetch) {
   if (!validId(centerId) || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) throw new Error("Invalid Reception day request.");
-  const response = await fetch("/api/tos-learning/arrival-desk?"+new URLSearchParams({centerId,localDate}),{cache:"no-store",signal});
+  const response = await fetcher("/api/tos-learning/arrival-desk?"+new URLSearchParams({centerId,localDate}),{cache:"no-store",signal});
   const body = await response.json() as {data?:ReceptionDaySnapshot;error?:{message?:string}};
   if (!response.ok || !body.data) throw new Error(body.error?.message || "Reception day is unavailable.");
   return projectReceptionDay(body.data,centerId,localDate);

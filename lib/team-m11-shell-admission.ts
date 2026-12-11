@@ -4,7 +4,8 @@ import {resolveTosVNextStaticPath,TOS_VNEXT_DEFAULT_PATH} from "./tos-vnext-path
 import {resolveTosVNextHomeShiftEntry} from "./tos-vnext-canonical-entry";
 import {decideM11BoNativeRequest,type BoM11NativeEnv,type BoM11NativeDecision} from "./bo-m11-native-be";
 import {decideM11TosShiftIngress,type M11TosShiftEnv} from "./tos-m11-native-shift";
-export type M11ShellEnv=BoProductionNativeReadEnv&BoM11NativeEnv&M11TosShiftEnv;
+import {decideM11ReceptionIngress,type M11ReceptionEnv} from "./tos-m11-native-reception";
+export type M11ShellEnv=BoProductionNativeReadEnv&BoM11NativeEnv&M11TosShiftEnv&M11ReceptionEnv;
 export const M11_SHELL_FLAG="ho-bo-tos-shell-v1";
 export const M11_BO_RENDER_PATH="/bo/m11-shell-render";
 export const M11_BO_ROUTE_HEADER="x-pino-m11-bo-route";
@@ -49,6 +50,7 @@ export function decideM11ShellRequest(request:Request,env:M11ShellEnv):M11ShellD
  const url=new URL(request.url);
  let decoded=url.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact path checks below */}
  if(decoded.toLowerCase().replace(/\/+$/,"")===M11_BO_RENDER_PATH)return {kind:"deny"};
+ const nativeReception=decideM11ReceptionIngress(request,env);if(nativeReception)return nativeReception;
  const nativeShift=decideM11TosShiftIngress(request,env);if(nativeShift)return nativeShift;
  const native=decideM11BoNativeRequest(request,env);if(native)return native;
  const host=request.headers.get("host")??"";

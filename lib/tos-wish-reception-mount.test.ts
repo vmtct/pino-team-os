@@ -2,9 +2,9 @@ import test from "node:test";import assert from "node:assert/strict";import {rea
 test("Wish mount shares selected learner, is Center keyed and preserves recent learner host",()=>{
  const s=readFileSync("app/components/tos-vnext/ReceptionHouseCheckIn.tsx","utf8");
  assert.match(s,/selected && wishVisit && <TosWishRuntime key=\{wishVisit.id\} centerId=\{centerId\} learnerId=\{selected.studentProfileId\} legalName=\{selected.displayName\} gender=\{null\}/);
- assert.match(s,/activeVisitIds\?\.\[selected.studentProfileId\]===selected.openVisit.id/);assert.match(s,/\[centerId, query, refresh, loadRecentLearners, visitRevision\]/);
+ assert.match(s,/activeVisitIds\?\.\[selected.studentProfileId\]===selected.openVisit.id/);assert.match(s,/\[centerId, query, refresh, loadRecentLearners, visitRevision,houseApi\]/);
  assert.match(s,/placeholder=\{guestEnabled\?"Tìm học viên hoặc khách":"Tìm Học Viên"\}/);assert.match(s,/loadRecentLearners/);assert.match(s,/tosReceptionHouseApi.checkIn/);
- const host=readFileSync("app/components/tos-vnext/TosVNextReception.tsx","utf8");assert.match(host,/<ReceptionHouseCheckIn key=\{centerId\} centerId=\{centerId\} loadRecentLearners=\{tosReceptionHouseApi.recent\} onVisitChanged=\{refresh\}/);
+ const host=readFileSync("app/components/tos-vnext/TosVNextReception.tsx","utf8");assert.match(host,/const houseApi=nativePorts\?\.house\?\?tosReceptionHouseApi/);assert.match(host,/<ReceptionHouseCheckIn key=\{centerId\} centerId=\{centerId\} loadRecentLearners=\{houseApi.recent\} houseApi=\{houseApi\} onVisitChanged=\{refresh\}/);assert.match(host,/!nativePorts&&stagingWishEnabled/);
  assert.match(host,/visitRevision=\{revision\} activeVisitIds=\{Object.fromEntries\(Object.values\(day\?\.activeVisits\?\?\{\}\).filter\(v=>v.checkedOutAt===null\)/);
  const wish=readFileSync("app/components/tos-vnext/TosWishRuntime.tsx","utf8");assert.match(wish,/window.location.hostname==="tos.staging.pinohouse.art"/);assert.match(wish,/p.centerId\+":"\+p.learnerId/);
 });

@@ -48,8 +48,9 @@ export class ReceptionHouseError extends Error {
     this.name = "ReceptionHouseError";
   }
 }
+export function createReceptionHouseApi(fetcher:typeof fetch=(...a)=>fetch(...a)){
 async function fromCore<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, {
+  const response = await fetcher(url, {
     cache: "no-store",
     ...options,
     headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...options.headers },
@@ -64,7 +65,7 @@ async function fromCore<T>(url: string, options: RequestInit = {}): Promise<T> {
   return envelope.data;
 }
 
-export const tosReceptionHouseApi = {
+return {
   /** PAP-2138: same authenticated Center boundary as name search, no local history fallback. */
   recent: (centerId: string, signal?: AbortSignal): Promise<ReceptionLearner[]> => {
     if (!centerId) throw new ReceptionHouseError(400, "INVALID_CENTER", "Thiếu cơ sở.");
@@ -135,3 +136,6 @@ export const tosReceptionHouseApi = {
     });
   },
 };
+
+}
+export const tosReceptionHouseApi=createReceptionHouseApi();

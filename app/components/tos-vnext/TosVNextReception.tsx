@@ -13,14 +13,16 @@ import { tosReceptionHouseApi } from "@/lib/tos-reception-house-api";
 import {readReceptionWishCount} from "@/lib/tos-pls-wish-client";
 import {ReceptionHandoverPanel} from "./ReceptionHandoverPanel";
 import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
+import type {M11ReceptionPorts} from "@/lib/tos-m11-native-reception-ports";
 
 /** PAP-942 shell, PAP-1239 CP1 physical House check-in.
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,initialTab,canonicalCenterId,
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,initialTab,canonicalCenterId,nativePorts,
 }: {
   centerId: string;
+  nativePorts?:M11ReceptionPorts;
   initialTab?:"overview"|"arrivals"|"pinoria";
   canonicalCenterId?:string;
   guestHouse?: GuestHouseRuntimePort;
@@ -31,19 +33,21 @@ export function TosVNextReception({
   centerName?: string;
   profileLabel?: string;
 }) {
+  const houseApi=nativePorts?.house??tosReceptionHouseApi;
+  const dayApi=nativePorts?.day??readReceptionDay;
   const [guestAdmission,setGuestAdmission]=useState<{scope:string;port:GuestHouseRuntimePort|null}|null>(null);
   const guestAdmissionScope=JSON.stringify([guestActorId,centerId]);
   useEffect(()=>{
-    if(guestHouse||!guestActorId||!centerId||window.location.hostname!=="tos.staging.pinohouse.art")return;
+    if(nativePorts||guestHouse||!guestActorId||!centerId||window.location.hostname!=="tos.staging.pinohouse.art")return;
     const c=new AbortController();
     void admitGuestHouseRuntime(window.location.hostname,guestActorId,centerId,c.signal).then(port=>{
       if(!c.signal.aborted)setGuestAdmission({scope:guestAdmissionScope,port});
     });
     return()=>c.abort();
-  },[guestHouse,guestActorId,centerId,guestAdmissionScope]);
+  },[nativePorts,guestHouse,guestActorId,centerId,guestAdmissionScope]);
   const admittedGuestHouse=guestHouse??(guestAdmission?.scope===guestAdmissionScope?guestAdmission.port??undefined:undefined);
   const today = ownReceptionAssignments(assignments, centerId, workDate);
-  const wishEnabled=useTosWishEnabled();
+  const stagingWishEnabled=useTosWishEnabled();const wishEnabled=!nativePorts&&stagingWishEnabled;
   const [revision,setRevision]=useState(0);
   const [wishRevision,setWishRevision]=useState(0);
   const [wishSnapshot,setWishSnapshot]=useState<{key:string;count:number|null}|null>(null);
@@ -61,11 +65,11 @@ export function TosVNextReception({
   useEffect(()=>{
     if(!centerId||!workDate)return;
     const controller=new AbortController();
-    void readReceptionDay(centerId,workDate,controller.signal).then(day=>{
+    void dayApi(centerId,workDate,controller.signal).then(day=>{
       if(!controller.signal.aborted)setSnapshot({key,day});
     }).catch(()=>{if(!controller.signal.aborted)setSnapshot({key,day:null});});
     return ()=>controller.abort();
-  },[centerId,workDate,key]);
+  },[centerId,workDate,key,dayApi]);
   const day=snapshot?.key===key?snapshot.day:null;
   const windows=today.flatMap<{startsLocal:string;endsLocal:string}>(a=>{
     if(a.effectiveWork?.reconciliationRequired)return [];
@@ -105,14 +109,15 @@ export function TosVNextReception({
     renderHandover={(guest,close)=>{
       const visit=day?.activeVisits[guest.id];
       if(!visit||visit.checkedOutAt!==null)return <p role="status">Chưa xác minh được lượt đến hiện tại.</p>;
-      return <ReceptionHandoverPanel scope={{centerId,studentProfileId:guest.id,expectedVisitId:visit.id,expectedVersion:visit.version}} onDone={()=>{refresh();close();}}/>;
+      return <ReceptionHandoverPanel houseApi={houseApi} scope={{centerId,studentProfileId:guest.id,expectedVisitId:visit.id,expectedVersion:visit.version}} onDone={()=>{refresh();close();}}/>;
     }}
     showDayList
     visitLookup={<>
-      <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={tosReceptionHouseApi.recent} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} guestHouse={admittedGuestHouse} />
+      {nativePorts&&<p role="status">{"Check-in/out kh\u00e1ch tr\u01b0\u1edfng th\u00e0nh ch\u01b0a \u0111\u01b0\u1ee3c m\u1edf tr\u00ean Production."}</p>}
+      <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={houseApi.recent} houseApi={houseApi} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} guestHouse={admittedGuestHouse} />
       <OpenStudioReceptionPanel
         key={centerId + ":" + workDate} centerId={centerId}
-        workDate={workDate} assignments={assignments} session={currentSession}
+        workDate={workDate} assignments={assignments} session={currentSession} nativePass={nativePorts?.pass} writesEnabled={nativePorts?.passWrites??true}
       />
     </>}
   />;

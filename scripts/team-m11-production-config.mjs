@@ -27,7 +27,7 @@ export function prepareM11ProductionConfig(base){
     Object.hasOwn(base,"routes")||Object.hasOwn(base,"env"))
   throw Error("M11_BASE_PRODUCTION_CONFIG_MISMATCH");
  const config=structuredClone(base);
- config.vars={...config.vars,APP_ENV:"production",HO_PRODUCTION_ACCESS_READS:"disabled",HO_PRODUCTION_NATIVE_BE:"disabled",BO_PRODUCTION_NATIVE_BE:"disabled",TEAM_M11_SHELL_ONLY:"disabled",TOS_PRODUCTION_ADMISSION:"disabled",TOS_PRODUCTION_NATIVE_BE:"disabled"};
+ config.vars={...config.vars,APP_ENV:"production",HO_PRODUCTION_ACCESS_READS:"disabled",HO_PRODUCTION_NATIVE_BE:"disabled",BO_PRODUCTION_NATIVE_BE:"disabled",TEAM_M11_SHELL_ONLY:"disabled",TOS_PRODUCTION_ADMISSION:"disabled",TOS_PRODUCTION_NATIVE_BE:"disabled",TOS_PRODUCTION_RECEPTION_BE:"disabled",TOS_PRODUCTION_PASS_WRITE:"disabled"};
  config.workers_dev=false;
  config.preview_urls=false;
  config.services.push(...M11_ADDITIONAL_CORE_BINDINGS.map(b=>({...b})));

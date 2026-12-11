@@ -10,8 +10,9 @@ export type EPassEvidenceReceipt={
 export interface WalkinLookup{
  pass:WalkinTosPass;parentName:string|null;students:Array<{id:string;name:string}>;
 }
+export function createWalkinPassTosApi(fetcher:typeof fetch=(...a)=>fetch(...a)){
 async function request<T>(path:string,init:RequestInit={}):Promise<T>{
- const response=await fetch("/api/tos-learning/open-studio/walkin/"+path,{
+ const response=await fetcher("/api/tos-learning/open-studio/walkin/"+path,{
   cache:"no-store",...init,headers:{...(init.body?{"content-type":"application/json"}:{}),...init.headers}
  });
  const body:unknown=await response.json();
@@ -19,7 +20,7 @@ async function request<T>(path:string,init:RequestInit={}):Promise<T>{
   throw new Error("Không thể xử lý Pass Trạm Nghệ Thuật.");
  return (body as {data:T}).data;
 }
-export const walkinPassTosApi={
+return {
  storeEvidence:(data:{
   centerId:string;code:string;mimeType:string;base64:string;capturedWithConsent:true;
  })=>request<EPassEvidenceReceipt>("evidence",{
@@ -35,3 +36,6 @@ export const walkinPassTosApi={
   "consume",{method:"POST",headers:{"idempotency-key":crypto.randomUUID()},body:JSON.stringify(data)}
  )
 };
+
+}
+export const walkinPassTosApi=createWalkinPassTosApi();

@@ -2,15 +2,15 @@
 import {useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faCheck,faShieldHalved} from "@fortawesome/free-solid-svg-icons";
-import {tosReceptionHouseApi,pickupProof,type PickupScope,type PickupOption,type ReceptionHouseCheckOutInput} from "@/lib/tos-reception-house-api";
+import {tosReceptionHouseApi as defaultHouseApi,pickupProof,type PickupScope,type PickupOption,type ReceptionHouseCheckOutInput} from "@/lib/tos-reception-house-api";
 import css from "./ops.module.css";
 
 type Intent={input:ReceptionHouseCheckOutInput;key:string};
-export function ReceptionHandoverPanel({scope,onDone}:{scope:PickupScope;onDone:()=>void}){
+export function ReceptionHandoverPanel({scope,onDone,houseApi=defaultHouseApi}:{scope:PickupScope;onDone:()=>void;houseApi?:typeof defaultHouseApi}){
  const key=JSON.stringify(scope);
- return <Handover key={key} scope={scope} onDone={onDone}/>;
+ return <Handover key={key} scope={scope} onDone={onDone} houseApi={houseApi}/>;
 }
-function Handover({scope,onDone}:{scope:PickupScope;onDone:()=>void}){
+function Handover({scope,onDone,houseApi:tosReceptionHouseApi}:{scope:PickupScope;onDone:()=>void;houseApi:typeof defaultHouseApi}){
  const [options,setOptions]=useState<PickupOption[]|null>(null),[selected,setSelected]=useState(""),[verified,setVerified]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[epoch,setEpoch]=useState(0),[locked,setLocked]=useState(false);
  const intent=useRef<Intent|null>(null),flight=useRef(false),mounted=useRef(false);
  const {centerId,studentProfileId,expectedVisitId,expectedVersion}=scope;
@@ -18,7 +18,7 @@ function Handover({scope,onDone}:{scope:PickupScope;onDone:()=>void}){
   mounted.current=true;const c=new AbortController();
   void tosReceptionHouseApi.pickupOptions({centerId,studentProfileId,expectedVisitId,expectedVersion},c.signal).then(x=>{if(!c.signal.aborted)setOptions(x);}).catch(()=>{if(!c.signal.aborted)setError("Chưa xác minh được người đón.");});
   return()=>{mounted.current=false;c.abort();};
- },[centerId,studentProfileId,expectedVisitId,expectedVersion,epoch]);
+ },[centerId,studentProfileId,expectedVisitId,expectedVersion,epoch,tosReceptionHouseApi]);
  const chosen=options?.find(x=>x.relationshipId===selected);
  async function submit(){
   if(flight.current||!chosen||!verified)return;
