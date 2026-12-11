@@ -4,7 +4,7 @@ import {TosChecklistStageReview} from "@/app/components/tos-vnext/TosChecklistSt
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {headers} from "next/headers";
 import {notFound,redirect,forbidden} from "next/navigation";
-import {authorizeTosV4Staging,TosV4GateError,type TosV4GateEnv} from "@/lib/tos-v4-staging-gate";
+import {authorizeTosV4Staging,authorizeTosV4Production,TosV4GateError,type TosV4GateEnv} from "@/lib/tos-v4-staging-gate";
 import {TeamAuthError} from "@/lib/team-auth";
 import {configuredTosShiftCameraReview,CAMERA_STAGE_HOST,type CameraStageEnv} from "@/lib/pap1612-camera-stage-route";
 import {authorizeTosCameraStageReview} from "@/lib/pap1612-camera-stage-admission.server";
@@ -12,6 +12,9 @@ import {TosCameraStageReview} from "@/app/components/tos-vnext/TosCameraStageRev
 import {authorizeShiftRuntime,type ShiftServerEnv} from "@/lib/pap1431-shift-runtime-admission.server";
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
+import {TosM11Shell} from "@/app/components/tos-vnext/TosM11Shell";
+import {m11TosShellEnabled,validateM11ShellCenters,m11SelectCenter,M11_TOS_ROUTE_HEADER} from "@/lib/team-m11-shell-admission";
+import {resolveTosVNextStaticPath} from "@/lib/tos-vnext-pathnames";
 import {TOS_STAGING_RETURN_HOST,tosStagingAuthPath} from "@/lib/tos-staging-return-to";
 
 export const dynamic="force-dynamic";
@@ -31,6 +34,16 @@ export default async function TosCanonicalPage({params,searchParams}:{
  try{
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]};
 
+  if(incoming.get("host")==="tos.pinohouse.art"){
+   const route=resolveTosVNextStaticPath(pathname);
+   if(!m11TosShellEnabled(env,"tos.pinohouse.art")||!route||"view" in entry.route||incoming.get(M11_TOS_ROUTE_HEADER)!==route.path)throw new TosV4GateError(404,"PRODUCTION_NOT_ADMITTED");
+   const actor=await authorizeTosV4Production(incoming,env);
+   const centers=validateM11ShellCenters(actor.centers);
+   const center=centers?m11SelectCenter(centers,entry.centerId):null;
+   if(!centers||!center)throw new TosV4GateError(403,"CENTER_SCOPE_DENIED");
+   // No Staging review, fixture, or operational integration component is mounted.
+   return <TosM11Shell path={route.path} center={center} centers={centers}/>;
+  }
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
   const newStaffEntry=entry.route.app!=="home"&&entry.route.app!=="shift"&&entry.route.app!=="classroom";

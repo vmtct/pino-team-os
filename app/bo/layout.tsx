@@ -9,6 +9,7 @@ import { isBoStagingRouteAdmitted } from "./architecture/bo-staging-route-policy
 import { boSkeletonEnabled } from "@/lib/bo-skeleton";
 import { boProductionNativeReadsEnabled, type BoProductionNativeReadEnv } from "@/lib/bo-production-native-read";
 import { BoRuntimeBoundary } from "./components/registration/BoRuntimeBoundary";
+import {m11BoShellEnabled,m11BoShellModule,M11_BO_ROUTE_HEADER,type M11ShellEnv} from "@/lib/team-m11-shell-admission";
 import {BO_RETURN_HEADER,BO_STAGING_RETURN_HOST,boStagingAuthPath,safeBoStagingReturnTo} from "@/lib/bo-staging-return-to";
 
 export const dynamic = "force-dynamic";
@@ -18,16 +19,19 @@ export default async function BoLayout({ children }: { children: React.ReactNode
   let uiOnly = false;
   let productionNativeReads = false;
   let routePath = "";
+  let shellPath:string|undefined;
   let returnTo:string|null=null;
   try {
     const incoming = await headers();
     const requestHeaders = new Headers(incoming);
     if(requestHeaders.get("host")===BO_STAGING_RETURN_HOST)returnTo=safeBoStagingReturnTo(requestHeaders.get(BO_RETURN_HEADER),true);
-    const { env } = await getCloudflareContext({ async: true }) as unknown as { env: BoShellGateEnv & BoProductionNativeReadEnv };
+    const { env } = await getCloudflareContext({ async: true }) as unknown as { env: BoShellGateEnv & BoProductionNativeReadEnv & M11ShellEnv };
     currentUser = await authorizeBoShell(requestHeaders, env);
     uiOnly = boSkeletonEnabled(env, requestHeaders.get("host") || "");
     productionNativeReads = boProductionNativeReadsEnabled(env, requestHeaders.get("host") || "");
     routePath = requestHeaders.get("x-pino-bo-runtime-path") || "";
+    const candidate=requestHeaders.get(M11_BO_ROUTE_HEADER)??"";
+    if(m11BoShellEnabled(env,requestHeaders.get("host")??"")&&m11BoShellModule(candidate)&&candidate===routePath)shellPath=candidate;
   } catch (error) {
     if (error instanceof BoShellGateError && error.code === "ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED" && returnTo) redirect(boStagingAuthPath("/staff-password/change",returnTo));
     if (error instanceof BoShellGateError && error.status === 401 && returnTo) redirect(boStagingAuthPath("/staff-login",returnTo));
@@ -44,7 +48,7 @@ export default async function BoLayout({ children }: { children: React.ReactNode
     <link rel="stylesheet" href="/bo-legacy-foundation.css" />
     <BoSessionBoundary />
     <BoRuntimeBoundary currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads}>
-      <BoApplicationShell currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads}>
+      <BoApplicationShell currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads} shellPath={shellPath}>
         {children}
       </BoApplicationShell>
     </BoRuntimeBoundary>

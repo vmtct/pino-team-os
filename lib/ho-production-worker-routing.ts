@@ -5,9 +5,10 @@ import {
 } from "./ho-production-admission";
 
 import { isBoM11RetiredUiPath } from "./team-m11-product-scope";
+import {decideM11ShellRequest,type M11ShellEnv} from "./team-m11-shell-admission";
 import { boProductionNativeReadEntryDenial, type BoProductionNativeReadEnv } from "./bo-production-native-read";
 
-export interface HoProductionWorkerEnv extends HoProductionAdmissionEnv, BoProductionNativeReadEnv {
+export interface HoProductionWorkerEnv extends HoProductionAdmissionEnv, BoProductionNativeReadEnv, M11ShellEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -37,6 +38,10 @@ export async function handleHoProductionWorkerRequest(
       const url = new URL(request.url);
       if (url.hostname === "bo.pinohouse.art" && isBoM11RetiredUiPath(url.pathname))
         return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
+      const shell=decideM11ShellRequest(request,env);
+      if(shell.kind==="deny")return new Response(null,{status:404,headers:{"cache-control":"no-store"}});
+      if(shell.kind==="redirect")return new Response(null,{status:307,headers:{location:new URL(shell.path,request.url).href,"cache-control":"no-store"}});
+      if(shell.kind==="bo"||shell.kind==="tos")return application();
       return boProductionNativeReadEntryDenial(request, env) ?? legacyAssetFirst();
     }
   }

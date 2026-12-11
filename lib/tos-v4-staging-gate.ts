@@ -3,16 +3,17 @@ import {teamCredentialFromHeaders,type TeamAccessEnv} from "./team-auth";
 import {callWorkforceCoreWithCredential,type WorkforceCoreBinding} from "./workforce-core";
 import {tosV4StagingHost} from "./tos-v4-staging-host";
 import {isTosM11ProductionContext} from "./team-m11-product-scope";
+import {m11TosShellEnabled,type M11ShellEnv} from "./team-m11-shell-admission";
 export {TOS_V4_STAGING_HOSTS} from "./tos-v4-staging-host";
 export class TosV4GateError extends Error{constructor(readonly status:number,readonly code:string){super(code)}}
-export type TosV4GateEnv=TeamAccessEnv&{APP_ENV?:string;TOS_PRODUCTION_ADMISSION?:string;PINO_WORKFORCE_CORE:WorkforceCoreBinding};
+export type TosV4GateEnv=TeamAccessEnv&M11ShellEnv&{PINO_WORKFORCE_CORE:WorkforceCoreBinding};
 export async function authorizeTosV4Staging(headers:Headers,env:TosV4GateEnv){
  if(env.APP_ENV!=="staging"||!tosV4StagingHost(headers.get("host")||""))throw new TosV4GateError(404,"STAGING_ONLY");
  return authorizeTosV4Context(headers,env,false);
 }
 /** M11 native Staff context adapter. Not mounted on Production pages until six-app runtime proof. */
 export async function authorizeTosV4Production(headers:Headers,env:TosV4GateEnv){
- if(!isTosM11ProductionContext(headers.get("host")||"",env))throw new TosV4GateError(404,"PRODUCTION_NOT_ADMITTED");
+ if(!isTosM11ProductionContext(headers.get("host")||"",env)&&!m11TosShellEnabled(env,headers.get("host")||""))throw new TosV4GateError(404,"PRODUCTION_NOT_ADMITTED");
  return authorizeTosV4Context(headers,env,true);
 }
 async function authorizeTosV4Context(headers:Headers,env:TosV4GateEnv,production:boolean){

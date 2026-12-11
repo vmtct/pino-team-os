@@ -53,7 +53,7 @@ test("M11 Roles production branch stays read-only and TOS staging page remains i
  assert.match(roles,/if\(await hoAccessDirectoryRenderMode\("\/ho\/system\/roles"\)\)\s*return <HoWorkspace module="roles" productionReadOnly productionAccessReadOnly\/>/);
  assert.match(roles,/return <HoRolesTdd nativeLifecycle\/>/);
  const guard=readFileSync("lib/ho-access-directory-render.server.ts","utf8");assert.match(guard,/actor\.permissionKeys\.includes\(permission\)/);
- const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");assert.match(page,/authorizeTosV4Staging\(incoming,env\)/);assert.match(page,/isTosVNextCenterAuthorized\(entry\.centerId,actor\.centers\)/);assert.match(page,/newStaffEntry/);assert.doesNotMatch(page,/authorizeTosV4Production/);
+ const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");assert.match(page,/authorizeTosV4Staging\(incoming,env\)/);assert.match(page,/isTosVNextCenterAuthorized\(entry\.centerId,actor\.centers\)/);assert.match(page,/newStaffEntry/);assert.match(page,/incoming\.get\(M11_TOS_ROUTE_HEADER\)!==route\.path/);assert.match(page,/const actor=await authorizeTosV4Production\(incoming,env\);[\s\S]*return <TosM11Shell[\s\S]*const actor=await authorizeTosV4Staging\(incoming,env\);/);
  const client=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");assert.match(client,/TOS_VNEXT_DEFAULT_PATH\[next\]/);assert.match(client,/canonicalCenterId=\{canonicalEntry\?\.route\.app==="reception"/);
  const hook=readFileSync("app/components/tos-vnext/useTosCanonicalTab.ts","utf8");assert.match(hook,/window\.history\.pushState\(null,"",href\)/);assert.match(hook,/addEventListener\("popstate",sync\)/);
 });

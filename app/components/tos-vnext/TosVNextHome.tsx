@@ -28,6 +28,7 @@ type HomeProps={
  onOpen:(app:TosVNextAppId)=>void;
  onNotify:()=>void;
  notice?:string;
+ shellOnly?:boolean;
 };
 const backBase=APP_ICON_BASE.replace(/\/$/,"");
 function shiftHours(assignment:Assignment|null|undefined){
@@ -37,7 +38,7 @@ function shiftHours(assignment:Assignment|null|undefined){
  const end=time(assignment.effectiveEndLocal)||time(assignment.shift?.endLocalTime);
  return start&&end?`${start}–${end}`:"";
 }
-export function TosVNextHome({profileLabel,centerName,authorizedCenters,selectedCenterId,onCenterChange,nextAssignment,founderMode=false,busy,scheduleLoading=false,allowed,onOpen,onNotify,notice}:HomeProps){
+export function TosVNextHome({profileLabel,centerName,authorizedCenters,selectedCenterId,onCenterChange,nextAssignment,founderMode=false,busy,scheduleLoading=false,allowed,onOpen,onNotify,notice,shellOnly=false}:HomeProps){
  const settingsButton=useRef<HTMLButtonElement>(null),settingsMenu=useRef<HTMLElement>(null);
  const [backgroundReady,setBackgroundReady]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false);
@@ -89,7 +90,7 @@ export function TosVNextHome({profileLabel,centerName,authorizedCenters,selected
     aria-label={busy||!allowed("shift")?"Chưa xác minh tài khoản hoặc cơ sở":"Mở Ca Làm"}
     onClick={()=>onOpen("shift")}>
     <span className={home.shiftTopline}><span className={home.statusDot}/>
-     <strong>{founderMode?"Founder · Giám sát TOS":scheduleLoading?"Đang tải ca":nextAssignment?"Ca được phân công":"Chưa có ca sắp tới"}</strong>
+     <strong>{shellOnly?"Nghiệp vụ chưa kích hoạt":founderMode?"Founder · Giám sát TOS":scheduleLoading?"Đang tải ca":nextAssignment?"Ca được phân công":"Chưa có ca sắp tới"}</strong>
      <b className={home.shiftTime}>{shiftText}</b><span className={home.shiftChevron}>›</span>
     </span>
     <span className={home.shiftPlace}>⌖ &nbsp; {centerName||"Chưa xác định trung tâm"}
