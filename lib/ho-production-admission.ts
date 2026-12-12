@@ -67,7 +67,7 @@ export function hoProductionNativeBeEnabled(env:HoProductionAdmissionEnv):boolea
 /** PAP-2715: exact reviewed Core compatibility candidate, default off. Release configuration is not identity proof. */
 export function m11HoCoreCompatibilityFounder(env:HoProductionAdmissionEnv):string|null {
   const founder=env.PAP2715_HO_PRODUCTION_FOUNDER_ID;
-  return hoProductionNativeBeEnabled(env)&&env.PAP2715_HO_PRODUCTION_COMPATIBILITY==="pap2715-v1"&&env.PAP2715_CORE_COMPATIBILITY_TREE==="9e7eb0aadbb4222d2fd51a8a32008977a1016b14"&&isPlanId(founder)&&env.HO_PRODUCTION_FOUNDER_USER_IDS===founder?founder:null;
+  return hoProductionNativeBeEnabled(env)&&env.PAP2715_HO_PRODUCTION_COMPATIBILITY==="pap2715-v1"&&env.PAP2715_CORE_COMPATIBILITY_TREE==="861bb50f1b5385da2658549da1801cfb7aecfbd6"&&isPlanId(founder)&&env.HO_PRODUCTION_FOUNDER_USER_IDS===founder?founder:null;
 }
 export function isHoProductionContentPage(path: string, accessReads = false, nativeBe = false): boolean {
   return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_SPACE_PAGE||path===M11_HO_STAFF_PAGE||path===M11_HO_BILLS_PAGE||path===M11_HO_TERMS_PAGE||path===M11_HO_TERM_WEEKS_PAGE||path===M11_HO_DIARY_PAGE||m11HoLearningFeature(path)!==null));

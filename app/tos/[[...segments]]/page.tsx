@@ -48,7 +48,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
   env=context.env;
  }catch(error){return rejectGate(error);}
  if(incoming.get("host")==="tos.pinohouse.art"){
-  let productionView:{kind:"native";key:string;props:ComponentProps<typeof TosVNextIntegrationClient>}|{kind:"shell";props:ComponentProps<typeof TosM11Shell>};
+  let productionView:{kind:"native";key:string;props:NonNullable<ComponentProps<typeof TosVNextIntegrationClient>>}|{kind:"shell";props:ComponentProps<typeof TosM11Shell>};
   try{
    const route=resolveTosVNextStaticPath(pathname);
    if(!m11TosShellEnabled(env,"tos.pinohouse.art")||!route||"view" in entry.route||incoming.get(M11_TOS_ROUTE_HEADER)!==route.path)throw new TosV4GateError(404,"PRODUCTION_NOT_ADMITTED");

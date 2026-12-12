@@ -149,7 +149,7 @@ test("PAP-2395 stale or missing expected principal never dispatches a command or
 import {decideHoProductionIngress,safeHoProductionReturnTo} from "./ho-production-admission";
 test("PAP-2715 exact Core compatibility admits only record-only Staff and current Founder",async()=>{
  const founder=id(8),origin="https://ho.pinohouse.art",base="/api/ho/staff",calls:BoAccessRequest[]=[];
- const env:HoManualStaffCreateEnv={APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:founder,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:founder,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14",PINO_BO_CORE:{async executeWithStaffPassword(r,token){
+ const env:HoManualStaffCreateEnv={APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:founder,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:founder,PAP2715_CORE_COMPATIBILITY_TREE:"861bb50f1b5385da2658549da1801cfb7aecfbd6",PINO_BO_CORE:{async executeWithStaffPassword(r,token){
   calls.push(r);if(token!=="synthetic-session")return {status:401,body:{},requestId:"qa"};
   if(r.path==="context")return {status:200,body:{data:{userId:founder,email:"qa@example.invalid",surface:"BO",entitled:true,permissionKeys:["team.bo.access"]}},requestId:"qa"};
   if(r.path==="ho/admission")return {status:200,body:{data:{admitted:true}},requestId:"qa"};
