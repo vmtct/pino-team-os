@@ -6,6 +6,7 @@ import {m11DirectoryReadApi} from "./bo-m11-directory-contract";
 import {m11SchoolReadApi,M11_ENROLLMENTS} from "./bo-m11-school-contract";
 import {m11StaffReadApi} from "./bo-m11-staff-contract";
 import {M11_MISSION_PAGE,M11_MISSION_ACTOR,m11MissionReadApi,m11MissionReopenRequest,m11MissionId} from "./bo-m11-mission-contract";
+import {M11_PASS_PAGE,M11_PASS_ACTOR,M11_PASS_PERMISSION,m11PassReadApi,m11PassAssignRequest} from "./bo-m11-pass-contract";
 import {m11DiaryReadApi} from "./bo-m11-diary-contract";
 /** Presentation gate and same-session Core reproof. The actual read/command still
  * goes through its existing domain-specific BFF and Core resource authorization. */
@@ -66,5 +67,14 @@ export async function authorizeM11MissionRequest(request:Request,env:BoShellGate
  await authorizeM11BoOperations(request.headers,env,M11_MISSION_PAGE,centerId);
  const actor=await authorizeBoShell(request.headers,env);
  if(!actor.staffMemberId||actor.userId!==request.headers.get(M11_MISSION_ACTOR)||!actor.permissionKeys.includes("student.mission_assignment.view")||write&&!actor.permissionKeys.includes("student.mission_assignment.manage")||scope?.operation==="learners"&&(!actor.permissionKeys.includes("student.profile.view")||!actor.permissionKeys.includes("membership.subscription.view")))throw new BoShellGateError(403,"Mission actor or permission changed");
+ return actor;
+}
+
+export async function authorizeM11PassRequest(request:Request,env:BoShellGateEnv&BoM11NativeEnv,centerId:string,write=false){
+ const u=new URL(request.url),read=m11PassReadApi(u,request.method);
+ if(decideM11BoNativeRequest(request,env)?.kind!=="bo-native-api"||(write?!m11PassAssignRequest(u,request.method,request.headers):!read||read.centerId!==centerId))throw new BoShellGateError(404,"Pass operation not admitted");
+ await authorizeM11BoOperations(request.headers,env,M11_PASS_PAGE,centerId);
+ const actor=await authorizeBoShell(request.headers,env);
+ if(!actor.staffMemberId||actor.userId!==request.headers.get(M11_PASS_ACTOR)||!actor.permissionKeys.includes(M11_PASS_PERMISSION)||read?.operation==="parents"&&!actor.permissionKeys.includes("identity.parent_directory.view"))throw new BoShellGateError(403,"Pass authority changed");
  return actor;
 }

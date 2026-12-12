@@ -22,8 +22,8 @@ async function read<T>(resource:string):Promise<T>{
   throw new Error("Open Studio Pass inventory unavailable");
  return (data as {data:T}).data;
 }
-async function write<T>(resource:"batches"|"assign"|"revoke"|"parent-contact-lookup"|"parent-center-proofs",payload:object):Promise<T>{
- const response=await fetch("/api/bo/open-studio/walkin/"+resource,{
+async function write<T>(resource:"batches"|"assign"|"revoke"|"parent-contact-lookup"|"parent-center-proofs",payload:object,fetcher:typeof fetch=fetch):Promise<T>{
+ const response=await fetcher("/api/bo/open-studio/walkin/"+resource,{
   method:"POST",headers:{"content-type":"application/json","idempotency-key":crypto.randomUUID()},
   body:JSON.stringify(payload),cache:"no-store"
  });
@@ -36,7 +36,7 @@ export const walkinPassBoApi={
  inventory:(centerId?:string)=>read<WalkinPass[]>("inventory"+(centerId?"?centerId="+encodeURIComponent(centerId):"")),
  history:(passId:string,centerId:string)=>read<WalkinPassEvent[]>("history?"+new URLSearchParams({passId,centerId})),
  createBatch:(name:string,quantity:number)=>write<{id:string;name:string;quantity:number}>("batches",{name,quantity}),
- assign:(parentId:string,centerId:string,path:WalkinPath)=>write<WalkinPass>("assign",{parentId,centerId,path}),
+ assign:(parentId:string,centerId:string,path:WalkinPath,fetcher:typeof fetch=fetch)=>write<WalkinPass>("assign",{parentId,centerId,path},fetcher),
  revoke:(passId:string,centerId:string)=>write<WalkinPass>("revoke",{passId,centerId}),
  recognizeVerifiedContact:(centerId:string,identifierType:"PHONE"|"EMAIL",contactValue:string)=>
   write<{candidate:VerifiedParentContact|null}>("parent-contact-lookup",{centerId,identifierType,contactValue}),

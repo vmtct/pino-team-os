@@ -1,6 +1,6 @@
 "use client";
 import "@/app/bo/bo.module.css"; // Load business-form CSS inside canonical PINO DS DrawerFrame.
-import {useCallback,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {DrawerFrame,TosButton,TosCard} from "@pino/design-system/react";
 import {readScopedParentDirectory} from "@/app/bo/parents/provider";
 import {walkinPassBoApi,type WalkinPath,type VerifiedParentContact} from "@/lib/open-studio-walkin-bo-api";
@@ -10,7 +10,7 @@ const PATHS:readonly WalkinPath[]=["AC","LPP","LPA","PH"];
 type Step="select"|"verify";
 
 /** PAP-1248: scoped Parent proof in the approved Open Studio Pass creation Drawer. */
-export function CenterPassActions({centerId,onChanged}:{centerId:string;onChanged:()=>void}){
+export function CenterPassActions({centerId,onChanged,productionActor,fetcher=fetch}:{centerId:string;onChanged:()=>void;productionActor?:string;fetcher?:typeof fetch}){
  const [open,setOpen]=useState(false);
  const [step,setStep]=useState<Step>("select");
  const [query,setQuery]=useState("");
@@ -26,13 +26,16 @@ export function CenterPassActions({centerId,onChanged}:{centerId:string;onChange
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
  const [uncertain,setUncertain]=useState(false);
+ const [recoveryBlocked,setRecoveryBlocked]=useState(Boolean(productionActor));
+ const writeLock=useRef(false),leaseKey="pino:m11:pass-assignment:"+productionActor;
+ useEffect(()=>{if(!productionActor)return;try{setRecoveryBlocked(sessionStorage.getItem(leaseKey)!==null);}catch{setRecoveryBlocked(true);}},[productionActor,leaseKey]);
 
  const reset=useCallback(()=>{
   setStep("select");setQuery("");setParents([]);setParentId("");setPath("");
   setContactValue("");setCandidate(null);setVerifiedParent(null);setHolderConfirmed(false);
   setError("");setNotice("");setUncertain(false);
  },[]);
- function launch(){reset();setOpen(true)}
+ function launch(){if(recoveryBlocked)return;reset();setOpen(true)}
  const close=useCallback(()=>{if(busy||searching||uncertain)return;reset();setOpen(false);document.getElementById("pass-issue-launch")?.focus()},[busy,searching,uncertain,reset])
  // Parent lookup/proof state is isolated by a key on CenterPassActions in its TDD parent.
 
@@ -40,7 +43,7 @@ export function CenterPassActions({centerId,onChanged}:{centerId:string;onChange
   if(!query.trim()||busy||searching||uncertain)return;
   setSearching(true);setNotice("");setError("");setParents([]);setParentId("");
   try{
-   const rows=await readScopedParentDirectory(centerId,fetch,new AbortController().signal);
+   const rows=await readScopedParentDirectory(centerId,fetcher,new AbortController().signal);
    const key=query.trim().toLocaleLowerCase("vi-VN");
    const matches=rows.filter(r=>(r.name??"").toLocaleLowerCase("vi-VN").includes(key)).slice(0,25);
    setParents(matches);
@@ -49,7 +52,7 @@ export function CenterPassActions({centerId,onChanged}:{centerId:string;onChange
   finally{setSearching(false)}
  }
  async function lookupContact(){
-  if(!contactValue.trim()||busy||searching||uncertain)return;
+  if(productionActor||!contactValue.trim()||busy||searching||uncertain)return;
   setSearching(true);setCandidate(null);setHolderConfirmed(false);setError("");setNotice("");
   try{
    const identifierType=contactValue.includes("@")?"EMAIL":"PHONE";
@@ -63,7 +66,7 @@ export function CenterPassActions({centerId,onChanged}:{centerId:string;onChange
   finally{setSearching(false)}
  }
  async function verify(){
-  if(!candidate||!holderConfirmed||busy||uncertain)return;
+  if(productionActor||!candidate||!holderConfirmed||busy||uncertain)return;
   setBusy(true);setError("");setNotice("");
   try{
    const proof=await walkinPassBoApi.verifyParentCenter(candidate,centerId);
@@ -79,23 +82,27 @@ export function CenterPassActions({centerId,onChanged}:{centerId:string;onChange
   }finally{setBusy(false)}
  }
  async function assign(){
-  if(busy||uncertain||!parentId||!PATHS.includes(path as WalkinPath)||!centerId)return;
-  setBusy(true);setError("");setNotice("");
+  if(busy||uncertain||recoveryBlocked||writeLock.current||!parentId||!PATHS.includes(path as WalkinPath)||!centerId||productionActor&&!parents.some(p=>p.id===parentId))return;
+  writeLock.current=true;setBusy(true);setError("");setNotice("");
   try{
-   const pass=await walkinPassBoApi.assign(parentId,centerId,path as WalkinPath);
+   if(productionActor){if(sessionStorage.getItem(leaseKey)!==null)throw Error("Pass recovery required");sessionStorage.setItem(leaseKey,JSON.stringify({centerId,state:"pending"}));}
+   const pass=await walkinPassBoApi.assign(parentId,centerId,path as WalkinPath,fetcher);
    if(pass.status!=="ASSIGNED"||pass.center_id!==centerId||pass.parent_user_id!==parentId||pass.path_code!==path)
     throw Error("Core Pass receipt không khớp");
+   if(productionActor)sessionStorage.removeItem(leaseKey);
    reset();setOpen(false);onChanged();
    setNotice("Đã cấp Pass. Xem mã và lịch sử trong Table/Detail.");
   }catch{
    setUncertain(true);
    setError("Trạng thái cấp Pass chưa được xác nhận. Đối chiếu Core trước khi gửi lại.");
-  }finally{setBusy(false)}
+   if(productionActor)setRecoveryBlocked(true);
+  }finally{writeLock.current=false;setBusy(false)}
  }
  return <>
   <TosCard><section aria-label="Cấp Pass Trạm Nghệ Thuật">
-   <TosButton type="button" variant="primary" disabled={!centerId} onClick={launch} id="pass-issue-launch">＋ Cấp Pass</TosButton>
+   <TosButton type="button" variant="primary" disabled={!centerId||recoveryBlocked} onClick={launch} id="pass-issue-launch">＋ Cấp Pass</TosButton>
    <p>Chọn Parent và Path tại Center. Không tạo Student hoặc bill tự động.</p>
+   {recoveryBlocked?<p role="alert">{"Cần đối chiếu kết quả cấp Pass trước khi thực hiện lệnh mới."}</p>:null}
    {!open&&notice?<p role="status">{notice}</p>:null}
   </section></TosCard>
   {open?<DrawerFrame title={step==="verify"?"Xác minh Parent tại quầy":"Cấp Pass cho phụ huynh"} path="Trạm Nghệ Thuật" open onClose={close}>
@@ -116,10 +123,11 @@ export function CenterPassActions({centerId,onChanged}:{centerId:string;onChange
          <option value={verifiedParent.parentId}>{verifiedParent.parentName??"Parent"} · đã xác minh tại quầy</option>:null}
        </select>
       </label>
-      <TosButton type="button" variant="secondary" disabled={busy||uncertain}
-       onClick={()=>{setStep("verify");setCandidate(null);setHolderConfirmed(false);setError("");setNotice("")}}>
+      <TosButton type="button" variant="secondary" disabled={busy||uncertain||Boolean(productionActor)}
+       onClick={()=>{if(productionActor)return;setStep("verify");setCandidate(null);setHolderConfirmed(false);setError("");setNotice("")}}>
        Không thấy Parent? Xác minh liên hệ tại quầy
       </TosButton>
+      {productionActor?<p role="status">{"Xác minh liên hệ mới chưa khả dụng trên Production."}</p>:null}
       <label className="os-verify-field" htmlFor="pass-path">Path *
        <select id="pass-path" value={path} disabled={busy||uncertain} onChange={e=>setPath(e.target.value as WalkinPath|"")}>
         <option value="">Chọn Path…</option>{PATHS.map(p=><option key={p} value={p}>{p}</option>)}

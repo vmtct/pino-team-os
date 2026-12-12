@@ -4,6 +4,7 @@ import {m11BoOperationsTarget,m11BoOperationsPage,m11PayrollReadApi,m11Workforce
 import {m11DirectoryReadApi} from "./bo-m11-directory-contract";
 import {m11SchoolReadApi,targetsM11IssuedBill} from "./bo-m11-school-contract";
 import {M11_STAFF_MARKER,M11_STAFF_VERSION,m11StaffReadApi,targetsM11StaffScopedRead} from "./bo-m11-staff-contract";
+import {targetsM11PassApi,m11PassMarkerValid,m11PassReadApi,m11PassAssignRequest} from "./bo-m11-pass-contract";
 import {targetsM11MissionApi,m11MissionMarkerValid,m11MissionReadApi,m11MissionReopenRequest} from "./bo-m11-mission-contract";
 import {m11DiaryReadApi} from "./bo-m11-diary-contract";
 import {leadHouseholdRoute} from "./bo-lead-household-route";
@@ -51,6 +52,10 @@ export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM
  if(!m11BoNativeBeEnabled(env,M11_BO_PROD_HOST)||(u.hostname!==M11_BO_PROD_HOST&&normalizedHost!==M11_BO_PROD_HOST))return null;
  let decoded=u.pathname;try{decoded=decodeURIComponent(decoded)}catch{/* exact grammar denies malformed aliases */}
  const normalized=decoded.toLowerCase().replace(/\/+$/,"");
+ if(targetsM11PassApi(normalized,request.headers)){
+  if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin||request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"||!m11PassMarkerValid(request.headers))return {kind:"deny"};
+  return m11PassReadApi(u,request.method)||m11PassAssignRequest(u,request.method,request.headers)?{kind:"bo-native-api"}:{kind:"deny"};
+ }
  if(targetsM11MissionApi(normalized,request.headers)){
   if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin||request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"||!m11MissionMarkerValid(request.headers))return {kind:"deny"};
   return m11MissionReadApi(u,request.method)||m11MissionReopenRequest(u,request.method,request.headers)?{kind:"bo-native-api"}:{kind:"deny"};

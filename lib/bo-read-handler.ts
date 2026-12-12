@@ -7,7 +7,8 @@ import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
 import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
-import {guardM11DirectoryRead,guardM11SchoolRead,authorizeM11StaffRead,authorizeM11DiaryRead,authorizeM11MissionRequest} from "./bo-m11-workforce-auth";
+import {guardM11DirectoryRead,guardM11SchoolRead,authorizeM11StaffRead,authorizeM11DiaryRead,authorizeM11MissionRequest,authorizeM11PassRequest} from "./bo-m11-workforce-auth";
+import {targetsM11PassApi,m11PassReadApi,projectM11PassInventory,projectM11PassHistory} from "./bo-m11-pass-contract";
 import {targetsM11MissionApi,m11MissionReadApi,m11MissionId} from "./bo-m11-mission-contract";
 import {parseMissionAssignment,parseLinkedMissionDiaryPage} from "./bo-mission-assignments";
 import {projectMissionHistoryPage} from "./mission-history";
@@ -108,6 +109,10 @@ export async function handleBoOperationalReadRequest(
     if(path===AFTERSCHOOL_DIRECTORY_READ||AFTERSCHOOL_HISTORY_READ.test(path)){const denied=await guardM11DirectoryRead(request,env);if(denied)return denied;}
     const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(url.hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
     if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
+    const nativePass=url.hostname==="bo.pinohouse.art"&&targetsM11PassApi(url.pathname,request.headers);
+    const passScope=nativePass?m11PassReadApi(url,request.method):null;
+    if(nativePass&&(!passScope||url.pathname!=="/api/bo/"+path))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
+    const passActor=passScope?await authorizeM11PassRequest(request,env,passScope.centerId):null;
     const nativeMission=url.hostname==="bo.pinohouse.art"&&targetsM11MissionApi(url.pathname,request.headers);
     const missionScope=nativeMission?m11MissionReadApi(url,request.method):null;
     if(nativeMission&&(!missionScope||url.pathname!=="/api/bo/"+path))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
@@ -115,7 +120,7 @@ export async function handleBoOperationalReadRequest(
     const nativeDiary=url.hostname==="bo.pinohouse.art"&&BO_DIARY_READ.test(path);
     const diaryProof=nativeDiary?await authorizeM11DiaryRead(request,env):null;
     const credential = await teamCredential(request, env, "BO");
-    if(missionActor&&credential.kind!=="password")return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
+    if((missionActor||passActor)&&credential.kind!=="password")return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     if(diaryProof&&(credential.kind!=="password"||url.pathname!=="/api/bo/"+path))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     if(nativeParent&&(credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session="))))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     // PAP-1886 · BO Users TDD / PAP-1832 Piner Identity.
@@ -172,6 +177,15 @@ export async function handleBoOperationalReadRequest(
     // membership reader. Release only after its exact serving contract is verified.
     const corePath = readCorePath(path, url);
     const result = await callBoAccessCoreWithCredential(env.PINO_BO_CORE, { method: "GET", path: corePath, ...(readResource ? { resource: readResource } : {}), ...(readBody ? { body: readBody } : {}) }, credential);
+    if(passScope&&passActor&&result.status===200){
+      const fresh=await authorizeM11PassRequest(request,env,passScope.centerId);
+      if(fresh.userId!==passActor.userId||fresh.staffMemberId!==passActor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
+      try{const raw=(result.body as {data?:unknown}|null)?.data;
+       if(passScope.operation==="inventory")return json({data:projectM11PassInventory(raw,passScope.centerId,Number(url.searchParams.get("limit")??"100"))},200,{"x-request-id":result.requestId});
+       if(passScope.operation==="history")return json({data:projectM11PassHistory(raw,passScope.centerId)},200,{"x-request-id":result.requestId});
+       if(!raw||typeof raw!=="object"||!("scopeCenterId" in raw)||raw.scopeCenterId!==passScope.centerId)throw Error("Unverified Parent scope");
+      }catch{return json({error:{code:"UNVERIFIED_PASS_SCOPE"}},502);}
+    }
     if(missionScope&&missionActor&&result.status===200){
       const fresh=await authorizeM11MissionRequest(request,env,missionScope.centerId);
       if(fresh.userId!==missionActor.userId||fresh.staffMemberId!==missionActor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
