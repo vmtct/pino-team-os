@@ -19,3 +19,28 @@ export function parseLiveSpaceQuery(params:URLSearchParams):{record?:string}|nul
  const record=params.get("record");
  return record===null?{}:id.test(record)?{record}:null;
 }
+
+export function validQuery(u:URL,r:Route){
+ const allowed=r.kind==="list"?["q","centerId","status","after","limit"]:r.kind==="related"?["after","limit"]:[];
+ for(const k of u.searchParams.keys()){
+  const v=u.searchParams.get(k);
+  if(v===null||!allowed.includes(k)||u.searchParams.getAll(k).length!==1)return false;
+  if(k==="q"&&(v.length>120||[...v].some(c=>c.charCodeAt(0)<32||c.charCodeAt(0)===127)))return false;
+  if((k==="centerId"||k==="after")&&!id.test(v)||k==="status"&&!["ACTIVE","INACTIVE","ARCHIVED"].includes(v)||k==="limit"&&(!/^[1-9][0-9]{0,2}$/.test(v)||Number(v)>100))return false;
+ }
+ return true;
+}
+
+export const M11_SPACE_PAGE="/ho/learning-spaces",SPACE_ACTOR_HEADER="x-pino-expected-principal";
+export function targetsM11SpaceApi(p:string){try{p=decodeURIComponent(p)}catch{}p=p.toLowerCase();return p===root||p.startsWith(root+"/");}
+export function m11SpaceRequest(req:Request,founder:string){
+ const u=new URL(req.url),h=req.headers,r=learningSpaceRoute(u.pathname,req.method);
+ return !!r&&u.origin==="https://ho.pinohouse.art"&&h.get("host")==="ho.pinohouse.art"&&!u.username&&!u.password&&!u.hash&&!h.has("next-action")&&!h.has("x-pino-staging-core-version")&&id.test(founder)&&h.get(SPACE_ACTOR_HEADER)===founder&&validQuery(u,r)&&(!h.has("sec-fetch-site")||h.get("sec-fetch-site")==="same-origin")&&(!h.has("origin")||h.get("origin")===u.origin)&&(r.method==="GET"?!req.body&&!h.has("idempotency-key"):h.get("origin")===u.origin&&/^application[/]json(?:;|$)/i.test(h.get("content-type")??"")&&/^[!-~]{8,160}$/.test(h.get("idempotency-key")??""));
+}
+export function createM11SpaceFetcher(actor:string,fetcher:typeof fetch=fetch):typeof fetch{
+ if(!id.test(actor))throw Error("Invalid Learning Space actor");const origin="https://ho.pinohouse.art";
+ return async(input,init)=>{if(input instanceof Request)throw Error("Explicit request required");const u=new URL(String(input),origin),m=(init?.method??"GET").toUpperCase(),h=new Headers(init?.headers),r=learningSpaceRoute(u.pathname,m);
+  if(u.origin!==origin||u.username||u.password||u.hash||h.has("authorization")||h.has("cookie")||h.has(SPACE_ACTOR_HEADER)||!(r&&validQuery(u,r)||m==="GET"&&u.pathname==="/api/bo/centers"&&!u.search))throw Error("Learning Space request not admitted");
+  if(r)h.set(SPACE_ACTOR_HEADER,actor);return fetcher(u.toString(),{...init,method:m,headers:h,credentials:"same-origin",cache:"no-store",redirect:"error"});
+ };
+}

@@ -1,24 +1,15 @@
 /** PAP-2371: feature-specific HO facade; Core remains the authorization and mutation authority. */
-import {authorizeHoShell} from "./ho-auth";
+import {authorizeHoShell,authorizeHoProductionShell} from "./ho-auth";
+import {decideHoProductionIngress,m11HoCoreCompatibilityFounder} from "./ho-production-admission";
 import {HO_STAGING_HOSTNAME,normalizeHostname} from "./host-boundary";
 import {teamCredentialFromHeaders} from "./team-auth";
 import {BoShellGateError} from "./bo-shell-gate";
 import type {HoWorldEnv} from "./ho-world-handler";
-import {learningSpaceRoute,type Route} from "./ho-learning-space-contract";
+import {learningSpaceRoute,validQuery,SPACE_ACTOR_HEADER,type Route} from "./ho-learning-space-contract";
 const id=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const permission="delivery.schedule.manage",max=4096;
 function json(status:number,body:unknown,requestId?:string){return new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store",...(requestId?{"x-request-id":requestId}:{})}});}
 const fail=(status:number,code:string)=>json(status,{error:{code,message:"Learning Space request unavailable"}});
-function validQuery(u:URL,r:Route){
- const allowed=r.kind==="list"?["q","centerId","status","after","limit"]:r.kind==="related"?["after","limit"]:[];
- for(const k of u.searchParams.keys()){
-  const v=u.searchParams.get(k);
-  if(v===null||!allowed.includes(k)||u.searchParams.getAll(k).length!==1)return false;
-  if(k==="q"&&(v.length>120||[...v].some(c=>c.charCodeAt(0)<32||c.charCodeAt(0)===127)))return false;
-  if((k==="centerId"||k==="after")&&!id.test(v)||k==="status"&&!["ACTIVE","INACTIVE","ARCHIVED"].includes(v)||k==="limit"&&(!/^[1-9][0-9]{0,2}$/.test(v)||Number(v)>100))return false;
- }
- return true;
-}
 async function payload(req:Request,r:Route){
  const length=Number(req.headers.get("content-length")??0);
  if(!Number.isSafeInteger(length)||length<0||length>max)throw new RangeError();
@@ -37,7 +28,9 @@ async function payload(req:Request,r:Route){
 }
 export async function handleHoLearningSpaceRequest(req:Request,env:HoWorldEnv):Promise<Response>{
  const u=new URL(req.url);
- if(env.APP_ENV!=="staging"||u.protocol!=="https:"||normalizeHostname(u.hostname)!==HO_STAGING_HOSTNAME||normalizeHostname(req.headers.get("host")??"")!==HO_STAGING_HOSTNAME)return fail(404,"NOT_FOUND");
+ const staging=env.APP_ENV==="staging"&&u.protocol==="https:"&&normalizeHostname(u.hostname)===HO_STAGING_HOSTNAME&&normalizeHostname(req.headers.get("host")??"")===HO_STAGING_HOSTNAME;
+ const production=env.APP_ENV==="production"&&!!m11HoCoreCompatibilityFounder(env)&&decideHoProductionIngress(req,env)==="application";
+ if(!staging&&!production)return fail(404,"NOT_FOUND");
  const r=learningSpaceRoute(u.pathname,req.method);
  if(!r)return fail(404,"NOT_FOUND");
  if(!validQuery(u,r))return fail(400,"INVALID_INPUT");
@@ -45,7 +38,8 @@ export async function handleHoLearningSpaceRequest(req:Request,env:HoWorldEnv):P
  if(writing&&req.headers.get("origin")!==u.origin)return fail(403,"INVALID_ORIGIN");
  if(!writing&&(req.body||req.headers.has("idempotency-key")))return fail(400,"INVALID_INPUT");
  try{
-  const actor=await authorizeHoShell(req.headers,env);
+  const actor=production?await authorizeHoProductionShell(req.headers,env):await authorizeHoShell(req.headers,env);
+  if(production&&(actor.userId!==req.headers.get(SPACE_ACTOR_HEADER)||!actor.entitled||!actor.permissionKeys.includes("team.bo.access")))return fail(403,"ACCESS_PERMISSION_DENIED");
   if(!actor.permissionKeys.includes(permission))return fail(403,"ACCESS_PERMISSION_DENIED");
   const credential=await teamCredentialFromHeaders(req.headers,env,"BO");
   if(credential.kind!=="password")return fail(401,"AUTH_REQUIRED");

@@ -13,7 +13,8 @@ import { toLegacyModule,allowsField,type AuthorizationContext,type ModuleSchema,
 import { useResource } from "@/app/components/workspace-renderer/useResource";
 import {createLearningSpaceClient,SpaceApiError,type SpaceDto,type SpaceStatus} from "./learning-space-client";
 import {createSpaceCommandFence,spaceAttemptStore,loadSpaceCenters,mergeSpacePatch,projectLiveSpace,type SpaceCommand,type CenterOption} from "./learning-space-provider";
-import {liveSpaceRegistry,liveSpaceSchema,loadSpaceClassRows} from "./learning-space-live-schema";
+import {liveSpaceRegistry,liveSpaceSchema,loadSpaceClassRows,createLiveSpaceSchema} from "./learning-space-live-schema";
+import {createM11SpaceFetcher} from "@/lib/ho-learning-space-contract";
 
 import { SPACE_READ,SPACE_EDIT,spaceStatuses,spaceQuery,directFields,type SpaceSchemaFields } from "./schema";
 
@@ -45,7 +46,12 @@ function SpaceCreateDrawer({context,onClose,onCreate,centers=[],blocked=false}:{
  {error&&<p role="alert" className="edit-error">{error}</p>}
  </DrawerFrame>;
 }
-export function LearningSpaceM1Content({scopeKey,permissionKeys,initialRecord,writesEnabled=true}:{scopeKey:string;permissionKeys:readonly string[];initialRecord?:string;writesEnabled?:boolean}){
+export function LearningSpaceBackendLocked({permissionKeys}:{permissionKeys:readonly string[]}){
+ const menu=useContext(TddHostMenu),context=useMemo<AuthorizationContext>(()=>({surface:"HO",authorize:key=>permissionKeys.includes(key)}),[permissionKeys]);
+ const [query,setQuery]=useState<TableQuery<SpaceSchemaFields>>(spaceQuery);
+ return <><TddRenderer view={{kind:"table",mobileMenu:menu("menu-btn"),props:{registry:liveSpaceRegistry,context,schema:liveSpaceSchema,query,rows:[],status:"error",onQueryChange:setQuery,onOpen:()=>{}}}}/><p role="alert">Core Production chưa hỗ trợ dữ liệu. Các thao tác đã khóa.</p></>;
+}
+export function LearningSpaceM1Content({scopeKey,permissionKeys,initialRecord,writesEnabled=true,productionActor}:{scopeKey:string;permissionKeys:readonly string[];initialRecord?:string;writesEnabled?:boolean;productionActor?:string}){
  const menu=useContext(TddHostMenu);
  const context=useMemo<AuthorizationContext>(()=>({surface:"HO",authorize:key=>permissionKeys.includes(key)}),[permissionKeys]);
 
@@ -54,9 +60,11 @@ export function LearningSpaceM1Content({scopeKey,permissionKeys,initialRecord,wr
  const [selected,setSelected]=useState<string|null>(initialRecord??null),[full,setFull]=useState(Boolean(initialRecord)),[creating,setCreating]=useState(false);
  const [confirm,setConfirm]=useState(false),[notice,setNotice]=useState("");
 
- const client=useMemo(()=>createLearningSpaceClient(),[]);
+ const fetcher=useMemo(()=>productionActor?createM11SpaceFetcher(productionActor):fetch,[productionActor]);
+ const client=useMemo(()=>createLearningSpaceClient(fetcher),[fetcher]);
+ const {registry:liveSpaceRegistry,schema:liveSpaceSchema}=useMemo(()=>createLiveSpaceSchema(client),[client]);
 
- const readList=useCallback((signal:AbortSignal)=>context.authorize(SPACE_READ)?liveSpaceSchema.data.list(spaceQuery,context,signal):Promise.resolve({rows:[],total:0}),[context]);
+ const readList=useCallback((signal:AbortSignal)=>context.authorize(SPACE_READ)?liveSpaceSchema.data.list(spaceQuery,context,signal):Promise.resolve({rows:[],total:0}),[context,liveSpaceSchema]);
  const listResource=useResource(readList);
  const readDetail=useCallback(async(signal:AbortSignal)=>{if(!selected||!context.authorize(SPACE_READ))return null;try{return await client.detail(selected,signal);}catch(e){if(e instanceof SpaceApiError&&e.status===404)return null;throw e;}},[selected,context,client]);
  const detailResource=useResource(readDetail);
@@ -78,7 +86,7 @@ export function LearningSpaceM1Content({scopeKey,permissionKeys,initialRecord,wr
  const canEdit=permittedEdit&&fence!==null;
   const [commandState,setCommandState]=useState<"idle"|"pending"|"uncertain">("idle");
  useEffect(()=>{if(!writesEnabled)return;let active=true;queueMicrotask(()=>{if(!active)return;const next=createSpaceCommandFence(client,undefined,spaceAttemptStore(scopeKey));setRecovery({scope:scopeKey,fence:next});setCommandState(next.uncertain?"uncertain":"idle");});return()=>{active=false;};},[client,scopeKey,writesEnabled]);
- const readCenters=useCallback((signal:AbortSignal)=>writesEnabled&&context.authorize(SPACE_EDIT)?loadSpaceCenters(fetch,signal):Promise.resolve([]),[writesEnabled,context]);
+ const readCenters=useCallback((signal:AbortSignal)=>writesEnabled&&context.authorize(SPACE_EDIT)?loadSpaceCenters(fetcher,signal):Promise.resolve([]),[writesEnabled,context,fetcher]);
  const centerResource=useResource(readCenters);
  const finishLive=(result:Awaited<ReturnType<ReturnType<typeof createSpaceCommandFence>["submit"]>>)=>{
   setCommandState(fence?.uncertain?"uncertain":"idle");

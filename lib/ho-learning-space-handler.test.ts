@@ -37,3 +37,22 @@ test("Founder, permission, host, session and invalid bodies fail closed",async()
  for(const b of [{...body,resource:"x"},{...body,optimalConcurrentCapacity:0},{...body,hardConcurrentCapacity:2},{...body,status:"UNKNOWN"}])assert.equal((await handleHoLearningSpaceRequest(req("","POST",b),env())).status,400);
  assert.equal((await handleHoLearningSpaceRequest(req("","POST",{...body,displayName:"a".repeat(5000)}),env())).status,413);assert.equal(calls.length,0);
 });
+
+import {createM11SpaceFetcher,SPACE_ACTOR_HEADER} from "./ho-learning-space-contract";
+import {decideHoProductionIngress,safeHoProductionReturnTo} from "./ho-production-admission";
+test("PAP-2715 Learning Space exact candidate, actor and native operations only",async()=>{
+ const origin="https://ho.pinohouse.art",baseEnv=env();
+ const prod={...baseEnv,APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:id,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:id,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14",PINO_BO_CORE:{async executeWithStaffPassword(r:any,t:string){const result=await baseEnv.PINO_BO_CORE!.executeWithStaffPassword!(r,t);if(r.path==="context"&&result.status===200){const data=(result.body as any).data;return {...result,body:{data:{...data,userId:id}}}}return result;}}};
+ const make=(suffix="",method="GET",b?:unknown,extra:Record<string,string>={})=>new Request(origin+path+suffix,{method,headers:{host:"ho.pinohouse.art",cookie:"pino_staff_password_session=valid",[SPACE_ACTOR_HEADER]:id,...(method==="GET"?{}:{origin,"content-type":"application/json","idempotency-key":key}),...extra},body:b===undefined?undefined:JSON.stringify(b)});
+ calls.length=0;
+ for(const e of [{...prod,PAP2715_CORE_COMPATIBILITY_TREE:"old"},{...prod,PAP2715_HO_PRODUCTION_COMPATIBILITY:""},{...prod,HO_PRODUCTION_FOUNDER_USER_IDS:id+","+center}])assert.equal((await handleHoLearningSpaceRequest(make(),e)).status,404);
+ for(const r of [make("","GET",undefined,{[SPACE_ACTOR_HEADER]:center}),make("","GET",undefined,{"sec-fetch-site":"cross-site"}),make("","GET",undefined,{"x-pino-staging-core-version":"mock"}),make("?unknown=x"),make("/"+id+"/classes","PATCH",body),make("","POST",body,{origin:"https://evil.invalid"}),make("","POST",body,{"idempotency-key":""})])assert.equal((await handleHoLearningSpaceRequest(r,prod)).status,404);
+ assert.equal(calls.length,0);
+ assert.equal(decideHoProductionIngress(new Request(origin+"/ho/learning-spaces",{headers:{host:"ho.pinohouse.art"}}),{...prod,PAP2715_HO_PRODUCTION_COMPATIBILITY:""}),"application");
+ assert.equal(safeHoProductionReturnTo("/ho/learning-spaces?record="+id,false,true),"/ho/learning-spaces?record="+id);
+ assert.equal(safeHoProductionReturnTo("/ho/learning-spaces?record=mock",false,true),null);
+ for(const r of [make("?limit=100"),make("/"+id),make("/"+id+"/history?limit=25"),make("/"+id+"/classes?limit=25"),make("","POST",body),make("/"+id,"PATCH",{...body,expectedVersion:1}),make("/"+id,"DELETE",{centerId:center,expectedVersion:2})])assert.ok([200,201].includes((await handleHoLearningSpaceRequest(r,prod)).status));
+ assert.equal(calls.length,7);
+ let hits=0;const fetcher=createM11SpaceFetcher(id,async(input,init)=>{hits++;assert.equal(new URL(String(input)).origin,origin);assert.equal(init?.redirect,"error");assert.equal(new Headers(init?.headers).get(SPACE_ACTOR_HEADER),String(input).includes("/api/bo/centers")?null:id);return Response.json({data:[]})});
+ await fetcher(path+"?limit=100");await fetcher("/api/bo/centers");await assert.rejects(fetcher("https://evil.invalid"+path));await assert.rejects(fetcher("/api/bo/staffs"));await assert.rejects(fetcher(path,{headers:{[SPACE_ACTOR_HEADER]:center}}));assert.equal(hits,2);
+});

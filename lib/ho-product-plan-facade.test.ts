@@ -107,3 +107,14 @@ test("PAP-2706 pinned Core is Staging-only: Production catalog dispatch is denie
  const port=createPlanBrowserPort(actor,productionOrigin,async()=>Response.json({data:dto}));
  assert.equal((await port(catalogPath,{method:"GET",signal:new AbortController().signal})).status,200);
 });
+
+test("PAP-2715 exact Core tree and Founder cohort enable only native Product Plan operations",async()=>{
+ const f=setup();const prod={...f.env,APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:actor,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14"};
+ const make=(suffix="",method="GET",extra:Record<string,string>={})=>new Request("https://ho.pinohouse.art"+catalogPath+suffix,{method,headers:{host:"ho.pinohouse.art",cookie:"pino_staff_password_session=synthetic",[planActorHeader]:actor,origin:"https://ho.pinohouse.art","content-type":"application/json",...extra},...(method==="PATCH"?{body:JSON.stringify({expectedVersion:1,listPriceMinor:100})}:{})});
+ for(const env of [{...prod,PAP2715_CORE_COMPATIBILITY_TREE:"wrong"},{...prod,PAP2715_HO_PRODUCTION_COMPATIBILITY:""},{...prod,PAP2715_HO_PRODUCTION_FOUNDER_ID:other},{...prod,HO_PRODUCTION_FOUNDER_USER_IDS:actor+","+other}])assert.equal((await handleHoProductPlans(make(),env)).status,404);
+ for(const request of [make("","GET",{[planActorHeader]:other}),make("","GET",{origin:"https://evil.invalid"}),make("","GET",{"sec-fetch-site":"cross-site"}),make("","GET",{"x-pino-staging-core-version":"mock"}),make("","GET",{"next-action":"fake"}),make("/"+id+"/history","PATCH"),make("?limit=25"),make("/"+id,"PATCH",{origin:"https://evil.invalid"})])assert.equal((await handleHoProductPlans(request,prod)).status,404);
+ assert.equal(f.calls.length,0);
+ for(const [suffix,method] of [["","GET"],["/"+id,"GET"],["/"+id,"PATCH"]])assert.equal((await handleHoProductPlans(make(suffix,method),prod)).status,200);
+ assert.deepEqual(f.calls.map(x=>[x.method,x.path]),[["GET","ho/billing/product-plans"],["GET","ho/billing/product-plans/"+id],["PATCH","ho/billing/product-plans/"+id]]);
+ for(const options of [{admitted:false},{secondActor:other},{permissionKeys:["team.bo.access","billing.view"]}]){const d=setup(options);assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),{...prod,PINO_BO_CORE:d.env.PINO_BO_CORE,PINO_HO_WORLD_CORE:d.env.PINO_HO_WORLD_CORE})).status,403);assert.equal(d.calls.length,0)}
+});
