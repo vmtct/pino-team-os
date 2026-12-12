@@ -62,7 +62,7 @@ test("PAP-2706 Guest client transport is bounded to verified same actor and scop
 test("PAP-2706 Guest and Parent use native authenticated renderer rather than fixture or global stage flag",()=>{
  const guest=readFileSync("app/bo/mytime-guests/MyTimeGuestsRuntime.tsx","utf8"),parent=readFileSync("app/bo/parents/page.tsx","utf8"),layout=readFileSync("app/bo/layout.tsx","utf8");
  assert.match(guest,/BoMyTimeGuestsLive production actorId={actor.userId}/);
- assert.match(parent,/ParentStagingEntry actorId={actor.userId} production={production}/);
+ assert.match(parent,/ParentStagingEntry actorId={actor.userId} actorEmail={actor.email} production={production}/);
  assert.match(layout,/productionNativeParent={productionNativeParent}/);
 });
 

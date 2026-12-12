@@ -25,5 +25,5 @@ export default async function ParentsPage({searchParams}: {searchParams: Promise
   }
   const actor=await authorizeBoShell(new Headers(incoming),env);
   if(!actor.permissionKeys.includes("identity.parent_directory.view"))forbidden();
-  return <ParentStagingEntry actorId={actor.userId} production={production} actorEmail={actor.email} canCreate={actor.permissionKeys.includes("identity.parent.create")} canEdit={actor.permissionKeys.includes("identity.parent.edit")}/>;
+  return <ParentStagingEntry actorId={actor.userId} actorEmail={actor.email} production={production} canCreate={actor.permissionKeys.includes("identity.parent.create")} canEdit={actor.permissionKeys.includes("identity.parent.edit")}/>;
 }
