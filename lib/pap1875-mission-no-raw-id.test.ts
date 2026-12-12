@@ -34,5 +34,5 @@ test("PAP-1875 linked Diary UX never leaks Student, RunningClass or Diary machin
  assert.match(ui,/new Date\(Date\.UTC\(year, month - 1, day\)\)/);
  assert.match(ui,/value\.getUTCDate\(\) !== day/);
  assert.match(ui,/rowKey=\{row=>row\.linkId\}/,"Keep internal linked Diary key");
- assert.match(ui,/readMissionLinkedDiaries\(fetch, centerId, record\.id, signal\)/,"Keep source/Center authorization");
+ assert.match(ui,/readMissionLinkedDiaries\(fetcher, centerId, record\.id, signal\)/,"Keep source/Center authorization");
 });

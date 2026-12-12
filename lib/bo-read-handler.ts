@@ -7,7 +7,10 @@ import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
 import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
-import {guardM11DirectoryRead,guardM11SchoolRead,authorizeM11StaffRead,authorizeM11DiaryRead} from "./bo-m11-workforce-auth";
+import {guardM11DirectoryRead,guardM11SchoolRead,authorizeM11StaffRead,authorizeM11DiaryRead,authorizeM11MissionRequest} from "./bo-m11-workforce-auth";
+import {targetsM11MissionApi,m11MissionReadApi,m11MissionId} from "./bo-m11-mission-contract";
+import {parseMissionAssignment,parseLinkedMissionDiaryPage} from "./bo-mission-assignments";
+import {projectMissionHistoryPage} from "./mission-history";
 import {targetsM11StaffScopedRead,verifyM11StaffCompensation} from "./bo-m11-staff-contract";
 import {targetsM11IssuedBill,m11IssuedBillQuery} from "./bo-m11-school-contract";
 import {assertBillDraft} from "./bo-bills-api";
@@ -105,9 +108,14 @@ export async function handleBoOperationalReadRequest(
     if(path===AFTERSCHOOL_DIRECTORY_READ||AFTERSCHOOL_HISTORY_READ.test(path)){const denied=await guardM11DirectoryRead(request,env);if(denied)return denied;}
     const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(url.hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
     if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
+    const nativeMission=url.hostname==="bo.pinohouse.art"&&targetsM11MissionApi(url.pathname,request.headers);
+    const missionScope=nativeMission?m11MissionReadApi(url,request.method):null;
+    if(nativeMission&&(!missionScope||url.pathname!=="/api/bo/"+path))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
+    const missionActor=missionScope?await authorizeM11MissionRequest(request,env,missionScope.centerId):null;
     const nativeDiary=url.hostname==="bo.pinohouse.art"&&BO_DIARY_READ.test(path);
     const diaryProof=nativeDiary?await authorizeM11DiaryRead(request,env):null;
     const credential = await teamCredential(request, env, "BO");
+    if(missionActor&&credential.kind!=="password")return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     if(diaryProof&&(credential.kind!=="password"||url.pathname!=="/api/bo/"+path))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     if(nativeParent&&(credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session="))))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     // PAP-1886 · BO Users TDD / PAP-1832 Piner Identity.
@@ -134,7 +142,7 @@ export async function handleBoOperationalReadRequest(
       }
     }
 
-    const readBody = readQueryBody(path, url);
+    const readBody = missionScope?.operation==="learners"?{limit:Number(url.searchParams.get("limit")??"100"),...(url.searchParams.has("beforeStudentId")?{beforeStudentId:url.searchParams.get("beforeStudentId")}: {})}:readQueryBody(path, url);
     const nativeBill=m11BoNativeBeEnabled(env,url.hostname)&&targetsM11IssuedBill(url,request.method);
     if(nativeBill){
       const denied=await guardM11SchoolRead(request,env);if(denied)return denied;
@@ -164,6 +172,25 @@ export async function handleBoOperationalReadRequest(
     // membership reader. Release only after its exact serving contract is verified.
     const corePath = readCorePath(path, url);
     const result = await callBoAccessCoreWithCredential(env.PINO_BO_CORE, { method: "GET", path: corePath, ...(readResource ? { resource: readResource } : {}), ...(readBody ? { body: readBody } : {}) }, credential);
+    if(missionScope&&missionActor&&result.status===200){
+      const fresh=await authorizeM11MissionRequest(request,env,missionScope.centerId);
+      if(fresh.userId!==missionActor.userId||fresh.staffMemberId!==missionActor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
+      try{
+        const data=(result.body as {data?:unknown}|null)?.data,centerId=missionScope.centerId,assignmentId=missionScope.assignmentId;
+        if(missionScope.operation==="list"){
+          if(!Array.isArray(data)||data.length>Number(url.searchParams.get("limit")??"50"))throw Error("Invalid Mission list");
+          const rows=data.map(r=>parseMissionAssignment(r,centerId));if(new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>url.searchParams.has("studentId")&&r.studentId!==url.searchParams.get("studentId")||url.searchParams.has("missionId")&&r.missionId!==url.searchParams.get("missionId")||url.searchParams.has("status")&&r.status!==url.searchParams.get("status")))throw Error("Invalid Mission list scope");
+          return json({data:rows},200,{"x-request-id":result.requestId});
+        }
+        if(missionScope.operation==="detail")return json({data:parseMissionAssignment(data,centerId,assignmentId!)},200,{"x-request-id":result.requestId});
+        if(missionScope.operation==="diaries")parseLinkedMissionDiaryPage(data,centerId,assignmentId!);
+        if(missionScope.operation==="history")projectMissionHistoryPage(data,{type:"student_mission_assignment",id:assignmentId!});
+        if(missionScope.operation==="learners"){
+          if(!Array.isArray(data)||data.length>Number(url.searchParams.get("limit")??"100")||data.some(r=>!r||!m11MissionId(r.id)||typeof r.displayName!=="string"||!r.displayName.trim()||r.displayName.length>500)||new Set(data.map(r=>r.id)).size!==data.length)throw Error("Invalid learner name projection");
+          return json({data:data.map(r=>({id:r.id,displayName:r.displayName}))},200,{"x-request-id":result.requestId});
+        }
+      }catch{return json({error:{code:"UNVERIFIED_MISSION_SCOPE"}},502);}
+    }
     if(diaryProof&&result.status===200){
       const fresh=await authorizeM11DiaryRead(request,env);
       if(fresh.actor.userId!==diaryProof.actor.userId||fresh.actor.staffMemberId!==diaryProof.actor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);

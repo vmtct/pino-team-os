@@ -29,8 +29,8 @@ function useHistoryResource<T>(load: (signal: AbortSignal) => Promise<T>) {
 /** PAP-1792 S0-R3: one canonical TDD History tab; two independently authorized Core sources.
  * Neither generic provenance 409 nor C1 failures may hide the other source. */
 export function BoMissionHistory({
-  id, centerId, context,
-}: { readonly id: string; readonly centerId: string; readonly context: AuthorizationContext }) {
+  id, centerId, context,fetcher=fetch,
+}: { readonly id: string; readonly centerId: string; readonly context: AuthorizationContext;fetcher?:typeof fetch }) {
   if (context.surface !== "BO" || context.centerId !== centerId ||
       !context.authorize("student.mission_assignment.view"))
     return <p role="status">Không có quyền xem lịch sử Nhiệm vụ tại Center này.</p>;
@@ -38,18 +38,18 @@ export function BoMissionHistory({
     <p className="settings-hint">Hai nguồn lịch sử độc lập. Chỉ hiển thị tên người thực hiện khi Core cung cấp danh tính đã xác minh.</p>
     <section className="v24-prop-section" aria-label="Lịch sử Hoàn thành C1">
       <h3>Lịch sử Hoàn thành · C1</h3>
-      <C1History id={id} centerId={centerId}/>
+      <C1History id={id} centerId={centerId} fetcher={fetcher}/>
     </section>
     <section className="v24-prop-section" aria-label="Lịch sử giao nhiệm vụ Assignment">
       <h3>Lịch sử giao nhiệm vụ · Assignment</h3>
-      <AssignmentHistory id={id} centerId={centerId}/>
+      <AssignmentHistory id={id} centerId={centerId} fetcher={fetcher}/>
     </section>
   </section>;
 }
-function C1History({ id, centerId }: { readonly id: string; readonly centerId: string }) {
+function C1History({ id, centerId,fetcher }: { readonly id: string; readonly centerId: string;fetcher:typeof fetch }) {
   const load = useCallback((signal: AbortSignal) =>
-    readBoMissionCompletionHistory(fetch, centerId, id, signal)
-      .then(events => projectMissionC1History(events, centerId, id)), [id, centerId]);
+    readBoMissionCompletionHistory(fetcher, centerId, id, signal)
+      .then(events => projectMissionC1History(events, centerId, id)), [id, centerId,fetcher]);
   const { result, retry } = useHistoryResource<HistoryResult>(load);
   if (result.status === "loading") return <p role="status">Đang tải lịch sử C1…</p>;
   if (result.status === "error") {
@@ -65,12 +65,12 @@ function C1History({ id, centerId }: { readonly id: string; readonly centerId: s
     { key: "reason", label: "Lý do" },
   ]}/>;
 }
-function AssignmentHistory({ id, centerId }: { readonly id: string; readonly centerId: string }) {
+function AssignmentHistory({ id, centerId,fetcher }: { readonly id: string; readonly centerId: string;fetcher:typeof fetch }) {
   const load = useCallback((signal: AbortSignal) =>
-    readMissionHistory(fetch,
+    readMissionHistory(fetcher,
       "/api/bo/learning/mission-assignments/" + id + "/history?centerId=" + encodeURIComponent(centerId),
       { type: "student_mission_assignment", id }, null, signal),
-    [id, centerId]);
+    [id, centerId,fetcher]);
   const { result, retry } = useHistoryResource<HistoryResult>(load);
   if (result.status === "loading") return <p role="status">Đang tải lịch sử giao nhiệm vụ…</p>;
   if (result.status === "error") {

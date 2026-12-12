@@ -5,6 +5,7 @@ import {m11BoOperationsPermission,m11PayrollReadApi} from "./bo-m11-workforce-co
 import {m11DirectoryReadApi} from "./bo-m11-directory-contract";
 import {m11SchoolReadApi,M11_ENROLLMENTS} from "./bo-m11-school-contract";
 import {m11StaffReadApi} from "./bo-m11-staff-contract";
+import {M11_MISSION_PAGE,M11_MISSION_ACTOR,m11MissionReadApi,m11MissionReopenRequest,m11MissionId} from "./bo-m11-mission-contract";
 import {m11DiaryReadApi} from "./bo-m11-diary-contract";
 /** Presentation gate and same-session Core reproof. The actual read/command still
  * goes through its existing domain-specific BFF and Core resource authorization. */
@@ -57,4 +58,13 @@ export async function authorizeM11DiaryRead(request:Request,env:BoShellGateEnv&B
  const actor=await authorizeBoShell(request.headers,env);
  if(!actor.staffMemberId||!actor.permissionKeys.includes(scope.permission))throw new BoShellGateError(403,"Diary permission required");
  return {scope,actor};
+}
+
+export async function authorizeM11MissionRequest(request:Request,env:BoShellGateEnv&BoM11NativeEnv,centerId:string,write=false){
+ const url=new URL(request.url),scope=m11MissionReadApi(url,request.method);
+ if(!m11MissionId(centerId)||decideM11BoNativeRequest(request,env)?.kind!=="bo-native-api"||(write?!m11MissionReopenRequest(url,request.method,request.headers):!scope||scope.centerId!==centerId))throw new BoShellGateError(404,"Mission operation not admitted");
+ await authorizeM11BoOperations(request.headers,env,M11_MISSION_PAGE,centerId);
+ const actor=await authorizeBoShell(request.headers,env);
+ if(!actor.staffMemberId||actor.userId!==request.headers.get(M11_MISSION_ACTOR)||!actor.permissionKeys.includes("student.mission_assignment.view")||write&&!actor.permissionKeys.includes("student.mission_assignment.manage")||scope?.operation==="learners"&&(!actor.permissionKeys.includes("student.profile.view")||!actor.permissionKeys.includes("membership.subscription.view")))throw new BoShellGateError(403,"Mission actor or permission changed");
+ return actor;
 }

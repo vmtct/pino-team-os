@@ -4,8 +4,10 @@ import "@pino/design-system/components.css";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readMissionAssignment, readMissionLinkedDiaries, type MissionAssignment, type LinkedMissionDiary } from "@/lib/bo-mission-assignments";
 import { readBoMissionExecution, reopenBoMissionCompletion, type BoMissionExecution } from "@/lib/bo-mission-completion-client";
+import {boProductionMissionSession} from "@/lib/workspace-adapters/session";
+import {bindSurface} from "@/lib/workspace-adapters/adapter";
 import { createBoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
-import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
+import { browserTddNavigation,boProductionMissionNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
 import { TddRegistry, type TddActionBindings } from "@/lib/workspace-schema";
 import { SurfaceWorkspace } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { TddRenderer } from "@/app/components/workspace-renderer/Renderer";
@@ -22,13 +24,13 @@ import { useBoCenterSelection } from "@/app/bo/components/registration/BoCenterS
 import type { DirectoryCenterSource } from "@/app/bo/pinoria-avatars/centers";
 
 type F = typeof assignmentFields;
-type Ready = { centerId: string; adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F> };
-type MissionWriteLease = { centerId:string; state:"pending" | "unverified" };
+type Ready = { centerId: string; adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F>;fetcher?:typeof fetch };
+type MissionWriteLease = { centerId:string; state:"pending" | "unverified"; assignmentId?:string; expectedVersion?:number };
 export const assignmentUnavailable = {
   results: "Kết quả chưa khả dụng: nguồn kết quả học viên chưa được kết nối. Trạng thái giao nhiệm vụ không phải kết quả hoàn tất.",
   diary: "Nhật Ký chưa khả dụng: cần nguồn liên kết trực tiếp với nhiệm vụ được giao. Không suy diễn từ Student hoặc Mission.",
 } as const;
-const missionBusinessLoaders = (onOpenDiary: (row: LinkedMissionDiary) => void): SlotLoaders => ({
+const missionBusinessLoaders = (onOpenDiary: (row: LinkedMissionDiary) => void,fetcher:typeof fetch=fetch): SlotLoaders => ({
   results: async () => <p role="status">{assignmentUnavailable.results}</p>,
   "assignment-linked-diaries": async (_slot, record, context, signal) => {
     const centerId = context.surface === "BO" ? context.centerId : null;
@@ -36,7 +38,7 @@ const missionBusinessLoaders = (onOpenDiary: (row: LinkedMissionDiary) => void):
     // Check effective BO context and canonical record ID; Core BFF reauthorizes Center on GET.
     if (!centerId || !canReadMissionProjectedSlot(context, record.id))
       return <p role="status">Không có quyền xem Nhật Ký liên kết.</p>;
-    return missionLinkedDiaryContent(await readMissionLinkedDiaries(fetch, centerId, record.id, signal), onOpenDiary);
+    return missionLinkedDiaryContent(await readMissionLinkedDiaries(fetcher, centerId, record.id, signal), onOpenDiary);
   },
 });
 /** PAP-1210 / Epic PAP-1188: BO typed TDD and declared shared Action Host only.
@@ -47,12 +49,16 @@ const missionBusinessLoaders = (onOpenDiary: (row: LinkedMissionDiary) => void):
  * Keyed children discard stale TDD/Drawer/navigation state on Center switch.
  * Original Core assignment command IDs and CAS remain Center-bound.
  */
-export function BoMissionsTdd({reviewContent}:{reviewContent?:ReactNode} = {}) {
+export function BoMissionsTdd({reviewContent,productionActor}:{reviewContent?:ReactNode;productionActor?:string} = {}) {
   const user = useBoStagingUser();
   const center = useBoCenterSelection();
   // Kept in the BO module root across keyed Center switches: no second
   // business command while an earlier Center mutation has unknown outcome.
-  const [writeLease,setWriteLease] = useState<MissionWriteLease | null>(null);
+  const [writeLease,setLocalWriteLease] = useState<MissionWriteLease | null>(null);
+  const [leaseReady,setLeaseReady]=useState(!productionActor);
+  const leaseKey="pino:m11:mission-write:"+productionActor;
+  useEffect(()=>{if(!productionActor)return;try{const raw=sessionStorage.getItem(leaseKey);if(raw){const old=JSON.parse(raw) as MissionWriteLease;if(typeof old.centerId!=="string")throw Error("Invalid recovery lease");setLocalWriteLease({...old,state:"unverified"});}setLeaseReady(true);}catch{setLeaseReady(false);}},[productionActor,leaseKey]);
+  const setWriteLease=(lease:MissionWriteLease|null)=>{setLocalWriteLease(lease);if(productionActor){try{if(lease)sessionStorage.setItem(leaseKey,JSON.stringify(lease));else sessionStorage.removeItem(leaseKey);}catch{setLeaseReady(false);if(lease?.state==="pending")throw Error("Mission recovery storage unavailable");}}};
   const selected = (!center || center.loading || center.error) ? "" : center.selected;
   const content = reviewContent ?? <section data-testid="bo-missions-tdd" aria-label="Nhiệm vụ tại Center">
     {!center ? <p role="alert">Không tìm thấy Center context của BO.</p> :
@@ -62,16 +68,18 @@ export function BoMissionsTdd({reviewContent}:{reviewContent?:ReactNode} = {}) {
       <>
         {writeLease && writeLease.centerId !== selected ?
           <p role="alert">Lệnh tại cơ sở trước đang chờ kết quả hoặc chưa xác minh. Đối chiếu Core trước khi thao tác.</p> : null}
+        {!leaseReady?<p role="status">{"Kh\u00f4ng x\u00e1c minh \u0111\u01b0\u1ee3c tr\u1ea1ng th\u00e1i ghi. Ch\u1ec9 \u0111\u1ecdc."}</p>:null}
+        {productionActor&&writeLease?.state==="unverified"?<p role="alert">{"L\u1ec7nh M\u1edf l\u1ea1i ch\u01b0a x\u00e1c minh. \u0110\u1ed1i chi\u1ebfu Core v\u00e0 l\u1ecbch s\u1eed C1; kh\u00f4ng g\u1eedi l\u1ea1i."} {writeLease.assignmentId&&writeLease.centerId===selected?<a href={"/bo/missions?centerId="+encodeURIComponent(selected)+"&record="+encodeURIComponent(writeLease.assignmentId)}>{"M\u1edf b\u1ea3n ghi"}</a>:null}</p>:null}
         <ScopedMissionAssignment key={selected+":"+center.source} centerId={selected} centerSource={center.source}
-          writeLease={writeLease} setWriteLease={setWriteLease}/>
+          writeLease={leaseReady?writeLease:{centerId:selected,state:"unverified"}} setWriteLease={setWriteLease} productionActor={productionActor}/>
       </>}
   </section>;
   return <BoRegistrationWorkspace source={unifiedBoWorkspaceSource} moduleKey="missions" currentUser={user ?? { displayName: null }} content={content} />;
 }
 
-function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease}:{
+function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease,productionActor}:{
   centerId:string;centerSource:DirectoryCenterSource;writeLease:MissionWriteLease|null;
-  setWriteLease:(lease:MissionWriteLease|null)=>void;
+  setWriteLease:(lease:MissionWriteLease|null)=>void;productionActor?:string;
 }) {
   const leaseBlocked=writeLease !== null;
   const [ready, setReady] = useState<Ready | null>(null);
@@ -96,17 +104,20 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
     if (!centerId) return;
     const controller = new AbortController();
     let adapter: AuthenticatedSurfaceAdapter<F> | null = null;
-    void createBoTddAdapter({ registry: new TddRegistry(), definition: assignmentDefinition,
-      provider: assignmentProvider, centerId: centerId, centerSource }, controller.signal)
-      .then(bound => {
+    const options={registry:new TddRegistry(),definition:assignmentDefinition,provider:assignmentProvider,centerId,centerSource};
+    const session=productionActor?boProductionMissionSession(undefined,fetch,{id:centerId,source:"centers"},productionActor):null;
+    const scopedFetch:typeof fetch|undefined=session?async(input,init)=>{const signal=init?.signal?AbortSignal.any([controller.signal,init.signal]):controller.signal;await session.refresh(signal);const response=await session.transport(input,{...init,signal});await session.refresh(signal);return response;}:undefined;
+    const load=()=>session?bindSurface(session,options,controller.signal):createBoTddAdapter(options,controller.signal);
+    void load().then(bound => {
         adapter = bound;
         if (controller.signal.aborted) { bound.dispose(); return; }
-        setReady({ centerId, adapter: bound, navigation: browserTddNavigation("BO", "missions", assignmentQuery) });
+        setReady({ centerId, adapter: bound, navigation:productionActor?boProductionMissionNavigation(assignmentQuery):browserTddNavigation("BO", "missions", assignmentQuery),fetcher:scopedFetch });
       }).catch(e => {
+        session?.dispose();
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Không đủ quyền đọc Nhiệm vụ.");
       });
-    return () => { controller.abort(); adapter?.dispose(); };
-  }, [centerId, centerSource, retry]);
+    return () => { controller.abort(); adapter?.dispose(); session?.dispose(); };
+  }, [centerId, centerSource, retry,productionActor]);
   const detailId=useSyncExternalStore(
     ready?.navigation.subscribe ?? (()=>()=>{}),
     ()=>{
@@ -123,11 +134,12 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
     setDiaryDetailId(detailId);
     setSelectedDiary(null);
   }
-  const businessLoaders = useMemo(() => missionBusinessLoaders(row => setSelectedDiary(row)), []);
+  const missionFetch=ready?.fetcher??fetch;
+  const businessLoaders = useMemo(() => missionBusinessLoaders(row => setSelectedDiary(row),missionFetch), [missionFetch]);
   useEffect(()=>{
     if(!ready || ready.centerId!==centerId || !detailId)return;
     const controller=new AbortController();
-    void readBoMissionExecution(fetch,centerId,detailId,controller.signal).then(value=>{
+    void readBoMissionExecution(missionFetch,centerId,detailId,controller.signal).then(value=>{
       if(!controller.signal.aborted)setDetailExecution(value);
     }).catch(()=>{if(!controller.signal.aborted)setDetailExecution(null);});
     return ()=>controller.abort();
@@ -149,8 +161,8 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
     try{
       const controller=new AbortController();
       const [assignment,execution]=await Promise.all([
-        readMissionAssignment(fetch,centerId,currentId,controller.signal),
-        readBoMissionExecution(fetch,centerId,currentId,controller.signal),
+        readMissionAssignment(missionFetch,centerId,currentId,controller.signal),
+        readBoMissionExecution(missionFetch,centerId,currentId,controller.signal),
       ]);
       if(!assignment || assignment.centerId!==centerId || assignment.status!=="ASSIGNED" ||
         execution.assignmentId!==currentId || execution.assignmentStatus!=="ASSIGNED" ||
@@ -179,13 +191,13 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
       return {state:"invalid" as const};
     }
     writing.current=true;setPending(true);setFormError("");
-    setWriteLease({centerId,state:"pending"});
     try{
+      setWriteLease({centerId,state:"pending",assignmentId:target.id,expectedVersion:reopenVersion});
       const result=await reopenBoMissionCompletion({
         centerId,assignmentId:target.id,expectedVersion:reopenVersion,
         reason,idempotencyKey:commandKey.current,
-      });
-      setWriteLease(result.state==="unverified"?{centerId,state:"unverified"}:null);
+      },missionFetch);
+      setWriteLease(result.state==="unverified"?{centerId,state:"unverified",assignmentId:target.id,expectedVersion:reopenVersion}:null);
       if(result.state==="verified"){
         if(effectiveCenter.current!==centerId)return result;
         setConfirmed("Core xác minh Mở lại: IN_PROGRESS v"+
@@ -198,7 +210,7 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
       }
       return result;
     }catch{
-      setUncertain(true);setWriteLease({centerId,state:"unverified"});
+      setUncertain(true);setWriteLease({centerId,state:"unverified",assignmentId:target.id,expectedVersion:reopenVersion});
       setFormError("Kết quả mở lại chưa xác minh. Không tự gửi lại; đối chiếu Core.");
       return {state:"unverified" as const};
     }finally{writing.current=false;setPending(false);}
@@ -226,7 +238,7 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
             canReadMissionProjectedSlot(context, row.id)
               ? <div className={styles.missionHistory}>
                   <BoMissionHistory key={context.centerId + ":" + row.id} id={row.id}
-                    centerId={context.centerId} context={context} />
+                    centerId={context.centerId} context={context} fetcher={missionFetch} />
                 </div>
               : <p role="status">Không có quyền xem lịch sử tại Center này.</p>} />
         {selectedDiary ? <DrawerFrame title={"Nhật Ký · " + formatMissionAuditTime(selectedDiary.registeredAt)}

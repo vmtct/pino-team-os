@@ -1,6 +1,11 @@
 import { callBoAccessCoreWithCredential, type BoAccessCoreBinding, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
 import { BO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
+import {decideM11BoNativeRequest,type BoM11NativeEnv} from "./bo-m11-native-be";
+import {authorizeM11MissionRequest} from "./bo-m11-workforce-auth";
+import {BoShellGateError} from "./bo-shell-gate";
+import {validM11MissionReopenBody} from "./bo-m11-mission-contract";
+import {parseBoMissionExecution,parseBoMissionCompletionEvent} from "./bo-mission-completion-client";
 
 /**
  * PAP-1210 / Epic PAP-1676 MISSION-ASSIGNMENT.
@@ -8,7 +13,7 @@ import { BO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
  * Server-side Core validates actor, role, Center, Assignment, CAS and replay.
  * Existing BO general Assignment Create/Edit/Cancel remains owned by PAP-1678 cutover.
  */
-export interface BoMissionCompletionEnv extends TeamAccessEnv {
+export interface BoMissionCompletionEnv extends TeamAccessEnv,BoM11NativeEnv {
   APP_ENV?: string;
   PINO_BO_CORE: BoAccessCoreBinding;
 }
@@ -59,10 +64,8 @@ export async function handleBoMissionCompletionRequest(
   const matched = completion.exec(path);
   if (!matched) return fail(404, "PLATFORM_NOT_FOUND");
   const url = new URL(request.url);
-  if (env.APP_ENV !== "staging" ||
-      normalizeHostname(request.headers.get("host") || url.hostname) !== BO_STAGING_HOSTNAME ||
-      url.hostname !== BO_STAGING_HOSTNAME ||
-      url.pathname !== "/api/bo/" + path) return fail(404, "PLATFORM_NOT_FOUND");
+  const native=url.hostname==="bo.pinohouse.art";
+  if (url.pathname !== "/api/bo/" + path || (native?decideM11BoNativeRequest(request,env)?.kind!=="bo-native-api":env.APP_ENV !== "staging" || normalizeHostname(request.headers.get("host") || url.hostname) !== BO_STAGING_HOSTNAME || url.hostname !== BO_STAGING_HOSTNAME))return fail(404,"PLATFORM_NOT_FOUND");
   const kind = matched[2]!.toLowerCase();
   const method = request.method.toUpperCase();
   if ((kind === "reopen" && method !== "POST") || (kind !== "reopen" && method !== "GET"))
@@ -74,7 +77,7 @@ export async function handleBoMissionCompletionRequest(
     if (!scope) return fail(400, "PLATFORM_INVALID_INPUT");
     coreRequest = { method, path: path + "?" + scope.query, resource: { centerId: scope.centerId } };
   } else {
-    if (url.search || request.headers.get("origin") !== "https://" + BO_STAGING_HOSTNAME)
+    if (url.search || request.headers.get("origin") !== "https://" + (native?"bo.pinohouse.art":BO_STAGING_HOSTNAME))
       return fail(403, "BO_MISSION_ORIGIN_DENIED");
     if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))
       return fail(400, "PLATFORM_INVALID_INPUT");
@@ -86,14 +89,32 @@ export async function handleBoMissionCompletionRequest(
       if (raw.length > 4096) return fail(413, "PLATFORM_INVALID_INPUT");
       body = JSON.parse(raw);
     } catch { return fail(400, "PLATFORM_INVALID_INPUT"); }
-    if (!validReopenBody(body)) return fail(400, "PLATFORM_INVALID_INPUT");
+    if (!validReopenBody(body)||native&&!validM11MissionReopenBody(body)) return fail(400, "PLATFORM_INVALID_INPUT");
     coreRequest = { method, path, resource: { centerId: body.centerId }, body, idempotencyKey };
   }
+  let nativeWriteDispatched=false;
   try {
+    const centerId=coreRequest.resource!.centerId!;
+    const before=native?await authorizeM11MissionRequest(request,env,centerId,method==="POST"):null;
     const credential = await credentialReader(request, env, "BO");
+    if(before&&credential.kind!=="password")return fail(403,"ACCESS_PERMISSION_DENIED");
+    nativeWriteDispatched=native&&method==="POST";
     const result = await callBoAccessCoreWithCredential(env.PINO_BO_CORE, coreRequest, credential);
+    if(before&&result.status===200){
+      const after=await authorizeM11MissionRequest(request,env,centerId,method==="POST");
+      if(after.userId!==before.userId||after.staffMemberId!==before.staffMemberId)return fail(method==="POST"?503:403,"MISSION_AUTHORITY_CHANGED");
+      try{
+        const data=(result.body as {data?:unknown}|null)?.data,id=matched[1]!;
+        if(kind==="completion-history"){if(!Array.isArray(data)||data.length>Number(url.searchParams.get("limit")??"50"))throw Error("Invalid history");const rows=data.map(r=>parseBoMissionCompletionEvent(r,centerId,id));if(new Set(rows.map(r=>r.id)).size!==rows.length||rows.some((r,i)=>i>0&&r.version>=rows[i-1]!.version))throw Error("Invalid history order");return json({data:rows},200,result.requestId);}
+        const value=parseBoMissionExecution(data,centerId,id);
+        if(kind==="reopen"&&(value.executionStatus!=="IN_PROGRESS"||value.assignmentStatus!=="ASSIGNED"||value.executionVersion!==Number((coreRequest.body as {expectedVersion:number}).expectedVersion)+1||value.updatedByUserId!==before.userId))throw Error("Unverified Reopen");
+        return json({data:value},200,result.requestId);
+      }catch{return fail(502,"UNVERIFIED_MISSION_COMPLETION");}
+    }
     return json(result.body, result.status, result.requestId);
   } catch (error) {
+    if(nativeWriteDispatched)return fail(503,"MISSION_WRITE_OUTCOME_UNVERIFIED");
+    if (error instanceof BoShellGateError)return fail(error.status,"MISSION_AUTHORITY_DENIED");
     if (error instanceof TeamAuthError) return fail(error.status, "IDENTITY_AUTHENTICATION_FAILED");
     return fail(503, "BO_MISSION_COMPLETION_UNAVAILABLE");
   }

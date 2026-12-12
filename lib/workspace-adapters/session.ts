@@ -6,6 +6,7 @@ import type { AuthorizationContext } from "../workspace-schema";
 import { HO_PRODUCTION_ORIGIN, isHoProductionCentersRead } from "../ho-production-admission";
 import {isM11NativePostApi,M11_BO_PROD_HOST} from "../bo-m11-native-be";
 import {M11_BILLS,M11_ENROLLMENTS,m11SchoolReadApi} from "../bo-m11-school-contract";
+import {M11_MISSION_MARKER,M11_MISSION_VERSION,M11_MISSION_ACTOR,m11MissionReadApi,m11MissionReopenRequest,validM11MissionReopenBody} from "../bo-m11-mission-contract";
 import {m11DiaryReadApi} from "../bo-m11-diary-contract";
 import {M11_STAFF_MARKER,M11_STAFF_VERSION,m11StaffReadApi} from "../bo-m11-staff-contract";
 import {isM11GuestApi,isM11ParentApi} from "../bo-m11-guest-parent-contract";
@@ -35,11 +36,12 @@ export function boProductionGuestSession(origin:string,fetcher:typeof fetch|unde
 export function boProductionSchoolSession(feature:"enrollments"|"bills",origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource}){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,feature);}
 export function boProductionStaffSession(origin:string,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"staffs",expectedActor);}
 export function boProductionDiarySession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"classroom-diaries",expectedActor);}
-function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|"enrollments"|"bills"|"staffs"|"classroom-diaries"|null=null,expectedActor?:string) {
+export function boProductionMissionSession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"missions",expectedActor);}
+function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|"enrollments"|"bills"|"staffs"|"classroom-diaries"|"missions"|null=null,expectedActor?:string) {
   const base = new URL(origin ?? window.location.origin);
   if (productionHo && (surface !== "HO" || base.origin !== HO_PRODUCTION_ORIGIN)) throw adapterError(404);
   if(productionFeature&&(surface!=="BO"||base.origin!=="https://"+M11_BO_PROD_HOST||!center))throw adapterError(404);
-  if((productionFeature==="guests"||productionFeature==="staffs"||productionFeature==="classroom-diaries")&&(!expectedActor||!/^[-0-9a-f]{36}$/.test(expectedActor)))throw adapterError(403);
+  if((productionFeature==="guests"||productionFeature==="staffs"||productionFeature==="classroom-diaries"||productionFeature==="missions")&&(!expectedActor||!/^[-0-9a-f]{36}$/.test(expectedActor)))throw adapterError(403);
   if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password ||
       (surface === "BO" ? !isBoHostname(base.hostname) : !productionHo && base.hostname !== HO_STAGING_HOSTNAME) ||
       (typeof window !== "undefined" && window.location.origin !== base.origin)) throw adapterError(404);
@@ -61,7 +63,13 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     const schoolRoute=(productionFeature==="enrollments"||productionFeature==="bills")&&m11SchoolReadApi(url,method,center?.id)?.path===(productionFeature==="enrollments"?M11_ENROLLMENTS:M11_BILLS);
     const staffRoute=productionFeature==="staffs"?m11StaffReadApi(url,method,center?.id):null;
     const diaryRoute=productionFeature==="classroom-diaries"?m11DiaryReadApi(url,method,center?.id):null;
-    if(productionFeature&&!scopeRead&&!nativePostRoute&&!nativeGuestRoute&&!guestParentRoute&&!schoolRoute&&!staffRoute&&!diaryRoute)throw adapterError(404);
+    const missionRead=productionFeature==="missions"?m11MissionReadApi(url,method,center?.id):null;
+    const missionWrite=productionFeature==="missions"&&m11MissionReopenRequest(url,method,new Headers(init?.headers),false);
+    if(productionFeature&&!scopeRead&&!nativePostRoute&&!nativeGuestRoute&&!guestParentRoute&&!schoolRoute&&!staffRoute&&!diaryRoute&&!missionRead&&!missionWrite)throw adapterError(404);
+    if(missionRead||missionWrite){
+      if(!principal||principal.userId!==expectedActor||revoked||!grants.has("student.mission_assignment.view")||missionWrite&&!grants.has("student.mission_assignment.manage")||missionRead?.operation==="learners"&&(!grants.has("student.profile.view")||!grants.has("membership.subscription.view")))throw adapterError(403);
+      if(missionWrite){try{if(typeof init?.body!=="string"||!validM11MissionReopenBody(JSON.parse(init.body),center!.id))throw Error();}catch{throw adapterError(400);}}
+    }
     if(diaryRoute&&(!principal||principal.userId!==expectedActor||revoked||!grants.has(diaryRoute.permission)))throw adapterError(403);
     if(staffRoute&&(!principal||principal.userId!==expectedActor||revoked||!grants.has("staff.record.view")||!grants.has(staffRoute.permission)))throw adapterError(403);
     if(productionFeature==="guests"&&!scopeRead&&(!principal||principal.userId!==expectedActor||revoked))throw adapterError(403);
@@ -118,9 +126,11 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
         Number(url.searchParams.get("limit")) <= 50)) &&
       (!url.searchParams.has("cursor") || /^[A-Za-z0-9_-]{20,2048}$/.test(url.searchParams.get("cursor")!));
     if (url.origin !== base.origin || !(url.pathname.startsWith("/api/bo/") || admittedHoBills || admittedHoGlobalTerms || admittedHoPassInventory || admittedHoGlobalTermWeeksRead || admittedHoShiftTemplateRead || admittedHoDiary || admittedHoMissionDetail || admittedHoMissionPathDirectory || admittedHoMissionHistory || admittedHoStaffDirectory || admittedHoStaffLinkRead || admittedHoSpecialtyList || admittedHoSpecialtyDetail || admittedHoSpecialtyOptions || admittedHoSpecialtyHistory) || url.username || url.password || url.hash ||
-        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && !nativePostRoute && !nativeGuestRoute && !guestParentRoute && !schoolRoute && !staffRoute && !diaryRoute && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
+        /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && !nativePostRoute && !nativeGuestRoute && !guestParentRoute && !schoolRoute && !staffRoute && !diaryRoute && !missionRead && !missionWrite && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
         (surface === "HO" && method !== "GET" && !admittedHoGlobalTerms)) throw adapterError(404);
     const headers = new Headers(init?.headers);
+    if(headers.has(M11_MISSION_MARKER)||productionFeature==="missions"&&headers.has(M11_MISSION_ACTOR))throw adapterError(403);
+    if(missionRead||missionWrite){headers.set(M11_MISSION_MARKER,M11_MISSION_VERSION);headers.set(M11_MISSION_ACTOR,expectedActor!);}
     if(headers.has(M11_STAFF_MARKER))throw adapterError(403);
     if(staffRoute)headers.set(M11_STAFF_MARKER,M11_STAFF_VERSION);
     if(nativeGuestRoute){if(headers.has("x-pino-expected-actor")&&headers.get("x-pino-expected-actor")!==expectedActor)throw adapterError(403);headers.set("x-pino-expected-actor",expectedActor!);}

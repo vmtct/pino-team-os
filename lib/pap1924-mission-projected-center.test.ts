@@ -18,7 +18,7 @@ test("PAP-1924 — Mission Diary and History must not use hidden Center from pro
   assert.doesNotMatch(src, /row\.center\s*===\s*context\.centerId/, "History must not depend on hidden Center");
   assert.match(src, /canReadMissionProjectedSlot\(context,\s*record\.id\)/);
   assert.match(src, /canReadMissionProjectedSlot\(context,\s*row\.id\)/);
-  assert.match(src, /readMissionLinkedDiaries\(fetch, centerId, record\.id, signal\)/);
+  assert.match(src, /readMissionLinkedDiaries\(fetcher, centerId, record\.id, signal\)/);
 });
 
 test("PAP-1924 — effective selected-Center BO read is allowed; HO, absent grant and malformed scope are denied", () => {
