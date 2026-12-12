@@ -120,6 +120,29 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: PAP-2724 seal exact Core re-pin package from this CI build
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rt-20261211-tw-01-m12-team-core-repin' && github.actor == 'vmtct' && github.triggering_actor == 'vmtct' && github.run_attempt == '1'
+        env:
+          CI: 'true'
+          WRANGLER_SEND_METRICS: 'false'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/team-m12-core-repin-package.mjs "$PWD" "$RUNNER_TEMP/pap2724-core-repin-package"
+      - name: PAP-2724 retain immutable package from exact successful CI
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rt-20261211-tw-01-m12-team-core-repin' && github.actor == 'vmtct' && github.triggering_actor == 'vmtct' && github.run_attempt == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pap2724-m12-core-repin-package
+          path: |
+            ${{ runner.temp }}/pap2724-core-repin-package/manifest.json
+            ${{ runner.temp }}/pap2724-core-repin-package/receipt.json
+            ${{ runner.temp }}/pap2724-core-repin-package/package/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 30
+
   dispatch_staging_after_main_validation:
     needs: [validate]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.validate.result == 'success'
