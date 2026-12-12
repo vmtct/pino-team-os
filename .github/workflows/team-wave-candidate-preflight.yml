@@ -97,3 +97,63 @@ jobs:
             ${{ runner.temp }}/team-wave-evidence/upload-package-proof.json
           if-no-files-found: error
           retention-days: 7
+
+  m12-exact-package:
+    # PAP-2724: dedicated, non-promoting exact candidate build. The pilot job above is unchanged.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rt-20261211-tw-01-m12-package-control' && github.actor == 'vmtct' && github.triggering_actor == 'vmtct' && github.run_attempt == 1 && inputs.source_sha == '9ea8d76a2a13a018a1f1d8eb34425b2a1651e636'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: pap2724-m12-exact-package-9ea8d76
+      cancel-in-progress: false
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/checkout@v4
+        with:
+          ref: '9ea8d76a2a13a018a1f1d8eb34425b2a1651e636'
+          path: candidate
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Verify exact source and build with locked dependencies
+        working-directory: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9ea8d76a2a13a018a1f1d8eb34425b2a1651e636"
+          test "$(git rev-parse 'HEAD^{tree}')" = "1df54a3c64cac3d775e159d65b9004af78b2db38"
+          test -z "$(git status --porcelain)"
+          npm ci --no-audit --no-fund
+          npx --no-install opennextjs-cloudflare build
+          node scripts/pap659-package-provenance.mjs .next .open-next/assets
+          test -z "$(git status --porcelain)"
+      - name: Seal exact Worker and assets (dry-run only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = "$GITHUB_SHA"
+          node control/scripts/team-m12-exact-package.mjs candidate "$RUNNER_TEMP/pap2724-m12"
+      - name: Retain exact package bytes and local proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: pap2724-m12-exact-package
+          path: |
+            ${{ runner.temp }}/pap2724-m12/package/
+            ${{ runner.temp }}/pap2724-m12/manifest.json
+            ${{ runner.temp }}/pap2724-m12/receipt.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
