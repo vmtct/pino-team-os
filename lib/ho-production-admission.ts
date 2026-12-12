@@ -1,3 +1,4 @@
+import {m11HoLearningFeature,m11HoLearningPage,m11HoLearningApi,m11HoLearningRequest,targetsM11HoLearningApi} from "./ho-m11-learning-contract";
 import {M11_HO_BILLS_PAGE,m11HoBillsPage,m11HoBillsApi,m11HoBillsRequest,targetsM11HoBillsApi} from "./ho-m11-bills-contract";
 import { validateHoAuditQuery } from "./ho-access-guard";
 import {planRequest} from "../app/ho/billing/product-plans/product-plan-http-contract";
@@ -56,9 +57,10 @@ export function hoProductionNativeBeEnabled(env:HoProductionAdmissionEnv):boolea
   return env.APP_ENV === "production" && env.HO_PRODUCTION_ADMISSION === "enabled" && env.HO_PRODUCTION_NATIVE_BE === "m11-native-be-v1";
 }
 export function isHoProductionContentPage(path: string, accessReads = false, nativeBe = false): boolean {
-  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_HO_BILLS_PAGE));
+  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_HO_BILLS_PAGE||m11HoLearningFeature(path)!==null));
 }
 export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false, nativeBe = false): boolean {
+  if(nativeBe&&(m11HoLearningFeature(pathname)!==null&&["GET","HEAD"].includes(method)||m11HoLearningApi(new URL(pathname,HO_PRODUCTION_ORIGIN),method)))return true;
   if(nativeBe&&((pathname===M11_HO_BILLS_PAGE&&["GET","HEAD"].includes(method))||m11HoBillsApi(pathname,method)))return true;
   if(nativeBe && ((pathname===productPlanPage && (method==="GET"||method==="HEAD")) || planRequest(pathname,method)))return true;
   if (method === "GET") return readPages.has(pathname) || readApis.has(pathname) ||
@@ -78,6 +80,7 @@ export function safeHoProductionReturnTo(raw: string | null | undefined, accessR
   try {
     const parsed = new URL(raw, HO_PRODUCTION_ORIGIN);
     if (parsed.origin !== HO_PRODUCTION_ORIGIN || parsed.pathname !== path || parsed.hash) return null;
+    if(nativeBe&&m11HoLearningFeature(path)){const state=m11HoLearningPage(path,parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe&&path===M11_HO_BILLS_PAGE){const state=m11HoBillsPage(parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe && path===productPlanPage){
       const state=parseNativePlanQuery(parsed.searchParams);
@@ -128,6 +131,7 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
   if (read && pathname === "/bo-skeleton/ho-scoped.css") return url.search ? "deny" : "application";
   const accessReads = hoProductionAccessReadsEnabled(env);
   const nativeBe = hoProductionNativeBeEnabled(env);
+  if(targetsM11HoLearningApi(pathname))return nativeBe&&m11HoLearningRequest(request)?"application":"deny";
   if(targetsM11HoBillsApi(pathname))return nativeBe&&m11HoBillsRequest(request)?"application":"deny";
   // PAP-2706: feature-owned parser, exact method/query and same-origin writer.
   if(nativeBe && planRequest(pathname+url.search,method)) {

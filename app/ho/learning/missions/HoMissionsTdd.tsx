@@ -1,12 +1,15 @@
 "use client";
 import "@pino/design-system/bo-tokens.css";
 import "@pino/design-system/components.css";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BoActionButton, BoActionGroup } from "@pino/design-system/react";
 import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
 import type { TableQuery } from "@/lib/workspace-schema";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
-import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
+import {hoProductionLearningSession} from "@/lib/ho-m11-learning-session";
+import {createM11HoLearningFetcher} from "@/lib/ho-m11-learning-contract";
+import {bindSurface} from "@/lib/workspace-adapters/adapter";
+import { browserTddNavigation, hoProductionLearningNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
 import { TddRegistry, type TddActionBindings } from "@/lib/workspace-schema";
 import { SurfaceWorkspace, type SurfaceWorkspaceProps } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { TddRenderer } from "@/app/components/workspace-renderer/Renderer";
@@ -303,6 +306,9 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
   </section>;
   return content;
 }
-export function HoMissionsTdd() {
-  return <HoWorkspace module="missions" content={<HoMissionsContent boundary={integratedMissionBoundary}/>} />;
+export function HoMissionsTdd({productionActor,productionAccessReadOnly=false}:{productionActor?:string;productionAccessReadOnly?:boolean}={}) {
+  const boundary=useMemo<MissionBoundary>(()=>{if(!productionActor)return integratedMissionBoundary;const fetcher=createM11HoLearningFetcher("missions",productionActor);return {...integratedMissionBoundary,
+    async open(signal){const session=hoProductionLearningSession("missions",productionActor,undefined);try{const adapter=await bindSurface(session,{registry:new TddRegistry(),definition:missionIntegratedDefinition,provider:missionIntegratedProvider},signal);return {adapter,navigation:hoProductionLearningNavigation("missions",missionCategoryQuery)};}catch(error){session.dispose();throw error;}},
+    load:(id,signal)=>loadMissionForEdit(id,fetcher,signal),paths:signal=>loadMissionPathChoices(fetcher,signal),submit:(command,signal)=>submitHoMission(command,fetcher,signal)};},[productionActor]);
+  return <HoWorkspace module="missions" productionReadOnly={Boolean(productionActor)} productionAccessReadOnly={productionAccessReadOnly} content={<HoMissionsContent boundary={boundary}/>} />;
 }

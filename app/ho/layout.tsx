@@ -6,6 +6,7 @@ import { authorizeHoProductionCentersForRender } from "@/lib/ho-production-rende
 import { BoShellGateError } from "@/lib/bo-shell-gate";
 import { safeHoReturnTo } from "@/lib/ho-routes";
 import { isHoProductionHost, safeHoProductionReturnTo, hoProductionNativeBeEnabled, type HoProductionAdmissionEnv } from "@/lib/ho-production-admission";
+import {m11HoLearningPermissions} from "@/lib/ho-m11-learning-contract";
 import {HoReleaseNavigationProvider} from "./HoReleaseNavigation";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {configuredChecklistStage,type ChecklistStageEnv} from "@/lib/pap2451-checklist-stage-route";
@@ -20,12 +21,13 @@ export default async function HoLayout({ children }: { children: React.ReactNode
   const returnTo = production
     ? safeHoProductionReturnTo(requestHeaders.get("x-pino-ho-return-to"), true, true)
     : safeHoReturnTo(requestHeaders.get("x-pino-ho-return-to"));
-  let productPlans=false;
+  let productPlans=false,learning={missions:false,paths:false};
   try {
     if (production) {
       const actor=await authorizeHoProductionCentersForRender();
       const {env}=await getCloudflareContext({async:true}) as unknown as {env:HoProductionAdmissionEnv};
       productPlans=hoProductionNativeBeEnabled(env)&&actor.entitled&&actor.permissionKeys.includes("team.bo.access")&&actor.permissionKeys.includes("billing.view");
+      if(hoProductionNativeBeEnabled(env)&&actor.entitled)learning={missions:m11HoLearningPermissions("missions",actor.permissionKeys),paths:m11HoLearningPermissions("paths",actor.permissionKeys)};
     } else await authorizeHoShellForRender();
   } catch (error) {
     if (error instanceof BoShellGateError && error.status === 404) notFound();
@@ -33,7 +35,7 @@ export default async function HoLayout({ children }: { children: React.ReactNode
     if (error instanceof BoShellGateError && error.status === 401) redirect("/staff-login" + (returnTo ? "?returnTo=" + encodeURIComponent(returnTo) : ""));
     forbidden();
   }
-  if (production) return <HoReleaseNavigationProvider productPlans={productPlans} bills={productPlans}><ChecklistNavProvider enabled={false}>{children}</ChecklistNavProvider></HoReleaseNavigationProvider>;
+  if (production) return <HoReleaseNavigationProvider productPlans={productPlans} bills={productPlans} learning={learning}><ChecklistNavProvider enabled={false}>{children}</ChecklistNavProvider></HoReleaseNavigationProvider>;
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:ChecklistStageEnv&ChecklistRuntimeEnv};
   const checklistVisible=configuredChecklistRuntime(env)?Boolean(await readHoChecklistAdmissionForRender()):Boolean(configuredChecklistStage(env));
   return <ChecklistNavProvider enabled={checklistVisible}>{children}</ChecklistNavProvider>;

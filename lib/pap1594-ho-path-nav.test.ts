@@ -46,6 +46,6 @@ test("PAP-1594 S1: selected Path page uses the canonical HO shell and does not c
   const page = read("app/ho/learning/paths/page.tsx");
   const componentSource = read("app/ho/learning/paths/HoPaths.tsx");
   assert.match(page, /HoPaths/);
-  assert.match(componentSource, /<HoWorkspace module="paths" content=\{content\}/);
+  assert.match(componentSource, /<HoWorkspace module="paths" productionReadOnly=\{Boolean\(productionActor\)\} productionAccessReadOnly=\{productionAccessReadOnly\} content=\{content\}/);
   assert.doesNotMatch(componentSource, /<aside|<nav|<header/);
 });

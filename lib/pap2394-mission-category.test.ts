@@ -112,10 +112,14 @@ test("PAP-2394 M3 accepts canonical real record links only and mounts the integr
  const page=readFileSync("app/ho/learning/missions/page.tsx","utf8"),ui=readFileSync("app/ho/learning/missions/HoMissionsTdd.tsx","utf8");
  assert.match(page,/env\.APP_ENV!=="staging"/);
  assert.match(page,/normalizeHostname\(incoming\.get\("host"\)\|\|""\)!==HO_STAGING_HOSTNAME/);
- assert.ok(page.indexOf("await authorizeHoShell")<page.indexOf("return <HoMissionsTdd"));
+ assert.ok(page.indexOf("await authorizeHoShell")<page.lastIndexOf("return <HoMissionsTdd"));
+ assert.ok(page.indexOf("await authorizeHoProductionCentersForRender()")<page.indexOf("return <HoMissionsTdd"));
+ assert.match(page,/!m11HoLearningPermissions\("missions",actor\.permissionKeys\)/);
  assert.match(page,/!actor\.entitled\|\|!hasMissionM1Permissions\(actor\.permissionKeys\)/);
  assert.doesNotMatch(page,/HoMissionsTddPreview|decideM1Preview/);
- assert.match(ui,/<HoMissionsContent boundary=\{integratedMissionBoundary\}/);
+ assert.match(ui,/if\(!productionActor\)return integratedMissionBoundary/);
+ assert.match(ui,/hoProductionLearningSession\("missions",productionActor,undefined\)/);
+ assert.match(ui,/<HoMissionsContent boundary=\{boundary\}/);
 });
 
 
