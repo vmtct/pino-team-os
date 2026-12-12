@@ -6,8 +6,12 @@ import Link from "next/link";
 import { HoWorkspace } from "@/app/ho/HoWorkspace";
 import { SurfaceWorkspace } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
-import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
+import { browserTddNavigation,hoProductionTermsNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
 import { surfaceSession } from "@/lib/workspace-adapters/session";
+import {bindSurface} from "@/lib/workspace-adapters/adapter";
+import {hoProductionTermsSession} from "@/lib/ho-m11-terms-session";
+import {GLOBAL_TERMS_PERMISSION} from "@/lib/ho-global-terms-contract";
+import {HoGlobalTermNameEdit} from "./HoGlobalTermNameEdit";
 import { TddRegistry } from "@/lib/workspace-schema";
 import { loadGlobalTerm } from "@/lib/ho-global-terms-client";
 import { globalTermDefinition,globalTermFields,globalTermProvider,globalTermQuery,verifyGlobalTermApproval } from "./schema";
@@ -16,22 +20,25 @@ import { HoGlobalTermEditor } from "./HoGlobalTermEditor";
 function formatTermDate(value:string){return value.slice(8,10)+"/"+value.slice(5,7)+"/"+value.slice(0,4);}
 type F=typeof globalTermFields;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>;fetcher:typeof fetch};
-export function HoGlobalTermsTdd(){
+export function HoGlobalTermsTdd({productionActor,productionAccessReadOnly=false}:{productionActor?:string;productionAccessReadOnly?:boolean}={}){
   const [ready,setReady]=useState<Ready|null>(null),[error,setError]=useState(false),[retry,setRetry]=useState(0),[refresh,setRefresh]=useState(0);
-  const [editor,setEditor]=useState<{action:"create"|"update"|"delete";id?:string}|null>(null);
+  const [editor,setEditor]=useState<{action:"create"|"delete";id?:string}|null>(null);
   useEffect(()=>{
     const controller=new AbortController();let adapter:Ready["adapter"]|undefined;
-    const session=surfaceSession("HO",undefined);
-    void createHoTddAdapter({registry:new TddRegistry(verifyGlobalTermApproval),definition:globalTermDefinition,provider:globalTermProvider},controller.signal).then(result=>{
+    const production=productionActor?hoProductionTermsSession(productionActor,undefined):null;
+    const session=production??surfaceSession("HO",undefined);
+    const options={registry:new TddRegistry(verifyGlobalTermApproval),definition:globalTermDefinition,provider:globalTermProvider};
+    void (production?bindSurface(production,options,controller.signal):createHoTddAdapter(options,controller.signal)).then(result=>{
       adapter=result;if(controller.signal.aborted){result.dispose();return;}
-      setReady({adapter:result,navigation:browserTddNavigation("HO","globalTerms",globalTermQuery),fetcher:session.transport});
+      setReady({adapter:result,navigation:production?hoProductionTermsNavigation(globalTermQuery):browserTddNavigation("HO","globalTerms",globalTermQuery),fetcher:production?.featureFetcher??session.transport});
     }).catch(()=>{if(!controller.signal.aborted)setError(true);});
     return()=>{controller.abort();adapter?.dispose();session.dispose();};
-  },[retry]);
-  function open(action:"create"|"update"|"delete") {const id=ready?.navigation.read().recordId;if(action==="create"||id)setEditor({action,id:action==="create"?undefined:id});}
+  },[retry,productionActor]);
+  function open(action:"create"|"delete") {const id=ready?.navigation.read().recordId;if(action==="create"||id)setEditor({action,id:action==="create"?undefined:id});}
   const content=error?<p role="alert">Không tải được Global Terms. <button type="button" onClick={()=>{setReady(null);setError(false);setRetry(n=>n+1);}}>Thử lại</button></p>:!ready?<p role="status">Đang tải Global Terms…</p>:<>
     <SurfaceWorkspace key={refresh} adapter={ready.adapter} navigation={ready.navigation} initialQuery={globalTermQuery}
-      actionBindings={{"term.create":{run:()=>open("create")},"term.edit":{run:()=>open("update")},"term.delete":{run:()=>open("delete")}}}
+      actionBindings={{"term.create":{run:()=>open("create")},"term.delete":{run:()=>open("delete")}}}
+      detailProperties={(properties,context,_principal,onSaved)=><HoGlobalTermNameEdit key={properties.record.id} properties={properties} fetcher={ready.fetcher} canManage={context.authorize(GLOBAL_TERMS_PERMISSION)} onSaved={onSaved}/>}
       businessLoaders={{"ho-global-term-weeks":async(_slot,record,_context,signal)=>{
         const term=await loadGlobalTerm(record.id,ready.fetcher,signal);
         return <section className="v24-prop-section" aria-label="Tuần thuộc Global Term">
@@ -42,16 +49,16 @@ export function HoGlobalTermsTdd(){
             ? <div role="list">
                 {term.weeks.map(w=><div className="v24-prop-item" role="listitem" key={w.id}>
                   <span className="v24-prop-key">{w.code}</span>
-                  <Link className="v24-prop-value"
+                  {productionActor?<span className="v24-prop-value"><span>{formatTermDate(w.startDate)} – {formatTermDate(w.endDate)}</span><span className="settings-hint">{w.rhythmKey}</span></span>:<Link className="v24-prop-value"
                     href={"/ho/workforce/term-weeks?record="+w.id} prefetch={false}
                     aria-label={"Xem "+w.code+" từ "+formatTermDate(w.startDate)+" đến "+formatTermDate(w.endDate)}>
                     <span>{formatTermDate(w.startDate)} – {formatTermDate(w.endDate)}</span>
                     <span className="settings-hint">{w.rhythmKey}</span>
-                  </Link>
+                  </Link>}
                 </div>)}
               </div>
             : <div className="v24-audit-empty" role="status">Chưa có tuần trong học kỳ này.</div>}
-          <p className="settings-hint"><Link href="/ho/workforce/term-weeks" prefetch={false}>Đi đến quản lý Global TermWeeks</Link></p>
+          <p className="settings-hint">{productionActor?"Quản lý Global TermWeeks chưa khả dụng.":<Link href="/ho/workforce/term-weeks" prefetch={false}>Đi đến quản lý Global TermWeeks</Link>}</p>
         </section>;
       }}} />
     {editor&&<HoGlobalTermEditor key={editor.action+editor.id} action={editor.action} id={editor.id} fetcher={ready.fetcher} onClose={()=>setEditor(null)} onSaved={()=>{
@@ -59,5 +66,5 @@ export function HoGlobalTermsTdd(){
       setEditor(null);setRefresh(n=>n+1);
     }}/>}
   </>;
-  return <HoWorkspace module="globalTerms" content={content}/>;
+  return <HoWorkspace module="globalTerms" productionReadOnly={Boolean(productionActor)} productionAccessReadOnly={productionAccessReadOnly} content={content}/>;
 }

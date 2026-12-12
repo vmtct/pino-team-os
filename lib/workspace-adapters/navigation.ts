@@ -3,6 +3,7 @@ import { BO_LEGACY_QUERY_MODULES, BO_TARGET_ROUTES, currentBoModuleHref } from "
 import { decideHostBoundary, HO_STAGING_HOSTNAME, isBoHostname } from "../host-boundary";
 import type { TableQuery, FieldSchema } from "../workspace-schema";
 import {m11HoLearningFeature,m11HoLearningPage,type M11HoLearningFeature} from "../ho-m11-learning-contract";
+import {M11_HO_TERMS_PAGE,m11HoTermsPage} from "../ho-m11-terms-contract";
 import {M11_HO_BILLS_PAGE,m11HoBillsPage} from "../ho-m11-bills-contract";
 import { HO_PRODUCTION_ORIGIN } from "../ho-production-admission";
 import {M11_GUEST_PAGE,m11GuestParentPageQuery} from "../bo-m11-guest-parent-contract";
@@ -36,7 +37,8 @@ export function boProductionMissionNavigation<F extends readonly FieldSchema[]>(
 export function boProductionPassNavigation<F extends readonly FieldSchema[]>(initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("BO","open-studio-passes",initialQuery,false,false,false,false,false,true);}
 export function hoProductionBillsNavigation<F extends readonly FieldSchema[]>(initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("HO","bills",initialQuery,false,false,false,false,false,false,true);}
 export function hoProductionLearningNavigation<F extends readonly FieldSchema[]>(feature:M11HoLearningFeature,initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("HO",feature,initialQuery,false,false,false,false,false,false,false,feature);}
-function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "BO" | "HO", moduleKey: string, initialQuery: TableQuery<F>,productionGuest:boolean,productionWorkshop=false,productionSchool=false,productionDiary=false,productionMission=false,productionPass=false,productionHoBills=false,productionHoLearning:M11HoLearningFeature|null=null): AdapterNavigation<F> {
+export function hoProductionTermsNavigation<F extends readonly FieldSchema[]>(initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("HO","globalTerms",initialQuery,false,false,false,false,false,false,false,null,true);}
+function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "BO" | "HO", moduleKey: string, initialQuery: TableQuery<F>,productionGuest:boolean,productionWorkshop=false,productionSchool=false,productionDiary=false,productionMission=false,productionPass=false,productionHoBills=false,productionHoLearning:M11HoLearningFeature|null=null,productionHoTerms=false): AdapterNavigation<F> {
   if(productionPass&&(surface!=="BO"||moduleKey!=="open-studio-passes"||location.origin!=="https://bo.pinohouse.art"||location.pathname!==M11_PASS_PAGE||!m11PassPage(M11_PASS_PAGE,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
   if(productionMission&&(surface!=="BO"||moduleKey!=="missions"||location.origin!=="https://bo.pinohouse.art"||location.pathname!==M11_MISSION_PAGE||!m11MissionPage(M11_MISSION_PAGE,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
   if(productionDiary&&(surface!=="BO"||moduleKey!=="classroom-diaries"||location.origin!=="https://bo.pinohouse.art"||location.pathname!==M11_DIARY_PAGE||!m11DiaryPage(M11_DIARY_PAGE,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
@@ -46,7 +48,8 @@ function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "
   const productionHo = surface === "HO" && location.origin === HO_PRODUCTION_ORIGIN;
   if(productionHoBills&&(!productionHo||moduleKey!=="bills"||location.pathname!==M11_HO_BILLS_PAGE||!m11HoBillsPage(new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
   if(productionHoLearning&&(!productionHo||moduleKey!==productionHoLearning||m11HoLearningFeature(location.pathname)!==productionHoLearning||!m11HoLearningPage(location.pathname,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
-  if (productionHo && moduleKey !== "centers"&&!productionHoBills&&!productionHoLearning) throw Error("TDD navigation route mismatch");
+  if(productionHoTerms&&(!productionHo||moduleKey!=="globalTerms"||location.pathname!==M11_HO_TERMS_PAGE||!m11HoTermsPage(new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
+  if (productionHo && moduleKey !== "centers"&&!productionHoBills&&!productionHoLearning&&!productionHoTerms) throw Error("TDD navigation route mismatch");
   const known = surface === "HO" ? Object.hasOwn(HO_PAGE_PATHS, moduleKey) : BO_TARGET_ROUTES.some(v => v.key === moduleKey) || BO_LEGACY_QUERY_MODULES.some(key => key === moduleKey);
   if (!known || (surface === "BO" ? !isBoHostname(location.hostname) : !productionHo && location.hostname !== HO_STAGING_HOSTNAME)) throw Error("TDD navigation route mismatch");
   const route = surface === "HO" ? HO_PAGE_PATHS[moduleKey as keyof typeof HO_PAGE_PATHS]
@@ -60,13 +63,13 @@ function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "
   return {
     read() {
       const raw=new URLSearchParams(location.search).get("record");
-      const selected = productionGuest||productionWorkshop||productionSchool||productionDiary||productionMission||productionPass||productionHoBills||productionHoLearning?(nativePostId(raw)?raw:null):hoRecordId(raw);
+      const selected = productionGuest||productionWorkshop||productionSchool||productionDiary||productionMission||productionPass||productionHoBills||productionHoLearning||productionHoTerms?(nativePostId(raw)?raw:null):hoRecordId(raw);
       const owned = history.state?.[key] as AdapterLocation<F> | undefined;
       return { kind: selected ? owned?.recordId === selected && owned.kind === "detail" ? "detail" : "drawer" : "table", ...(selected ? { recordId: selected } : {}),
         tab: owned?.recordId === selected && typeof owned.tab === "string" ? owned.tab : "overview", query: owned?.query ?? initialQuery };
     },
     change(state, replace = false) {
-      if (!["table", "drawer", "detail"].includes(state.kind) || (state.kind !== "table" && !(productionGuest||productionWorkshop||productionSchool||productionDiary||productionMission||productionPass||productionHoBills||productionHoLearning?nativePostId(state.recordId):hoRecordId(state.recordId ?? null)))) throw Error("Invalid selected record");
+      if (!["table", "drawer", "detail"].includes(state.kind) || (state.kind !== "table" && !(productionGuest||productionWorkshop||productionSchool||productionDiary||productionMission||productionPass||productionHoBills||productionHoLearning||productionHoTerms?nativePostId(state.recordId):hoRecordId(state.recordId ?? null)))) throw Error("Invalid selected record");
       const url = new URL(location.href);
       if (state.kind === "table") url.searchParams.delete("record"); else url.searchParams.set("record", state.recordId!);
       history[replace ? "replaceState" : "pushState"]({ ...history.state, [key]: state }, "", url.pathname + url.search + url.hash);

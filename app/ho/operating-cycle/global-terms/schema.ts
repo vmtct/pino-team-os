@@ -24,7 +24,6 @@ export const globalTermDefinition = {
   capabilities:{read:permission,create:permission,edit:permission,history:permission},
   actions:[
     {id:"term-create",label:"Tạo Global Term",slot:"table.header",variant:"primary",capability:"create",handler:"term.create"},
-    {id:"term-edit",label:"Chỉnh sửa",slot:"detail.header",variant:"secondary",capability:"edit",handler:"term.edit"},
     {id:"term-delete",label:"Xóa",slot:"detail.header",variant:"danger",capability:"edit",handler:"term.delete"},
   ],
   table:{identity:{field:"name",pinned:"left",hideable:false,reorderable:false},columns:keys.map(field=>({field,visible:field!=="scopeType"})),

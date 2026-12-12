@@ -1,3 +1,8 @@
+import {decideHoProductionIngress,safeHoProductionReturnTo} from "./ho-production-admission";
+import {M11_HO_TERMS_PAGE,M11_HO_TERMS_MARKER,M11_HO_TERMS_ACTOR} from "./ho-m11-terms-contract";
+import {hoProductionTermsSession} from "./ho-m11-terms-session";
+import {hoProductionModuleKeys} from "./ho-production-navigation";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -85,7 +90,7 @@ test("PAP-1320 authenticated network harness exercises typed TDD list/detail/his
   try{const list=await adapter.list(globalTermQuery,controller.signal);assert.equal(list.rows[0]?.weekCount,1);assert.equal((await adapter.detail(id,controller.signal))?.version,version);
     assert.deepEqual(authorizedTabs(adapter.schema,adapter.context,list.rows[0]).map(t=>t.id),["overview","weeks","history"]);
     assert.equal(authorizedHostActions(adapter.schema,adapter.context,"table.header",{"term.create":{run(){}}}).length,1);
-    assert.equal(authorizedHostActions(adapter.schema,adapter.context,"detail.header",{"term.edit":{run(){}},"term.delete":{run(){}}}).length,2);
+    assert.equal(authorizedHostActions(adapter.schema,adapter.context,"detail.header",{"term.edit":{run(){}},"term.delete":{run(){}}}).length,1);
     const history=await adapter.history({id,type:"term"},controller.signal);assert.equal(history.status,"authorized");if(history.status==="authorized"){assert.equal(history.events.length,1);assert.equal(history.events[0]?.redacted,true);}
   }finally{adapter.dispose();}
 });
@@ -140,4 +145,55 @@ test("PAP-1348 Global Terms stays inside admitted shared TDD/DS presentation",()
   assert.match(page,/\/ho\/workforce\/term-weeks\?record=/);
   assert.match(schema,/label:"Thông tin học kỳ"/);
   assert.doesNotMatch(page+editor,/HoGlobalTerms\.module\.css|className=\{|style=\{|previewRows|localStorage|innerHTML/);
+});
+
+
+test("PAP-2706 Global Terms private ingress and native scope remain exact",()=>{
+  const config={APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:userId,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"};
+  const host="ho.pinohouse.art",prod="https://"+host,mark={[M11_HO_TERMS_MARKER]:"v1",[M11_HO_TERMS_ACTOR]:userId};
+  const req=(path:string,method="GET",extra:Record<string,string>={})=>new Request(prod+path,{method,headers:{host,...mark,...(method==="POST"?{origin:prod,"content-type":"application/json","idempotency-key":"synthetic-term-command"}:{}),...extra}});
+  for(const path of [M11_HO_TERMS_PAGE,M11_HO_TERMS_PAGE+"?record="+id,base,base+"/"+id])assert.equal(decideHoProductionIngress(req(path),config),"application",path);
+  for(const path of [base,base+"/"+id+"/update",base+"/"+id+"/delete"])assert.equal(decideHoProductionIngress(req(path,"POST"),config),"application",path);
+  for(const path of [base+"/",base+"?centerId="+id,base+"/"+id+"/update",base+"/foreign",M11_HO_TERMS_PAGE+"?record=fixture","/api/ho/workforce/global-termweeks","/ho/workforce/term-weeks"])assert.equal(decideHoProductionIngress(req(path),config),"deny",path);
+  assert.equal(decideHoProductionIngress(req(base,"GET",{[M11_HO_TERMS_MARKER]:""}),config),"deny");
+  assert.equal(decideHoProductionIngress(req(base,"POST",{origin:"https://foreign.invalid"}),config),"deny");
+  assert.equal(decideHoProductionIngress(req(base,"DELETE"),config),"deny");
+  assert.equal(decideHoProductionIngress(req(base),{...config,HO_PRODUCTION_NATIVE_BE:"disabled"}),"deny");
+  assert.equal(safeHoProductionReturnTo(M11_HO_TERMS_PAGE+"?record="+id,false,true),M11_HO_TERMS_PAGE+"?record="+id);
+  assert.deepEqual(hoProductionModuleKeys(false,false,false,{missions:false,paths:false},true),["centers","globalTerms"]);
+});
+test("PAP-2706 Global Terms existing private Founder Core: bounded verified writes, audit and actor checks",async()=>{
+  function production(options:Parameters<typeof harness>[0]={}){
+    const h=harness(options),host="ho.pinohouse.art",prod="https://"+host;
+    Object.assign(h.env,{APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:userId,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"});
+    return {...h,send:(suffix="",method="GET",body?:unknown,extra:Record<string,string>={})=>handleHoGlobalTerms(new Request(prod+base+suffix,{method,headers:{host,origin:prod,"content-type":"application/json","idempotency-key":"synthetic-global-term","cookie":"pino_staff_password_session=test-session",[M11_HO_TERMS_MARKER]:"v1",[M11_HO_TERMS_ACTOR]:userId,...extra},...(body===undefined?{}:{body:JSON.stringify(body)})}),h.env)};
+  }
+  const read=production();assert.equal((await read.send()).status,200);assert.equal((await read.send("/"+id)).status,200);
+  const wrong=production();assert.equal((await wrong.send("","GET",undefined,{[M11_HO_TERMS_ACTOR]:weekId})).status,403);assert.equal(wrong.calls.length,0);
+  const denied=production({permissions:["team.bo.access"]});assert.equal((await denied.send()).status,403);assert.equal(denied.calls.length,0);
+  const bad=production();assert.equal((await bad.send("/"+id+"/update","POST",{displayName:"Rename",expectedUpdatedAt:version,code:"NOT-EDITABLE"})).status,400);assert.equal(bad.calls.length,0);
+  for(const action of ["create","update"] as const){
+    const changed={...term,displayName:"Rename",updatedAt:next};
+    const audit={id:weekId,actorId:userId,action:action==="create"?"OPERATING_CYCLE_TERM_CREATED":"OPERATING_CYCLE_GLOBAL_TERM_UPDATED",occurredAt:next};
+    const input=action==="create"?{displayName:"Rename",code:term.code,startDate:term.startDate,endDate:term.endDate}:{displayName:"Rename",expectedUpdatedAt:version};
+    const h=production({core:r=>({status:r.method==="POST"?(action==="create"?201:200):200,body:{data:r.method==="POST"?changed:{...changed,weeks:[],history:[audit]}}})});
+    assert.equal((await h.send(action==="create"?"":"/"+id+"/update","POST",input)).status,action==="create"?201:200);
+    assert.equal(h.calls.length,2);assert.equal(h.calls.filter(c=>c.method==="POST").length,1);
+    const unverified=production({core:r=>({status:r.method==="POST"?(action==="create"?201:200):200,body:{data:r.method==="POST"?changed:{...changed,weeks:[],history:[{...audit,actorId:weekId}]}}})});
+    assert.equal((await unverified.send(action==="create"?"":"/"+id+"/update","POST",input)).status,502);
+    assert.equal(unverified.calls.filter(c=>c.method==="POST").length,1);
+  }
+  const deleted=production({core:r=>r.method==="POST"?{status:200,body:{data:{termId:id,deleted:true}}}:{status:404,body:{}}});
+  assert.equal((await deleted.send("/"+id+"/delete","POST",{expectedUpdatedAt:version})).status,200);
+  assert.equal(deleted.calls.length,2);
+});
+test("PAP-2706 Global Terms native read session and inline name editor use exact feature commands",async()=>{
+  const prod="https://ho.pinohouse.art",calls:string[]=[];
+  const fetcher:typeof fetch=async(input,init)=>{const u=new URL(String(input));calls.push(u.pathname);if(u.pathname==="/api/bo/context")return Response.json({data:context});assert.equal(new Headers(init?.headers).get(M11_HO_TERMS_ACTOR),userId);return Response.json({data:[]});};
+  const s=hoProductionTermsSession(userId,prod,fetcher),signal=new AbortController().signal;
+  await assert.rejects(s.transport(base));assert.equal(calls.length,0);await s.refresh(signal);
+  await s.transport(base);await assert.rejects(s.transport(base,{method:"POST"}));await assert.rejects(s.featureFetcher("/api/ho/workforce/global-termweeks",{method:"POST"}));await s.featureFetcher(base+"/"+id+"/update",{method:"POST"});
+  assert.deepEqual(calls,["/api/bo/context",base,base+"/"+id+"/update"]);s.dispose();
+  const source=readFileSync("app/ho/operating-cycle/global-terms/HoGlobalTermsTdd.tsx","utf8"),editor=readFileSync("app/ho/operating-cycle/global-terms/HoGlobalTermNameEdit.tsx","utf8");
+  assert.match(source,/detailProperties=/);assert.doesNotMatch(source,/term\.edit|open\("update"\)/);assert.match(editor,/<PropertySections/);assert.match(editor,/<BoTypedEditor/);assert.match(editor,/field\.key==="name"/);assert.match(editor,/expectedUpdatedAt:data\.updatedAt/);assert.match(editor,/setData\(null\)/);
 });

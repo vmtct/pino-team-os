@@ -1,3 +1,4 @@
+import {M11_HO_TERMS_PAGE,m11HoTermsPage,m11HoTermsApi,m11HoTermsRequest,targetsM11HoTermsApi} from "./ho-m11-terms-contract";
 import {m11HoLearningFeature,m11HoLearningPage,m11HoLearningApi,m11HoLearningRequest,targetsM11HoLearningApi} from "./ho-m11-learning-contract";
 import {M11_HO_BILLS_PAGE,m11HoBillsPage,m11HoBillsApi,m11HoBillsRequest,targetsM11HoBillsApi} from "./ho-m11-bills-contract";
 import { validateHoAuditQuery } from "./ho-access-guard";
@@ -57,9 +58,10 @@ export function hoProductionNativeBeEnabled(env:HoProductionAdmissionEnv):boolea
   return env.APP_ENV === "production" && env.HO_PRODUCTION_ADMISSION === "enabled" && env.HO_PRODUCTION_NATIVE_BE === "m11-native-be-v1";
 }
 export function isHoProductionContentPage(path: string, accessReads = false, nativeBe = false): boolean {
-  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_HO_BILLS_PAGE||m11HoLearningFeature(path)!==null));
+  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_HO_BILLS_PAGE||path===M11_HO_TERMS_PAGE||m11HoLearningFeature(path)!==null));
 }
 export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false, nativeBe = false): boolean {
+  if(nativeBe&&((pathname===M11_HO_TERMS_PAGE&&["GET","HEAD"].includes(method))||m11HoTermsApi(pathname,method)))return true;
   if(nativeBe&&(m11HoLearningFeature(pathname)!==null&&["GET","HEAD"].includes(method)||m11HoLearningApi(new URL(pathname,HO_PRODUCTION_ORIGIN),method)))return true;
   if(nativeBe&&((pathname===M11_HO_BILLS_PAGE&&["GET","HEAD"].includes(method))||m11HoBillsApi(pathname,method)))return true;
   if(nativeBe && ((pathname===productPlanPage && (method==="GET"||method==="HEAD")) || planRequest(pathname,method)))return true;
@@ -80,6 +82,7 @@ export function safeHoProductionReturnTo(raw: string | null | undefined, accessR
   try {
     const parsed = new URL(raw, HO_PRODUCTION_ORIGIN);
     if (parsed.origin !== HO_PRODUCTION_ORIGIN || parsed.pathname !== path || parsed.hash) return null;
+    if(nativeBe&&path===M11_HO_TERMS_PAGE){const state=m11HoTermsPage(parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe&&m11HoLearningFeature(path)){const state=m11HoLearningPage(path,parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe&&path===M11_HO_BILLS_PAGE){const state=m11HoBillsPage(parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe && path===productPlanPage){
@@ -131,6 +134,7 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
   if (read && pathname === "/bo-skeleton/ho-scoped.css") return url.search ? "deny" : "application";
   const accessReads = hoProductionAccessReadsEnabled(env);
   const nativeBe = hoProductionNativeBeEnabled(env);
+  if(targetsM11HoTermsApi(pathname))return nativeBe&&m11HoTermsRequest(request)?"application":"deny";
   if(targetsM11HoLearningApi(pathname))return nativeBe&&m11HoLearningRequest(request)?"application":"deny";
   if(targetsM11HoBillsApi(pathname))return nativeBe&&m11HoBillsRequest(request)?"application":"deny";
   // PAP-2706: feature-owned parser, exact method/query and same-origin writer.
