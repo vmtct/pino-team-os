@@ -97,6 +97,13 @@ test("PAP-2706 TermWeek production TDD reuses actual provider and locks every mu
  const f=createM11HoTermWeeksFetcher(founder,fetcher);await assert.rejects(f(M11_HO_TERM_WEEKS_API,{headers:{[M11_HO_TERMS_ACTOR]:other}}));
  const ui=readFileSync("app/ho/workforce/term-weeks/HoTermWeeksTdd.tsx","utf8");
  assert.match(ui,/productionActor\?<button type="button" className="primary-btn" disabled title=/);
- assert.match(ui,/productionActor\?<p role="note">/);
+ // Production must mount a disabled action in both approved edit tabs, not
+ // a preamble or a writer. The ordinary Staging editors remain unchanged.
+ const extension=ui.slice(ui.indexOf("detailApprovedExtension="),ui.indexOf("        />",ui.indexOf("detailApprovedExtension=")));
+ const branch=extension.match(/productionActor\?\(activeTab==="registration-lock"\|\|activeTab==="metadata-edit"\?<button type="button" disabled title=\{[^}]+\}>([^<]+)<\/button>:null\):activeTab==="registration-lock"/);
+ assert.ok(branch,"both Production edit tabs must expose a disabled action");
+ assert.doesNotMatch(branch[0],/onClick|onSubmit|HoGlobalWeek(?:LockEditor|UpdateEditor)/);
+ assert.match(extension,/:activeTab==="registration-lock"\s*\?\s*<HoGlobalWeekLockEditor/);
+ assert.match(extension,/: activeTab==="metadata-edit"\s*\?\s*<HoGlobalWeekUpdateEditor/);
  assert.match(ui,/productionReadOnly=\{Boolean\(productionActor\)\}/);
 });
