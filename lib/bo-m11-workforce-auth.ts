@@ -5,6 +5,7 @@ import {m11BoOperationsPermission,m11PayrollReadApi} from "./bo-m11-workforce-co
 import {m11DirectoryReadApi} from "./bo-m11-directory-contract";
 import {m11SchoolReadApi,M11_ENROLLMENTS} from "./bo-m11-school-contract";
 import {m11StaffReadApi} from "./bo-m11-staff-contract";
+import {m11DiaryReadApi} from "./bo-m11-diary-contract";
 /** Presentation gate and same-session Core reproof. The actual read/command still
  * goes through its existing domain-specific BFF and Core resource authorization. */
 export async function authorizeM11BoOperations(headers:Headers,env:BoShellGateEnv&BoM11NativeEnv,path:string,centerId:string|null){
@@ -46,5 +47,14 @@ export async function authorizeM11StaffRead(request:Request,env:BoShellGateEnv&B
  await authorizeM11BoOperations(request.headers,env,scope.path,scope.centerId);
  const actor=await authorizeBoShell(request.headers,env);
  if(!actor.staffMemberId||!actor.permissionKeys.includes("staff.record.view")||!actor.permissionKeys.includes(scope.permission))throw new BoShellGateError(403,"Staff read permission required");
+ return {scope,actor};
+}
+
+export async function authorizeM11DiaryRead(request:Request,env:BoShellGateEnv&BoM11NativeEnv){
+ const scope=m11DiaryReadApi(new URL(request.url),request.method);
+ if(!scope||decideM11BoNativeRequest(request,env)?.kind!=="bo-native-api")throw new BoShellGateError(404,"Diary read not admitted");
+ await authorizeM11BoOperations(request.headers,env,scope.path,scope.centerId);
+ const actor=await authorizeBoShell(request.headers,env);
+ if(!actor.staffMemberId||!actor.permissionKeys.includes(scope.permission))throw new BoShellGateError(403,"Diary permission required");
  return {scope,actor};
 }

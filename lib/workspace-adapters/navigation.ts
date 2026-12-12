@@ -6,6 +6,7 @@ import { HO_PRODUCTION_ORIGIN } from "../ho-production-admission";
 import {M11_GUEST_PAGE,m11GuestParentPageQuery} from "../bo-m11-guest-parent-contract";
 import {M11_WORKSHOP_PAGE,m11DirectoryPage} from "../bo-m11-directory-contract";
 import {M11_BILLS,M11_ENROLLMENTS,m11SchoolPage} from "../bo-m11-school-contract";
+import {M11_DIARY_PAGE,m11DiaryPage} from "../bo-m11-diary-contract";
 import {nativePostId} from "../../app/bo/piner-posts/native-post-query";
 
 export type AdapterLocation<F extends readonly FieldSchema[]> = { readonly kind: "table" | "drawer" | "detail"; readonly recordId?: string; readonly tab: string; readonly query: TableQuery<F> };
@@ -26,7 +27,9 @@ export function boProductionGuestNavigation<F extends readonly FieldSchema[]>(in
 }
 export function boProductionWorkshopNavigation<F extends readonly FieldSchema[]>(initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("BO","mytime-workshops",initialQuery,false,true);}
 export function boProductionSchoolNavigation<F extends readonly FieldSchema[]>(moduleKey:"enrollments"|"bills",initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("BO",moduleKey,initialQuery,false,false,true);}
-function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "BO" | "HO", moduleKey: string, initialQuery: TableQuery<F>,productionGuest:boolean,productionWorkshop=false,productionSchool=false): AdapterNavigation<F> {
+export function boProductionDiaryNavigation<F extends readonly FieldSchema[]>(initialQuery:TableQuery<F>):AdapterNavigation<F>{return createBrowserTddNavigation("BO","classroom-diaries",initialQuery,false,false,false,true);}
+function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "BO" | "HO", moduleKey: string, initialQuery: TableQuery<F>,productionGuest:boolean,productionWorkshop=false,productionSchool=false,productionDiary=false): AdapterNavigation<F> {
+  if(productionDiary&&(surface!=="BO"||moduleKey!=="classroom-diaries"||location.origin!=="https://bo.pinohouse.art"||location.pathname!==M11_DIARY_PAGE||!m11DiaryPage(M11_DIARY_PAGE,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
   if(productionSchool&&(surface!=="BO"||!["enrollments","bills"].includes(moduleKey)||location.origin!=="https://bo.pinohouse.art"||location.pathname!==(moduleKey==="bills"?M11_BILLS:M11_ENROLLMENTS)||!m11SchoolPage(location.pathname,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
   if(productionWorkshop&&(surface!=="BO"||moduleKey!=="mytime-workshops"||location.origin!=="https://bo.pinohouse.art"||location.pathname!==M11_WORKSHOP_PAGE||!m11DirectoryPage(M11_WORKSHOP_PAGE,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
   if(productionGuest&&(surface!=="BO"||moduleKey!=="guests"||location.origin!=="https://bo.pinohouse.art"||location.pathname!==M11_GUEST_PAGE||!m11GuestParentPageQuery(M11_GUEST_PAGE,new URLSearchParams(location.search))))throw Error("TDD navigation route mismatch");
@@ -39,19 +42,19 @@ function createBrowserTddNavigation<F extends readonly FieldSchema[]>(surface: "
   const expected = new URL(surface === "BO" ? (route && location.pathname === route ? route : currentBoModuleHref(moduleKey, {})) : route ?? "/invalid", location.origin);
   const currentModule = new URLSearchParams(location.search).get("module");
   if (location.pathname !== expected.pathname || (surface === "BO" && expected.pathname === "/bo" && (currentModule ?? "students") !== (expected.searchParams.get("module") ?? "students")) ||
-      (!productionHo && !productionGuest && !productionWorkshop && !productionSchool && decideHostBoundary(location.host, expected.pathname).action !== "next")) throw Error("TDD navigation route mismatch");
+      (!productionHo && !productionGuest && !productionWorkshop && !productionSchool && !productionDiary && decideHostBoundary(location.host, expected.pathname).action !== "next")) throw Error("TDD navigation route mismatch");
   const key = "pino:tdd:" + surface + ":" + moduleKey;
   let focused: HTMLElement | null = null, recordId: string | null = null, scroll = { x: 0, y: 0, left: 0, top: 0 };
   return {
     read() {
       const raw=new URLSearchParams(location.search).get("record");
-      const selected = productionGuest||productionWorkshop||productionSchool?(nativePostId(raw)?raw:null):hoRecordId(raw);
+      const selected = productionGuest||productionWorkshop||productionSchool||productionDiary?(nativePostId(raw)?raw:null):hoRecordId(raw);
       const owned = history.state?.[key] as AdapterLocation<F> | undefined;
       return { kind: selected ? owned?.recordId === selected && owned.kind === "detail" ? "detail" : "drawer" : "table", ...(selected ? { recordId: selected } : {}),
         tab: owned?.recordId === selected && typeof owned.tab === "string" ? owned.tab : "overview", query: owned?.query ?? initialQuery };
     },
     change(state, replace = false) {
-      if (!["table", "drawer", "detail"].includes(state.kind) || (state.kind !== "table" && !(productionGuest||productionWorkshop||productionSchool?nativePostId(state.recordId):hoRecordId(state.recordId ?? null)))) throw Error("Invalid selected record");
+      if (!["table", "drawer", "detail"].includes(state.kind) || (state.kind !== "table" && !(productionGuest||productionWorkshop||productionSchool||productionDiary?nativePostId(state.recordId):hoRecordId(state.recordId ?? null)))) throw Error("Invalid selected record");
       const url = new URL(location.href);
       if (state.kind === "table") url.searchParams.delete("record"); else url.searchParams.set("record", state.recordId!);
       history[replace ? "replaceState" : "pushState"]({ ...history.state, [key]: state }, "", url.pathname + url.search + url.hash);

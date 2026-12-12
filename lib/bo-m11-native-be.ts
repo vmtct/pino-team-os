@@ -4,6 +4,7 @@ import {m11BoOperationsTarget,m11BoOperationsPage,m11PayrollReadApi,m11Workforce
 import {m11DirectoryReadApi} from "./bo-m11-directory-contract";
 import {m11SchoolReadApi,targetsM11IssuedBill} from "./bo-m11-school-contract";
 import {M11_STAFF_MARKER,M11_STAFF_VERSION,m11StaffReadApi,targetsM11StaffScopedRead} from "./bo-m11-staff-contract";
+import {m11DiaryReadApi} from "./bo-m11-diary-contract";
 import {leadHouseholdRoute} from "./bo-lead-household-route";
 import {parseNativeLeadQuery} from "../app/bo/sales/leads/native-lead-query";
 import {parseNativePostQuery,nativePostId} from "../app/bo/piner-posts/native-post-query";
@@ -52,7 +53,7 @@ export function decideM11BoNativeRequest(request:Request,env:BoM11NativeEnv):BoM
  if(m11BoOperationsTarget(normalized)||targetsM11IssuedBill(u,request.method)||targetsM11StaffScopedRead(u,request.headers,normalized)){
   if(!exactM11BoNativeOrigin(request,env)||u.pathname!==normalized||request.headers.has("x-pino-staging-core-version")||request.headers.has("origin")&&request.headers.get("origin")!==u.origin)return {kind:"deny"};
   if(targetsM11StaffScopedRead(u,request.headers,normalized)&&(request.headers.get(M11_STAFF_MARKER)!==M11_STAFF_VERSION||!m11StaffReadApi(u,request.method)))return {kind:"deny"};
-  if(m11StaffReadApi(u,request.method)&&request.headers.get(M11_STAFF_MARKER)===M11_STAFF_VERSION||m11SchoolReadApi(u,request.method)||m11DirectoryReadApi(u,request.method)||m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"?{kind:"deny"}:{kind:"bo-native-api"};
+  if(m11StaffReadApi(u,request.method)&&request.headers.get(M11_STAFF_MARKER)===M11_STAFF_VERSION||m11DiaryReadApi(u,request.method)||m11SchoolReadApi(u,request.method)||m11DirectoryReadApi(u,request.method)||m11PayrollReadApi(u,request.method)||m11WorkforceNoteRequest(request))return request.headers.has("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"?{kind:"deny"}:{kind:"bo-native-api"};
   if(!["GET","HEAD"].includes(request.method))return {kind:"deny"};
   const fetchSite=request.headers.get("sec-fetch-site");
   if(fetchSite&&fetchSite!=="same-origin"&&!(["none","same-site","cross-site"].includes(fetchSite)&&request.headers.get("sec-fetch-mode")==="navigate"))return {kind:"deny"};

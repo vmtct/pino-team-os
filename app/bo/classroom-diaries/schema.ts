@@ -2,6 +2,7 @@
 import {TddRegistry,type FieldSchema,type ModuleRow,type TableQuery} from "@/lib/workspace-schema";
 import type {SurfaceDefinition,SurfaceProvider} from "@/lib/workspace-adapters/contracts";
 import {readDiaryMissionLabels} from "@/lib/diary-mission-projection";
+import {readM11DiaryMissionLabels} from "@/lib/bo-m11-diary-contract";
 
 const P="session.roster.view";
 const READ={display:true,search:true,filter:true,sort:true,group:true,inlineEdit:false} as const;
@@ -140,23 +141,24 @@ function requestedDay(query:TableQuery<F>):string{
    !validDiaryDay(dates[0].value))throw Error("Choose one authorized Diary day via the date filter");
  return dates[0].value;
 }
-export const diaryProvider:SurfaceProvider<F>={
+function createDiaryProvider(productionRead:boolean):SurfaceProvider<F>{return {
  pagination:"local-ui",
  async list(query,scope,fetcher,signal){
   if(scope.surface!=="BO")throw Error("CENTER scope required");
   const day=requestedDay(query);
   const rows=await readCenterDay(fetcher,scope.centerId,day,signal);
-  const labels=await readDiaryMissionLabels(fetcher,rows,"BO",scope.centerId,signal);
+  const labels=productionRead?await readM11DiaryMissionLabels(fetcher,rows,scope.centerId,signal):await readDiaryMissionLabels(fetcher,rows,"BO",scope.centerId,signal);
   return {records:rows.map(v=>({row:projectDiary(v,labels.get(v.id)),centerId:scope.centerId,version:String(v.version)})),total:rows.length};
  },
  async detail(id,scope,fetcher,signal){
   if(scope.surface!=="BO")throw Error("CENTER scope required");
   const row=await readCenterDiary(fetcher,scope.centerId,id,signal);
   if(!row)return null;
-  const labels=await readDiaryMissionLabels(fetcher,[row],"BO",scope.centerId,signal);
+  const labels=productionRead?await readM11DiaryMissionLabels(fetcher,[row],scope.centerId,signal):await readDiaryMissionLabels(fetcher,[row],"BO",scope.centerId,signal);
   return {row:projectDiary(row,labels.get(row.id)),centerId:scope.centerId,version:String(row.version)};
  },
-};
+};}
+export const diaryProvider=createDiaryProvider(false),productionDiaryProvider=createDiaryProvider(true);
 
 const registry=new TddRegistry();
 export const diarySchema=registry.register({...diaryDefinition,data:{

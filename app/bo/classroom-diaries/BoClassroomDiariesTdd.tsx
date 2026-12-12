@@ -6,11 +6,13 @@ import readApi from "@/public/bo-authority-source/school-adapters.js";
 import {BoRegistrationWorkspace,type BoWorkspaceSource} from "@/app/bo/components/registration/BoRegistrationWorkspace";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import type {DirectoryCenterSource} from "@/app/bo/pinoria-avatars/centers";
+import {boProductionDiarySession} from "@/lib/workspace-adapters/session";
+import {bindSurface} from "@/lib/workspace-adapters/adapter";
 import {createBoTddAdapter,type AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import {SurfaceWorkspace} from "@/app/components/workspace-adapters/SurfaceWorkspace";
-import {browserTddNavigation,type AdapterNavigation} from "@/lib/workspace-adapters/navigation";
+import {browserTddNavigation,boProductionDiaryNavigation,type AdapterNavigation} from "@/lib/workspace-adapters/navigation";
 import {TddRegistry} from "@/lib/workspace-schema";
-import {diaryDefinition,diaryFields,diaryProvider,diaryQueryForDay,localDayToday,validDiaryDay} from "./schema";
+import {diaryDefinition,diaryFields,diaryProvider,productionDiaryProvider,diaryQueryForDay,localDayToday,validDiaryDay} from "./schema";
 
 type F=typeof diaryFields;
 type Ready={centerId:string;adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
@@ -30,7 +32,7 @@ const source:BoWorkspaceSource={
 };
 
 /** PAP-1460 / Epic PAP-1316. One BO shell Active Center, diary date remains business-owned. */
-export function BoClassroomDiariesTdd(){
+export function BoClassroomDiariesTdd({productionActor}:{productionActor?:string}={}){
  const center=useBoCenterSelection();
  const selected=(!center||center.loading||center.error)?"":center.selected;
  const sourceKind=center?.source??"centers";
@@ -46,29 +48,33 @@ export function BoClassroomDiariesTdd(){
    center.error?<p role="alert">{center.error}</p>:
    !selected?<p role="status">Chọn trung tâm tại góc trên trái để xem Nhật ký.</p>:
    !validDate?<p role="alert">Chọn ngày học hợp lệ để đọc Nhật ký.</p>:
-   <ScopedDiary key={selected+":"+sourceKind+":"+date} selected={selected} centerSource={sourceKind} date={date}/>}
+   <ScopedDiary key={selected+":"+sourceKind+":"+date} selected={selected} centerSource={sourceKind} date={date} productionActor={productionActor}/>}
  </section>;
  return <BoRegistrationWorkspace source={source} moduleKey="classroom-diaries" currentUser={{displayName:null}} content={content}/>;
 }
 
 /** Remounting on Center/date change aborts old read/detail and disposes stale TDD. */
-function ScopedDiary({selected,centerSource,date}:{selected:string;centerSource:DirectoryCenterSource;date:string}){
+function ScopedDiary({selected,centerSource,date,productionActor}:{selected:string;centerSource:DirectoryCenterSource;date:string;productionActor?:string}){
  const [ready,setReady]=useState<Ready|null>(null);
  const [error,setError]=useState("");
  const [retry,setRetry]=useState(0);
  const query=useMemo(()=>diaryQueryForDay(date),[date]);
  useEffect(()=>{
   const controller=new AbortController();let adapter:AuthenticatedSurfaceAdapter<F>|null=null;
-  void createBoTddAdapter({registry:new TddRegistry(),definition:diaryDefinition,provider:diaryProvider,
-   centerId:selected,centerSource},controller.signal).then(bound=>{
+  const options={registry:new TddRegistry(),definition:diaryDefinition,provider:productionActor?productionDiaryProvider:diaryProvider,centerId:selected,centerSource};
+  const load=async()=>{if(!productionActor)return createBoTddAdapter(options,controller.signal);
+   const session=boProductionDiarySession(undefined,fetch,{id:selected,source:"centers"},productionActor);
+   try{return await bindSurface(session,options,controller.signal);}catch(e){session.dispose();throw e;}
+  };
+  void load().then(bound=>{
    adapter=bound;
    if(controller.signal.aborted){bound.dispose();return;}
-   setReady({centerId:selected,adapter:bound,navigation:browserTddNavigation("BO","classroom-diaries",query)});
+   setReady({centerId:selected,adapter:bound,navigation:productionActor?boProductionDiaryNavigation(query):browserTddNavigation("BO","classroom-diaries",query)});
   }).catch(e=>{
    if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Không đủ quyền đọc Diary tại Center.");
   });
   return ()=>{controller.abort();adapter?.dispose();};
- },[selected,centerSource,query,retry]);
+ },[selected,centerSource,query,retry,productionActor]);
  if(error)return <p role="alert">{error} <button type="button" onClick={()=>{setReady(null);setError("");setRetry(n=>n+1)}}>Thử lại</button></p>;
  if(ready?.centerId!==selected)return <p role="status">Đang xác minh quyền Center và tải Nhật ký…</p>;
  return <>
