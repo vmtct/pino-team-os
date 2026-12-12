@@ -104,3 +104,17 @@ test("PAP-1460 Mission positive: shell Center and keyed TDD remount",t=>{
     'const center=useBoCenterSelection();const selected=center.selected;const ok=ready?.centerId===centerId;const leaseBlocked=Boolean(lease);setWriteLease({centerId,state:"pending"});createBoTddAdapter({centerId:centerId});return <><ScopedMissionAssignment key={selected+":"+center.source}/><SurfaceWorkspace key={centerId}/></>;');
   assert.deepEqual(boCenterOwnershipViolations(root),[]);
 });
+
+test("PAP-2706 Mission recovery lease permits only the exact record/version extension",t=>{
+  const {root,write}=fixture(t);
+  const file="app/bo/missions/BoMissionsTdd.tsx";
+  const pre='const center=useBoCenterSelection();const selected=center.selected;const ok=ready?.centerId===centerId;const leaseBlocked=Boolean(lease);';
+  const post=';createBoTddAdapter({centerId:centerId});return <><ScopedMissionAssignment key={selected+":"+center.source}/><SurfaceWorkspace key={centerId}/></>;';
+  const exact='setWriteLease({centerId,state:"pending",assignmentId:target.id,expectedVersion:reopenVersion})';
+  write(file,pre+exact+post);
+  assert.deepEqual(boCenterOwnershipViolations(root),[]);
+  for(const bad of [exact.replace("centerId,","centerId:foreign,"),exact.replace('state:"pending"','state:"unverified"'),exact.replace("target.id","other.id"),exact.replace("reopenVersion","0")]){
+    write(file,pre+bad+post);
+    assert.ok(boCenterOwnershipViolations(root).some(e=>e.includes("BO Mission TDD must use shell Center")));
+  }
+});

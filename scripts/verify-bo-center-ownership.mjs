@@ -92,7 +92,7 @@ export function boCenterOwnershipViolations(root = ROOT) {
         !/key=\{selected\+/.test(source) ||
         !/ready\?\.centerId\s*===\s*centerId/.test(source) ||
         !/key=\{centerId\}/.test(source) ||
-        !/setWriteLease\s*\(\{centerId,state:"pending"\}\)/.test(source) ||
+        !/setWriteLease\s*\(\{centerId,state:"pending"(?:,assignmentId:target\.id,expectedVersion:reopenVersion)?\}\)/.test(source) ||
         !/leaseBlocked/.test(source) ||
         /\bboApi\.centers\s*\(/.test(source) ||
         /<select\b[^>]*id=["']bo-mission-center/.test(source))

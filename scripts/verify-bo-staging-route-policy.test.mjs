@@ -253,7 +253,8 @@ test("PAP-767 native Opening Evidence requires exact authorized entry, detail an
   ['localBypass={localReview&&localBypass?.subject.centerId===scope?.selected?localBypass:undefined}', 'localBypass={localBypass}'],
   ['import {BoQuickView} from "@/app/bo/components/registration/BoQuickView"', 'import {BoQuickView} from "./fake"'],
   ['scope.centers.some(center=>center.id===scope.selected)', 'true'],
-  ['(localReview?.provider??openingEvidenceApi).list({centerId,offset,limit', '(localReview?.provider??openingEvidenceApi).list({centerId:"other",offset,limit'],
+  ['(localReview?.provider??api).list({centerId,offset,limit', '(localReview?.provider??api).list({centerId:"other",offset,limit'],
+  ['productionActor&&allowed?createOpeningEvidenceApi(createM11OpeningFetcher(centerId,productionActor)):openingEvidenceApi','openingEvidenceApi'],
   ['response?.key===key', 'true'],
  ]){
   assert.ok(stageOriginal.includes(needle),needle);
@@ -261,6 +262,10 @@ test("PAP-767 native Opening Evidence requires exact authorized entry, detail an
   assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/opening-evidence.*invalid native scoped route contract/);
  }
  write(stage,stageOriginal);
+ const prodEntry=files[0],prodOriginal=read(prodEntry);
+ write(prodEntry,prodOriginal.replace("await authorizeM11OpeningPage(incoming,env,M11_OPENING_PAGE,await searchParams)","{userId:\"mock\"}"));
+ assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/opening-evidence.*invalid native scoped route contract/);
+ write(prodEntry,prodOriginal);
  const detail=files[2],detailOriginal=read(detail);
  for(const [needle,replacement] of [
   ['receiptId===CHECKLIST_STAGE_RECEIPT||receiptId===CHECKLIST_STAGE_BYPASS','receiptId===CHECKLIST_STAGE_RECEIPT'],
@@ -337,9 +342,9 @@ test("PAP-1044 native Running Classes requires exact authorized live workspace w
  for(const file of files)write(file,fs.readFileSync(path.join(repo,file),"utf8"));
  write(policy,read(policy).replace('  "/bo/payroll-periods",','  "/bo/payroll-periods",\n  "/bo/running-classes",'));
  assert.deepEqual(verifyBoStagingRoutePolicy(root).issues,[]);
- for(const [index,from,to] of [[0,'./RunningClassNativeEntry','./OtherEntry'],[0,'!boSkeletonEnabled(env,host)','false'],[0,'await authorizeBoShell(new Headers(incoming),env).catch(()=>forbidden())','{userId:"mock"}'],[0,'return <RunningClassNativeEntry expectedActorId={actor.userId}/>;','return <RunningClassStagingEntry/>;'],[1,'runningClassLive:provider','runningClassLive:undefined'],[1,'!center.centers.some(c=>c.id===selected)','false'],[1,'body.data.userId!==expectedActorId','false'],[2,'return parseRunningClassLiveQuery(input,legacy);','return parseRunningClassReviewQuery(input,legacy);'],[3,'current.userId!==actorId','false'],[3,'current.permissionKeys?.includes("delivery.schedule.manage")','true'],[3,'current.permissionKeys?.includes("membership.subscription.view")','true'],[3,'if(write&&!writable)','if(false)']]){
+ for(const [index,from,to] of [[0,'./RunningClassNativeEntry','./OtherEntry'],[0,'!boSkeletonEnabled(env,host)','false'],[0,'await authorizeBoShell(new Headers(incoming),env).catch(()=>forbidden())','{userId:"mock"}'],[0,'return <RunningClassNativeEntry expectedActorId={actor.userId}/>;','return <RunningClassStagingEntry/>;'],[1,'runningClassLive:provider','runningClassLive:undefined'],[1,'!center.centers.some(c=>c.id===selected)','false'],[1,'body.data.userId!==expectedActorId','false'],[2,'return parseRunningClassLiveQuery(input,legacy);','return parseRunningClassReviewQuery(input,legacy);'],[3,'current.userId!==actorId','false'],[3,'current.permissionKeys?.includes("delivery.schedule.manage")','true'],[3,'current.permissionKeys?.includes("membership.subscription.view")','true'],[3,'if(write&&!writable)','if(false)'],[0,'await authorizeM11BoOperations(new Headers(incoming),env,"/bo/running-classes",selected==="none"?null:selected).catch(()=>forbidden())','Promise.resolve()'],[1,'readOnly={!!productionReadUser}','readOnly={false}'],[3,'const writable=!options.readOnly&&','const writable='],[1,'openRunningClassProvider({centerId,expectedActorId,readOnly,context,selectedCenter:()=>abort.signal.aborted?"":centerId,fetcher,storage:window.sessionStorage})','openRunningClassProvider({centerId,expectedActorId,context,selectedCenter:()=>abort.signal.aborted?"":centerId,fetcher,storage:window.sessionStorage})']]){
   const file=files[index],original=read(file);assert.ok(original.includes(from),from);write(file,original.replace(from,to));
-  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/running-classes.*invalid native scoped live contract/);write(file,original);
+  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/running-classes.*invalid native scoped live contract/,from);write(file,original);
  }
  write(base+"RunningClassStagingEntry.tsx","export function RunningClassStagingEntry(){}");
  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/running-classes.*invalid native scoped live contract/);
@@ -354,6 +359,9 @@ test("PAP-2387/PAP-2389 exact native Parent live admission requires actor and Ce
  assert.deepEqual(verifyBoStagingRoutePolicy(root).issues,[]);
  for(const [index,needle] of [[0,"host!==\"bo.staging.pinohouse.art\"||env.APP_ENV!==\"staging\"||!boSkeletonEnabled(env,host)"],[0,"if(!canonicalParentRoute(query))notFound()"],[0,"await authorizeBoShell(new Headers(incoming),env)"],[0,"if(!actor.permissionKeys.includes(\"identity.parent_directory.view\"))forbidden()"],[0,"actorId={actor.userId} actorEmail={actor.email}"],[1,"user.email!==actorEmail"],[1,"!center.centers.some(c=>c.id===selected)"],[1,"loadNativeParentLiveGrants(scope,ctl.signal)"],[1,"if(state!==\"ready\")return <RecordState status={state}/>"],[1,"<ParentLiveScope.Provider value={scope}>"],[1,"load:async()=>{throw Error(\"Parent owns scoped native record transport\")"],[1,"content={<ParentDirectoryDsa/>}"],[3,"createContext<NativeParentLiveScope|null>(null)"],[4,"self.origin!==\"null\""],[5,"loadNativeParentContext(scope.centerId,signal,fetcher,scope.actorId)"],[5,"scope.canCreate&&grants.has(\"identity.parent.create\")"],[5,"scope.canEdit&&grants.has(\"identity.parent.edit\")"],[5,"raw.userId !== expectedActorId"],[5,"grants.has(\"identity.parent_directory.view\")"],[5,"scopes.centers.some(c => c.id === centerId)"],[2,"liveScope.centerId!==centerId"],[2,"return loadNativeParentLiveGrants(liveScope,signal)"],[2,"return loadNativeParentDirectory(centerId,ctl.signal)"],[2,"const current=fixture?grants:await reattest(ctl.signal)"],[7,"liveScope.centerId!==attempt.centerId"],[7,"await loadNativeParentLiveGrants(liveScope,ctl.signal)"],[7,"parentCreateMayEdit(previouslyUncertain,true)"],[8,"await loadNativeParentLiveGrants(liveScope,controller.signal)"],[8,"new URLSearchParams({centerId:liveScope.centerId})"],[6,"export const PARENT_ROUTE = \"/bo/parents\""],[6,"!uuid.test(value)"],[11,"return !previouslyUncertain&&definiteRejection"]]){
   const f=files[index],original=read(f);assert.ok(original.includes(needle),needle);write(f,original.replace(needle,"BROKEN_CONTRACT"));assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/parents: invalid exact native Parent live contract/,needle);write(f,original);
+ }
+ for(const [index,needle] of [[0,"await authorizeM11BoShell(incoming,env,M11_PARENT_PAGE,scoped.centerId)"],[0,"production={production}"],[1,"user=production?productionUser:stagingUser"]]){
+  const f=files[index],original=read(f);assert.ok(original.includes(needle),needle);write(f,original.replace(needle,"BROKEN_M11_CONTRACT"));assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/parents: invalid exact native Parent live contract/,needle);write(f,original);
  }
  for(const [index,extra] of [[1,"\nconst retired = <ParentStagingFixtureProvider/>;"],[1,"\nconst retired = {ephemeral:true};"],[6,"\n// PARENT-MOCK-001"]]){const f=files[index],original=read(f);write(f,original+extra);assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/parents: invalid exact native Parent live contract/);write(f,original);}
  fs.unlinkSync(path.join(root,files[9]));assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/parents: missing exact native Parent live contract/);

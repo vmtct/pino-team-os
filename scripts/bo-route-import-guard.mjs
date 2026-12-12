@@ -74,7 +74,63 @@ export default function PayrollPeriodCanonicalPage(){
  const stagingUser=useBoStagingUser();
  return stagingUser ? <BoNativePayrollPeriods/> : <BoWorkforceRoute moduleKey="payroll-periods" adapter={moduleAdapter}/>;
 }`;
+/** PAP-2706 Phase R: exact authenticated read-only Production branch.
+ * The PAP-1970 Staging entry and legacy fallback remain independently exact.
+ * Server admission and context are part of the same closed entry contract. */
+const periodPhaseREntryTemplate=`
+"use client";
+import {BoWorkforceRoute} from "@/app/bo/architecture/BoWorkforceRoute";
+import {useBoStagingUser} from "@/app/bo/components/registration/BoRuntimeBoundary";
+import {useM11PayrollPhaseR} from "./PayrollPiiReviewContext";
+import BoNativePayrollPeriods from "./BoNativePayrollPeriods";
+import {moduleAdapter} from "./adapter";
+export default function PayrollPeriodCanonicalPage(){
+ const stagingUser=useBoStagingUser(),phaseR=useM11PayrollPhaseR();
+ if(phaseR&&!stagingUser)return <BoNativePayrollPeriods readOnly/>;
+ return stagingUser ? <BoNativePayrollPeriods/> : <BoWorkforceRoute moduleKey="payroll-periods" adapter={moduleAdapter}/>;
+}`;
+const periodPhaseRLayoutTemplate=`
+import {headers} from "next/headers";
+import {getCloudflareContext} from "@opennextjs/cloudflare";
+import {forbidden} from "next/navigation";
+import {authorizeBoShell,type BoShellGateEnv} from "@/lib/bo-shell-gate";
+import {boSkeletonEnabled} from "@/lib/bo-skeleton";
+import {PAYROLL_PII_STAGE_HOST} from "@/lib/payroll-pii-stage-route";
+import {PayrollPiiStagingEntry} from "./PayrollPiiStagingEntry";
+import {M11PayrollPhaseRProvider} from "./PayrollPiiReviewContext";
+import {m11BoNativeBeEnabled,type BoM11NativeEnv} from "@/lib/bo-m11-native-be";
+import {M11_BO_ROUTE_HEADER,M11_BO_CENTER_HEADER} from "@/lib/team-m11-shell-admission";
+import {authorizeM11BoOperations} from "@/lib/bo-m11-workforce-auth";
+import type {ReactNode} from "react";
+export default async function PayrollPeriodLayout({children}:{children:ReactNode}){
+ const incoming=await headers(),host=incoming.get("host");
+ const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoShellGateEnv&BoM11NativeEnv&{PAP2487_PAYROLL_PII_M1_FIXTURE?:string}};
+ if(m11BoNativeBeEnabled(env,host??"")){
+  const scope=incoming.get(M11_BO_CENTER_HEADER);
+  if(incoming.get(M11_BO_ROUTE_HEADER)!=="/bo/payroll-periods"||scope===null)forbidden();
+  try{await authorizeM11BoOperations(new Headers(incoming),env,"/bo/payroll-periods",scope==="none"?null:scope);}catch{forbidden();}
+  return <M11PayrollPhaseRProvider>{children}</M11PayrollPhaseRProvider>;
+ }
+ if(env.APP_ENV!=="staging"||host!==PAYROLL_PII_STAGE_HOST||env.PAP2487_PAYROLL_PII_M1_FIXTURE!=="1")return children;
+ if(!boSkeletonEnabled(env,host))forbidden();
+ const actor=await authorizeBoShell(new Headers(incoming),env);
+ if(!actor.entitled||!actor.permissionKeys.includes("team.bo.access"))forbidden();
+ return <PayrollPiiStagingEntry actorId={actor.userId}>{children}</PayrollPiiStagingEntry>;
+}`;
+const periodPhaseRContextTemplate=`
+"use client";
+import {createContext,useContext,type ReactNode} from "react";
+import type {PayrollPiiReviewPort} from "@/lib/payroll-pii-m1-fixture";
+const M11PayrollPhaseRContext=createContext(false);
+export const useM11PayrollPhaseR=()=>useContext(M11PayrollPhaseRContext);
+export function M11PayrollPhaseRProvider({children}:{children:ReactNode}){return <M11PayrollPhaseRContext.Provider value={true}>{children}</M11PayrollPhaseRContext.Provider>;}
+const PayrollPiiReviewContext=createContext<PayrollPiiReviewPort|undefined>(undefined);
+export const usePayrollPiiReview=()=>useContext(PayrollPiiReviewContext);
+export function PayrollPiiReviewProvider({port,children}:{port:PayrollPiiReviewPort;children:ReactNode}){
+ return <PayrollPiiReviewContext.Provider value={port}>{children}</PayrollPiiReviewContext.Provider>;
+}`;
 const periodPrinter=ts.createPrinter({removeComments:true,newLine:ts.NewLineKind.LineFeed});
+const exactPeriodFile=(file,source,template)=>periodPrinter.printFile(parse(file,source))===periodPrinter.printFile(parse(file,template));
 export function mountsExactNamedComponent(file,source,moduleName,component){
   const tree=parse(file,source);
   const imported=tree.statements.some(stmt=>ts.isImportDeclaration(stmt)&&
@@ -104,14 +160,22 @@ export function mountsPayrollNativeTable(root,viewPath,view,component,importPath
     &&!/BoModuleFactory|BoWorkforceRoute|defineTddModule/.test(wrapper);
 }
 function auditNativePeriodEntry(root,file,sf,issues){
-  if(periodPrinter.printFile(sf)!==periodPrinter.printFile(parse(file,periodEntryTemplate))){
+  const phaseR=periodPrinter.printFile(sf)===periodPrinter.printFile(parse(file,periodPhaseREntryTemplate));
+  if(!phaseR&&periodPrinter.printFile(sf)!==periodPrinter.printFile(parse(file,periodEntryTemplate))){
     issues.push(file+": PAP-1970 invalid exact native Staging / unchanged legacy fallback entry");
     return;
   }
   const viewPath="app/bo/payroll-periods/BoNativePayrollPeriods.tsx";
   try {
+    if(phaseR){
+      for(const [p,template] of [["app/bo/payroll-periods/layout.tsx",periodPhaseRLayoutTemplate],["app/bo/payroll-periods/PayrollPiiReviewContext.tsx",periodPhaseRContextTemplate]]){
+        if(!exactPeriodFile(p,fs.readFileSync(path.join(root,p),"utf8"),template)){
+          issues.push(file+": PAP-2706 invalid exact Phase R server admission/context");return;
+        }
+      }
+    }
     const view=fs.readFileSync(path.join(root,viewPath),"utf8");
-    if(!view.includes("export default function BoNativePayrollPeriods()")||
+    if(!view.includes(phaseR?"export default function BoNativePayrollPeriods({readOnly=false}:{readOnly?:boolean}={})":"export default function BoNativePayrollPeriods()")||
       !view.includes("useBoCenterSelection()")||!mountsPayrollNativeTable(root,viewPath,view,"PayrollNativeTable","./PayrollNativeTable")||
       !view.includes("BoFullDetail")||!view.includes("PeriodProperties")||
       /BoModuleFactory|BoWorkforceRoute|defineTddModule/.test(view))

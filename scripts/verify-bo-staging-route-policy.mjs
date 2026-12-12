@@ -105,10 +105,20 @@ function nativeOpeningEvidenceRoute(root,issues){
  if(!policy.includes('"/bo/opening-evidence"'))return false;
  if(files.some(f=>!fs.existsSync(path.join(root,f)))){issues.push("opening-evidence: missing exact native route contract");return false;}
  const [p,v,dp,d,c,h,host,,,boundary,shell]=files.map(f=>read(root,f));
- const ok=p.includes("PAP-764")&&p.includes("<OpeningEvidenceStageGate")&&p.includes('incoming.get("host")!==CHECKLIST_STAGE_HOST.BO')&&p.includes('actor.userId===config.boActorId')&&p.includes('authorizeChecklistBoStage(url,incoming,env)')&&
+ const m11=[p,v,dp].some(x=>/authorizeM11OpeningPage|productionActor|createM11OpeningFetcher/.test(x));
+ const exactM11=!m11||(
+   p.includes('if(incoming.get("host")==="bo.pinohouse.art"){')&&
+   p.includes('await authorizeM11OpeningPage(incoming,env,M11_OPENING_PAGE,await searchParams)')&&
+   p.includes('<OpeningEvidenceStageGate productionActor={actor.userId}/>')&&
+   dp.includes('if(incoming.get("host")==="bo.pinohouse.art"){')&&
+   dp.includes('await authorizeM11OpeningPage(incoming,env,M11_OPENING_PAGE+"/"+subjectType+"/"+receiptId,query)')&&
+   dp.includes('productionActor={actor.userId} productionCenter={query.centerId as string}')&&
+   v.includes('productionActor&&allowed?createOpeningEvidenceApi(createM11OpeningFetcher(centerId,productionActor)):openingEvidenceApi')&&
+   v.includes('if(!allowed||!validRange||status==="BYPASS")return;'));
+ const ok=exactM11&&p.includes("PAP-764")&&p.includes("<OpeningEvidenceStageGate")&&p.includes('incoming.get("host")!==CHECKLIST_STAGE_HOST.BO')&&p.includes('actor.userId===config.boActorId')&&p.includes('authorizeChecklistBoStage(url,incoming,env)')&&
    v.includes('import {BoDataTable} from "@/app/bo/components/registration/BoDataTable"')&&v.includes('import {BoQuickView} from "@/app/bo/components/registration/BoQuickView"')&&
    /<BoDataTable\b/.test(v)&&v.includes("{row?<BoQuickView ")&&v.includes("{localBypass&&bypassRecord&&selected===bypassRecord.id?<BoQuickView ")&&v.includes("localBypass={localReview&&localBypass?.subject.centerId===scope?.selected?localBypass:undefined}")&&v.includes("useBoCenterSelection")&&v.includes("scope.centers.some(center=>center.id===scope.selected)")&&
-   v.includes("(localReview?.provider??openingEvidenceApi).list({centerId,offset,limit")&&v.includes("response?.key===key")&&v.includes("allowed&&validRange")&&
+   v.includes(m11?"(localReview?.provider??api).list({centerId,offset,limit":"(localReview?.provider??openingEvidenceApi).list({centerId,offset,limit")&&v.includes("response?.key===key")&&v.includes("allowed&&validRange")&&
    !/BoDataGridSidePeek|BoCenterSelectionProvider|opening-shell-data|installOpeningFixture/.test(v)&&
    dp.includes('incoming.get("host")!==CHECKLIST_STAGE_HOST.BO')&&dp.includes('receiptId===CHECKLIST_STAGE_RECEIPT||receiptId===CHECKLIST_STAGE_BYPASS')&&dp.includes('if(!config)notFound()')&&dp.includes('bypass={receiptId===CHECKLIST_STAGE_BYPASS}')&&dp.includes('authorizeChecklistBoStage(url,incoming,env)')&&dp.includes("<OpeningEvidenceDetail")&&
    d.includes("BoFullDetail")&&d.includes("useBoCenterSelection")&&d.includes("provider=openingEvidenceApi")&&d.includes("provider.review(row,verdict,note,key)")&&
@@ -157,6 +167,18 @@ function nativeRunningClassesRoute(root,issues){
  const files=[base+"page.tsx",base+"RunningClassNativeEntry.tsx",base+"running-class-stage-admission.ts",base+"running-class-provider.ts",base+"running-class-stage-admission.test.ts"];
  if(files.some(f=>!fs.existsSync(path.join(root,f)))){issues.push(route+": missing exact native live contract");return false;}
  const [page,live,phase,provider]=files.map(f=>read(root,f));
+ const m11=[page,live,provider].some(x=>/productionReadUser|m11BoNativeBeEnabled|options\.readOnly/.test(x));
+ const exactM11=!m11||(
+   page.includes('if(m11BoNativeBeEnabled(env,host)){')&&
+   page.includes('incoming.get(M11_BO_ROUTE_HEADER)!=="/bo/running-classes"||selected===null')&&
+   /await authorizeM11BoOperations\(new Headers\(incoming\),env,"\/bo\/running-classes",selected==="none"\?null:selected\)\.catch\(\(\)=>forbidden\(\)\);\s*const actor=await authorizeBoShell\(new Headers\(incoming\),env\)\.catch\(\(\)=>forbidden\(\)\);/.test(page)&&
+   page.includes('if(!actor.permissionKeys.includes("membership.subscription.view"))forbidden()')&&
+   page.includes('productionReadUser={{displayName:actor.displayName}}')&&
+   live.includes('checklistRuntime={!productionReadUser&&checklistRuntime}')&&
+   live.includes('readOnly={!!productionReadUser}')&&
+   live.includes('window.location.origin!=="https://bo.pinohouse.art"||(init?.method??"GET")!=="GET"')&&
+   live.includes('u.searchParams.get("centerId")!==centerId')&&
+   provider.includes('const writable=!options.readOnly&&initial.permissionKeys?.includes("delivery.schedule.manage")===true'));
  const required=[
  [page,'if(env.APP_ENV==="staging"||isBoStagingHost(host)){if(host!=="bo.staging.pinohouse.art"||!boSkeletonEnabled(env,host))notFound();}'],
  [page,'else return <BoOperationalView view="running-classes"/>;'],
@@ -169,7 +191,7 @@ function nativeRunningClassesRoute(root,issues){
  [live,'if(!selected||!center.centers.some(c=>c.id===selected))return <RecordState status="denied"/>;'],
  [live,'fetcher("/api/bo/context?centerId="+encodeURIComponent(centerId),{method:"GET"})'],
  [live,'if(!body.data||body.data.userId!==expectedActorId)'],
- [live,'openRunningClassProvider({centerId,expectedActorId,context,selectedCenter:()=>abort.signal.aborted?"":centerId,fetcher,storage:window.sessionStorage})'],
+ [live,m11?'openRunningClassProvider({centerId,expectedActorId,readOnly,context,selectedCenter:()=>abort.signal.aborted?"":centerId,fetcher,storage:window.sessionStorage})':'openRunningClassProvider({centerId,expectedActorId,context,selectedCenter:()=>abort.signal.aborted?"":centerId,fetcher,storage:window.sessionStorage})'],
  [live,'runningClassLive:provider'],
  [live,'return()=>{abort.abort();opened?.dispose();};'],
  [live,'<BoRegistrationWorkspace source={session.source} moduleKey="classes" options={options} currentUser={user}/>'],
@@ -178,7 +200,7 @@ function nativeRunningClassesRoute(root,issues){
  [provider,'current.permissionKeys?.includes("membership.subscription.view")'],
  [provider,'if(write&&!writable)return fail("Running Class is read-only.");']
  ];
- const valid=mountsExactNamedComponent(files[0],page,"./RunningClassNativeEntry","RunningClassNativeEntry")&&
+ const valid=exactM11&&mountsExactNamedComponent(files[0],page,"./RunningClassNativeEntry","RunningClassNativeEntry")&&
  mountsExactNamedComponent(files[1],live,"../components/registration/BoRegistrationWorkspace","BoRegistrationWorkspace")&&
  required.every(([source,needle])=>source.includes(needle))&&
  !fs.existsSync(path.join(root,base+"RunningClassStagingEntry.tsx"))&&
@@ -197,7 +219,17 @@ function nativeParentRoute(root,issues){
  const source=files.map(f=>read(root,f));
  const [page,view,native,scope,local,access,query]=source;
  const required=[[0,"host!==\"bo.staging.pinohouse.art\"||env.APP_ENV!==\"staging\"||!boSkeletonEnabled(env,host)"],[0,"if(!canonicalParentRoute(query))notFound()"],[0,"await authorizeBoShell(new Headers(incoming),env)"],[0,"if(!actor.permissionKeys.includes(\"identity.parent_directory.view\"))forbidden()"],[0,"actorId={actor.userId} actorEmail={actor.email}"],[1,"user.email!==actorEmail"],[1,"!center.centers.some(c=>c.id===selected)"],[1,"loadNativeParentLiveGrants(scope,ctl.signal)"],[1,"if(state!==\"ready\")return <RecordState status={state}/>"],[1,"<ParentLiveScope.Provider value={scope}>"],[1,"load:async()=>{throw Error(\"Parent owns scoped native record transport\")"],[1,"content={<ParentDirectoryDsa/>}"],[3,"createContext<NativeParentLiveScope|null>(null)"],[4,"self.origin!==\"null\""],[5,"loadNativeParentContext(scope.centerId,signal,fetcher,scope.actorId)"],[5,"scope.canCreate&&grants.has(\"identity.parent.create\")"],[5,"scope.canEdit&&grants.has(\"identity.parent.edit\")"],[5,"raw.userId !== expectedActorId"],[5,"grants.has(\"identity.parent_directory.view\")"],[5,"scopes.centers.some(c => c.id === centerId)"],[2,"liveScope.centerId!==centerId"],[2,"return loadNativeParentLiveGrants(liveScope,signal)"],[2,"return loadNativeParentDirectory(centerId,ctl.signal)"],[2,"const current=fixture?grants:await reattest(ctl.signal)"],[7,"liveScope.centerId!==attempt.centerId"],[7,"await loadNativeParentLiveGrants(liveScope,ctl.signal)"],[7,"parentCreateMayEdit(previouslyUncertain,true)"],[8,"await loadNativeParentLiveGrants(liveScope,controller.signal)"],[8,"new URLSearchParams({centerId:liveScope.centerId})"],[6,"export const PARENT_ROUTE = \"/bo/parents\""],[6,"!uuid.test(value)"],[11,"return !previouslyUncertain&&definiteRejection"]];
- const valid=mountsExactNamedComponent(files[0],page,"./ParentStagingEntry","ParentStagingEntry")&&
+ const m11=[page,view].some(x=>/m11BoNativeBeEnabled|useBoM11NativeParentUser|production=/.test(x));
+ const exactM11=!m11||(
+   page.includes('const production=m11BoNativeBeEnabled(env,host)')&&
+   page.includes('if(!production&&(host!=="bo.staging.pinohouse.art"||env.APP_ENV!=="staging"||!boSkeletonEnabled(env,host)))notFound()')&&
+   page.includes('m11GuestParentPageQuery(M11_PARENT_PAGE,params);if(!scoped)notFound()')&&
+   page.includes('startsWith("pino_support_session=")))forbidden()')&&
+   page.includes('await authorizeM11BoShell(incoming,env,M11_PARENT_PAGE,scoped.centerId)')&&
+   page.includes('actorId={actor.userId} actorEmail={actor.email} production={production}')&&
+   view.includes('user=production?productionUser:stagingUser')&&
+   view.includes('productionUser=useBoM11NativeParentUser()'));
+ const valid=exactM11&&mountsExactNamedComponent(files[0],page,"./ParentStagingEntry","ParentStagingEntry")&&
  mountsExactNamedComponent(files[1],view,"../components/registration/BoRegistrationWorkspace","BoRegistrationWorkspace")&&
  mountsExactNamedComponent(files[1],view,"./ParentDirectoryDsa","ParentDirectoryDsa")&&
  mountsExactNamedComponent(files[2],native,"@/app/bo/components/registration/BoDataTable","BoDataTable")&&

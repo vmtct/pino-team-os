@@ -425,7 +425,7 @@ test("PAP-1970 exact native period admission fails closed for reversed scope, ar
  const root=fs.mkdtempSync(path.join(os.tmpdir(),"pap1970-period-entry-"));
  const file="app/bo/payroll-periods/page.tsx";
  try{
-  for(const p of [file,"app/bo/payroll-periods/BoNativePayrollPeriods.tsx","app/bo/payroll-periods/PayrollNativeTable.tsx"]){
+  for(const p of [file,"app/bo/payroll-periods/BoNativePayrollPeriods.tsx","app/bo/payroll-periods/PayrollNativeTable.tsx","app/bo/payroll-periods/layout.tsx","app/bo/payroll-periods/PayrollPiiReviewContext.tsx"]){
    const dest=path.join(root,p);fs.mkdirSync(path.dirname(dest),{recursive:true});
    fs.copyFileSync(path.join(repo,p),dest);
   }
@@ -438,13 +438,27 @@ test("PAP-1970 exact native period admission fails closed for reversed scope, ar
   assert.deepEqual(checkEntry(original),[]);
   for(const changed of [
    original.replace("return stagingUser ?", "return !stagingUser ?"),
-   original.replace("useBoStagingUser();","true;"),
+   original.replace("stagingUser=useBoStagingUser()","stagingUser=true"),
+   original.replace("phaseR=useM11PayrollPhaseR()","phaseR=true"),
+   original.replace("if(phaseR&&!stagingUser)","if(phaseR||!stagingUser)"),
+   original.replace("<BoNativePayrollPeriods readOnly/>","<BoNativePayrollPeriods/>"),
    original.replace("<BoNativePayrollPeriods/>","<BoNativePayrollPeriods arbitrary={true}/>"),
    original+"\nexport function Additional(){return <div/>;}\n",
    original.replace('from "./BoNativePayrollPeriods"','from "./OtherRenderer"'),
    original.replace('moduleKey="payroll-periods"','moduleKey="workforce-assignments"'),
   ])assert.ok(checkEntry(changed).length>0,changed);
   assert.ok(checkEntry(original,"workforce-assignments").length>0);
+  for(const [p,mutate] of [
+   ["layout.tsx",s=>s.replace("await authorizeM11BoOperations(","void Promise.resolve(")],
+   ["layout.tsx",s=>s.replace("scope===null","scope!==null")],
+   ["PayrollPiiReviewContext.tsx",s=>s.replace("M11PayrollPhaseRContext=createContext(false)","M11PayrollPhaseRContext=createContext(true)")],
+   ["PayrollPiiReviewContext.tsx",s=>s.replace("value={true}","value={false}")],
+  ]){
+   const full=path.join(root,"app/bo/payroll-periods",p),source=fs.readFileSync(full,"utf8"),bad=mutate(source);
+   assert.notEqual(bad,source);fs.writeFileSync(full,bad);
+   assert.ok(checkEntry(original).some(x=>x.includes("Phase R server admission/context")));
+   fs.writeFileSync(full,source);
+  }
   const viewPath=path.join(root,"app/bo/payroll-periods/BoNativePayrollPeriods.tsx");
   const wrapperPath=path.join(root,"app/bo/payroll-periods/PayrollNativeTable.tsx");
   const view=fs.readFileSync(viewPath,"utf8"),wrapper=fs.readFileSync(wrapperPath,"utf8");
