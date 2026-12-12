@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleHoProductionWorkerRequest, preserveProductionAssetFirst, type HoProductionWorkerEnv } from "./ho-production-worker-routing";
+import {planActorHeader} from "../app/ho/billing/product-plans/product-plan-http-contract";
 
 const host = "ho.pinohouse.art";
 const enabled = { APP_ENV: "production", HO_PRODUCTION_ADMISSION: "enabled", HO_PRODUCTION_FOUNDER_USER_IDS: "synthetic-founder" };
@@ -136,8 +137,14 @@ test("PAP-2706 integrated native Product Plans goes only to the authorized app d
  const id="01900000-0000-7000-8000-000000000001";
  const page="/ho/billing/product-plans",api="/api/ho/billing/product-plans";
  const off=fixture();assert.equal((await off.run(req(page))).status,404);assert.deepEqual(off.calls,[]);
- const f=fixture({...enabled,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"});
- for(const r of [req(page),req(api),req(api+"/"+id,"PATCH",host,host,"https://"+host)])assert.equal(await (await f.run(r)).text(),"application");
- for(const r of [req(page+"?m1Preview=1"),req(api,"PATCH",host,host,"https://"+host),req(api+"/"+id,"PATCH",host,host,"https://bo.pinohouse.art"),req(api+"/"+id+"/history","PATCH",host,host,"https://"+host),req("/api/ho/pinoria/worlds")])assert.equal((await f.run(r)).status,404);
+ const native={...enabled,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",HO_PRODUCTION_FOUNDER_USER_IDS:id};
+ const admitted={...native,PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:id,PAP2715_CORE_COMPATIBILITY_TREE:"861bb50f1b5385da2658549da1801cfb7aecfbd6"};
+ const planReq=(path:string,method="GET",extra:Record<string,string>={})=>new Request("https://"+host+path,{method,headers:{host,[planActorHeader]:id,origin:"https://"+host,"content-type":"application/json",...extra}});
+ for(const env of [native,{...admitted,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14"},{...admitted,HO_PRODUCTION_FOUNDER_USER_IDS:id+",01900000-0000-7000-8000-000000000002"}]){
+   const denied=fixture(env);assert.equal((await denied.run(planReq(api))).status,404);assert.deepEqual(denied.calls,[]);
+ }
+ const f=fixture(admitted);
+ for(const r of [req(page),planReq(api),planReq(api+"/"+id,"PATCH")])assert.equal(await (await f.run(r)).text(),"application");
+ for(const r of [req(page+"?m1Preview=1"),planReq(api,"PATCH"),planReq(api+"/"+id,"PATCH",{origin:"https://bo.pinohouse.art"}),planReq(api+"/"+id+"/history","PATCH"),req("/api/ho/pinoria/worlds"),req(api),planReq(api,"GET",{[planActorHeader]:"wrong"}),planReq(api+"/"+id,"PATCH",{"content-type":"text/plain"}),planReq(api,"GET",{"next-action":"synthetic"})])assert.equal((await f.run(r)).status,404);
  assert.deepEqual(f.calls,["app","app","app"]);
 });

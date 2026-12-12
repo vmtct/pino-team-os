@@ -5,8 +5,12 @@ const detail=readFileSync(new URL("../app/bo/components/registration/BoFullDetai
 const income=readFileSync(new URL("../app/bo/components/registration/BoStaffIncomeReadTab.tsx",import.meta.url),"utf8");
 
 test("PAP-876 adds Staff Thu nhập within canonical BO Full Detail",()=>{
-  for(const s of ['moduleKey === "staffs"','["Detail", "Thu nhập", "Lịch Sử"]','activeTab === "Thu nhập"','<BoStaffIncomeReadTab staffMemberId={record.id} load={staffReviewOnly ? async () => [] : undefined} />']) assert.ok(detail.includes(s),s);
+  for(const s of ['moduleKey === "staffs"','["Detail", "Thu nhập", "Lịch Sử"]','activeTab === "Thu nhập"','<BoStaffIncomeReadTab staffMemberId={record.id} load={staffReviewOnly ? async () => [] : staffIncomeLoad} />']) assert.ok(detail.includes(s),s);
   assert.ok(!detail.includes("StaffCompensationView"));
+  const entry=readFileSync(new URL("../app/bo/workforce/staffs/StaffDirectoryLiveEntry.tsx",import.meta.url),"utf8");
+  assert.match(entry,/productionRead\?\{fullDocumentNavigation:true,readOnly:true,staffIncomeLoad:async/);
+  assert.match(entry,/if\(!validCenter\)throw adapterError\(403\)/);
+  assert.match(entry,/readM11StaffCompensation\(\{session,actorId,centerId:selected,staffMemberId,signal:ctl.signal\}\)/);
 });
 test("PAP-876 income reveal calls Core private GET only after user click",()=>{
   for(const s of ["onClick={()=>void reveal()}","load=boApi.staffCompensation","await load(staffMemberId)","row.staffMemberId!==staffMemberId",'setState("denied")','state==="ready"']) assert.ok(income.includes(s),s);

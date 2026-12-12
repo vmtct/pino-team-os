@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { boNavigation } from "../app/bo/navigation";
+import { isBoM11RetiredUiPath } from "./team-m11-product-scope";
 import { TOS_HOME_FOOTER, TOS_SHIFT_FOOTER, TOS_CLASSROOM_FOOTER, TOS_TASKS_FOOTER, TOS_PINORIA_FOOTER, TOS_OPEN_STUDIO_FOOTER, TOS_TV_FOOTER } from "../app/components/tos-shell/navigation";
 import { BO_HOSTNAME, BO_STAGING_HOSTNAME, TOS_HOSTNAME, decideHostBoundary, requiresBoStaffPasswordSession } from "./host-boundary";
 
@@ -49,7 +50,18 @@ export function verifyReleaseRouteContracts(root: string): string[] {
   const problems: string[] = [];
   const boHrefs = collectNavHrefs(boNavigation.flatMap((g) => g.items as NavItem[]));
   if (boHrefs.length < 20) problems.push("suspiciously_empty_bo_navigation");
-  for (const href of boHrefs) for (const issue of checkPageContract(root, (href === "/bo/pinoria-avatars" || href === "/bo/classroom-diaries" || href === "/bo/bills" || href === "/bo/piner-posts" || href === "/bo/guests" || href === "/bo/mytime-workshops" || href === "/bo/enrollments") ? BO_STAGING_HOSTNAME : BO_HOSTNAME, href)) problems.push("bo_nav:"+href+":"+issue);
+  for (const href of boHrefs) {
+    // The shared legacy registry also serves Staging. The production chrome
+    // filters these retired families; explicitly prove both sides of the fence.
+    if (isBoM11RetiredUiPath(href)) {
+      for (const issue of checkPageContract(root, BO_STAGING_HOSTNAME, href)) problems.push("bo_stage_retained:"+href+":"+issue);
+      if (decideHostBoundary(BO_HOSTNAME, href).action !== "not_found") problems.push("bo_retired_production_exposed:"+href);
+      const shell=readFileSync(join(root,"app/bo/shell/BoApplicationShell.tsx"),"utf8");
+      if (!shell.includes(".filter(item => !isBoM11RetiredUiPath(item.href))")) problems.push("bo_retired_navigation_filter_missing:"+href);
+      continue;
+    }
+    for (const issue of checkPageContract(root, (href === "/bo/pinoria-avatars" || href === "/bo/classroom-diaries" || href === "/bo/bills" || href === "/bo/piner-posts" || href === "/bo/guests" || href === "/bo/mytime-workshops" || href === "/bo/enrollments") ? BO_STAGING_HOSTNAME : BO_HOSTNAME, href)) problems.push("bo_nav:"+href+":"+issue);
+  }
   const tosAppHrefs = [...new Set([...collectNavHrefs([...TOS_HOME_FOOTER, ...TOS_SHIFT_FOOTER, ...TOS_CLASSROOM_FOOTER, ...TOS_TASKS_FOOTER, ...TOS_PINORIA_FOOTER, ...TOS_OPEN_STUDIO_FOOTER, ...TOS_TV_FOOTER]), "/training", "/check-in"])];
   for (const href of tosAppHrefs) for (const issue of checkPageContract(root, TOS_HOSTNAME, href)) problems.push("tos_nav:"+href+":"+issue);
   for (const api of coreApis) for (const issue of checkApiContract(root, api.path, api.handler, api.marker)) problems.push("bo_api:"+api.path+":"+issue);

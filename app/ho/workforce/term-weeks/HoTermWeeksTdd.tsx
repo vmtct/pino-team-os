@@ -44,7 +44,7 @@ export function HoTermWeeksTdd({productionActor,productionAccessReadOnly=false}:
         {productionActor?<button type="button" className="primary-btn" disabled title={"Ch\u1ec9 \u0111\u1ecdc: t\u1ea1o tu\u1ea7n ch\u01b0a kh\u1ea3 d\u1ee5ng."}>{"T\u1ea1o tu\u1ea7n"}</button>:<HoGlobalWeekCreate authorized={ready.adapter.context.authorize("operating_cycle.global_week.manage")} onVerified={()=>setRefresh(n=>n+1)}/> }
         <SurfaceWorkspace key={refresh} adapter={ready.adapter} navigation={ready.navigation} initialQuery={termWeekQuery}
           detailApprovedExtension={(row,context,activeTab,_principalId,onSaved)=>
-            productionActor?<p role="note">{"Thao t\u00e1c n\u00e0y ch\u01b0a kh\u1ea3 d\u1ee5ng."}</p>:activeTab==="registration-lock"
+            productionActor?(activeTab==="registration-lock"||activeTab==="metadata-edit"?<button type="button" disabled title={"Thao t\u00e1c n\u00e0y ch\u01b0a kh\u1ea3 d\u1ee5ng."}>{"L\u01b0u thay \u0111\u1ed5i"}</button>:null):activeTab==="registration-lock"
               ? <HoGlobalWeekLockEditor key={row.id} termWeekId={row.id}
                 authorized={context.authorize("operating_cycle.global_week.lock")} onSaved={onSaved} />
               : activeTab==="metadata-edit"

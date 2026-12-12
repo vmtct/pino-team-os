@@ -6,6 +6,14 @@ import { checkApiContract, checkPageContract, collectNavHrefs, verifyReleaseRout
 test("PAP-867: every advertised BO route and contracted API has a valid page/host/dispatch path", () => {
   assert.deepEqual(verifyReleaseRouteContracts(process.cwd()), []);
 });
+test("PAP-2706 retained Staging legacy navigation does not reopen retired Production routes",()=>{
+  const root=process.cwd();
+  for(const href of ["/bo/content","/bo/system/policies"]){
+    assert.deepEqual(checkPageContract(root,"bo.staging.pinohouse.art",href),[]);
+    assert.ok(checkPageContract(root,BO_HOSTNAME,href).includes("host_denied"));
+  }
+  assert.deepEqual(verifyReleaseRouteContracts(root),[]);
+});
 test("PAP-867: missing navigation page fails without any browser session", () => {
   assert.ok(checkPageContract(process.cwd(), BO_HOSTNAME, "/bo/not-a-real-menu").includes("missing_page"));
 });
