@@ -1,6 +1,7 @@
 "use client";
-import {useEffect,useId,useRef,useState} from "react";
+import {useEffect,useId,useMemo,useRef,useState} from "react";
 import {DrawerFrame,TableFrame,TosButton} from "@pino/design-system/react";
+import {createM11HoBillsFetcher} from "@/lib/ho-m11-bills-contract";
 import {loadBill,voidBill} from "@/lib/ho-bills-client";
 import {canVoidBill,type HoBill,type BillItem,type BillTransaction} from "@/lib/ho-bills-contract";
 import {BoApiError} from "@/lib/bo-api-error";
@@ -8,7 +9,8 @@ import {billMoney} from "./schema";
 import {billLinkedLabel} from "@/lib/bill-table-presentation";
 
 export type BillLocalPreview={bill:HoBill;studentLabel:(id:string)=>string|null};
-export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;onSaved:()=>void;localPreview?:BillLocalPreview}) {
+export function BillDomain({id,tab,onSaved,localPreview,productionActor}:{id:string;tab:string;onSaved:()=>void;localPreview?:BillLocalPreview;productionActor?:string}) {
+  const fetcher=useMemo(()=>productionActor?createM11HoBillsFetcher(productionActor):fetch,[productionActor]);
   const [bill,setBill]=useState<HoBill|null>(null);
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
@@ -22,18 +24,18 @@ export function BillDomain({id,tab,onSaved,localPreview}:{id:string;tab:string;o
   const formId=useId();
   useEffect(()=>{
     const c=new AbortController();
-    void (localPreview?(localPreview.bill.bill.id===id?Promise.resolve(localPreview.bill):Promise.reject(Error("Không có Bill mẫu."))):loadBill(id,fetch,c.signal)).then(b=>{if(!c.signal.aborted){setBill(b);setLocked(false);}})
+    void (localPreview?(localPreview.bill.bill.id===id?Promise.resolve(localPreview.bill):Promise.reject(Error("Không có Bill mẫu."))):loadBill(id,fetcher,c.signal)).then(b=>{if(!c.signal.aborted){setBill(b);setLocked(false);}})
       .catch(e=>{if(!c.signal.aborted)setError(e instanceof Error?e.message:"Không thể tải Bill.");});
     return ()=>c.abort();
-  },[id,retry,localPreview]);
+  },[id,retry,localPreview,fetcher]);
   const reload=()=>{if(writing.current)return;setBill(null);setOpen(false);setError("");setRetry(n=>n+1);};
   const close=()=>{if(!writing.current)setOpen(false);};
   const submit=async()=>{
     if(localPreview||writing.current||locked||!bill||bill.bill.id!==id||!canVoidBill(bill)||!confirmed||!reason.trim()||reason.trim().length>500)return;
     writing.current=true;setBusy(true);setError("");
     try {
-      await voidBill(bill,reason,intent.current);
-      const saved=await loadBill(id);
+      await voidBill(bill,reason,intent.current,fetcher);
+      const saved=await loadBill(id,fetcher);
       if(!saved.bill.voidedAt||saved.paymentState!=="VOID"||saved.bill.version!==bill.bill.version+1)
         throw Error("Chưa xác minh kết quả Void. Tải lại Bill.");
       setBill(saved);setOpen(false);onSaved();

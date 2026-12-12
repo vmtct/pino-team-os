@@ -33,7 +33,7 @@ export default async function HoLayout({ children }: { children: React.ReactNode
     if (error instanceof BoShellGateError && error.status === 401) redirect("/staff-login" + (returnTo ? "?returnTo=" + encodeURIComponent(returnTo) : ""));
     forbidden();
   }
-  if (production) return <HoReleaseNavigationProvider productPlans={productPlans}><ChecklistNavProvider enabled={false}>{children}</ChecklistNavProvider></HoReleaseNavigationProvider>;
+  if (production) return <HoReleaseNavigationProvider productPlans={productPlans} bills={productPlans}><ChecklistNavProvider enabled={false}>{children}</ChecklistNavProvider></HoReleaseNavigationProvider>;
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:ChecklistStageEnv&ChecklistRuntimeEnv};
   const checklistVisible=configuredChecklistRuntime(env)?Boolean(await readHoChecklistAdmissionForRender()):Boolean(configuredChecklistStage(env));
   return <ChecklistNavProvider enabled={checklistVisible}>{children}</ChecklistNavProvider>;

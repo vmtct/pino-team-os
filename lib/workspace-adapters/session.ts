@@ -1,4 +1,5 @@
 import { BoApiError } from "../bo-api-error";
+import {createM11HoBillsFetcher,m11HoBillsApi} from "../ho-m11-bills-contract";
 import { isHoBillsRequest } from "../ho-bills-contract";
 import { isGlobalTermsRequest } from "../ho-global-terms-contract";
 import { decideHostBoundary, HO_STAGING_HOSTNAME, isBoHostname } from "../host-boundary";
@@ -27,6 +28,8 @@ export function hoProductionCentersSession(origin: string | undefined, fetcher: 
   return createSurfaceSession("HO", origin, fetcher, undefined, true);
 }
 
+export function hoProductionBillsSession(origin:string|undefined,actorId:string,fetcher:typeof fetch=fetch){return createSurfaceSession("HO",origin,createM11HoBillsFetcher(actorId,fetcher),undefined,true,null,actorId,true);}
+
 /** PAP-2706: Posts-only client aperture, server BFF independently requires exact release admission. */
 export function boProductionPostSession(origin:string,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource}){
  return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"posts");
@@ -39,7 +42,7 @@ export function boProductionStaffSession(origin:string,fetcher:typeof fetch|unde
 export function boProductionDiarySession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"classroom-diaries",expectedActor);}
 export function boProductionMissionSession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"missions",expectedActor);}
 export function boProductionPassSession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"open-studio-passes",expectedActor);}
-function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|"enrollments"|"bills"|"staffs"|"classroom-diaries"|"missions"|"open-studio-passes"|null=null,expectedActor?:string) {
+function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|"enrollments"|"bills"|"staffs"|"classroom-diaries"|"missions"|"open-studio-passes"|null=null,expectedActor?:string,productionHoBills=false) {
   const base = new URL(origin ?? window.location.origin);
   if (productionHo && (surface !== "HO" || base.origin !== HO_PRODUCTION_ORIGIN)) throw adapterError(404);
   if(productionFeature&&(surface!=="BO"||base.origin!=="https://"+M11_BO_PROD_HOST||!center))throw adapterError(404);
@@ -79,7 +82,9 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     if(staffRoute&&(!principal||principal.userId!==expectedActor||revoked||!grants.has("staff.record.view")||!grants.has(staffRoute.permission)))throw adapterError(403);
     if(productionFeature==="guests"&&!scopeRead&&(!principal||principal.userId!==expectedActor||revoked))throw adapterError(403);
     // PAP-1017: only the two existing server-authorized Center reads; no client grant.
-    if (productionHo && (url.search || !isHoProductionCentersRead(url.pathname, method))) throw adapterError(404);
+    const billRead=productionHoBills&&method==="GET"&&!url.search&&m11HoBillsApi(url.pathname,method);
+    if (productionHo && (url.search || !(productionHoBills?url.pathname==="/api/bo/context"&&method==="GET"||billRead:isHoProductionCentersRead(url.pathname, method)))) throw adapterError(404);
+    if(billRead&&(!principal||principal.userId!==expectedActor||revoked||!grants.has("billing.view")))throw adapterError(403);
     const admittedHoGlobalTerms = surface === "HO" && !url.search && isGlobalTermsRequest(url.pathname, method);
     const admittedHoBills = surface === "HO" && method === "GET" && !url.search && isHoBillsRequest(url.pathname, method);
     const admittedHoPassInventory = surface === "HO" && method === "GET" && url.pathname === "/api/ho/open-studio/walkin/inventory";
@@ -166,7 +171,7 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     if (expectedActor&&data.userId!==expectedActor||principal && principal.userId !== data.userId) { grants.clear(); revoked = true; throw adapterError(401); }
     if (revoked) throw adapterError(403);
     const next = new Set(data.permissionKeys as string[]);
-    if (!next.has("team.bo.access")) { grants.clear(); revoked = true; throw adapterError(403); }
+    if (!next.has("team.bo.access")||productionHoBills&&!next.has("billing.view")) { grants.clear(); revoked = true; throw adapterError(403); }
     if (center) {
       const allowed = await json(center.source, signal);
       const centers = center.source === "centers" ? allowed : (allowed as { centers?: unknown })?.centers;
