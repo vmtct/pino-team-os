@@ -107,7 +107,7 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
     const options={registry:new TddRegistry(),definition:assignmentDefinition,provider:assignmentProvider,centerId,centerSource};
     const session=productionActor?boProductionMissionSession(undefined,fetch,{id:centerId,source:"centers"},productionActor):null;
     const scopedFetch:typeof fetch|undefined=session?async(input,init)=>{const signal=init?.signal?AbortSignal.any([controller.signal,init.signal]):controller.signal;await session.refresh(signal);const response=await session.transport(input,{...init,signal});await session.refresh(signal);return response;}:undefined;
-    const load=()=>session?bindSurface(session,options,controller.signal):createBoTddAdapter({registry:new TddRegistry(),definition:assignmentDefinition,provider:assignmentProvider,centerId,centerSource},controller.signal);
+    const load=()=>session?bindSurface(session,options,controller.signal):createBoTddAdapter({registry:new TddRegistry(),definition:assignmentDefinition,provider:assignmentProvider,centerId:centerId,centerSource},controller.signal);
     void load().then(bound => {
         adapter = bound;
         if (controller.signal.aborted) { bound.dispose(); return; }
