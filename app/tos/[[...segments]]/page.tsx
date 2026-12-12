@@ -3,6 +3,7 @@ import {authorizeTosChecklistStage} from "@/lib/pap2451-tos-checklist-admission.
 import {TosChecklistStageReview} from "@/app/components/tos-vnext/TosChecklistStageReview";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {headers} from "next/headers";
+import type {ComponentProps} from "react";
 import {notFound,redirect,forbidden} from "next/navigation";
 import {authorizeTosV4Staging,authorizeTosV4Production,TosV4GateError,type TosV4GateEnv} from "@/lib/tos-v4-staging-gate";
 import {TeamAuthError} from "@/lib/team-auth";
@@ -33,10 +34,22 @@ export default async function TosCanonicalPage({params,searchParams}:{
  let checklistProof:Awaited<ReturnType<typeof authorizeTosChecklistStage>>|null=null;
  let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;
  let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
+ // A gate rejection terminates the request; JSX is constructed only after admission.
+ function rejectGate(error:unknown):never{
+  if(error instanceof TosV4GateError&&error.status===404)notFound();
+  if((error instanceof TeamAuthError||error instanceof TosV4GateError)&&error.status===401)redirect(tosStagingAuthPath("/staff-login",returnTo));
+  if(error instanceof TosV4GateError&&error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED")redirect(tosStagingAuthPath("/staff-password/change",returnTo));
+  forbidden();
+ }
+ type GateEnv=TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2];
+ let env:GateEnv;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]};
-
-  if(incoming.get("host")==="tos.pinohouse.art"){
+  const context=await getCloudflareContext({async:true}) as unknown as {env:GateEnv};
+  env=context.env;
+ }catch(error){return rejectGate(error);}
+ if(incoming.get("host")==="tos.pinohouse.art"){
+  let productionView:{kind:"native";key:string;props:ComponentProps<typeof TosVNextIntegrationClient>}|{kind:"shell";props:ComponentProps<typeof TosM11Shell>};
+  try{
    const route=resolveTosVNextStaticPath(pathname);
    if(!m11TosShellEnabled(env,"tos.pinohouse.art")||!route||"view" in entry.route||incoming.get(M11_TOS_ROUTE_HEADER)!==route.path)throw new TosV4GateError(404,"PRODUCTION_NOT_ADMITTED");
    const actor=await authorizeTosV4Production(incoming,env);
@@ -45,27 +58,32 @@ export default async function TosCanonicalPage({params,searchParams}:{
    if(!centers||!center)throw new TosV4GateError(403,"CENTER_SCOPE_DENIED");
    if(nativeTosShiftEnabled(env,"tos.pinohouse.art")&&(route.app==="home"||route.app==="shift")){
     const scope=m11TosShiftScope(actor,center.id);if(!scope)throw new TosV4GateError(403,"STAFF_SCOPE_INVALID");
-    return <TosVNextIntegrationClient key={scope.actorId+":"+scope.centerId+":"+route.path} progressiveHome canonicalEntry={{route,centerId:center.id}} nativeShiftScope={scope}/>;
+    productionView={kind:"native",key:scope.actorId+":"+scope.centerId+":"+route.path,props:{progressiveHome:true,canonicalEntry:{route,centerId:center.id},nativeShiftScope:scope}};
    }
-   if(route.app==="reception"&&nativeTosReceptionEnabled(env,"tos.pinohouse.art")){
+   else if(route.app==="reception"&&nativeTosReceptionEnabled(env,"tos.pinohouse.art")){
     const scope=m11TosShiftScope(actor,center.id);if(!scope)throw new TosV4GateError(403,"STAFF_SCOPE_INVALID");
-    return <TosVNextIntegrationClient key={scope.actorId+":"+scope.centerId+":"+route.path} progressiveHome canonicalEntry={{route,centerId:center.id}} nativeShiftScope={scope} nativeReception={{passWrites:nativeTosPassWriteEnabled(env,"tos.pinohouse.art")}}/>;
+    productionView={kind:"native",key:scope.actorId+":"+scope.centerId+":"+route.path,props:{progressiveHome:true,canonicalEntry:{route,centerId:center.id},nativeShiftScope:scope,nativeReception:{passWrites:nativeTosPassWriteEnabled(env,"tos.pinohouse.art")}}};
    }
-   if((route.app==="shift-lead"||route.app==="training")&&nativeTosContextReadsEnabled(env,"tos.pinohouse.art")){
+   else if((route.app==="shift-lead"||route.app==="training")&&nativeTosContextReadsEnabled(env,"tos.pinohouse.art")){
     const scope=m11TosShiftScope(actor,center.id);if(!scope)throw new TosV4GateError(403,"STAFF_SCOPE_INVALID");
-    return <TosVNextIntegrationClient key={scope.actorId+":"+scope.centerId+":"+route.path} progressiveHome canonicalEntry={{route,centerId:center.id}} nativeShiftScope={scope} nativeContextReads/>;
+    productionView={kind:"native",key:scope.actorId+":"+scope.centerId+":"+route.path,props:{progressiveHome:true,canonicalEntry:{route,centerId:center.id},nativeShiftScope:scope,nativeContextReads:true}};
    }
-   if(route.app==="station"&&nativeTosStationReadsEnabled(env,"tos.pinohouse.art")){
+   else if(route.app==="station"&&nativeTosStationReadsEnabled(env,"tos.pinohouse.art")){
     const scope=m11TosShiftScope(actor,center.id);if(!scope)throw new TosV4GateError(403,"STAFF_SCOPE_INVALID");
-    return <TosVNextIntegrationClient key={scope.actorId+":"+scope.centerId+":"+route.path} progressiveHome canonicalEntry={{route,centerId:center.id}} nativeShiftScope={scope} nativeStationReads/>;
+    productionView={kind:"native",key:scope.actorId+":"+scope.centerId+":"+route.path,props:{progressiveHome:true,canonicalEntry:{route,centerId:center.id},nativeShiftScope:scope,nativeStationReads:true}};
    }
-   if(route.app==="classroom"&&nativeTosClassroomReadsEnabled(env,"tos.pinohouse.art")){
+   else if(route.app==="classroom"&&nativeTosClassroomReadsEnabled(env,"tos.pinohouse.art")){
     const scope=m11TosShiftScope(actor,center.id);if(!scope)throw new TosV4GateError(403,"STAFF_SCOPE_INVALID");
-    return <TosVNextIntegrationClient key={scope.actorId+":"+scope.centerId+":"+route.path} progressiveHome canonicalEntry={{route,centerId:center.id}} nativeShiftScope={scope} nativeClassroomReads/>;
+    productionView={kind:"native",key:scope.actorId+":"+scope.centerId+":"+route.path,props:{progressiveHome:true,canonicalEntry:{route,centerId:center.id},nativeShiftScope:scope,nativeClassroomReads:true}};
    }
    // Unqualified other app integrations remain locked until their scoped contracts are ready.
-   return <TosM11Shell path={route.path} center={center} centers={centers}/>;
-  }
+   else productionView={kind:"shell",props:{path:route.path,center,centers}};
+  }catch(error){return rejectGate(error);}
+  if(productionView.kind==="shell")return <TosM11Shell {...productionView.props}/>;
+  const {nativeShiftScope:scope,...props}=productionView.props;
+  return <TosVNextIntegrationClient key={productionView.key} {...props} nativeShiftScope={scope}/>;
+ }
+ try{
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
   const newStaffEntry=entry.route.app!=="home"&&entry.route.app!=="shift"&&entry.route.app!=="classroom";
@@ -83,12 +101,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
     if(!cameraProof&&entry.route.tab==="today"&&entry.centerId)shiftProof=await authorizeShiftRuntime(url,incoming,env,entry);
    }
   }
- }catch(error){
-  if(error instanceof TosV4GateError&&error.status===404)notFound();
-  if((error instanceof TeamAuthError||error instanceof TosV4GateError)&&error.status===401)redirect(tosStagingAuthPath("/staff-login",returnTo));
-  if(error instanceof TosV4GateError&&error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED")redirect(tosStagingAuthPath("/staff-password/change",returnTo));
-  forbidden();
- }
+ }catch(error){return rejectGate(error);}
  if(pathname!==entry.route.path)redirect(tosVNextScopedHref(entry.route.path,entry.centerId));
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
