@@ -621,7 +621,11 @@
           "file": "lib/ho-global-termweeks-read-facade.ts",
           "owner": "PAP-1198"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
+        {"file":"lib/ho-m11-terms-contract.ts","owner":"PAP-2706"},
+        {"file":"lib/ho-m11-terms-session.ts","owner":"PAP-2706"},
+        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
+        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/ho/workforce/term-weeks/schema.ts",
@@ -1016,7 +1020,8 @@
         {"file":"lib/ho-m11-terms-contract.ts","owner":"PAP-2706"},
         {"file":"lib/ho-m11-terms-session.ts","owner":"PAP-2706"},
         {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
+        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"},
+        {"file":"app/ho/HoReleaseNavigation.tsx","owner":"PAP-2706"}
       ],
       "schema": {
         "file": "app/ho/operating-cycle/global-terms/schema.ts",

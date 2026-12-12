@@ -18,3 +18,25 @@ export function createM11HoTermsFetcher(actorId:string,fetcher:typeof fetch=fetc
   return fetcher(u.toString(),{...init,method:m,headers:h,credentials:"same-origin",cache:"no-store",redirect:"error"});
  };
 }
+
+/** PAP-2706 / PAP-1295: exact read-only Global TermWeek table/drawer/detail.
+ * The existing Global TermWeek writer and registration lock remain Staging-only. */
+export const M11_HO_TERM_WEEKS_PAGE="/ho/workforce/term-weeks",M11_HO_TERM_WEEKS_API="/api/ho/workforce/global-termweeks",M11_HO_TERM_WEEKS_MARKER="x-pino-m11-ho-termweeks";
+export function m11HoTermWeeksPermissions(keys:readonly string[]){return ["team.bo.access","operating_cycle.global_week.lock"].every(key=>keys.includes(key));}
+export function m11HoTermWeeksPage(q:URLSearchParams){return m11HoTermsPage(q);}
+export function targetsM11HoTermWeeksApi(p:string){let s=p;try{s=decodeURIComponent(s)}catch{}s=s.toLowerCase().replace(/[/]+$/,"");return s===M11_HO_TERM_WEEKS_API||s.startsWith(M11_HO_TERM_WEEKS_API+"/");}
+export function m11HoTermWeeksRequest(request:Request){
+ const u=new URL(request.url),h=request.headers;
+ return u.origin==="https://ho.pinohouse.art"&&h.get("host")==="ho.pinohouse.art"&&u.pathname===M11_HO_TERM_WEEKS_API&&request.method==="GET"&&!u.search&&!u.hash&&!u.username&&!u.password&&!h.has("next-action")&&!h.has("x-pino-staging-core-version")&&h.get(M11_HO_TERM_WEEKS_MARKER)==="v1"&&recordId(h.get(M11_HO_TERMS_ACTOR))&&(!h.has("sec-fetch-site")||h.get("sec-fetch-site")==="same-origin")&&(!h.has("origin")||h.get("origin")===u.origin);
+}
+export function createM11HoTermWeeksFetcher(actorId:string,fetcher:typeof fetch=fetch):typeof fetch{
+ if(!recordId(actorId))throw Error("Invalid HO Global TermWeek actor");
+ const origin="https://ho.pinohouse.art";
+ return async(input,init)=>{
+  if(input instanceof Request)throw Error("Explicit Global TermWeek request required");
+  const u=new URL(String(input),origin),h=new Headers(init?.headers),m=(init?.method??"GET").toUpperCase();
+  if(u.origin!==origin||u.pathname!==M11_HO_TERM_WEEKS_API||u.search||u.hash||u.username||u.password||m!=="GET"||init?.body!=null||["authorization","cookie","host","x-pino-surface","x-pino-staging-core-version","next-action",M11_HO_TERM_WEEKS_MARKER,M11_HO_TERMS_ACTOR].some(k=>h.has(k)))throw Error("Global TermWeek request not admitted");
+  h.set(M11_HO_TERM_WEEKS_MARKER,"v1");h.set(M11_HO_TERMS_ACTOR,actorId);
+  return fetcher(u.toString(),{...init,method:"GET",headers:h,credentials:"same-origin",cache:"no-store",redirect:"error"});
+ };
+}

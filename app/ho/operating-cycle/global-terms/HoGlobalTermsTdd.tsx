@@ -3,6 +3,7 @@ import "@pino/design-system/bo-tokens.css";
 import "@pino/design-system/components.css";
 import { useEffect,useState } from "react";
 import Link from "next/link";
+import {useHoReleaseTermWeeks} from "@/app/ho/HoReleaseNavigation";
 import { HoWorkspace } from "@/app/ho/HoWorkspace";
 import { SurfaceWorkspace } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
@@ -21,6 +22,7 @@ function formatTermDate(value:string){return value.slice(8,10)+"/"+value.slice(5
 type F=typeof globalTermFields;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>;fetcher:typeof fetch};
 export function HoGlobalTermsTdd({productionActor,productionAccessReadOnly=false}:{productionActor?:string;productionAccessReadOnly?:boolean}={}){
+  const canOpenTermWeeks=useHoReleaseTermWeeks();
   const [ready,setReady]=useState<Ready|null>(null),[error,setError]=useState(false),[retry,setRetry]=useState(0),[refresh,setRefresh]=useState(0);
   const [editor,setEditor]=useState<{action:"create"|"delete";id?:string}|null>(null);
   useEffect(()=>{
@@ -49,7 +51,7 @@ export function HoGlobalTermsTdd({productionActor,productionAccessReadOnly=false
             ? <div role="list">
                 {term.weeks.map(w=><div className="v24-prop-item" role="listitem" key={w.id}>
                   <span className="v24-prop-key">{w.code}</span>
-                  {productionActor?<span className="v24-prop-value"><span>{formatTermDate(w.startDate)} – {formatTermDate(w.endDate)}</span><span className="settings-hint">{w.rhythmKey}</span></span>:<Link className="v24-prop-value"
+                  {productionActor&&!canOpenTermWeeks?<span className="v24-prop-value"><span>{formatTermDate(w.startDate)} – {formatTermDate(w.endDate)}</span><span className="settings-hint">{w.rhythmKey}</span></span>:<Link className="v24-prop-value"
                     href={"/ho/workforce/term-weeks?record="+w.id} prefetch={false}
                     aria-label={"Xem "+w.code+" từ "+formatTermDate(w.startDate)+" đến "+formatTermDate(w.endDate)}>
                     <span>{formatTermDate(w.startDate)} – {formatTermDate(w.endDate)}</span>
@@ -58,7 +60,7 @@ export function HoGlobalTermsTdd({productionActor,productionAccessReadOnly=false
                 </div>)}
               </div>
             : <div className="v24-audit-empty" role="status">Chưa có tuần trong học kỳ này.</div>}
-          <p className="settings-hint">{productionActor?"Quản lý Global TermWeeks chưa khả dụng.":<Link href="/ho/workforce/term-weeks" prefetch={false}>Đi đến quản lý Global TermWeeks</Link>}</p>
+          <p className="settings-hint">{productionActor&&!canOpenTermWeeks?"Quản lý Global TermWeeks chưa khả dụng.":<Link href="/ho/workforce/term-weeks" prefetch={false}>Đi đến quản lý Global TermWeeks</Link>}</p>
         </section>;
       }}} />
     {editor&&<HoGlobalTermEditor key={editor.action+editor.id} action={editor.action} id={editor.id} fetcher={ready.fetcher} onClose={()=>setEditor(null)} onSaved={()=>{

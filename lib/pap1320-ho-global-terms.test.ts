@@ -154,7 +154,9 @@ test("PAP-2706 Global Terms private ingress and native scope remain exact",()=>{
   const req=(path:string,method="GET",extra:Record<string,string>={})=>new Request(prod+path,{method,headers:{host,...mark,...(method==="POST"?{origin:prod,"content-type":"application/json","idempotency-key":"synthetic-term-command"}:{}),...extra}});
   for(const path of [M11_HO_TERMS_PAGE,M11_HO_TERMS_PAGE+"?record="+id,base,base+"/"+id])assert.equal(decideHoProductionIngress(req(path),config),"application",path);
   for(const path of [base,base+"/"+id+"/update",base+"/"+id+"/delete"])assert.equal(decideHoProductionIngress(req(path,"POST"),config),"application",path);
-  for(const path of [base+"/",base+"?centerId="+id,base+"/"+id+"/update",base+"/foreign",M11_HO_TERMS_PAGE+"?record=fixture","/api/ho/workforce/global-termweeks","/ho/workforce/term-weeks"])assert.equal(decideHoProductionIngress(req(path),config),"deny",path);
+  for(const path of [base+"/",base+"?centerId="+id,base+"/"+id+"/update",base+"/foreign",M11_HO_TERMS_PAGE+"?record=fixture","/api/ho/workforce/global-termweeks","/ho/workforce/term-weeks?record=fixture"])assert.equal(decideHoProductionIngress(req(path),config),"deny",path);
+  assert.equal(decideHoProductionIngress(req("/ho/workforce/term-weeks"),config),"application");
+  assert.equal(decideHoProductionIngress(req("/ho/workforce/term-weeks","POST"),config),"deny");
   assert.equal(decideHoProductionIngress(req(base,"GET",{[M11_HO_TERMS_MARKER]:""}),config),"deny");
   assert.equal(decideHoProductionIngress(req(base,"POST",{origin:"https://foreign.invalid"}),config),"deny");
   assert.equal(decideHoProductionIngress(req(base,"DELETE"),config),"deny");
