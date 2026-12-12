@@ -62,7 +62,7 @@ function ScopedDiary({selected,centerSource,date,productionActor}:{selected:stri
  useEffect(()=>{
   const controller=new AbortController();let adapter:AuthenticatedSurfaceAdapter<F>|null=null;
   const options={registry:new TddRegistry(),definition:diaryDefinition,provider:productionActor?productionDiaryProvider:diaryProvider,centerId:selected,centerSource};
-  const load=async()=>{if(!productionActor)return createBoTddAdapter(options,controller.signal);
+  const load=async()=>{if(!productionActor)return createBoTddAdapter({registry:new TddRegistry(),definition:diaryDefinition,provider:diaryProvider,centerId:selected,centerSource},controller.signal);
    const session=boProductionDiarySession(undefined,fetch,{id:selected,source:"centers"},productionActor);
    try{return await bindSurface(session,options,controller.signal);}catch(e){session.dispose();throw e;}
   };

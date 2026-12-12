@@ -26,7 +26,7 @@ export function HoBillsTdd({productionActor,productionAccessReadOnly=false}:{pro
     const controller=new AbortController();let adapter:AuthenticatedSurfaceAdapter<F>|null=null;
     const options={registry:new TddRegistry(verifyBillExtension),definition:billDefinition,provider:billProvider};
     const session=productionActor?hoProductionBillsSession(undefined,productionActor):null;
-    void (session?bindSurface(session,options,controller.signal):createHoTddAdapter(options,controller.signal))
+    void (session?bindSurface(session,options,controller.signal):createHoTddAdapter({registry:new TddRegistry(verifyBillExtension),definition:billDefinition,provider:billProvider},controller.signal))
       .then(value=>{adapter=value;if(controller.signal.aborted){value.dispose();return;}
         setReady({adapter:value,navigation:productionActor?hoProductionBillsNavigation(billQuery):browserTddNavigation("HO","bills",billQuery)});})
       .catch(()=>{if(!controller.signal.aborted)setError("Không thể xác minh quyền HO Bills.");});

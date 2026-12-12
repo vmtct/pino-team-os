@@ -57,7 +57,7 @@ function ScopedPasses({centerId,centerSource,productionActor}:{centerId:string;c
   const options={registry:new TddRegistry(),definition:passDefinition,provider:passProvider,centerId,centerSource};
   const session=productionActor?boProductionPassSession(undefined,fetch,{id:centerId,source:"centers"},productionActor):null;
   const scopedFetch:typeof fetch|undefined=session?async(input,init)=>{const signal=init?.signal?AbortSignal.any([controller.signal,init.signal]):controller.signal;await session.refresh(signal);const r=await session.transport(input,{...init,signal});await session.refresh(signal);return r;}:undefined;
-  const load=()=>session?bindSurface(session,options,controller.signal):createBoTddAdapter(options,controller.signal);
+  const load=()=>session?bindSurface(session,options,controller.signal):createBoTddAdapter({registry:new TddRegistry(),definition:passDefinition,provider:passProvider,centerId,centerSource},controller.signal);
   void load().then(async bound=>{
     adapter=bound;
     if(controller.signal.aborted){bound.dispose();return;}

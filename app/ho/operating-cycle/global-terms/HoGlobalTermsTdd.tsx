@@ -28,7 +28,7 @@ export function HoGlobalTermsTdd({productionActor,productionAccessReadOnly=false
     const production=productionActor?hoProductionTermsSession(productionActor,undefined):null;
     const session=production??surfaceSession("HO",undefined);
     const options={registry:new TddRegistry(verifyGlobalTermApproval),definition:globalTermDefinition,provider:globalTermProvider};
-    void (production?bindSurface(production,options,controller.signal):createHoTddAdapter(options,controller.signal)).then(result=>{
+    void (production?bindSurface(production,options,controller.signal):createHoTddAdapter({registry:new TddRegistry(verifyGlobalTermApproval),definition:globalTermDefinition,provider:globalTermProvider},controller.signal)).then(result=>{
       adapter=result;if(controller.signal.aborted){result.dispose();return;}
       setReady({adapter:result,navigation:production?hoProductionTermsNavigation(globalTermQuery):browserTddNavigation("HO","globalTerms",globalTermQuery),fetcher:production?.featureFetcher??session.transport});
     }).catch(()=>{if(!controller.signal.aborted)setError(true);});

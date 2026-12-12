@@ -36,7 +36,7 @@ function BillsAtCenter({centerId,centerSource,productionRead}:{centerId:string;c
  useEffect(()=>{const ctl=new AbortController();let bound:AuthenticatedSurfaceAdapter<F>|null=null;
   const options={registry:new TddRegistry(),definition:billDefinition,provider:billProvider,centerId:centerId,centerSource};
   const load=async()=>{
-   if(!productionRead)return createBoTddAdapter(options,ctl.signal);
+   if(!productionRead)return createBoTddAdapter({registry:new TddRegistry(),definition:billDefinition,provider:billProvider,centerId:centerId,centerSource},ctl.signal);
    const session=boProductionSchoolSession("bills",undefined,fetch,{id:centerId,source:centerSource});
    try{return await bindSurface(session,{...options,provider:{...billProvider,detail:(id,scope,fetcher,signal)=>billProvider.detail(id,scope,(input,init)=>{const u=new URL(String(input),location.origin);if(u.pathname.startsWith("/api/bo/billing/bills/")){u.searchParams.set("centerId",centerId);u.searchParams.set("draftId",id);}return fetcher(u,init);},signal)}},ctl.signal);}catch(e){session.dispose();throw e;}
   };
