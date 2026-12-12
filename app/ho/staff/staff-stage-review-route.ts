@@ -4,7 +4,7 @@ import {STAFF_DIRECTORY_MOCK_ID} from "@/app/bo/workforce/staffs/staff-directory
 export const STAFF_REVIEW_QUERY="staffReview";
 export const STAFF_HO_REVIEW_ORIGIN="https://ho.staging.pinohouse.art";
 export const STAFF_BO_REVIEW_ORIGIN="https://bo.staging.pinohouse.art";
-export type StaffReviewEnv={APP_ENV?:string;BO_UI_ONLY?:string;STAFF_M1_REVIEW?:string};
+export type StaffReviewEnv={APP_ENV?:string;BO_UI_ONLY?:string;STAFF_M1_REVIEW?:string;STAFF_COMBINED_M1B_REVIEW?:string};
 export type StaffReviewSurface="HO"|"BO";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const views=["all","active","deactivated","register"] as const;
