@@ -129,6 +129,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test scripts/team-m12-ci-hygiene.test.mjs
+          node scripts/team-m12-ci-hygiene.mjs "$PWD" "$RUNNER_TEMP/pap2724-ci-generated"
+          test -z "$(git status --porcelain)"
           node scripts/team-m12-core-repin-package.mjs "$PWD" "$RUNNER_TEMP/pap2724-core-repin-package"
       - name: PAP-2724 retain immutable package from exact successful CI
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rt-20261211-tw-01-m12-team-core-repin' && github.actor == 'vmtct' && github.triggering_actor == 'vmtct' && github.run_attempt == '1'
