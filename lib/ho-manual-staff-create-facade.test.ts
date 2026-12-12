@@ -145,3 +145,38 @@ test("PAP-2395 stale or missing expected principal never dispatches a command or
  const h=bindingFixture();const req=new Request("https://"+HO_STAGING_HOSTNAME+"/api/ho/staff/directory/"+id(2),{headers:{host:HO_STAGING_HOSTNAME,cookie:"pino_staff_password_session=synthetic-session","x-pino-expected-staff-principal":"qa-stale"}});
  assert.equal((await handleHoManualStaffDirectory(req,h.env)).status,403);assert.ok(h.calls.every(r=>r.path==="context"||r.path==="ho/admission"));
 });
+
+import {decideHoProductionIngress,safeHoProductionReturnTo} from "./ho-production-admission";
+test("PAP-2715 exact Core compatibility admits only record-only Staff and current Founder",async()=>{
+ const founder=id(8),origin="https://ho.pinohouse.art",base="/api/ho/staff",calls:BoAccessRequest[]=[];
+ const env:HoManualStaffCreateEnv={APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:founder,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:founder,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14",PINO_BO_CORE:{async executeWithStaffPassword(r,token){
+  calls.push(r);if(token!=="synthetic-session")return {status:401,body:{},requestId:"qa"};
+  if(r.path==="context")return {status:200,body:{data:{userId:founder,email:"qa@example.invalid",surface:"BO",entitled:true,permissionKeys:["team.bo.access"]}},requestId:"qa"};
+  if(r.path==="ho/admission")return {status:200,body:{data:{admitted:true}},requestId:"qa"};
+  if(r.path==="ho/workforce/manual-staff/create")return {status:201,body:{data:receipt},requestId:"qa"};
+  if(r.path==="ho/workforce/manual-staff/create/receipt")return {status:200,body:{data:{state:"COMMITTED",receipt}},requestId:"qa"};
+  if(r.path==="ho/workforce/manual-staff/directory")return {status:200,body:{data:[nativeRow]},requestId:"qa"};
+  if(r.path==="ho/workforce/manual-staff/directory/"+id(2))return {status:200,body:{data:{...nativeRow,mobile:null,email:null,gender:null,birthDate:null,loginEmail:null,centers:[]}},requestId:"qa"};
+  return {status:404,body:{},requestId:"qa"};
+ }}};
+ const make=(suffix:string,method="GET",body?:unknown,extra:Record<string,string>={})=>new Request(origin+base+suffix,{method,headers:{host:"ho.pinohouse.art",cookie:"pino_staff_password_session=synthetic-session","x-pino-expected-staff-principal":founder,...(method==="POST"?{origin,"content-type":"application/json","idempotency-key":"qa-create-123"}:{}),...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const effects=()=>calls.filter(c=>c.path!=="context"&&c.path!=="ho/admission");
+ for(const e of [{...env,PAP2715_CORE_COMPATIBILITY_TREE:"old"},{...env,PAP2715_HO_PRODUCTION_COMPATIBILITY:""},{...env,HO_PRODUCTION_FOUNDER_USER_IDS:founder+","+id(9)}])assert.equal((await handleHoManualStaffCreate(make("/create","POST",command),e)).status,404);
+ for(const req of [make("/directory?center=wrong"),make("/directory/STAFF-MOCK"),make("/directory","GET",undefined,{"x-pino-expected-staff-principal":id(9)}),make("/directory","GET",undefined,{"sec-fetch-site":"cross-site"}),make("/directory","GET",undefined,{"next-action":"synthetic"}),make("/directory","GET",undefined,{"x-pino-staging-core-version":"synthetic"})])assert.equal((await handleHoManualStaffDirectory(req,env)).status,404);
+ for(const req of [make("/create","POST",command,{origin:"https://evil.invalid"}),make("/create","POST",command,{"idempotency-key":"bad"}),make("/create","GET"),make("/activate","POST",command)])assert.equal((await handleHoManualStaffCreate(req,env)).status,404);
+ assert.equal(effects().length,0);
+ assert.equal((await handleHoManualStaffCreate(make("/create","POST",{...command,login:null}),env)).status,400);
+ assert.equal((await handleHoManualStaffCreate(make("/create","POST",{...command,existingPersonId:id(3)}),env)).status,403);
+ assert.equal((await handleHoManualStaffCreate(make("/create","POST",{...command,roleId:id(9)}),env)).status,400);
+ assert.equal((await handleHoManualStaffCreate(make("/create","POST",command,{cookie:""}),env)).status,401);
+ assert.equal(effects().length,0);
+ assert.equal((await handleHoManualStaffDirectory(make("/directory"),env)).status,200);
+ assert.equal((await handleHoManualStaffDirectory(make("/directory/"+id(2)),env)).status,200);
+ assert.equal((await handleHoManualStaffCreate(make("/create","POST",command),env)).status,201);
+ assert.equal((await handleHoManualStaffReceipt(make("/create/receipt","POST",{centerId:id(1)}),env)).status,200);
+ assert.deepEqual(effects().map(r=>r.path),["ho/workforce/manual-staff/directory","ho/workforce/manual-staff/directory/"+id(2),"ho/workforce/manual-staff/create","ho/workforce/manual-staff/create/receipt"]);
+ assert.equal(safeHoProductionReturnTo("/ho/staff?record="+id(2),false,true),"/ho/staff?record="+id(2));
+ assert.equal(safeHoProductionReturnTo("/ho/staff?record=mock",false,true),null);
+ assert.equal(decideHoProductionIngress(new Request(origin+"/ho/staff",{headers:{host:"ho.pinohouse.art"}}),{...env,PAP2715_HO_PRODUCTION_COMPATIBILITY:""}),"application");
+ for(const path of ["/api/ho/staff/activate","/api/ho/staff/role","/api/ho/staff/password-reset","/api/ho/system/people"])assert.equal(decideHoProductionIngress(new Request(origin+path,{headers:{host:"ho.pinohouse.art","x-pino-expected-staff-principal":founder}}),env),"deny");
+});

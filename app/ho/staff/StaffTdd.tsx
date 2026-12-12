@@ -1,7 +1,11 @@
 "use client";
 import "@pino/design-system/bo-tokens.css";
 import "@pino/design-system/components.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState,useMemo,useContext } from "react";
+import {TddRenderer} from "@/app/components/workspace-renderer/Renderer";
+import {TddHostMenu} from "@/app/components/workspace-adapters/SurfaceWorkspace";
+import {manualStaffDefinition,manualStaffQuery,type ManualStaffFields} from "./manual-create-contract";
+import type {AuthorizationContext,TableQuery} from "@/lib/workspace-schema";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
 import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
 import { TddRegistry } from "@/lib/workspace-schema";
@@ -17,8 +21,17 @@ import { staffDefinition, staffFields, staffProvider, staffQuery } from "./schem
 type F = typeof staffFields;
 type Ready = { adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F> };
 /** Existing HO host + TDD controller: Salary owns data and permission-bound provider only. */
-export function StaffTdd({nativePrincipalId,createAdmission}:{nativePrincipalId?:string;createAdmission?:StaffCreateAdmission}={}) {
-  return nativePrincipalId ? <StaffNativeWorkspace key={nativePrincipalId} principalId={nativePrincipalId} createAdmission={createAdmission}/> : <LegacyStaffTdd/>;
+export function StaffTdd({nativePrincipalId,createAdmission,productionActor,productionAccessReadOnly=false}:{nativePrincipalId?:string;createAdmission?:StaffCreateAdmission;productionActor?:string;productionAccessReadOnly?:boolean}={}) {
+  return nativePrincipalId ? <StaffNativeWorkspace key={nativePrincipalId} principalId={nativePrincipalId} createAdmission={createAdmission} productionActor={productionActor} productionAccessReadOnly={productionAccessReadOnly}/> : <LegacyStaffTdd/>;
+}
+const lockedStaffRegistry=new TddRegistry();
+const lockedStaffSchema=lockedStaffRegistry.register({...manualStaffDefinition,data:{id:"staff-production-locked",list:async()=>{throw Error("Staff compatibility unavailable")},detail:async()=>{throw Error("Staff compatibility unavailable")}}});
+export function StaffBackendLocked({permissionKeys,productionAccessReadOnly}:{permissionKeys:readonly string[];productionAccessReadOnly:boolean}){
+ return <HoWorkspace module="staffs" productionReadOnly productionAccessReadOnly={productionAccessReadOnly} content={<StaffLockedContent permissionKeys={permissionKeys}/>}/>;
+}
+function StaffLockedContent({permissionKeys}:{permissionKeys:readonly string[]}){
+ const menu=useContext(TddHostMenu),context=useMemo<AuthorizationContext>(()=>({surface:"HO",authorize:key=>permissionKeys.includes(key)}),[permissionKeys]);const [query,setQuery]=useState<TableQuery<ManualStaffFields>>(manualStaffQuery);
+ return <><TddRenderer view={{kind:"table",mobileMenu:menu("menu-btn"),props:{registry:lockedStaffRegistry,schema:lockedStaffSchema,context,query,rows:[],status:"error",onQueryChange:setQuery,onOpen:()=>{}}}}/><p role="alert">Core Production chưa hỗ trợ dữ liệu. Các thao tác đã khóa.</p></>;
 }
 function LegacyStaffTdd() {
   const [ready, setReady] = useState<Ready | null>(null);

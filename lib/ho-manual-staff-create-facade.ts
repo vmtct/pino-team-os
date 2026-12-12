@@ -1,6 +1,7 @@
 // PAP-2358 · WFM-STAFF / HO Manual Staff Creation.
 // Feature-local BFF boundary; not mounted before Core route and policy admission.
-import { authorizeHoShell, type HoEnv } from "./ho-auth";
+import { authorizeHoShell, authorizeHoProductionShell, type HoEnv } from "./ho-auth";
+import {decideHoProductionIngress,m11HoCoreCompatibilityFounder} from "./ho-production-admission";
 import { BoShellGateError } from "./bo-shell-gate";
 import { HO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import { callBoAccessCoreWithStaffPassword, type BoAccessCoreBinding } from "./bo-core";
@@ -46,14 +47,16 @@ export function parseHoManualStaffCommand(value:unknown):Omit<StaffCreateCommand
 export async function handleHoManualStaffCreate(request:Request,env:HoManualStaffCreateEnv):Promise<Response>{
   try{
     const url=new URL(request.url);
-    if(env.APP_ENV!=="staging"||normalizeHostname(request.headers.get("host")||url.hostname)!==HO_STAGING_HOSTNAME||
+    const production=env.APP_ENV==="production"&&!!m11HoCoreCompatibilityFounder(env)&&decideHoProductionIngress(request,env)==="application";
+    if((!production&&(env.APP_ENV!=="staging"||normalizeHostname(request.headers.get("host")||url.hostname)!==HO_STAGING_HOSTNAME))||
        url.pathname!=="/api/ho/staff/create"||url.search)return reject("PLATFORM_NOT_FOUND",404);
     if(request.method!=="POST")return reject("PLATFORM_METHOD_NOT_ALLOWED",405);
-    if(request.headers.get("origin")!=="https://"+HO_STAGING_HOSTNAME||
+    if(request.headers.get("origin")!==(production?url.origin:"https://"+HO_STAGING_HOSTNAME)||
        request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()!=="application/json")return reject("HO_REQUEST_DENIED",403);
     const idempotencyKey=request.headers.get("idempotency-key")?.trim();
     if(!idempotencyKey||!keyPattern.test(idempotencyKey))return reject("PLATFORM_INVALID_INPUT",400);
-    const actor=await authorizeHoShell(request.headers,env);
+    const actor=production?await authorizeHoProductionShell(request.headers,env):await authorizeHoShell(request.headers,env);
+    if(production&&(actor.userId!==m11HoCoreCompatibilityFounder(env)||!actor.entitled||!actor.permissionKeys.includes("team.bo.access")))return reject("HO_ACCESS_DENIED",403);
     if(!actor.userId)return reject("HO_ACCESS_DENIED",403);
     const expected=request.headers.get(staffExpectedPrincipalHeader);
     if(!validExpectedStaffPrincipal(expected)||expected!==actor.userId)return reject("HO_STAFF_PRINCIPAL_CHANGED",403);
@@ -61,6 +64,8 @@ export async function handleHoManualStaffCreate(request:Request,env:HoManualStaf
     if(credential.kind!=="password")return reject("IDENTITY_UNAUTHORIZED",401);
     const command=parseHoManualStaffCommand(await request.json().catch(()=>null));
     if(!command)return reject("PLATFORM_INVALID_INPUT",400);
+    // Existing Person picker is not admitted in this compatibility slice.
+    if(production&&command.existingPersonId!==undefined)return reject("HO_PERSON_LINK_UNAVAILABLE",403);
     const response=await callBoAccessCoreWithStaffPassword(env.PINO_BO_CORE,{
       method:"POST",path:"ho/workforce/manual-staff/create",body:command,idempotencyKey,
     },credential.token);
@@ -82,14 +87,16 @@ export async function handleHoManualStaffCreate(request:Request,env:HoManualStaf
 export async function handleHoManualStaffReceipt(request:Request,env:HoManualStaffCreateEnv):Promise<Response>{
   try{
     const url=new URL(request.url);
-    if(env.APP_ENV!=="staging"||normalizeHostname(request.headers.get("host")||url.hostname)!==HO_STAGING_HOSTNAME||
+    const production=env.APP_ENV==="production"&&!!m11HoCoreCompatibilityFounder(env)&&decideHoProductionIngress(request,env)==="application";
+    if((!production&&(env.APP_ENV!=="staging"||normalizeHostname(request.headers.get("host")||url.hostname)!==HO_STAGING_HOSTNAME))||
        url.pathname!=="/api/ho/staff/create/receipt"||url.search)return reject("PLATFORM_NOT_FOUND",404);
     if(request.method!=="POST")return reject("PLATFORM_METHOD_NOT_ALLOWED",405);
-    if(request.headers.get("origin")!=="https://"+HO_STAGING_HOSTNAME||
+    if(request.headers.get("origin")!==(production?url.origin:"https://"+HO_STAGING_HOSTNAME)||
        request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()!=="application/json")return reject("HO_REQUEST_DENIED",403);
     const idempotencyKey=request.headers.get("idempotency-key")?.trim();
     if(!idempotencyKey||!keyPattern.test(idempotencyKey))return reject("PLATFORM_INVALID_INPUT",400);
-    const actor=await authorizeHoShell(request.headers,env);
+    const actor=production?await authorizeHoProductionShell(request.headers,env):await authorizeHoShell(request.headers,env);
+    if(production&&(actor.userId!==m11HoCoreCompatibilityFounder(env)||!actor.entitled||!actor.permissionKeys.includes("team.bo.access")))return reject("HO_ACCESS_DENIED",403);
     if(!actor.userId)return reject("HO_ACCESS_DENIED",403);
     const expected=request.headers.get(staffExpectedPrincipalHeader);
     if(!validExpectedStaffPrincipal(expected)||expected!==actor.userId)return reject("HO_STAFF_PRINCIPAL_CHANGED",403);
@@ -120,11 +127,13 @@ export async function handleHoManualStaffDirectory(request:Request,env:HoManualS
   try{
     const url=new URL(request.url),base="/api/ho/staff/directory";
     const id=url.pathname===base?null:url.pathname.startsWith(base+"/")?url.pathname.slice(base.length+1):"";
-    if(env.APP_ENV!=="staging"||normalizeHostname(request.headers.get("host")||url.hostname)!==HO_STAGING_HOSTNAME||
+    const production=env.APP_ENV==="production"&&!!m11HoCoreCompatibilityFounder(env)&&decideHoProductionIngress(request,env)==="application";
+    if((!production&&(env.APP_ENV!=="staging"||normalizeHostname(request.headers.get("host")||url.hostname)!==HO_STAGING_HOSTNAME))||
       url.search||(id!==null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)))return reject("PLATFORM_NOT_FOUND",404);
     if(request.method!=="GET")return reject("PLATFORM_METHOD_NOT_ALLOWED",405);
     if(request.body!==null||request.headers.has("idempotency-key"))return reject("PLATFORM_INVALID_INPUT",400);
-    const actor=await authorizeHoShell(request.headers,env);
+    const actor=production?await authorizeHoProductionShell(request.headers,env):await authorizeHoShell(request.headers,env);
+    if(production&&(actor.userId!==m11HoCoreCompatibilityFounder(env)||!actor.entitled||!actor.permissionKeys.includes("team.bo.access")))return reject("HO_ACCESS_DENIED",403);
     if(!actor.userId)return reject("HO_ACCESS_DENIED",403);
     const expected=request.headers.get(staffExpectedPrincipalHeader);
     if(expected!==null&&(!validExpectedStaffPrincipal(expected)||expected!==actor.userId))return reject("HO_STAFF_PRINCIPAL_CHANGED",403);

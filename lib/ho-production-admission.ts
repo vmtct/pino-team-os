@@ -6,6 +6,7 @@ import { validateHoAuditQuery } from "./ho-access-guard";
 import {planRequest,planActorHeader} from "../app/ho/billing/product-plans/product-plan-http-contract";
 import {catalogPath,isPlanId} from "../app/ho/billing/product-plans/product-plan-native-contract";
 import {M11_SPACE_PAGE,parseLiveSpaceQuery,targetsM11SpaceApi,m11SpaceRequest} from "./ho-learning-space-contract";
+import {M11_HO_STAFF_PAGE,m11HoStaffPage,targetsM11HoStaffApi,m11HoStaffRequest} from "./ho-m11-staff-contract";
 import {nativePath as productPlanPage,parseNativePlanQuery,nativePlanUrl} from "../app/ho/billing/product-plans/product-plan-navigation";
 
 export const HO_PRODUCTION_HOSTNAME = "ho.pinohouse.art";
@@ -69,7 +70,7 @@ export function m11HoCoreCompatibilityFounder(env:HoProductionAdmissionEnv):stri
   return hoProductionNativeBeEnabled(env)&&env.PAP2715_HO_PRODUCTION_COMPATIBILITY==="pap2715-v1"&&env.PAP2715_CORE_COMPATIBILITY_TREE==="9e7eb0aadbb4222d2fd51a8a32008977a1016b14"&&isPlanId(founder)&&env.HO_PRODUCTION_FOUNDER_USER_IDS===founder?founder:null;
 }
 export function isHoProductionContentPage(path: string, accessReads = false, nativeBe = false): boolean {
-  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_SPACE_PAGE||path===M11_HO_BILLS_PAGE||path===M11_HO_TERMS_PAGE||path===M11_HO_TERM_WEEKS_PAGE||path===M11_HO_DIARY_PAGE||m11HoLearningFeature(path)!==null));
+  return path === "/ho" || path === "/ho/centers" || (accessReads && accessReadPages.has(path)) || (nativeBe && (path === productPlanPage||path===M11_SPACE_PAGE||path===M11_HO_STAFF_PAGE||path===M11_HO_BILLS_PAGE||path===M11_HO_TERMS_PAGE||path===M11_HO_TERM_WEEKS_PAGE||path===M11_HO_DIARY_PAGE||m11HoLearningFeature(path)!==null));
 }
 export function hoProductionRouteAllowed(pathname: string, method: string, accessReads = false, nativeBe = false): boolean {
   if(nativeBe&&(pathname===M11_HO_DIARY_PAGE&&["GET","HEAD"].includes(method)||m11HoDiaryApi(new URL(pathname,HO_PRODUCTION_ORIGIN),method)))return true;
@@ -77,7 +78,7 @@ export function hoProductionRouteAllowed(pathname: string, method: string, acces
   if(nativeBe&&((pathname===M11_HO_TERMS_PAGE&&["GET","HEAD"].includes(method))||m11HoTermsApi(pathname,method)))return true;
   if(nativeBe&&(m11HoLearningFeature(pathname)!==null&&["GET","HEAD"].includes(method)||m11HoLearningApi(new URL(pathname,HO_PRODUCTION_ORIGIN),method)))return true;
   if(nativeBe&&((pathname===M11_HO_BILLS_PAGE&&["GET","HEAD"].includes(method))||m11HoBillsApi(pathname,method)))return true;
-  if(nativeBe && (pathname===productPlanPage||pathname===M11_SPACE_PAGE) && (method==="GET"||method==="HEAD"))return true;
+  if(nativeBe && (pathname===productPlanPage||pathname===M11_SPACE_PAGE||pathname===M11_HO_STAFF_PAGE) && (method==="GET"||method==="HEAD"))return true;
   if (method === "GET") return readPages.has(pathname) || readApis.has(pathname) ||
     (accessReads && (accessReadPages.has(pathname) || isHoProductionAccessReadApi(pathname)));
   if (method === "HEAD") return readPages.has(pathname) || (accessReads && accessReadPages.has(pathname));
@@ -100,6 +101,7 @@ export function safeHoProductionReturnTo(raw: string | null | undefined, accessR
     if(nativeBe&&path===M11_HO_TERMS_PAGE){const state=m11HoTermsPage(parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe&&m11HoLearningFeature(path)){const state=m11HoLearningPage(path,parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
     if(nativeBe&&path===M11_HO_BILLS_PAGE){const state=m11HoBillsPage(parsed.searchParams);return state?path+(state.record?"?record="+encodeURIComponent(state.record):""):null;}
+    if(nativeBe&&path===M11_HO_STAFF_PAGE){const state=m11HoStaffPage(parsed.searchParams);return state?path+(state.record?"?record="+state.record:""):null;}
     if(nativeBe&&path===M11_SPACE_PAGE){if([...parsed.searchParams.keys()].some(k=>k!=="record"))return null;const q=parseLiveSpaceQuery(parsed.searchParams);return q?path+(q.record?"?record="+q.record:""):null;}
     if(nativeBe && path===productPlanPage){
       const state=parseNativePlanQuery(parsed.searchParams);
@@ -155,6 +157,7 @@ export function decideHoProductionIngress(request: Request, env: HoProductionAdm
   if(targetsM11HoTermsApi(pathname))return nativeBe&&m11HoTermsRequest(request)?"application":"deny";
   if(targetsM11HoLearningApi(pathname))return nativeBe&&m11HoLearningRequest(request)?"application":"deny";
   if(targetsM11HoBillsApi(pathname))return nativeBe&&m11HoBillsRequest(request)?"application":"deny";
+  if(targetsM11HoStaffApi(pathname)){const founder=m11HoCoreCompatibilityFounder(env);return founder&&m11HoStaffRequest(request,founder)?"application":"deny";}
   if(targetsM11SpaceApi(pathname)){const founder=m11HoCoreCompatibilityFounder(env);return founder&&m11SpaceRequest(request,founder)?"application":"deny";}
   // PAP-2715: no Product Plan aperture until exact compatibility configuration is independently admitted.
   let planPath=pathname;try{planPath=decodeURIComponent(planPath)}catch{}

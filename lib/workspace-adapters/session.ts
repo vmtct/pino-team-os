@@ -1,4 +1,6 @@
 import { BoApiError } from "../bo-api-error";
+import {m11HoStaffApi} from "../ho-m11-staff-contract";
+import {staffExpectedPrincipalHeader} from "../ho-manual-staff-create-client";
 import {createM11HoBillsFetcher,m11HoBillsApi} from "../ho-m11-bills-contract";
 import { isHoBillsRequest } from "../ho-bills-contract";
 import { isGlobalTermsRequest } from "../ho-global-terms-contract";
@@ -28,6 +30,9 @@ export function hoProductionCentersSession(origin: string | undefined, fetcher: 
   return createSurfaceSession("HO", origin, fetcher, undefined, true);
 }
 
+/** PAP-2715: exact native Staff read adapter; record-only commands retain their own BFF. */
+export function hoProductionStaffSession(origin:string|undefined,actorId:string,fetcher:typeof fetch=fetch){return createSurfaceSession("HO",origin,fetcher,undefined,true,null,actorId,false,true);}
+
 export function hoProductionBillsSession(origin:string|undefined,actorId:string,fetcher:typeof fetch=fetch){return createSurfaceSession("HO",origin,createM11HoBillsFetcher(actorId,fetcher),undefined,true,null,actorId,true);}
 
 /** PAP-2706: Posts-only client aperture, server BFF independently requires exact release admission. */
@@ -42,9 +47,10 @@ export function boProductionStaffSession(origin:string,fetcher:typeof fetch|unde
 export function boProductionDiarySession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"classroom-diaries",expectedActor);}
 export function boProductionMissionSession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"missions",expectedActor);}
 export function boProductionPassSession(origin:string|undefined,fetcher:typeof fetch|undefined,center:{id:string;source:CenterSource},expectedActor:string){return createSurfaceSession("BO",origin,fetcher??fetch,center,false,"open-studio-passes",expectedActor);}
-function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|"enrollments"|"bills"|"staffs"|"classroom-diaries"|"missions"|"open-studio-passes"|null=null,expectedActor?:string,productionHoBills=false) {
+function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, fetcher: typeof fetch, center: { id: string; source: CenterSource } | undefined, productionHo: boolean,productionFeature:"posts"|"guests"|"enrollments"|"bills"|"staffs"|"classroom-diaries"|"missions"|"open-studio-passes"|null=null,expectedActor?:string,productionHoBills=false,productionHoStaff=false) {
   const base = new URL(origin ?? window.location.origin);
   if (productionHo && (surface !== "HO" || base.origin !== HO_PRODUCTION_ORIGIN)) throw adapterError(404);
+  if(productionHoStaff&&(!productionHo||!expectedActor||!/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(expectedActor)))throw adapterError(403);
   if(productionFeature&&(surface!=="BO"||base.origin!=="https://"+M11_BO_PROD_HOST||!center))throw adapterError(404);
   if((productionFeature==="guests"||productionFeature==="staffs"||productionFeature==="classroom-diaries"||productionFeature==="missions"||productionFeature==="open-studio-passes")&&(!expectedActor||!/^[-0-9a-f]{36}$/.test(expectedActor)))throw adapterError(403);
   if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password ||
@@ -83,7 +89,9 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     if(productionFeature==="guests"&&!scopeRead&&(!principal||principal.userId!==expectedActor||revoked))throw adapterError(403);
     // PAP-1017: only the two existing server-authorized Center reads; no client grant.
     const billRead=productionHoBills&&method==="GET"&&!url.search&&m11HoBillsApi(url.pathname,method);
-    if (productionHo && (url.search || !(productionHoBills?url.pathname==="/api/bo/context"&&method==="GET"||billRead:isHoProductionCentersRead(url.pathname, method)))) throw adapterError(404);
+    const staffDirectoryRead=productionHoStaff&&!url.search&&m11HoStaffApi(url.pathname,method)==="directory";
+    if (productionHo && (url.search || !(productionHoBills?url.pathname==="/api/bo/context"&&method==="GET"||billRead:productionHoStaff?isHoProductionCentersRead(url.pathname,method)||staffDirectoryRead:isHoProductionCentersRead(url.pathname, method)))) throw adapterError(404);
+    if(staffDirectoryRead&&(!principal||principal.userId!==expectedActor||revoked||!grants.has("team.bo.access")))throw adapterError(403);
     if(billRead&&(!principal||principal.userId!==expectedActor||revoked||!grants.has("billing.view")))throw adapterError(403);
     const admittedHoGlobalTerms = surface === "HO" && !url.search && isGlobalTermsRequest(url.pathname, method);
     const admittedHoBills = surface === "HO" && method === "GET" && !url.search && isHoBillsRequest(url.pathname, method);
@@ -139,6 +147,8 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
         /%2f|%5c|\.\./i.test(url.pathname) || (!productionHo && !nativePostRoute && !nativeGuestRoute && !guestParentRoute && !schoolRoute && !staffRoute && !diaryRoute && !missionRead && !missionWrite && !passRead && !passWrite && decideHostBoundary(base.host, url.pathname, method).action !== "next") ||
         (surface === "HO" && method !== "GET" && !admittedHoGlobalTerms)) throw adapterError(404);
     const headers = new Headers(init?.headers);
+    if(productionHoStaff&&headers.has(staffExpectedPrincipalHeader))throw adapterError(403);
+    if(staffDirectoryRead)headers.set(staffExpectedPrincipalHeader,expectedActor!);
     if(headers.has(M11_PASS_MARKER)||productionFeature==="open-studio-passes"&&headers.has(M11_PASS_ACTOR))throw adapterError(403);
     if(passRead||passWrite){headers.set(M11_PASS_MARKER,M11_PASS_VERSION);headers.set(M11_PASS_ACTOR,expectedActor!);}
     if(headers.has(M11_MISSION_MARKER)||productionFeature==="missions"&&headers.has(M11_MISSION_ACTOR))throw adapterError(403);

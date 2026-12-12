@@ -1,4 +1,7 @@
-import { StaffTdd } from "./StaffTdd";
+import { StaffTdd,StaffBackendLocked } from "./StaffTdd";
+import {authorizeHoProductionCentersForRender} from "@/lib/ho-production-render-auth.server";
+import {HO_PRODUCTION_HOSTNAME,hoProductionNativeBeEnabled,hoProductionAccessReadsEnabled,m11HoCoreCompatibilityFounder} from "@/lib/ho-production-admission";
+import {m11HoStaffPage} from "@/lib/ho-m11-staff-contract";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { forbidden,notFound } from "next/navigation";
@@ -16,6 +19,15 @@ export default async function HoStaffPage({ searchParams }: { searchParams: Prom
   const query = await searchParams;
   const incoming = new Headers(await headers());
   const { env } = await getCloudflareContext({ async: true }) as unknown as { env: HoEnv & StaffReviewEnv };
+  if(incoming.get("host")===HO_PRODUCTION_HOSTNAME){
+    if(!hoProductionNativeBeEnabled(env))notFound();
+    const params=new URLSearchParams();for(const [k,v] of Object.entries(query)){if(typeof v==="string")params.append(k,v);else if(Array.isArray(v))for(const value of v)params.append(k,value);}
+    if(!m11HoStaffPage(params))notFound();
+    const actor=await authorizeHoProductionCentersForRender();
+    if(!actor.entitled||!actor.userId||!actor.permissionKeys.includes("team.bo.access"))forbidden();
+    const accessReads=hoProductionAccessReadsEnabled(env);
+    return m11HoCoreCompatibilityFounder(env)===actor.userId?<StaffTdd nativePrincipalId={actor.userId} createAdmission="record-only" productionActor={actor.userId} productionAccessReadOnly={accessReads}/>:<StaffBackendLocked permissionKeys={actor.permissionKeys} productionAccessReadOnly={accessReads}/>;
+  }
   if(Object.hasOwn(query,STAFF_REVIEW_QUERY)){
     const host=normalizeHostname(incoming.get("host")||"");
     if(!staffStageReviewEnabled(env,"HO",host))notFound();
