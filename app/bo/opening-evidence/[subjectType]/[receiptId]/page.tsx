@@ -1,3 +1,5 @@
+import {authorizeM11OpeningPage} from "@/lib/bo-m11-opening-render.server";
+import {M11_OPENING_PAGE} from "@/lib/bo-m11-opening-contract";
 import {headers} from "next/headers";
 import {forbidden,notFound} from "next/navigation";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
@@ -12,10 +14,16 @@ type Props={params:Promise<{subjectType:string;receiptId:string}>;searchParams:P
 export const dynamic="force-dynamic";
 export default async function Page({params,searchParams}:Props){
  const incoming=new Headers(await headers());
- if(incoming.get("host")!==CHECKLIST_STAGE_HOST.BO)notFound();
+
  const [{subjectType,receiptId},query]=await Promise.all([params,searchParams]);
  const subject=openingEvidencePageSubject(subjectType);
  if(!subject||!/^[0-9a-f-]{36}$/.test(receiptId))notFound();
+ if(incoming.get("host")==="bo.pinohouse.art"){
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv};
+  const actor=await authorizeM11OpeningPage(incoming,env,M11_OPENING_PAGE+"/"+subjectType+"/"+receiptId,query);
+  return <OpeningEvidenceDetail subjectType={subject} receiptId={receiptId} activeTab={typeof query.tab==="string"?query.tab:undefined} productionActor={actor.userId} productionCenter={query.centerId as string}/>;
+ }
+ if(incoming.get("host")!==CHECKLIST_STAGE_HOST.BO)notFound();
  if(receiptId===CHECKLIST_STAGE_RECEIPT||receiptId===CHECKLIST_STAGE_BYPASS){
   if(subjectType!=="class")notFound();
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:HoEnv&BoReadEnv&ChecklistStageEnv};

@@ -44,7 +44,7 @@ test("PAP-764 native grid/drawer default to scoped Core; protected review remain
   assert.match(quick,/<DrawerFrame\b/);
   assert.match(quick,/<PropertySections\b/);
   assert.doesNotMatch(stage,/BoDataGridSidePeek|BoCenterSelectionProvider|opening-shell-data|installOpeningFixture/);
-  assert.match(stage,/\(localReview\?\.provider\?\?openingEvidenceApi\)\.list\(\{centerId,offset,limit/);
+  assert.match(stage,/\(localReview\?\.provider\?\?api\)\.list\(\{centerId,offset,limit/);
   assert.match(stage,/response\?\.key===key/);
   assert.match(stage,/allowed&&validRange/);
   assert.match(stage,/localBypass=\{localReview&&localBypass\?\.subject\.centerId===scope\?\.selected\?localBypass:undefined\}/);
@@ -65,13 +65,13 @@ test("PAP-1946 list skeleton uses one heading, one native grid and no KPI cards"
 test("PAP-767 Quick Drawer and Full Detail share authorized private gallery with scope reset",()=>{
   const gallery=read("app/bo/opening-evidence/OpeningEvidenceGallery.tsx");
   const detail=read("app/bo/opening-evidence/[subjectType]/[receiptId]/OpeningEvidenceDetail.tsx");
-  assert.match(stage,/<OpeningEvidenceDrawerGallery row=\{row\} formatTime=\{evidenceTime\} localReview=\{localReview\}\/>/);
-  assert.match(detail,/<OpeningEvidenceGallery data=\{data\} formatTime=\{evidenceTime\} localPhotos=\{localReview\?\.photos\}\/>/);
+  assert.match(stage,/<OpeningEvidenceDrawerGallery row=\{row\} formatTime=\{evidenceTime\} localReview=\{localReview\} api=\{api\}\/>/);
+  assert.match(detail,/<OpeningEvidenceGallery data=\{data\} formatTime=\{evidenceTime\} localPhotos=\{localReview\?\.photos\} api=\{api\}\/>/);
   assert.match(gallery,/key={JSON\.stringify\(\[row\.centerId,row\.subjectType,row\.openingReceiptId,row\.version\]\)}/);
-  assert.match(gallery,/\(localReview\?\.provider\?\?openingEvidenceApi\)\.detail\(centerId,subjectType,openingReceiptId,controller\.signal\)/);
+  assert.match(gallery,/\(localReview\?\.provider\?\?api\)\.detail\(centerId,subjectType,openingReceiptId,controller\.signal\)/);
   assert.match(gallery,/localPhotos\?[^\n]+:<PhotoPreview/);
   assert.match(gallery,/result\.row\.version<version/);
-  assert.match(gallery,/openingEvidenceApi\.photo\(row,assetId,controller\.signal\)/);
+  assert.match(gallery,/api\.photo\(row,assetId,controller\.signal\)/);
   assert.match(gallery,/URL\.revokeObjectURL/);
   assert.match(gallery,/privateAssetIds\?\?/);
   assert.doesNotMatch(gallery,/localStorage|sessionStorage|openingEvidenceApi\.review/);

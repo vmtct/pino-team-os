@@ -2,7 +2,7 @@
 import {openingReviewActorLabel} from "@/lib/opening-review-actor-label";
 import {openingEvidencePageHref} from "@/lib/opening-evidence-page-route";
 import {useRouter} from "next/navigation";
-import {useContext,useEffect,useState} from "react";
+import {useContext,useEffect,useMemo,useState} from "react";
 import {OpeningEvidenceDrawerGallery} from "./OpeningEvidenceGallery";
 import {OpeningEvidenceBypassAudit} from "./OpeningEvidenceBypassAudit";
 import {bypassOnlyTableRecord,bypassOnlyDetailModel,type BypassAuditView} from "@/lib/pap2439-opening-bypass-presentation";
@@ -13,7 +13,8 @@ import {BoApplicationShellContext} from "@/app/bo/shell/BoApplicationShellContex
 import {defaultTable,type BoModule,type BoRecord,type BoTableState} from "@/lib/bo-registration";
 import type {TablePolicy} from "@/app/components/workspace-renderer/TablePolicy";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
-import {openingEvidenceApi,type OpeningEvidenceRow,type EvidenceStatus,type SubjectType} from "@/lib/bo-opening-evidence-api";
+import {createM11OpeningFetcher} from "@/lib/bo-m11-opening-contract";
+import {createOpeningEvidenceApi,openingEvidenceApi,type OpeningEvidenceRow,type EvidenceStatus,type SubjectType} from "@/lib/bo-opening-evidence-api";
 
 export const statusLabels:Record<EvidenceStatus,string>={PENDING:"Chờ duyệt",APPROVED:"Đã duyệt",REJECTED:"Từ chối"};
 export const subjectLabels:Record<SubjectType,string>={CLASS:"Lớp học",RECEPTION:"Tiếp tân"};
@@ -46,13 +47,14 @@ const policy:TablePolicy={identity:"name",search:["name","submittedBy"],filter:[
 const rowKey=(r:OpeningEvidenceRow)=>r.subjectType+":"+r.openingReceiptId;
 const tableRow=(r:OpeningEvidenceRow):BoRecord=>({id:rowKey(r),name:r.subjectLabel,subjectType:subjectLabels[r.subjectType],workDate:r.workDate,submittedBy:r.submittedByLegalFullName??"—",status:statusLabels[r.status],createdAt:r.openedAt,createdBy:"Hệ thống",updatedAt:r.lastModifiedAt,updatedBy:openingReviewActorLabel(r.lastModifiedByLegalFullName,r.lastModifiedReviewAccountRecorded)});
 export const detailHref=openingEvidencePageHref;
-export function OpeningEvidenceStageGate({localReview,localBypass}:{localReview?:import("./checklist-local-review").OpeningEvidenceLocalReview;localBypass?:BypassAuditView}={}){
+export function OpeningEvidenceStageGate({localReview,localBypass,productionActor}:{productionActor?:string;localReview?:import("./checklist-local-review").OpeningEvidenceLocalReview;localBypass?:BypassAuditView}={}){
   const scope=useBoCenterSelection();
   const allowed=Boolean(scope&&!scope.loading&&!scope.error&&scope.selected&&scope.centers.some(center=>center.id===scope.selected));
-  return <ScopeView key={JSON.stringify([scope?.selected,allowed])} centerId={scope?.selected??""} allowed={allowed} loading={!scope||scope.loading} localReview={localReview} localBypass={localReview&&localBypass?.subject.centerId===scope?.selected?localBypass:undefined}/>;
+  return <ScopeView key={JSON.stringify([scope?.selected,allowed])} centerId={scope?.selected??""} allowed={allowed} loading={!scope||scope.loading} localReview={localReview} productionActor={productionActor} localBypass={localReview&&localBypass?.subject.centerId===scope?.selected?localBypass:undefined}/>;
 }
-function ScopeView({centerId,allowed,loading,localReview,localBypass}:{centerId:string;allowed:boolean;loading:boolean;localReview?:import("./checklist-local-review").OpeningEvidenceLocalReview;localBypass?:BypassAuditView}){
+function ScopeView({centerId,allowed,loading,localReview,localBypass,productionActor}:{productionActor?:string;centerId:string;allowed:boolean;loading:boolean;localReview?:import("./checklist-local-review").OpeningEvidenceLocalReview;localBypass?:BypassAuditView}){
   const menu=useContext(BoApplicationShellContext),router=useRouter();
+  const api=useMemo(()=>productionActor&&allowed?createOpeningEvidenceApi(createM11OpeningFetcher(centerId,productionActor)):openingEvidenceApi,[centerId,productionActor,allowed]);
   const [status,setStatus]=useState<EvidenceStatus|"ALL"|"BYPASS">("PENDING");
   const [type,setType]=useState<SubjectType|"ALL">("ALL");
   const [table,setTable]=useState<BoTableState>(initial),[page,setPage]=useState(1);
@@ -67,12 +69,12 @@ function ScopeView({centerId,allowed,loading,localReview,localBypass}:{centerId:
   useEffect(()=>{
     if(!allowed||!validRange||status==="BYPASS")return;
     const controller=new AbortController();
-    void (localReview?.provider??openingEvidenceApi).list({centerId,offset,limit,...(status!=="ALL"?{status}:{}),...(type!=="ALL"?{subjectType:type}:{}),
+    void (localReview?.provider??api).list({centerId,offset,limit,...(status!=="ALL"?{status}:{}),...(type!=="ALL"?{subjectType:type}:{}),
       ...(search.trim()?{search:search.trim()}:{}),...(startDate?{startDate}:{}),...(endDate?{endDate}:{})},controller.signal).then(result=>{
       if(!controller.signal.aborted)setResponse({key,...result,error:""});
     }).catch(error=>{if(!controller.signal.aborted)setResponse({key,rows:[],total:0,error:error instanceof Error?error.message:"Không thể tải Core."});});
     return()=>controller.abort();
-  },[allowed,centerId,key,status,type,search,offset,limit,startDate,endDate,validRange,localReview]);
+  },[allowed,centerId,key,status,type,search,offset,limit,startDate,endDate,validRange,localReview,api]);
   const current=allowed&&validRange&&response?.key===key?response:null;
   const row=status!=="BYPASS"?current?.rows.find(r=>rowKey(r)===selected):undefined;
   const bypassMatch=allowed&&validRange&&status==="BYPASS"&&localBypass?.openingState==="NOT_OPENED"&&type!=="RECEPTION"&&(!startDate||localBypass.subject.workDate>=startDate)&&(!endDate||localBypass.subject.workDate<=endDate)&&(!search.trim()||[localBypass.subject.subjectLabel,...localBypass.history.map(e=>e.actorLabel)].some(v=>v.toLowerCase().includes(search.trim().toLowerCase())));
@@ -94,7 +96,7 @@ function ScopeView({centerId,allowed,loading,localReview,localBypass}:{centerId:
     <label className="settings-line"><span>Từ ngày</span><input className="rule-value-input" type="date" aria-label="Từ ngày" value={startDate} max={endDate||undefined} onChange={e=>{setStartDate(e.target.value);resetPage();}}/></label>
     <label className="settings-line"><span>Đến ngày</span><input className="rule-value-input" type="date" aria-label="Đến ngày" value={endDate} min={startDate||undefined} onChange={e=>{setEndDate(e.target.value);resetPage();}}/></label>
   </div>;
-  return <section aria-label="Mở lớp và ca" data-opening-evidence-phase="NATIVE_STAGING_CANDIDATE" data-opening-native-dsa="">
+  return <section aria-label="Mở lớp và ca" data-opening-evidence-phase={productionActor?"NATIVE_PRODUCTION_CANDIDATE":"NATIVE_STAGING_CANDIDATE"} data-opening-native-dsa="">
     <section id="list-screen" data-tdd-shell="table" data-tdd-freeze-controls="" data-tdd-surface="BO">
       <div className="page-heading"><div className="page-heading-left">{menu?.("menu-btn")}<h1>Mở lớp &amp; ca</h1></div></div>
       {loading?<p role="status">Đang xác thực cơ sở…</p>:!allowed?<p role="alert">Chọn cơ sở được cấp quyền.</p>:<>
@@ -109,8 +111,8 @@ function ScopeView({centerId,allowed,loading,localReview,localBypass}:{centerId:
     </section>
     {row?<BoQuickView module={{...openingModule,fields:[...openingModule.fields.slice(0,3),{key:"openedAt",label:"Mở lúc",type:"datetime",icon:"▦",w:170,readonly:true},...openingModule.fields.slice(3)]}} moduleKey="opening-evidence"
       record={{...tableRow(row),openedAt:row.openedAt}} onClose={()=>setSelected(null)}
-      onDetail={()=>{setSelected(null);router.push(detailHref(row));}}
-      extraSection={<OpeningEvidenceDrawerGallery row={row} formatTime={evidenceTime} localReview={localReview}/>}/>:null}
+      onDetail={()=>{setSelected(null);if(productionActor)location.assign(detailHref(row));else router.push(detailHref(row));}}
+      extraSection={<OpeningEvidenceDrawerGallery row={row} formatTime={evidenceTime} localReview={localReview} api={api}/>}/>:null}
     {localBypass&&bypassRecord&&selected===bypassRecord.id?<BoQuickView module={{...openingModule,fields:[...openingModule.fields.slice(0,3),{key:"openedAt",label:"Mở lúc",type:"datetime",icon:"▦",w:170,readonly:true},...openingModule.fields.slice(3)]}} moduleKey="opening-evidence" record={bypassRecord} onClose={()=>setSelected(null)} onDetail={()=>{setSelected(null);router.push(bypassOnlyDetailModel(localBypass,centerId,localBypass.subject.subjectId).href);}} hideDetailAction={!localReview} extraSection={<OpeningEvidenceBypassAudit view={localBypass} formatTime={evidenceTime}/>}/>:null}
     {settings&&allowed?<BoTableSettings screen={settings} setScreen={screen=>setSettings(screen==="properties"?screen:null)} onClose={()=>setSettings(null)} fields={openingModule.fields}
       rows={rows} value={table} update={update} views={[]} setViews={()=>{}} applyView={()=>{}} policy={policy}/>:null}

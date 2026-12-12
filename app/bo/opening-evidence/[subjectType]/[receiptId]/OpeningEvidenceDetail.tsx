@@ -1,10 +1,11 @@
 "use client";
 import {openingReviewActorLabel} from "@/lib/opening-review-actor-label";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {BoFullDetail} from "@/app/bo/components/BoFullDetail";
 import {BoProperties} from "@/app/bo/components/BoProperties";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
-import {openingEvidenceApi,newReviewRequestKey,type OpeningEvidenceRow,type EvidenceDetail,type SubjectType} from "@/lib/bo-opening-evidence-api";
+import {createM11OpeningFetcher} from "@/lib/bo-m11-opening-contract";
+import {createOpeningEvidenceApi,openingEvidenceApi,newReviewRequestKey,type OpeningEvidenceRow,type EvidenceDetail,type SubjectType} from "@/lib/bo-opening-evidence-api";
 import {evidenceProperties,evidenceTime,detailHref,statusLabels,subjectLabels} from "../../OpeningEvidenceStageGate";
 import {OpeningEvidenceGallery,EvidenceStatusPill} from "../../OpeningEvidenceGallery";
 import styles from "../../OpeningEvidencePresentation.module.css";
@@ -36,21 +37,22 @@ function Review({row,onSaved,provider=openingEvidenceApi,checklist=false}:{row:O
     {message?<p role="alert">{message}</p>:null}
   </section>;
 }
-export default function OpeningEvidenceDetail(props:{subjectType:SubjectType;receiptId:string;activeTab?:string;localReview?:OpeningEvidenceLocalReview}){
+export default function OpeningEvidenceDetail(props:{subjectType:SubjectType;receiptId:string;activeTab?:string;localReview?:OpeningEvidenceLocalReview;productionActor?:string;productionCenter?:string}){
   const scope=useBoCenterSelection(),centerId=scope?.selected??"";
   const allowed=Boolean(scope&&!scope.loading&&!scope.error&&centerId&&scope.centers.some(c=>c.id===centerId));
-  if(!allowed)return <p role="alert">Chọn cơ sở được cấp quyền.</p>;
+  if(!allowed||props.productionActor&&props.productionCenter!==centerId)return <p role="alert">Chọn cơ sở được cấp quyền.</p>;
   return <DetailScope key={JSON.stringify([centerId,props.subjectType,props.receiptId])} centerId={centerId} {...props}/>;
 }
-function DetailScope({centerId,subjectType,receiptId,activeTab,localReview}:{centerId:string;subjectType:SubjectType;receiptId:string;activeTab?:string;localReview?:OpeningEvidenceLocalReview}){
+function DetailScope({centerId,subjectType,receiptId,activeTab,localReview,productionActor}:{productionActor?:string;centerId:string;subjectType:SubjectType;receiptId:string;activeTab?:string;localReview?:OpeningEvidenceLocalReview}){
+  const api=useMemo(()=>productionActor?createOpeningEvidenceApi(createM11OpeningFetcher(centerId,productionActor)):openingEvidenceApi,[centerId,productionActor]);
   const [data,setData]=useState<EvidenceDetail|null>(null),[error,setError]=useState(""),[refresh,setRefresh]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();
-    void (localReview?.provider??openingEvidenceApi).detail(centerId,subjectType,receiptId,controller.signal).then(r=>{
+    void (localReview?.provider??api).detail(centerId,subjectType,receiptId,controller.signal).then(r=>{
       if(!controller.signal.aborted){setData(r);setError("");}
     }).catch(e=>{if(!controller.signal.aborted){setData(null);setError(e instanceof Error?e.message:"Không thể tải bằng chứng.");}});
     return()=>controller.abort();
-  },[centerId,subjectType,receiptId,refresh,localReview]);
+  },[centerId,subjectType,receiptId,refresh,localReview,api]);
   if(error)return <p role="alert">{error}</p>;
   if(!data)return <p role="status">Đang tải bằng chứng…</p>;
   const {row,history}=data;
@@ -61,8 +63,8 @@ function DetailScope({centerId,subjectType,receiptId,activeTab,localReview}:{cen
       {id:"overview",label:"Tổng quan",content:<BoProperties items={evidenceProperties(row)}/>},
       ...(localReview&&row.subjectType==="CLASS"?[{id:"checklist",label:"Checklist",content:<section className={styles.evidenceTab+" "+styles.checklistReviewTab} aria-label="Checklist và duyệt"><header className="v24-section-heading"><h4>Kết quả mở lớp</h4><EvidenceStatusPill status={row.status}/></header><OpeningEvidenceChecklistTab receipt={localReview.receipt} photoSources={localReview.photos}/><Review key={row.version} row={row} onSaved={reload} provider={localReview.provider} checklist/></section>}]:[{id:"evidence",label:"Ảnh setup & vòng duyệt",content:<section className={styles.evidenceTab} aria-label="Ảnh setup và vòng duyệt">
         <header className="v24-section-heading"><h4>Ảnh setup &amp; vòng duyệt</h4><EvidenceStatusPill status={row.status}/></header>
-        <OpeningEvidenceGallery data={data} formatTime={evidenceTime} localPhotos={localReview?.photos}/>
-        <Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider}/>
+        <OpeningEvidenceGallery data={data} formatTime={evidenceTime} localPhotos={localReview?.photos} api={api}/>
+        <Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider??api}/>
       </section>}]),
       {id:"history",label:"Lịch sử",content:<section aria-label="Lịch sử bằng chứng">
         {history.map(e=><article key={e.eventId}><BoProperties compact items={[

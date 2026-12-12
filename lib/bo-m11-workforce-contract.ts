@@ -9,16 +9,18 @@ import {M11_TIMEKEEPING_PAGE,m11TimekeepingPage} from "./bo-m11-timekeeping-cont
 import {M11_DIARY_PAGE,m11DiaryPage,targetsM11DiaryApi} from "./bo-m11-diary-contract";
 import {M11_MISSION_PAGE,m11MissionPage} from "./bo-m11-mission-contract";
 import {M11_PASS_PAGE,m11PassPage,M11_PASS_PERMISSION} from "./bo-m11-pass-contract";
+import {M11_OPENING_PAGE,M11_OPENING_VIEW,m11OpeningTarget,m11OpeningPage} from "./bo-m11-opening-contract";
 export const M11_WORKFORCE_NOTE_API="/api/bo/workforce/planning/assignment/note";
 const workforce=["workforce-shift-plans","workforce-availability","workforce-assignments"] as const;
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const id=(v:unknown):v is string=>typeof v==="string"&&new RegExp("^"+UUID+"$").test(v);
 export function m11WorkforceModule(path:string){return workforce.find(k=>path==="/bo/"+k)??null;}
-export function m11BoOperationsModule(path:string){return path===M11_PASS_PAGE?"open-studio-passes":path===M11_MISSION_PAGE?"missions":path===M11_DIARY_PAGE?"classroom-diaries":path===M11_TIMEKEEPING_PAGE?"timekeeping":path===M11_STAFF_PAGE?"staffs":path===M11_PAYROLL_PERIOD_PAGE?"payroll-periods":m11SchoolModule(path)??m11DirectoryModule(path)??m11WorkforceModule(path)??nativePayrollModule(path);}
+export function m11BoOperationsModule(path:string){return path===M11_OPENING_PAGE?"opening-evidence":path===M11_PASS_PAGE?"open-studio-passes":path===M11_MISSION_PAGE?"missions":path===M11_DIARY_PAGE?"classroom-diaries":path===M11_TIMEKEEPING_PAGE?"timekeeping":path===M11_STAFF_PAGE?"staffs":path===M11_PAYROLL_PERIOD_PAGE?"payroll-periods":m11SchoolModule(path)??m11DirectoryModule(path)??m11WorkforceModule(path)??nativePayrollModule(path);}
 export function m11BoOperationsTarget(path:string){
- return path===M11_PASS_PAGE||path.startsWith(M11_PASS_PAGE+"/")||path===M11_MISSION_PAGE||path.startsWith(M11_MISSION_PAGE+"/")||path===M11_DIARY_PAGE||path.startsWith(M11_DIARY_PAGE+"/")||targetsM11DiaryApi(path)||path===M11_TIMEKEEPING_PAGE||path.startsWith(M11_TIMEKEEPING_PAGE+"/")||targetsM11StaffPage(path)||targetsM11School(path)||targetsM11Directory(path)||path===M11_PAYROLL_PERIOD_PAGE||path.startsWith(M11_PAYROLL_PERIOD_PAGE+"/")||targetsM11PayrollPeriodRead(path)||workforce.some(k=>path==="/bo/"+k||path.startsWith("/bo/"+k+"/"))||isNativePayrollNamespace(path)||path===M11_WORKFORCE_NOTE_API||path.startsWith(M11_WORKFORCE_NOTE_API+"/");
+ return m11OpeningTarget(path)||path===M11_PASS_PAGE||path.startsWith(M11_PASS_PAGE+"/")||path===M11_MISSION_PAGE||path.startsWith(M11_MISSION_PAGE+"/")||path===M11_DIARY_PAGE||path.startsWith(M11_DIARY_PAGE+"/")||targetsM11DiaryApi(path)||path===M11_TIMEKEEPING_PAGE||path.startsWith(M11_TIMEKEEPING_PAGE+"/")||targetsM11StaffPage(path)||targetsM11School(path)||targetsM11Directory(path)||path===M11_PAYROLL_PERIOD_PAGE||path.startsWith(M11_PAYROLL_PERIOD_PAGE+"/")||targetsM11PayrollPeriodRead(path)||workforce.some(k=>path==="/bo/"+k||path.startsWith("/bo/"+k+"/"))||isNativePayrollNamespace(path)||path===M11_WORKFORCE_NOTE_API||path.startsWith(M11_WORKFORCE_NOTE_API+"/");
 }
 export function m11BoOperationsPage(path:string,q:URLSearchParams){
+ if(m11OpeningTarget(path))return m11OpeningPage(path,q);
  if(path===M11_PASS_PAGE)return m11PassPage(path,q);
  if(path===M11_MISSION_PAGE)return m11MissionPage(path,q);
  if(path===M11_DIARY_PAGE)return m11DiaryPage(path,q);
@@ -78,5 +80,5 @@ export function validM11WorkforceNoteBody(raw:unknown){
 }
 export function m11BoOperationsPermission(path:string){
  const module=m11BoOperationsModule(path);
- return module==="open-studio-passes"?M11_PASS_PERMISSION:module==="missions"?"student.mission_assignment.view":module==="classroom-diaries"?"session.roster.view":module==="timekeeping"?"staff.timekeeping.view":module==="staffs"?"staff.record.view":module==="running-classes"||module==="enrollments"?"membership.subscription.view":module==="bills"?"billing.view":module==="afterschool-accounts"?"identity.parent_directory.view":module==="mytime-workshops"?"learning.mytime_workshop.bo_view":module==="payroll-periods"?"payroll.period.view":module==="payroll-daily"?"payroll.daily.view":module==="payroll-exceptions"?"payroll.extra_time.review.view":module?"workforce.plan.view":null;
+ return module==="opening-evidence"?M11_OPENING_VIEW:module==="open-studio-passes"?M11_PASS_PERMISSION:module==="missions"?"student.mission_assignment.view":module==="classroom-diaries"?"session.roster.view":module==="timekeeping"?"staff.timekeeping.view":module==="staffs"?"staff.record.view":module==="running-classes"||module==="enrollments"?"membership.subscription.view":module==="bills"?"billing.view":module==="afterschool-accounts"?"identity.parent_directory.view":module==="mytime-workshops"?"learning.mytime_workshop.bo_view":module==="payroll-periods"?"payroll.period.view":module==="payroll-daily"?"payroll.daily.view":module==="payroll-exceptions"?"payroll.extra_time.review.view":module?"workforce.plan.view":null;
 }

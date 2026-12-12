@@ -13,7 +13,7 @@ void test("PAP-2119 gallery reuses bounded canonical private media preview",()=>
  assert.match(viewer,/<dialog ref=\{dialog\}/);
  assert.equal((viewer.match(/<img src=\{src\}/g)??[]).length,2);
  assert.match(viewer,/trigger\.current\?\.focus\(\)/);
- assert.match(gallery,/openingEvidenceApi\.photo\(row,assetId,controller\.signal\)/);
+ assert.match(gallery,/api\.photo\(row,assetId,controller\.signal\)/);
  assert.match(gallery,/URL\.revokeObjectURL/);
  assert.match(css,/max-width:\s*320px/);
  assert.match(shared,/\.mediaPreviewFrame\s*\{[^}]*aspect-ratio:\s*4 \/ 3[^}]*object-fit:contain/);
