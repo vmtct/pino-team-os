@@ -138,7 +138,7 @@ test("PAP-2706 integrated native Product Plans goes only to the authorized app d
  const page="/ho/billing/product-plans",api="/api/ho/billing/product-plans";
  const off=fixture();assert.equal((await off.run(req(page))).status,404);assert.deepEqual(off.calls,[]);
  const native={...enabled,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",HO_PRODUCTION_FOUNDER_USER_IDS:id};
- const admitted={...native,PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:id,PAP2715_CORE_COMPATIBILITY_TREE:"861bb50f1b5385da2658549da1801cfb7aecfbd6"};
+ const admitted={...native,PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:id,PAP2715_CORE_COMPATIBILITY_TREE:"9eb5b89c434713fa41597ab34c3fa2c167b69e66"};
  const planReq=(path:string,method="GET",extra:Record<string,string>={})=>new Request("https://"+host+path,{method,headers:{host,[planActorHeader]:id,origin:"https://"+host,"content-type":"application/json",...extra}});
  for(const env of [native,{...admitted,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14"},{...admitted,HO_PRODUCTION_FOUNDER_USER_IDS:id+",01900000-0000-7000-8000-000000000002"}]){
    const denied=fixture(env);assert.equal((await denied.run(planReq(api))).status,404);assert.deepEqual(denied.calls,[]);
