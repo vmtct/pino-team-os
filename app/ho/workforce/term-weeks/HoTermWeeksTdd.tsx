@@ -41,7 +41,7 @@ export function HoTermWeeksTdd({productionActor,productionAccessReadOnly=false}:
     }}>Thử lại</button></p>
     :ready
       ?<div data-testid="ho-global-termweeks-tdd">
-        {productionActor?<div><button type="button" className="primary-btn" disabled>{"T\u1ea1o tu\u1ea7n"}</button><p role="note">{"Ch\u1ec9 \u0111\u1ecdc: t\u1ea1o, s\u1eeda v\u00e0 kh\u00f3a tu\u1ea7n ch\u01b0a kh\u1ea3 d\u1ee5ng."}</p></div>:<HoGlobalWeekCreate authorized={ready.adapter.context.authorize("operating_cycle.global_week.manage")} onVerified={()=>setRefresh(n=>n+1)}/> }
+        {productionActor?<button type="button" className="primary-btn" disabled title={"Ch\u1ec9 \u0111\u1ecdc: t\u1ea1o tu\u1ea7n ch\u01b0a kh\u1ea3 d\u1ee5ng."}>{"T\u1ea1o tu\u1ea7n"}</button>:<HoGlobalWeekCreate authorized={ready.adapter.context.authorize("operating_cycle.global_week.manage")} onVerified={()=>setRefresh(n=>n+1)}/> }
         <SurfaceWorkspace key={refresh} adapter={ready.adapter} navigation={ready.navigation} initialQuery={termWeekQuery}
           detailApprovedExtension={(row,context,activeTab,_principalId,onSaved)=>
             productionActor?<p role="note">{"Thao t\u00e1c n\u00e0y ch\u01b0a kh\u1ea3 d\u1ee5ng."}</p>:activeTab==="registration-lock"

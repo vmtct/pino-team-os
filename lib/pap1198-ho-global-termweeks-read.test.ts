@@ -61,7 +61,8 @@ test("PAP-2706 TermWeek production route exact read-only; legacy write and lock 
  assert.equal(safeHoProductionReturnTo(M11_HO_TERM_WEEKS_PAGE+"?record="+week,false,true),M11_HO_TERM_WEEKS_PAGE+"?record="+week);
  for(const p of [M11_HO_TERM_WEEKS_PAGE+"?record=fixture",M11_HO_TERM_WEEKS_PAGE+"?record="+week+"&record="+week,M11_HO_TERM_WEEKS_API+"?catalog=1",M11_HO_TERM_WEEKS_API+"/",M11_HO_TERM_WEEKS_API+"/"+week,"/api/ho/workforce/global-week-registration?termWeekId="+week])assert.equal(decideHoProductionIngress(prodReq(p),cfg),"deny",p);
  for(const m of ["HEAD","POST","PUT","PATCH","DELETE"])assert.equal(decideHoProductionIngress(prodReq(M11_HO_TERM_WEEKS_API,m),cfg),"deny",m);
- for(const headers of [{[M11_HO_TERM_WEEKS_MARKER]:""},{[M11_HO_TERMS_ACTOR]:"fixture"},{origin:"https://foreign.invalid"},{"sec-fetch-site":"cross-site"},{"next-action":"fake"},{"x-pino-staging-core-version":"fake"}])assert.equal(decideHoProductionIngress(prodReq(M11_HO_TERM_WEEKS_API,"GET",headers as Record<string,string>),cfg),"deny");
+ const negativeHeaders:Record<string,string>[]=[{[M11_HO_TERM_WEEKS_MARKER]:""},{[M11_HO_TERMS_ACTOR]:"fixture"},{origin:"https://foreign.invalid"},{"sec-fetch-site":"cross-site"},{"next-action":"fake"},{"x-pino-staging-core-version":"fake"}];
+ for(const headers of negativeHeaders)assert.equal(decideHoProductionIngress(prodReq(M11_HO_TERM_WEEKS_API,"GET",headers),cfg),"deny");
  assert.equal(decideHoProductionIngress(prodReq(M11_HO_TERM_WEEKS_API),{...cfg,HO_PRODUCTION_NATIVE_BE:"disabled"}),"deny");
  assert.deepEqual(hoProductionModuleKeys(false,false,false,{missions:false,paths:false},false,true),["centers","termWeeks"]);
 });
@@ -95,7 +96,7 @@ test("PAP-2706 TermWeek production TDD reuses actual provider and locks every mu
  }finally{adapter.dispose();session.dispose();}
  const f=createM11HoTermWeeksFetcher(founder,fetcher);await assert.rejects(f(M11_HO_TERM_WEEKS_API,{headers:{[M11_HO_TERMS_ACTOR]:other}}));
  const ui=readFileSync("app/ho/workforce/term-weeks/HoTermWeeksTdd.tsx","utf8");
- assert.match(ui,/productionActor\?<div><button type="button" className="primary-btn" disabled>/);
+ assert.match(ui,/productionActor\?<button type="button" className="primary-btn" disabled title=/);
  assert.match(ui,/productionActor\?<p role="note">/);
  assert.match(ui,/productionReadOnly=\{Boolean\(productionActor\)\}/);
 });

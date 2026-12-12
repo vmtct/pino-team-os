@@ -1,9 +1,11 @@
-/** PAP-1221 / Epic PAP-727: HO Staging-only GLOBAL Diary read BFF.
+/** PAP-1221 / Epic PAP-727: HO GLOBAL Diary read BFF.
  * Core Founder authorizes learning.diary.global.view on every request.
  * BO credentials NEVER become a GLOBAL grant in this facade.
  */
 import {getCloudflareContext} from "@opennextjs/cloudflare";
-import {authorizeHoShell,type HoEnv} from "@/lib/ho-auth";
+import {authorizeHoShell,authorizeHoProductionShell,type HoEnv} from "@/lib/ho-auth";
+import {M11_HO_DIARY_API,M11_HO_DIARY_ACTOR,m11HoDiaryRequest,m11HoDiaryPermissions} from "@/lib/ho-m11-diary-contract";
+import {decideHoProductionIngress,hoProductionNativeBeEnabled} from "@/lib/ho-production-admission";
 import {BoShellGateError} from "@/lib/bo-shell-gate";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "@/lib/team-auth";
 import {callFounderCoreWithStaffPassword,type PinoCoreBinding} from "@/lib/founder-core";
@@ -47,7 +49,10 @@ export async function handleHoDiaryRead(request:Request,env:DiaryHoEnv,segments:
    data[field]=number;
   }
   // HO pilot cohort checks an existing authenticated Core user; it is not permission elevation.
-  await authorizeHoShell(request.headers,env);
+  const production=env.APP_ENV==="production",url=new URL(request.url);
+  if(production&&(!hoProductionNativeBeEnabled(env)||!m11HoDiaryRequest(request)||decideHoProductionIngress(request,env)!=="application"||url.pathname!==M11_HO_DIARY_API+(segments.length?"/"+segments.join("/"):"")))return bad(404,"PLATFORM_NOT_FOUND");
+  const actor=production?await authorizeHoProductionShell(request.headers,env):await authorizeHoShell(request.headers,env);
+  if(production&&(!actor.entitled||actor.userId!==request.headers.get(M11_HO_DIARY_ACTOR)||!m11HoDiaryPermissions(actor.permissionKeys)))return bad(403,"HO_DIARY_VIEW_DENIED");
   const credential=await teamCredential(request,env,"BO");
   if(credential.kind!=="password")return bad(401,"IDENTITY_UNAUTHORIZED");
   const corePath="/learning/path-diaries"+(segments.length?"/"+segments[0]:"")+(missionLinkRead?"/mission-links":"");
@@ -55,6 +60,7 @@ export async function handleHoDiaryRead(request:Request,env:DiaryHoEnv,segments:
   const result=await callFounderCoreWithStaffPassword(env.PINO_CORE,{
     method:"GET",path:corePath,body:data,
   },credential.token);
+  if(production){const after=await authorizeHoProductionShell(request.headers,env);if(!after.entitled||after.userId!==actor.userId||!m11HoDiaryPermissions(after.permissionKeys))return bad(403,"HO_DIARY_VIEW_DENIED");}
   return Response.json(result.body,{status:result.status,
     headers:{"cache-control":"no-store","x-request-id":result.requestId}});
  }catch(error){

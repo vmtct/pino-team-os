@@ -5,7 +5,9 @@ import {useEffect,useMemo,useState} from "react";
 import {boApi} from "@/lib/bo-api";
 import type {BoCenter} from "@/lib/bo-model";
 import {createHoTddAdapter,type AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
-import {browserTddNavigation,type AdapterNavigation} from "@/lib/workspace-adapters/navigation";
+import {bindSurface} from "@/lib/workspace-adapters/adapter";
+import {hoProductionDiarySession} from "@/lib/ho-m11-diary-session";
+import {browserTddNavigation,hoProductionDiaryNavigation,type AdapterNavigation} from "@/lib/workspace-adapters/navigation";
 import {TddRegistry} from "@/lib/workspace-schema";
 import {SurfaceWorkspace} from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import {HoWorkspace} from "@/app/ho/HoWorkspace";
@@ -13,7 +15,7 @@ import {hoDiaryDefinition,hoDiaryFields,hoDiaryProvider,hoDiaryQueryForDay} from
 
 type F=typeof hoDiaryFields;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
-export function HoDiariesTdd(){
+export function HoDiariesTdd({productionActor,productionAccessReadOnly=false}:{productionActor?:string;productionAccessReadOnly?:boolean}={}){
  const [center,setCenter]=useState("");
  const [day,setDay]=useState("");
  const [centers,setCenters]=useState<readonly BoCenter[]>([]);
@@ -30,14 +32,15 @@ export function HoDiariesTdd(){
  },[]);
  useEffect(()=>{
   const controller=new AbortController();let adapter:AuthenticatedSurfaceAdapter<F>|null=null;
-  void createHoTddAdapter({registry:new TddRegistry(),definition:hoDiaryDefinition,
-     provider:hoDiaryProvider},controller.signal)
+  const session=productionActor?hoProductionDiarySession(productionActor,undefined):null;
+  const opts={registry:new TddRegistry(),definition:hoDiaryDefinition,provider:hoDiaryProvider};
+  void (session?bindSurface(session,opts,controller.signal):createHoTddAdapter({registry:new TddRegistry(),definition:hoDiaryDefinition,provider:hoDiaryProvider},controller.signal))
     .then(result=>{
      adapter=result;if(controller.signal.aborted){result.dispose();return}
-     setReady({adapter:result,navigation:browserTddNavigation("HO","classroomDiaries",query)});
+     setReady({adapter:result,navigation:session?hoProductionDiaryNavigation(query):browserTddNavigation("HO","classroomDiaries",query)});
     }).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Không thể đọc Nhật ký GLOBAL.")});
-  return ()=>{controller.abort();adapter?.dispose()};
- },[query,center,retry]);
+  return ()=>{controller.abort();adapter?.dispose();session?.dispose()};
+ },[query,center,retry,productionActor]);
  const content=<section data-testid="ho-classroom-diaries-tdd" aria-label="Nhật ký lớp học toàn hệ thống">
   <div className="property-row">
    <label htmlFor="ho-diary-center">Center</label>
@@ -55,5 +58,5 @@ export function HoDiariesTdd(){
    </>:
    <p role="status">Đang xác minh quyền HO và tải Nhật ký…</p>}
  </section>;
- return <HoWorkspace module="classroomDiaries" content={content}/>;
+ return <HoWorkspace module="classroomDiaries" productionReadOnly={Boolean(productionActor)} productionAccessReadOnly={productionAccessReadOnly} content={content}/>;
 }

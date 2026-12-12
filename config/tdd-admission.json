@@ -960,7 +960,12 @@
           "file": "lib/diary-mission-projection.ts",
           "owner": "PAP-1342"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
+        {"file":"lib/ho-m11-diary-contract.ts","owner":"PAP-2706"},
+        {"file":"lib/ho-m11-diary-session.ts","owner":"PAP-2706"},
+        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
+        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"},
+        {"file":"lib/ho-auth.ts","owner":"PAP-1337"}
       ],
       "schema": {
         "file": "app/ho/learning/diaries/schema.ts",

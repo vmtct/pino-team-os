@@ -86,13 +86,14 @@ test("browser rejects intermediary error envelope; accepts explicit BFF rejectio
  await assert.rejects(run({error:{code:"proxy_error"}}));assert.equal((await run({error:{code:"HO_PRODUCT_PLAN_UNAVAILABLE"}})).status,409);
 });
 
-test("PAP-2706 native Production catalog keeps exact Founder, actor, method, grant and origin fences",async()=>{
+test("PAP-2706 pinned Core is Staging-only: Production catalog dispatch is denied even with valid Founder and grants",async()=>{
  const productionOrigin="https://ho.pinohouse.art";
  const make=(suffix="",method="GET",extra:Record<string,string>={})=>new Request(productionOrigin+catalogPath+suffix,{method,headers:{host:"ho.pinohouse.art",cookie:"pino_staff_password_session=synthetic",[planActorHeader]:actor,origin:productionOrigin,"content-type":"application/json",...extra},...(method==="PATCH"?{body:JSON.stringify({expectedVersion:1,listPriceMinor:100})}:{})});
  const f=setup();const prod={...f.env,APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"};
  assert.equal((await handleHoProductPlans(make(),{...prod,HO_PRODUCTION_NATIVE_BE:"disabled"})).status,404);
- assert.equal((await handleHoProductPlans(make(),prod)).status,200);
- assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),prod)).status,200);
+ assert.equal((await handleHoProductPlans(make(),prod)).status,404);
+ assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),prod)).status,404);
+ assert.equal(f.calls.length,0);
  const count=f.calls.length;
  for(const [request,env] of [[make("/"+id,"PATCH",{origin:"https://evil.invalid"}),prod],[make("", "GET",{host:planHost}),prod],[make("", "GET",{cookie:""}),prod],[make("", "GET",{[planActorHeader]:other}),prod],[make("/"+id+"/history","PATCH"),prod],[make("", "GET"),{...prod,HO_PRODUCTION_FOUNDER_USER_IDS:other}]] as const){
   assert.ok([401,403,404].includes((await handleHoProductPlans(request,env)).status));
@@ -100,7 +101,7 @@ test("PAP-2706 native Production catalog keeps exact Founder, actor, method, gra
  assert.equal(f.calls.length,count);
  for(const options of [{admitted:false},{permissionKeys:["team.bo.access","billing.view"]}]){
   const denied=setup(options);
-  assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),{...denied.env,...{APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"}})).status,403);
+  assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),{...denied.env,...{APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"}})).status,404);
   assert.equal(denied.calls.length,0);
  }
  const port=createPlanBrowserPort(actor,productionOrigin,async()=>Response.json({data:dto}));

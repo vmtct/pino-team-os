@@ -108,6 +108,14 @@ export function ProductPlanNativeWorkspace({client,permissionKeys,initialRecord,
  {row&&!full?<TddRenderer view={{kind:"drawer",props:{...common,schema:nativePlanSchema,record:row,writes:recordWrites,onClose:close,onDetail:()=>{navigate(row.id);setTab("overview");setFull(true);}}}}/>:null}
  </TddPreferencePolicy.Provider>;
 }
+/** Keep the approved TDD surface visible when the pinned Core has no Production data route.
+ * Never manufacture a successful empty catalog or construct a transport in this state. */
+export function ProductPlanBackendLocked({permissionKeys}:{permissionKeys:readonly string[]}){
+ const menu=useContext(TddHostMenu);
+ const context=useMemo<AuthorizationContext>(()=>({surface:"HO",authorize:key=>key!==PLAN_EDIT&&permissionKeys.includes(key)}),[permissionKeys]);
+ const [query,setQuery]=useState<TableQuery<PlanFields>>(planQuery);
+ return <TddPreferencePolicy.Provider value="ephemeral"><TddRenderer view={{kind:"table",mobileMenu:menu("menu-btn"),props:{registry:nativePlanRegistry,context,schema:nativePlanSchema,query,rows:[],status:"error",onQueryChange:setQuery,onOpen:()=>{}}}}/><p role="alert">Core Production chưa hỗ trợ dữ liệu gói học. Các thao tác đã khóa.</p></TddPreferencePolicy.Provider>;
+}
 export function ProductPlanNativeEntry({actorId,permissionKeys,initialRecord,initialTab}:{actorId:string;permissionKeys:readonly string[];initialRecord?:string;initialTab?:PlanTab}){
  const load=useCallback(async(signal:AbortSignal)=>{signal.throwIfAborted();const client=createProductPlanClient(createPlanBrowserPort(actorId,location.origin),createCatalogJournal(sessionStorage,"pino:ho:product-plans:"+actorId),actorId);return client;},[actorId]);
  const {result,retry}=useResource(load);
