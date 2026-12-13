@@ -95,6 +95,16 @@ async function boundedBody(r){
 const identityMatches=(d,i)=>d?.userId===i.userId&&d?.staffMemberId===i.staffMemberId&&d?.email===i.email;
 async function data(r){assert.equal(r.status,200);const v=JSON.parse(await boundedBody(r));assert.ok(v?.data&&typeof v.data==='object'&&!Array.isArray(v.data));return v.data;}
 async function deny(r,allowed=[401,403,404]){assert.ok(allowed.includes(r.status),'native denial not observed');await r.body?.cancel();return r.status;}
+export async function observeRevokedStaffContext(r,identity){
+ if(r.status!==200)return deny(r);
+ // Workforce context remains a valid authenticated endpoint with zero
+ // entitled centers after assignment removal. No resource may be returned.
+ const d=await data(r);assert.ok(identityMatches(d,identity));
+ assert.equal(d.founderMode,false);assert.deepEqual(d.centers,[]);assert.deepEqual(d.termWeeks,[]);
+ if(Object.hasOwn(d,'permissionKeys'))assert.deepEqual(d.permissionKeys,[]);
+ if(Object.hasOwn(d,'entitled'))assert.equal(d.entitled,false);
+ return 200;
+}
 /** This calls the real passed transport; no implicit mock or success fallback.
  * Role removal is a separate bounded native fixture callback. No live user,
  * credential or arbitrary Core command is admitted by this module.
@@ -124,7 +134,7 @@ export async function runM12NativeSmoke({inputBytes,identities,centerId,foreignC
    await check(key,async()=>deny(await send(key,tokens[role])));
   // Independently remove only fixture role assignments; the same live token
   // must no longer admit the previously authorized Center/context.
-  for(const role of ['manager','staff'])await check('revoked-role-'+role,async()=>{await revokeFixtureRole(role);return deny(await send('context-'+role,tokens[role]))});
+  for(const role of ['manager','staff'])await check('revoked-role-'+role,async()=>{await revokeFixtureRole(role);const r=await send('context-'+role,tokens[role]);return role==='staff'?observeRevokedStaffContext(r,plan.identities.staff):deny(r)});
  }catch{failure=stage}
  finally{
   for(const role of roles){

@@ -1,0 +1,109 @@
+/** PAP-2724 local disposable D1 fixture, no remote storage, no production authority. */
+import {env,applyD1Migrations} from "cloudflare:test";
+import {it,expect} from "vitest";
+import {createRequestContext} from "../src/app/request-context";
+import {createCanonicalId} from "../src/platform/ids/canonical-id";
+import {ensureFounderLocalPasswordBootstrap} from "../src/modules/access-control/application/bootstrap";
+import {ensurePermissionRegistry} from "../src/modules/access-control/application/permission-registry-sync";
+import {AccessService} from "../src/modules/access-control/application/access-service";
+import {prepareStaffPasswordMaterial,prepareNewStaffPasswordCredential,StaffPasswordService} from "../src/modules/access-control/application/staff-password-service";
+import {executeBoAccessPasswordSession} from "../src/transport/bo/bo-transport";
+import {executeWorkforcePasswordRequest} from "../src/transport/workforce/workforce-transport";
+it("PAP-2724 real local password cohort enforces HO/BO/TOS role and Center boundaries and revocation",async()=>{
+ const fixtureEnv=env as unknown as Env&{PAP2724_FIXTURE_PASSWORD:string;PAP2724_FIXTURE_PEPPER:string;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1];MIGRATION_REHEARSAL_DB:D1Database};
+ const db=fixtureEnv.DB,ctx=createRequestContext("development"),pepper=fixtureEnv.PAP2724_FIXTURE_PEPPER,password=fixtureEnv.PAP2724_FIXTURE_PASSWORD,at=new Date().toISOString();
+ expect(pepper).toMatch(/^[0-9a-f]{64}$/);expect(password).toMatch(/^QA-[0-9a-f]{48}!$/);
+ // The allowlist is solely the native synthetic cohort, no sessions/audit log,
+ // no live data, no other business table, no migrations in the seed.
+ const tables=["centers","terms","term_weeks","workforce_staff_members","access_users","access_roles","access_permissions","access_role_permissions","access_role_assignments","access_bootstrap_state","access_staff_password_credentials","access_permission_registry_revisions"] as const;
+ type Value=string|number|null;type Row=Record<string,Value>;
+ const identifier=(v:string)=>{expect(v).toMatch(/^[a-z_][a-z0-9_]*$/);return '"'+v+'"'};
+ const snapshot=async(target:D1Database)=>{
+  const result:Record<string,{columns:string[];keys:string[];rows:Row[]}>={};
+  for(const table of tables){
+   const info=(await target.prepare("PRAGMA table_info("+identifier(table)+")").all<{name:string;pk:number}>()).results;
+   const columns=info.map(x=>x.name),keys=info.filter(x=>x.pk>0).sort((a,b)=>a.pk-b.pk).map(x=>x.name);expect(keys.length).toBeGreaterThan(0);
+   const rows=(await target.prepare("SELECT "+columns.map(identifier).join(",")+" FROM "+identifier(table)+" ORDER BY "+keys.map(identifier).join(",")).all<Row>()).results;
+   for(const row of rows)for(const v of Object.values(row))expect(v===null||typeof v==="string"||typeof v==="number"&&Number.isSafeInteger(v)).toBe(true);
+   result[table]={columns,keys,rows};
+  }return result;
+ };
+ const before=await snapshot(db);
+ expect(before.access_users.rows).toHaveLength(0);expect(before.access_staff_password_credentials.rows).toHaveLength(0);expect(before.centers.rows).toHaveLength(0);
+ const boot=await ensureFounderLocalPasswordBootstrap(db,ctx,"qa-pap2724-founder@example.invalid",password,pepper);await ensurePermissionRegistry(db,ctx);
+ const auth=new StaffPasswordService(db,pepper),founder=await auth.login(ctx,{loginIdentifier:boot.normalizedEmail,password}),access=new AccessService(db);
+ const owner=founder.principal.userId,prod={...env,APP_ENV:"production",STAFF_PASSWORD_PEPPER:pepper,PINO_GREENFIELD_INGRESS_MODE:"OPEN",MEMBER_MEDIA_BUCKET_IDENTITY:"pino-member-media-cutover-pap1017"} as Env;
+ const centerA=createCanonicalId<"center">(),centerB=createCanonicalId<"center">();
+ for(const [id,label] of [[centerA,"A"],[centerB,"B"]] as const){
+  const term=createCanonicalId<"term">(),week=createCanonicalId<"term-week">();
+  await db.batch([db.prepare("INSERT INTO centers(id,center_key,display_name,time_zone,status,created_at,updated_at) VALUES(?,?,?,'Asia/Ho_Chi_Minh','active',?,?)").bind(id,id,"Synthetic QA "+label,at,at),db.prepare("INSERT INTO terms(id,center_id,code,display_name,start_date,end_date,created_at,updated_at) VALUES(?,?,?,?,'2026-12-01','2026-12-31',?,?)").bind(term,id,term,"QA term "+label,at,at),db.prepare("INSERT INTO term_weeks(id,term_id,code,ordinal,start_date,end_date,rhythm_key,created_at,updated_at) VALUES(?,?,?,1,'2026-12-07','2026-12-13','BUILD',?,?)").bind(week,term,week,at,at)]);
+ }
+ async function member(role:"manager"|"staff",permissions:string[]){
+  const userId=createCanonicalId<"access_user">(),staffId=createCanonicalId<"staff_member">(),email="qa-pap2724-"+role+"@example.invalid";
+  const material=await prepareStaffPasswordMaterial(email,password,pepper);
+  await db.batch([db.prepare("INSERT INTO workforce_staff_members(id,display_label,status,email,created_at,updated_at) VALUES(?,?,'active',?,?,?)").bind(staffId,"Synthetic QA "+role,email,at,at),db.prepare("INSERT INTO access_users(id,staff_member_id,status,created_at,updated_at) VALUES(?,?,'active',?,?)").bind(userId,staffId,at,at),prepareNewStaffPasswordCredential(db,userId,material,at)]);
+  const roleId=await access.createRole(ctx,founder.principal,{roleKey:"qa-pap2724-"+role,displayName:"Synthetic QA "+role,permissionKeys:permissions});
+  const assignment=await access.assignRole(ctx,founder.principal,{userId,roleId,scopeType:"CENTER",scopeId:centerA});
+  const session=await auth.login(ctx,{loginIdentifier:email,password});expect(session.principal).toMatchObject({userId,staffMemberId:staffId,email});return {session,assignment,staffId,userId,email};
+ }
+ const manager=await member("manager",["team.bo.access","workforce.plan.view"]),staff=await member("staff",["workforce.availability.submit"]);
+ const after=await snapshot(db);
+ const key=(row:Row,keys:string[])=>JSON.stringify(keys.map(k=>row[k]));
+ const delta=tables.map(table=>{
+  const a=after[table],b=before[table];expect(a.columns).toEqual(b.columns);expect(a.keys).toEqual(b.keys);
+  const old=new Map(b.rows.map(r=>[key(r,b.keys),r])),next=new Map(a.rows.map(r=>[key(r,a.keys),r]));
+  expect(old.size).toBe(b.rows.length);expect(next.size).toBe(a.rows.length);
+  for(const [k,r] of old)expect(next.get(k)).toEqual(r);
+  return {table,columns:a.columns,keys:a.keys,baselineCount:b.rows.length,rows:a.rows.filter(r=>!old.has(key(r,a.keys)))};
+ });
+ expect(delta.find(x=>x.table==="access_users")!.rows).toHaveLength(3);
+ expect(delta.find(x=>x.table==="access_staff_password_credentials")!.rows.map(r=>r.login_identifier).sort()).toEqual(["qa-pap2724-founder@example.invalid","qa-pap2724-manager@example.invalid","qa-pap2724-staff@example.invalid"]);
+ expect(delta.find(x=>x.table==="centers")!.rows).toHaveLength(2);expect(delta.find(x=>x.table==="access_role_assignments")!.rows).toHaveLength(3);
+ // Reopen the exported native seed in a separate disposable D1 initialized
+ // by exactly the same migrations. Use bound INSERT statements only.
+ const target=fixtureEnv.MIGRATION_REHEARSAL_DB;expect(target).toBeDefined();expect(target).not.toBe(db);await applyD1Migrations(target,fixtureEnv.TEST_MIGRATIONS);
+ expect(await snapshot(target)).toEqual(before);
+ for(const t of delta){
+  const statements=t.rows.map(r=>target.prepare("INSERT INTO "+identifier(t.table)+"("+t.columns.map(identifier).join(",")+") VALUES("+t.columns.map(()=>"?").join(",")+")").bind(...t.columns.map(c=>r[c])));
+  for(let n=0;n<statements.length;n+=40)await target.batch(statements.slice(n,n+40));
+ }
+ expect(await snapshot(target)).toEqual(after);
+ const seededAuth=new StaffPasswordService(target,pepper),seededProd={...prod,DB:target} as Env;
+ const seedSessions=[] as string[];
+ try{
+  for(const [role,expected,staffId] of [["founder",owner,null],["manager",manager.userId,manager.staffId],["staff",staff.userId,staff.staffId]] as const){
+   const session=await seededAuth.login(ctx,{loginIdentifier:"qa-pap2724-"+role+"@example.invalid",password});seedSessions.push(session.token);expect(session.principal).toMatchObject({userId:expected,staffMemberId:staffId});
+  }
+  expect((await executeBoAccessPasswordSession(seededProd,{method:"GET",path:"ho/admission"},seedSessions[0]!)).status).toBe(200);
+  expect((await executeBoAccessPasswordSession(seededProd,{method:"GET",path:"ho/admission"},seedSessions[1]!)).status).toBe(403);
+  expect((await executeBoAccessPasswordSession(seededProd,{method:"GET",path:"context",resource:{centerId:centerA}},seedSessions[1]!)).status).toBe(200);
+  expect((await executeBoAccessPasswordSession(seededProd,{method:"GET",path:"context",resource:{centerId:centerB}},seedSessions[1]!)).status).toBe(403);
+  expect((await executeWorkforcePasswordRequest(seededProd,{method:"GET",path:"context"},seedSessions[2]!)).body).toMatchObject({data:{userId:staff.userId,staffMemberId:staff.staffId,founderMode:false,centers:[{id:centerA}]}});
+ }finally{for(const token of seedSessions)await seededAuth.revoke(token)}
+ const exportInput={kind:"PAP2724_GREENFIELD_NATIVE_DISPOSABLE_COHORT_SEED_V1",syntheticOnly:true,sourceTree:"ad34efc0cb1f1edd79b4416fabfffb9bbd65814a",servingTree:"ad34efc0cb1f1edd79b4416fabfffb9bbd65814a",sourceMigrations:fixtureEnv.TEST_MIGRATIONS.length,identities:{founder:{userId:owner,staffMemberId:null,email:"qa-pap2724-founder@example.invalid"},manager:{userId:manager.userId,staffMemberId:manager.staffId,email:manager.email},staff:{userId:staff.userId,staffMemberId:staff.staffId,email:staff.email}},centerId:centerA,foreignCenterId:centerB,assignments:{manager:manager.assignment,staff:staff.assignment},delta};
+ expect(exportInput.sourceMigrations).toBe(219);
+ const bo=(token:string,centerId?:string)=>executeBoAccessPasswordSession(prod,{method:"GET",path:"context",...(centerId?{resource:{centerId}}:{})},token);
+ const ho=(token:string)=>executeBoAccessPasswordSession(prod,{method:"GET",path:"ho/admission"},token);
+ const tos=(token:string)=>executeWorkforcePasswordRequest(prod,{method:"GET",path:"context"},token);
+ try{
+  expect(await ho(founder.token)).toMatchObject({status:200,body:{data:{admitted:true}}});
+  expect((await ho(manager.session.token)).status).toBe(403);
+  expect((await ho(staff.session.token)).status).toBe(403);
+  expect(await bo(manager.session.token,centerA)).toMatchObject({status:200,body:{data:{userId:manager.userId,staffMemberId:manager.staffId,surface:"BO",entitled:true,permissionKeys:expect.arrayContaining(["workforce.plan.view"])}}});
+  expect((await bo(manager.session.token,centerB)).status).toBe(403);
+  expect((await bo(staff.session.token,centerA)).status).toBe(403);
+  const own=await tos(staff.session.token);expect(own.status).toBe(200);expect(own.body).toMatchObject({data:{userId:staff.userId,staffMemberId:staff.staffId,founderMode:false,centers:[{id:centerA}],termWeeks:[{centerId:centerA}]}});
+  expect((await ho("invalid-synthetic-token")).status).toBe(401);
+  expect((await bo("invalid-synthetic-token",centerA)).status).toBe(401);
+  expect((await tos("invalid-synthetic-token")).status).toBe(401);
+  await access.removeRoleAssignment(ctx,founder.principal,manager.assignment);
+  expect((await bo(manager.session.token,centerA)).status).toBe(403);
+  await access.removeRoleAssignment(ctx,founder.principal,staff.assignment);
+  const after=await tos(staff.session.token);
+  if(after.status===200)expect(after.body).toMatchObject({data:{centers:[],termWeeks:[]}});else expect(after.status).toBe(403);
+ }finally{await auth.revoke(manager.session.token);await auth.revoke(staff.session.token);await auth.revoke(founder.token);}
+ expect((await bo(manager.session.token,centerA)).status).toBe(401);
+ expect((await tos(staff.session.token)).status).toBe(401);
+ expect((await ho(founder.token)).status).toBe(401);
+ const seedBytes=JSON.stringify(exportInput);expect(seedBytes.includes(password)||seedBytes.includes(pepper)).toBe(false);const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seedBytes))),b=>b.toString(16).padStart(2,'0')).join('');console.log('PAP2724_SEED_BYTES '+JSON.stringify(exportInput));console.log('PAP2724_GREENFIELD_NATIVE_SEED_RESULT '+JSON.stringify({status:'NATIVE_DISPOSABLE_SEED_REOPEN_PASS',sourceMigrations:exportInput.sourceMigrations,syntheticUsers:3,centers:2,tableCounts:delta.map(x=>({table:x.table,inserted:x.rows.length,baselineCount:x.baselineCount})),seedSha256:digest,nativeLoginReopen:true,roleAndCenterNegatives:true,providerMutation:false,productionAcceptance:false}));
+},240000);
