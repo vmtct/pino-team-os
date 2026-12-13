@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {staffRegistrationShareUrl,copyStaffRegistrationShareUrl,STAFF_REGISTRATION_STAGING_URL} from "../app/bo/staff/staff-registration-share";
 test("PAP-2764 exact Staging-only BO origin; no host substring or query spoof",()=>{
@@ -19,4 +20,12 @@ test("PAP-2764 clipboard reports success only after exact URL write; denied, mis
   assert.equal(await copyStaffRegistrationShareUrl(STAFF_REGISTRATION_STAGING_URL,clipboard,true),"preview");
   assert.equal(await copyStaffRegistrationShareUrl("https://join.pinohouse.art/staff/register",clipboard),"manual");
   assert.deepEqual(writes,[STAFF_REGISTRATION_STAGING_URL]);
+});
+test("PAP-2764 Manager preview removes the misleading intake card without deleting Founder controls",()=>{
+  const manager=readFileSync("app/bo/workforce/staffs/StaffDirectoryReviewContent.tsx","utf8");
+  const native=readFileSync("app/bo/staff/StaffRegistrationSection.tsx","utf8");
+  assert.doesNotMatch(manager,/<StaffRegistrationIntakeToggle\b/);
+  assert.match(manager,/registration=\{<CenterReview\b/);
+  assert.match(native,/if\(mode==="founder"\)return <><StaffRegistrationIntakeToggle\/><StaffRegistrationReviewQueue\/><\/>/);
+  assert.match(native,/toolbarActions=\{<>\{shareUrl\?<StaffRegistrationShareAction/);
 });
