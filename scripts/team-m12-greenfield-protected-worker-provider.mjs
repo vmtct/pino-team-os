@@ -170,7 +170,7 @@ export function createProtectedGreenfieldWorkerProvider({layoutInputs,storage,en
   await storage.readAuthority('CLEANUP');await fence('WORKER_CLEANUP');
   const expected=owned.get(k),now=await observe(k);
   if(now===null){await journal('ALREADY_ABSENT',k);return {kind:'ABSENT',name:expected.name};}
-  same(now.identity,expected);await assertNoReferences({runId:plan.runId,key:k,identity:expected});
+  same(now.identity,expected);await assertNoReferences({runId:plan.runId,planHash,key:k,identity:expected});
   await storage.readAuthority('CLEANUP');await fence('WORKER_DELETE');same((await observe(k))?.identity,expected);
   await journal('DELETE_ARMED',k,{identity:expected});deleteArmed.add(k);
   let lost=false;try{await json('cleanup','DELETE',p(k));}catch{lost=true;}
