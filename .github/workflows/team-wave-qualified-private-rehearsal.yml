@@ -31,6 +31,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/team-m12-protected-source-review.mjs
 
+
+  m12-greenfield-source-review:
+    # Distinct source-only title; never dispatch the Cloudflare command bridge or pilot.
+    if: github.event.issue.title == 'Team M12 Greenfield protected source review' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    permissions:
+      contents: read
+      actions: read
+    environment: g5-team-private-rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Verify exact Team package and Greenfield source input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/team-m12-greenfield-source-review.mjs
+
+
   rehearsal:
     if: github.event.issue.title == '[GPT] Team wave qualified private rehearsal' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main'
     concurrency:
