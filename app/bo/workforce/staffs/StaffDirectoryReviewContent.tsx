@@ -10,7 +10,7 @@ import {StaffLifecycleDetail} from "@/app/bo/workforce/staffs/StaffLifecycleDeta
 import {createStaffRegistrationM1Service,createStaffM1KeyFactory} from "@/app/bo/workforce/staffs/staff-registration-m1-service";
 import {createStaffOneStepPreview} from "@/app/bo/workforce/staffs/staff-one-step-preview";
 import {CenterReview} from "@/app/bo/staff/StaffRegistrationSection";
-import {StaffRegistrationIntakeToggle} from "@/app/bo/staff/StaffRegistrationIntakeToggle";
+// PAP-2764: only the explicit local sandbox may demonstrate the synthetic Founder intake control.
 import {TddPreferencePolicy} from "@/app/components/workspace-renderer/Record";
 import {createStaffDossierInlineM1Fixture,STAFF_PENDING_DOSSIER_MOCK_ID} from "./staff-dossier-inline-m1-fixture";
 import {StaffDossierInlineSection} from "./StaffDossierInlineSection";
@@ -27,7 +27,7 @@ const source:BoWorkspaceSource={ephemeral:true,readOnly:true,modules:{...unified
 return {source,service,review,newKey,centerId,centerName,dossier};
 }
 export type BoStaffReviewController=ReturnType<typeof createBoStaffReviewController>;
-export function BoStaffReviewContent({controller,view}:{controller:BoStaffReviewController;view:string}){
+export function BoStaffReviewContent({controller,view,localSharePreview=false}:{controller:BoStaffReviewController;view:string;localSharePreview?:boolean}){
  const {source,service,review,newKey,centerId,centerName,dossier}=controller;
- return <TddPreferencePolicy.Provider value="ephemeral"><StaffDirectoryWorkspace source={source} currentUser={{displayName:"M1 - D\u1eef li\u1ec7u m\u1eabu"}} options={{view}} centerId={centerId} registration={<><StaffRegistrationIntakeToggle service={service}/><CenterReview key={centerId} centerId={centerId} centerName={centerName} embedded service={review} newKey={newKey} dossierContent={(row,onLabelChanged)=>dossier&&row.id===STAFF_PENDING_DOSSIER_MOCK_ID?<StaffDossierInlineSection key={row.id} fixture={dossier} centerId={centerId} recordId={row.id} onSaved={next=>onLabelChanged(next.current.legalName)}/>:null}/></>}/></TddPreferencePolicy.Provider>;
+ return <TddPreferencePolicy.Provider value="ephemeral"><StaffDirectoryWorkspace source={source} currentUser={{displayName:"M1 - D\u1eef li\u1ec7u m\u1eabu"}} options={{view}} centerId={centerId} registration={<CenterReview key={centerId} centerId={centerId} centerName={centerName} embedded localSharePreview={localSharePreview} localIntakePreviewService={localSharePreview?service:undefined} service={review} newKey={newKey} dossierContent={(row,onLabelChanged)=>dossier&&row.id===STAFF_PENDING_DOSSIER_MOCK_ID?<StaffDossierInlineSection key={row.id} fixture={dossier} centerId={centerId} recordId={row.id} onSaved={next=>onLabelChanged(next.current.legalName)}/>:null}/>}/></TddPreferencePolicy.Provider>;
 }
