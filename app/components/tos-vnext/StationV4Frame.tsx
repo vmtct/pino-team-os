@@ -21,7 +21,7 @@ const ICON=appIcon("station");
 export default function StationDesktopFrame(props:{
  tab:Tab;onTab:(tab:Tab)=>void;onHome:()=>void;onReset:()=>void;centerName:string;desktop:boolean;
  query:string;onQuery:(value:string)=>void;
- notice:string;children:ReactNode;
+ notice:string;children:ReactNode;localReview?:boolean;
 }){
  const selected=TABS.find(t=>t.id===props.tab)!;
  return <AppPhoneFrame app="station" runtimeApp="station" navigation className={desk.stationFrame}>
@@ -32,7 +32,7 @@ export default function StationDesktopFrame(props:{
        <div className={desk.sidebarBrand}><img src={ICON} alt=""/><div><strong>Trạm TOS</strong><small>WORKSTATION · PINO HOUSE</small></div></div>
        <div className={desk.sidebarSection}>KHÔNG GIAN VẬN HÀNH</div>
        <AppNavRail className={desk.sidebarNav} label="Điều hướng Trạm TOS">
-         {TABS.map(item=><button type="button" key={item.id} aria-current={props.tab===item.id?"page":undefined} aria-controls="tos-vnext-station-workspace" onClick={()=>props.onTab(item.id)}><FontAwesomeIcon icon={item.icon}/><span><strong>{item.label}</strong><small>{item.detail}</small></span>{props.tab===item.id?<FontAwesomeIcon className={desk.navChevron} icon={faChevronRight}/>:null}</button>)}
+         {TABS.map(item=><button type="button" key={item.id} disabled={props.localReview&&item.id!=="overview"} aria-current={props.tab===item.id?"page":undefined} aria-controls="tos-vnext-station-workspace" onClick={()=>props.onTab(item.id)}><FontAwesomeIcon icon={item.icon}/><span><strong>{item.label}</strong><small>{item.detail}</small></span>{props.tab===item.id?<FontAwesomeIcon className={desk.navChevron} icon={faChevronRight}/>:null}</button>)}
        </AppNavRail>
        <div className={desk.sidebarFoot}>
          <div className={desk.nodePanel}><span className={desk.liveDot} data-state="unknown"/><div><strong>Chưa xác minh node</strong><small><FontAwesomeIcon icon={faWifi}/> Chưa có trạng thái kết nối</small></div></div>
@@ -57,6 +57,6 @@ export default function StationDesktopFrame(props:{
    </div>
    {props.notice?<AppToast message={props.notice} className={[ops.toast,desk.toast].join(" ")}/>:null}
  </main>
-   <div className={desk.mobileNav}><AppBottomNav items={TABS.map(({id,label})=>({id,label,icon:null}))} active={props.tab} onChange={id=>{props.onTab(id as Tab);window.scrollTo({top:0});}} label="Điều hướng Trạm TOS"/></div>
+   <div className={desk.mobileNav}><AppBottomNav items={TABS.filter(t=>!props.localReview||t.id==="overview").map(({id,label})=>({id,label,icon:null}))} active={props.tab} onChange={id=>{props.onTab(id as Tab);window.scrollTo({top:0});}} label="Điều hướng Trạm TOS"/></div>
  </AppPhoneFrame>;
 }
