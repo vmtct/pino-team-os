@@ -1,3 +1,4 @@
+import {parseVerifiedChecklistEvidence,type VerifiedChecklistEvidence} from "./checklist-evidence-projection";
 import {validRecordedReviewAccount} from "./opening-review-actor-label";
 import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
 /** PAP-764 / PAP-759 draft Core contract. No optimistic UI or local fixtures. */
@@ -12,7 +13,7 @@ export type EvidenceEvent={
   eventId:string;version:number;kind:"SUBMISSION"|"REVIEW";roundId:string;actorLegalFullName:string|null;reviewAccountRecorded?:true;
   occurredAt:string;privateAssetId:string|null;privateAssetIds?:string[];note?:string;verdict:"APPROVED"|"REJECTED"|null;reason:string|null;
 };
-export type EvidenceDetail={row:OpeningEvidenceRow;history:EvidenceEvent[]};
+export type EvidenceDetail={row:OpeningEvidenceRow;history:EvidenceEvent[];checklist?:VerifiedChecklistEvidence};
 export type EvidenceListScope={centerId:string;status?:EvidenceStatus;subjectType?:SubjectType;search?:string;startDate?:string;endDate?:string;offset:number;limit:number};
 const ROOT="/api/bo/opening-evidence";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -59,6 +60,7 @@ export function parseEvidenceDetail(value:unknown,centerId:string,subjectType:Su
   const last=history.at(-1);
   if(!last||last.roundId!==row.latestRoundId||last.reviewAccountRecorded!==row.lastModifiedReviewAccountRecorded||(last.kind==="SUBMISSION"?"PENDING":last.verdict)!==row.status)
     throw new Error("Trạng thái duyệt không khớp lịch sử.");
+  if(p.checklist!==undefined&&p.checklist!==null)return {row,history,checklist:parseVerifiedChecklistEvidence(p.checklist,row,history)};
   return {row,history};
 }
 export class OpeningEvidenceApiError extends Error{

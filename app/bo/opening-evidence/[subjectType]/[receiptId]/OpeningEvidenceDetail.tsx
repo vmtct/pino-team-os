@@ -8,7 +8,7 @@ import {openingEvidenceApi,newReviewRequestKey,type OpeningEvidenceRow,type Evid
 import {evidenceProperties,evidenceTime,detailHref,statusLabels,subjectLabels} from "../../OpeningEvidenceStageGate";
 import {OpeningEvidenceGallery,EvidenceStatusPill} from "../../OpeningEvidenceGallery";
 import styles from "../../OpeningEvidencePresentation.module.css";
-import {OpeningEvidenceChecklistTab} from "../../OpeningEvidenceChecklistTab";
+import {OpeningEvidenceChecklistTab,RuntimeOpeningEvidenceChecklistTab} from "../../OpeningEvidenceChecklistTab";
 import type {OpeningEvidenceLocalReview,OpeningEvidenceProvider} from "../../checklist-local-review";
 
 function Review({row,onSaved,provider=openingEvidenceApi,checklist=false}:{row:OpeningEvidenceRow;onSaved:()=>void;provider?:OpeningEvidenceProvider;checklist?:boolean}){
@@ -54,12 +54,14 @@ function DetailScope({centerId,subjectType,receiptId,activeTab,localReview}:{cen
   if(error)return <p role="alert">{error}</p>;
   if(!data)return <p role="status">Đang tải bằng chứng…</p>;
   const {row,history}=data;
+  const runtimeChecklist=!localReview&&row.subjectType==="CLASS"?data.checklist:undefined;
+  const checklistView=row.subjectType==="CLASS"&&Boolean(localReview||runtimeChecklist);
   const reload=()=>{setData(null);setRefresh(v=>v+1);};
   return <BoFullDetail designVariant="business-v25" title={row.subjectLabel} description={subjectLabels[row.subjectType]}
     currentUrl={detailHref(row)} returnTo={"/bo/opening-evidence?centerId="+encodeURIComponent(centerId)}
-    activeTab={localReview&&row.subjectType==="CLASS"&&activeTab==="evidence"?"checklist":activeTab} tabs={[
+    activeTab={checklistView&&activeTab==="evidence"?"checklist":activeTab} tabs={[
       {id:"overview",label:"Tổng quan",content:<BoProperties items={evidenceProperties(row)}/>},
-      ...(localReview&&row.subjectType==="CLASS"?[{id:"checklist",label:"Checklist",content:<section className={styles.evidenceTab+" "+styles.checklistReviewTab} aria-label="Checklist và duyệt"><header className="v24-section-heading"><h4>Kết quả mở lớp</h4><EvidenceStatusPill status={row.status}/></header><OpeningEvidenceChecklistTab receipt={localReview.receipt} photoSources={localReview.photos}/><Review key={row.version} row={row} onSaved={reload} provider={localReview.provider} checklist/></section>}]:[{id:"evidence",label:"Ảnh setup & vòng duyệt",content:<section className={styles.evidenceTab} aria-label="Ảnh setup và vòng duyệt">
+      ...(checklistView?[{id:"checklist",label:"Checklist",content:<section className={styles.evidenceTab+" "+styles.checklistReviewTab} aria-label="Checklist và duyệt"><header className="v24-section-heading"><h4>Kết quả mở lớp</h4><EvidenceStatusPill status={row.status}/></header>{localReview?<OpeningEvidenceChecklistTab receipt={localReview.receipt} photoSources={localReview.photos}/>:runtimeChecklist?<RuntimeOpeningEvidenceChecklistTab data={data} checklist={runtimeChecklist} formatTime={evidenceTime}/>:null}<Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider} checklist/></section>}]:[{id:"evidence",label:"Ảnh setup & vòng duyệt",content:<section className={styles.evidenceTab} aria-label="Ảnh setup và vòng duyệt">
         <header className="v24-section-heading"><h4>Ảnh setup &amp; vòng duyệt</h4><EvidenceStatusPill status={row.status}/></header>
         <OpeningEvidenceGallery data={data} formatTime={evidenceTime} localPhotos={localReview?.photos}/>
         <Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider}/>
@@ -68,7 +70,7 @@ function DetailScope({centerId,subjectType,receiptId,activeTab,localReview}:{cen
         {history.map(e=><article key={e.eventId}><BoProperties compact items={[
           {key:"time",label:"Thời gian",value:evidenceTime(e.occurredAt)},
           {key:"actor",label:"Người thực hiện",value:openingReviewActorLabel(e.actorLegalFullName,e.reviewAccountRecorded)},
-          {key:"action",label:"Sự kiện",value:e.kind==="SUBMISSION"?(localReview&&row.subjectType==="CLASS"?"Gửi Checklist":"Gửi ảnh"):statusLabels[e.verdict!]},
+          {key:"action",label:"Sự kiện",value:e.kind==="SUBMISSION"?(checklistView?"Gửi Checklist":"Gửi ảnh"):statusLabels[e.verdict!]},
           {key:"reason",label:e.kind==="SUBMISSION"?"Ghi chú":"Lý do",value:(e.kind==="SUBMISSION"?e.note:e.reason)||"—"},
         ]}/></article>)}
       </section>},
