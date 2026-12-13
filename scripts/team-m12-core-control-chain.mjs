@@ -49,9 +49,42 @@ const HOPS=[
    '.github/workflows/core-cdv2-m4c-scoped-qualification.yml',
    'scripts/production-authority/core-cd-v2-integrated.node-test.mjs'
   ]
+ },
+ {
+  main: 'd48dc7f8c5055f6171eb525c26993e4cdf03c0da',
+  branch: 'caf305b14a3c88a3200c05cca3fa604a6ac79115',
+  tree: '551359e34a0dababc69fd28ed8e96df7084314c3',
+  squashMerge: true,
+  ci: 49074597483, cd: 49075530979, job: 150958561713, artifact: 16659589830, size: 2787,
+  archive: '88e8a6f132672d0afdab5c72467d4345e0d6bdd8a78b12f06412eaa508758683',
+  release: 'dad073448d8cf3dc91062ea970b0dba5ff7d49cb3dd84087fac79f036c063849',
+  migration: 'a527e30a90fa397f5d4820ff36d5a0a1134e7c010084138e937dbbe0d3223196',
+  version: '68dc5a9e-4377-4f53-a5a5-59effa91914b',
+  paths: [
+   'scripts/production-authority/core-cd-v2-m4c-custody-signer.mjs',
+   'scripts/production-authority/core-cd-v2-m4c-submission-claim.node-test.mjs'
+  ]
+ },
+ {
+  main: 'ffe0671d37aee7f5c4a205e01e12ff3d5519eeff',
+  branch: 'b63a12a7ec7dc9ae28e2dd11c44247a94c6aa8f6',
+  branchCommits: ['77db108f178d910ba33c6cb7fb3d8c10d3d174d1','b63a12a7ec7dc9ae28e2dd11c44247a94c6aa8f6'],
+  tree: '1783c9cd25b5a4ed3f2f878a8d60d3d0cd7639ff',
+  squashMerge: true,
+  ci: 49080499593, cd: 49081326911, job: 150976786039, artifact: 16662407381, size: 2787,
+  archive: 'ea23c55cb202da6dec44a8d3b48189785321c76ec4440498b96a07cb3ef9f2a1',
+  release: '097bf150e129eae0f9bdbad62c5a5e7f079e055ab23a0e06176e031baa10ea57',
+  migration: 'a6dc84dbeb0442d6dfd4bc21baf7a7c9b121e3be3c512bd63b14f9854b28eb50',
+  version: '3b47cabe-71b3-4320-b7a5-e379c087c3a7',
+  paths: [
+   'docs/core-cd-v2-operations.md',
+   'scripts/production-authority/core-cd-v2-m4c-custody-transport.mjs',
+   'scripts/production-authority/core-cd-v2-m4c-submission-claim.node-test.mjs'
+  ]
  }
 ];
 export const M12_CORE_CONTROL_SOURCE = HOPS.at(-1).main;
+export const M12_CORE_CONTROL_HOP_COUNT = HOPS.length;
 const REPO_ID=1332939115,REPO='vmtct/pino-core';
 const EXPECTED_JOBS=['Core governance, migrations and typecheck','Fast feedback (lint, typecheck, reviewer boundary)','Core Vitest shard 1/4','Core Vitest shard 2/4','Core Vitest shard 3/4','Core Vitest shard 4/4','validate'].sort();
 const MIGRATION_HEAD='0221_workforce_staff_current_bank_profile.sql';
@@ -64,14 +97,32 @@ function nativeRun(r,h,k){
  assert.equal(r.actor.login,'vmtct');assert.equal(r.triggering_actor.login,'vmtct');
  for(const x of [r.repository,r.head_repository]){assert.equal(x.id,REPO_ID);assert.equal(x.full_name,REPO)}
 }
+function verifyHopLineage(h,p,repo){
+ const git=(...a)=>execFileSync('git',['-C',repo,...a],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024}).trimEnd();
+ const expectedParents=h.squashMerge?[p.main]:[p.main,h.branch];
+ assert.deepEqual(git('show','-s','--format=%P',h.main).split(' '),expectedParents);
+ assert.equal(git('rev-parse',h.main+'^{tree}'),h.tree);
+ const branchCommits=h.branchCommits??[h.branch];
+ assert.equal(branchCommits.at(-1),h.branch);
+ const rows=git('rev-list','--reverse','--parents',p.main+'..'+h.branch).split(/\r?\n/);
+ assert.deepEqual(rows,branchCommits.map((sha,i)=>sha+' '+(i===0?p.main:branchCommits[i-1])));
+ assert.equal(git('rev-parse',p.main+'^{tree}'),p.tree);assert.equal(git('rev-parse',h.branch+'^{tree}'),h.tree);
+ assert.deepEqual(git('diff','--name-only',p.main,h.branch).split(/\r?\n/).sort(),[...h.paths].sort());
+ return {main:h.main,tree:h.tree,version:h.version,branchCommits:[...branchCommits],changedPaths:[...h.paths].sort()};
+}
+// Local Git only: explicitly separate from native receipt-chain qualification.
+export function verifyM12CoreControlLineage({coreRepo,currentMainSha}){
+ assert.equal(currentMainSha,M12_CORE_CONTROL_SOURCE);
+ let previous=ROOT;const hops=[];
+ for(const hop of HOPS){previous=verifyHopLineage(hop,previous,coreRepo);hops.push(previous)}
+ return {kind:'M12_CORE_CONTROL_LOCAL_LINEAGE',qualification:'LOCAL_GIT_LINEAGE_ONLY',coreControlSource:previous.main,coreControlTree:previous.tree,controlHops:hops,...NO_AUTHORITY};
+}
 function verifyHop(x,h,p,repo){
  assert.equal(x.nativeCommit.sha,h.main);
  assert.equal(x.nativeCommit.tree.sha,h.tree);
  const expectedParents = h.squashMerge ? [p.main] : [p.main, h.branch];
  assert.deepEqual(x.nativeCommit.parents.map(v => v.sha), expectedParents);
- const git=(...a)=>execFileSync('git',['-C',repo,...a],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024}).trimEnd();
- assert.equal(git('rev-parse',h.branch+'^'),p.main);assert.equal(git('rev-parse',p.main+'^{tree}'),p.tree);assert.equal(git('rev-parse',h.branch+'^{tree}'),h.tree);
- assert.deepEqual(git('diff','--name-only',p.main,h.branch).split(/\r?\n/).sort(),[...h.paths].sort());
+ verifyHopLineage(h,p,repo);
  nativeRun(x.mainCi,h,'ci');nativeRun(x.stagingRun,h,'cd');
  assert.deepEqual(x.ciJobs.map(j=>j.name).sort(),EXPECTED_JOBS);assert.ok(x.ciJobs.every(j=>j.status==='completed'&&j.conclusion==='success'));
  assert.equal(x.jobs.length,1);const j=x.jobs[0];assert.equal(j.id,h.job);assert.equal(j.name,'release');assert.equal(j.status,'completed');assert.equal(j.conclusion,'success');
