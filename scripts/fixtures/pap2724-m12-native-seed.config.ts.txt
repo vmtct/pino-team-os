@@ -1,0 +1,16 @@
+
+import path from "node:path";
+import assert from "node:assert/strict";
+import {cloudflareTest,readD1Migrations} from "@cloudflare/vitest-pool-workers";
+import {defineConfig} from "vitest/config";
+export default defineConfig(async()=>{
+ const migrations=await readD1Migrations(path.join(import.meta.dirname,"migrations"));assert.equal(migrations.length,219);
+ const password=process.env.PAP2724_FIXTURE_PASSWORD!,pepper=process.env.PAP2724_FIXTURE_PEPPER!;
+ assert.match(password,/^QA-[0-9a-f]{48}!$/);assert.match(pepper,/^[0-9a-f]{64}$/);
+ return {cacheDir:path.join(import.meta.dirname,".pap2724-native-seed-cache"),plugins:[cloudflareTest({main:"src/index.ts",remoteBindings:false,miniflare:{
+ compatibilityDate:"2026-08-13",compatibilityFlags:["nodejs_compat"],
+ bindings:{APP_ENV:"development",TEST_MIGRATIONS:migrations,PAP2724_FIXTURE_PASSWORD:password,PAP2724_FIXTURE_PEPPER:pepper,MEMBER_MEDIA_BUCKET_IDENTITY:"pino-member-media-test",STAFF_REGISTRATION_PII_KEY:"synthetic-local-only-registration-key-32"},
+ d1Databases:{DB:"pap2724-seed-export-source-local",MIGRATION_REHEARSAL_DB:"pap2724-seed-export-reopen-local"},r2Buckets:["MEMBER_MEDIA"],outboundService:"pap2724-seed-deny",
+ workers:[{name:"pap2724-seed-deny",modules:true,script:"export default {fetch(){return new Response('local egress denied',{status:503})}}",compatibilityDate:"2026-08-13"}]
+ }})],test:{setupFiles:["./test/setup.ts"],include:["test/pap2724-greenfield-native-seed-export.test.ts"],testTimeout:240000}};
+});

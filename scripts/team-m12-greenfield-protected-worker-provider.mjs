@@ -88,7 +88,7 @@ export function createProtectedGreenfieldWorkerProvider({layoutInputs,storage,en
   for(const x of [s,d,r])assert.ok(Array.isArray(x));
   assert.ok(s.every(x=>typeof x.id==='string'));assert.equal(new Set(s.map(x=>x.id)).size,s.length);
   assert.ok(d.every(x=>typeof x.service==='string'&&typeof x.hostname==='string'));
-  assert.ok(!d.some(x=>names.includes(x.service))&&!r.some(x=>names.includes(x.script)),'unexpected private ingress');
+  const runPrefix='pino-qa-m12-'+plan.runId+'-';assert.ok(!d.some(x=>x.service.startsWith(runPrefix))&&!r.some(x=>typeof x.script==='string'&&x.script.startsWith(runPrefix)),'unexpected private ingress');
   return {scripts:s,domains:d,routes:r};
  };
  let baseline=null;
@@ -176,9 +176,28 @@ export function createProtectedGreenfieldWorkerProvider({layoutInputs,storage,en
   let lost=false;try{await json('cleanup','DELETE',p(k));}catch{lost=true;}
   assert.equal(await observe(k),null,'private deletion unresolved');await journal('DELETE_OBSERVED',k,{responseLost:lost});return {kind:'ABSENT',name:expected.name};
  };
+ const revalidateQualified=async()=>{
+  await storage.readAuthority('READ');await fence('WORKER_QUALIFIED_READBACK');await fresh();await verifyStorage();
+  const receipts={};
+  for(const k of keys){
+   assert.ok(qualified.has(k)&&owned.has(k),'private worker has not been qualified');
+   const observed=await observe(k);assert.ok(observed);same(observed.identity,owned.get(k));
+   const digest=h(layout.files[k][layout.configs[k].main]);
+   const proof=await verifyOwned(k,observed,{entry:workerEntry(layout,k),digest});
+   receipts[k]={...observed.identity,...proof};
+  }
+  await fresh();return {kind:'M12_QUALIFIED_PRIVATE_WORKERS_READBACK',runId:plan.runId,planHash,perimeterSha256:baseline,workers:receipts,releaseAuthorized:false};
+ };
+ const observePrivateClientPerimeter=async()=>{
+  await storage.readAuthority('READ');await fence('WORKER_CLIENT_PERIMETER');const b=await fresh();
+  const runPrefix='pino-qa-m12-'+plan.runId+'-',clientName=layout.configs.caller.name+'-client';
+  const unexpected=b.inventory.scripts.filter(x=>x.id.startsWith(runPrefix)&&!names.includes(x.id));
+  assert.equal(unexpected.length,0,'unexpected durable private proxy resource');
+  return {kind:'M12_PRIVATE_CLIENT_PERIMETER_READBACK',runId:plan.runId,planHash,clientName,unexpectedDurableWorkers:0,unexpectedPublicIngress:false,transientProviderSessionEnumeration:'NOT_PROVEN',releaseAuthorized:false};
+ };
  const finalAbsence=async()=>{
-  await storage.readAuthority('READ');const b=await fresh();for(const n of names)assert.ok(!b.inventory.scripts.some(x=>x.id===n));
+  await storage.readAuthority('READ');const b=await fresh();assert.ok(!b.inventory.scripts.some(x=>x.id.startsWith('pino-qa-m12-'+plan.runId+'-')),'run-owned durable Worker remains');
   return {kind:'M12_PRIVATE_WORKER_FINAL_ABSENCE',runId:plan.runId,perimeterSha256:baseline,privateWorkersAbsent:true,releaseAuthorized:false};
  };
- return {preflight,deployOne,removeOne,finalAbsence,observe,ownedKeys:()=>keys.filter(k=>owned.has(k)),layoutProof:structuredClone(layout.proof)};
+ return {preflight,deployOne,removeOne,finalAbsence,observe,revalidateQualified,observePrivateClientPerimeter,ownedKeys:()=>keys.filter(k=>owned.has(k)),layoutProof:structuredClone(layout.proof)};
 }
