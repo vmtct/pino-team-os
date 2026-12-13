@@ -2,7 +2,7 @@ import { authorizeBoShell, BoShellGateError, type BoShellGateEnv } from "./bo-sh
 import { callBoAccessCoreWithCredential } from "./bo-core";
 import { teamCredentialFromHeaders, TeamAuthError } from "./team-auth";
 import { HO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
-import { decideHoProductionIngress, hoProductionFounderCohort, targetsHoProductionHost, isHoProductionAccessReadApi, type HoProductionAdmissionEnv } from "./ho-production-admission";
+import { decideHoProductionIngress, hoProductionFounderCohort, targetsHoProductionHost, type HoProductionAdmissionEnv } from "./ho-production-admission";
 
 export interface HoEnv extends BoShellGateEnv, HoProductionAdmissionEnv {
   HO_PILOT_FOUNDER_USER_IDS?: string;
@@ -56,10 +56,9 @@ export async function authorizeHoProductionRead(
   request: Request,
   url: URL,
   env: HoEnv,
-  pathname: string,
+  pathname: "/api/bo/context" | "/api/bo/centers",
 ) {
-  if ((pathname !== "/api/bo/context" && pathname !== "/api/bo/centers" && !isHoProductionAccessReadApi(pathname)) ||
-      decideHoProductionIngress(request, env) !== "application" || url.pathname !== pathname || request.method !== "GET") {
+  if (decideHoProductionIngress(request, env) !== "application" || url.pathname !== pathname || request.method !== "GET") {
     throw new BoShellGateError(404, "Not found");
   }
   return authorizeHoProductionShell(request.headers, env);

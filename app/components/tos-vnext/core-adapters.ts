@@ -10,8 +10,6 @@ import {tosLearningApi,type DaySession,type SessionRoster} from "@/lib/tos-learn
 import {workforceTraining} from "@/lib/workforce-training-client";
 import type {TrainingSelfProjection} from "@/lib/training-model";
 import type {TosVNextAppId} from "./identity";
-import {defaultShiftReadPorts,type ShiftReadPorts} from "@/lib/tos-m11-native-shift-ports";
-import {m11TosShiftScopeMatches} from "@/lib/tos-m11-native-shift";
 
 export type TosBackendReadiness="WIRED_READ"|"LEGACY_ONLY"|"CORE_PR_PENDING"|"MISSING_CONTRACT"|"SECURITY_DEPENDENCY";
 export interface TosBackendSurface {app:TosVNextAppId;capability:string;status:TosBackendReadiness;owner:string;description:string}
@@ -34,7 +32,7 @@ export const TOS_BACKEND_MATRIX=[
 export class TosVNextScopeError extends Error {
  constructor(message="Cơ sở này không thuộc phạm vi được cấp quyền."){super(message);this.name="TosVNextScopeError"}
 }
-export async function staffContext(api=workforceApi):Promise<WorkforceContext>{return (await api.context()).data}
+export async function staffContext():Promise<WorkforceContext>{return (await workforceApi.context()).data}
 export function assertOwnCenter(context:WorkforceContext,centerId:string){
  const center=context.centers.find(x=>x.id===centerId);
  if(!center)throw new TosVNextScopeError();
@@ -53,7 +51,7 @@ async function settleShiftRead<T>(read:Promise<T>,failFast:boolean):Promise<Prom
   return {status:"rejected",reason};
  }
 }
-export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,ports:ShiftReadPorts=defaultShiftReadPorts):Promise<{
+export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress):Promise<{
  context:WorkforceContext;
  assignments:Assignment[];
  current:TimekeepingSession|null;
@@ -62,16 +60,13 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  dailyIncome:OwnDailyIncomePage|null;
  warnings:TosVNextShiftReadWarnings;
 }>{
- const {workforce:workforceApi,ownIncome,ownDailyIncome,scope}=ports;
- const context=await staffContext(workforceApi);
+ const context=await staffContext();
  assertOwnCenter(context,centerId);
- if(scope&&(centerId!==scope.centerId||!m11TosShiftScopeMatches(context,scope)))throw new TosVNextScopeError();
  if(progress&&(context.founderMode||!context.staffMemberId||context.userId!==progress.expectedStaff.userId||context.staffMemberId!==progress.expectedStaff.staffMemberId))throw new TosVNextScopeError();
  // Schedule is the mandatory source of shift-role access. NEVER infer permissions
  // from optional payroll/timekeeping success or preserve stale shift assignments.
  const assignments=await workforceApi.schedule({centerId,startDate:fromDate,endDate:toDate});
- if(scope&&(!Array.isArray(assignments.data)||assignments.data.some(a=>a.centerId!==centerId)))throw new TosVNextScopeError();
- if(!scope)progress?.onSchedule(assignments.data);
+ progress?.onSchedule(assignments.data);
  const failFast=Boolean(progress);
  const [current,history,income,dailyIncome]=await Promise.all([
   settleShiftRead(workforceApi.currentTimekeeping(centerId),failFast),
@@ -84,11 +79,6 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  // preserving Core-backed schedule access to otherwise authorized apps.
  for(const result of [current,history,income,dailyIncome]){
   if(result.status==="rejected"&&result.reason?.status===401)throw result.reason;
- }
- if(scope){
-  if(current.status==="fulfilled"&&current.value.data!==null&&current.value.data.centerId!==centerId||history.status==="fulfilled"&&(!Array.isArray(history.value.data)||history.value.data.some(row=>row.centerId!==centerId)))throw new TosVNextScopeError();
-  const fresh=await staffContext(workforceApi);if(!m11TosShiftScopeMatches(fresh,scope))throw new TosVNextScopeError();
-  progress?.onSchedule(assignments.data);
  }
  const warnings:TosVNextShiftReadWarnings={};
  const unavailable=(name:keyof TosVNextShiftReadWarnings,reason:unknown)=>{
@@ -121,22 +111,12 @@ export async function classroomLegacyRoster(sessionId:string):Promise<SessionRos
  if(!sessionId.trim())throw new Error("Thiếu ngữ cảnh phiên lớp.");
  return (await tosLearningApi.roster(sessionId)).data;
 }
-export async function ownLegacyTrainingReadModel(ports?:ShiftReadPorts):Promise<TrainingSelfProjection>{
- const context=await staffContext(ports?.workforce??workforceApi); // Authenticated own-staff scope, never ask for another staff ID.
- if(!ports?.scope)return workforceTraining.self();
- if(!ports.contextReads||!m11TosShiftScopeMatches(context,ports.scope))throw new TosVNextScopeError();
- const value=await ports.contextReads.training.self();
- if(!Array.isArray(value.qualifications)||value.qualifications.some(row=>row.staffMemberId!==ports.scope?.staffId)||!Array.isArray(value.assignments)||value.assignments.some(row=>row.assignment.staffMemberId!==ports.scope?.staffId))throw new TosVNextScopeError();
- const fresh=await staffContext(ports.workforce);if(!m11TosShiftScopeMatches(fresh,ports.scope))throw new TosVNextScopeError();
- return value;
+export async function ownLegacyTrainingReadModel():Promise<TrainingSelfProjection>{
+ await staffContext(); // Authenticated own-staff scope, never ask for another staff ID.
+ return workforceTraining.self();
 }
 /** Only contextual Duty read: no standalone task application. */
-export async function dutyContextReadModel(centerId:string,localDate:string,ports?:ShiftReadPorts):Promise<StaffDutyBoard>{
- const context=await staffContext(ports?.workforce??workforceApi);assertOwnCenter(context,centerId);
- if(!ports?.scope)return (await workforceApi.dutyBoard({centerId,workDate:localDate})).data;
- if(!ports.contextReads||!m11TosShiftScopeMatches(context,ports.scope)||centerId!==ports.scope.centerId)throw new TosVNextScopeError();
- const board=(await ports.contextReads.duty(centerId,localDate)).data;
- if(!board||board.staffMemberId!==ports.scope.staffId||board.centerId!==centerId||board.workDate!==localDate)throw new TosVNextScopeError();
- const fresh=await staffContext(ports.workforce);if(!m11TosShiftScopeMatches(fresh,ports.scope))throw new TosVNextScopeError();
- return board;
+export async function dutyContextReadModel(centerId:string,localDate:string):Promise<StaffDutyBoard>{
+ assertOwnCenter(await staffContext(),centerId);
+ return (await workforceApi.dutyBoard({centerId,workDate:localDate})).data;
 }

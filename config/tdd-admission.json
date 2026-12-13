@@ -39,9 +39,7 @@
         {"file":"lib/ho-routes.ts","owner":"PAP-990"},
         {"file":"lib/ho-system.ts","owner":"PAP-1153"},
         {"file":"lib/workspace-adapters/session.ts","owner":"PAP-2395"},
-        {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
+        {"file":"lib/ho-auth.ts","owner":"PAP-1017"}
       ]
     },
     {
@@ -58,8 +56,7 @@
         "app/ho/billing/product-plans/product-plan-native-contract.ts",
         "app/ho/billing/product-plans/product-plan-stage-admission.ts",
         "app/ho/billing/product-plans/product-plan-http-contract.ts",
-        "app/ho/billing/product-plans/product-plan-pending-journal.ts",
-        "app/ho/billing/product-plans/product-plan-navigation.ts"
+        "app/ho/billing/product-plans/product-plan-pending-journal.ts"
       ],
       "schema": {
         "file": "app/ho/billing/product-plans/product-plan-native-binding.ts",
@@ -85,9 +82,7 @@
         {"file":"lib/ho-routes.ts","owner":"PAP-990"},
         {"file":"lib/ho-system.ts","owner":"PAP-1153"},
         {"file":"lib/workspace-adapters/session.ts","owner":"PAP-2395"},
-        {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
+        {"file":"lib/ho-auth.ts","owner":"PAP-1017"}
       ]
     },
     {
@@ -137,13 +132,7 @@
           "file": "app/bo/components/registration/BoCenterSelection.tsx",
           "owner": "PAP-1598"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-diary-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-workforce-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     },
     {
@@ -273,10 +262,7 @@
         },
         {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-m11-staff-contract.ts","owner":"PAP-2715"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/ho/staff/schema.ts",
@@ -358,8 +344,7 @@
           "owner": "PAP-1247"
         },
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-access-directory-render.server.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/ho/system/roles/schema.ts",
@@ -469,13 +454,7 @@
           "file": "app/bo/components/registration/BoCenterSelection.tsx",
           "owner": "PAP-1598"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-pass-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-workforce-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/bo/open-studio-passes/schema.ts",
@@ -632,11 +611,7 @@
           "file": "lib/ho-global-termweeks-read-facade.ts",
           "owner": "PAP-1198"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-m11-terms-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-m11-terms-session.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/ho/workforce/term-weeks/schema.ts",
@@ -811,12 +786,7 @@
           "owner": "PAP-1221"
         },
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"app/bo/components/registration/BoRegistrationWorkspace.tsx","owner":"PAP-1080"},
-        {"file":"lib/ho-m11-learning-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-m11-learning-session.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     },
     {
@@ -888,11 +858,7 @@
         },
         {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-mission-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-workforce-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/bo/missions/schema.ts",
@@ -971,12 +937,7 @@
           "file": "lib/diary-mission-projection.ts",
           "owner": "PAP-1342"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-m11-diary-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-m11-diary-session.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-auth.ts","owner":"PAP-1337"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/ho/learning/diaries/schema.ts",
@@ -1004,8 +965,7 @@
         "app/ho/operating-cycle/global-terms/schema.ts",
         "lib/ho-global-terms-client.ts",
         "lib/ho-global-terms-contract.ts",
-        "lib/ho-global-terms-facade.ts",
-        "app/ho/operating-cycle/global-terms/HoGlobalTermNameEdit.tsx"
+        "lib/ho-global-terms-facade.ts"
       ],
       "externalReferences": [
         {
@@ -1032,13 +992,7 @@
           "file": "lib/workspace-adapters/session.ts",
           "owner": "PAP-1166"
         },
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-m11-terms-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-m11-terms-session.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"},
-        {"file":"app/ho/HoReleaseNavigation.tsx","owner":"PAP-2706"},
-        {"file":"lib/ho-global-termweeks-read-facade.ts","owner":"PAP-1198"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ],
       "schema": {
         "file": "app/ho/operating-cycle/global-terms/schema.ts",
@@ -1141,10 +1095,7 @@
         },
         {"file":"lib/bo-skeleton.ts","owner":"PAP-1017"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-workforce-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     }
 ,
@@ -1217,10 +1168,7 @@
           "owner": "PAP-2477"
         },
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-m11-bills-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/ho-production-admission.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-production-render-auth.server.ts","owner":"PAP-1017"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     },
 
@@ -1447,10 +1395,7 @@
         },
         {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-post-draft-handler.ts","owner":"PAP-2228"},
-        {"file":"lib/team-m11-bo-shell-auth.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     }
 ,
@@ -1517,10 +1462,7 @@
         },
         {"file":"lib/bo-skeleton.ts","owner":"PAP-1017"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/team-m11-bo-shell-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     },
     {
@@ -1549,11 +1491,7 @@
         {"file":"lib/ho-routes.ts","owner":"PAP-2164"},
         {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
         {"file":"app/components/mytime-workshop/datetime.ts","owner":"PAP-2199"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-directory-contract.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-workforce-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     },
     {
@@ -1586,8 +1524,7 @@
         {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
         {"file":"app/components/mytime-workshop/datetime.ts","owner":"PAP-2199"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-directory-contract.ts","owner":"PAP-2706"}
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
     }
     ,{
@@ -1603,11 +1540,7 @@
       "externalReferences":[
         {"file":"app/bo/components/registration/BoCenterSelection.tsx","owner":"PAP-1316"},{"file":"lib/host-boundary.ts","owner":"PAP-2181"},{"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"},{"file":"lib/bo-skeleton.ts","owner":"PAP-901"},{"file":"lib/ho-routes.ts","owner":"PAP-1220"},{"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"},
-        {"file":"lib/bo-m11-native-be.ts","owner":"PAP-2706"},
-        {"file":"lib/bo-m11-workforce-auth.ts","owner":"PAP-2706"},
-        {"file":"lib/team-m11-shell-admission.ts","owner":"PAP-2706"}
-      ]
+        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}]
     }
     ,{
       "profile":"TDD_DEFAULT",

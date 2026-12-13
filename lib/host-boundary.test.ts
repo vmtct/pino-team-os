@@ -164,8 +164,8 @@ test("BO root redirects on the same host and only governed BO routes are availab
   assert.deepEqual(decideHostBoundary("bo.pinohouse.art.", "/api/founder/ai/change-sets"), { action: "next" });
   assert.deepEqual(decideHostBoundary("BO.PINOHOUSE.ART.:443", "/api/founder/ai/change-sets"), { action: "next" });
   for (const pathname of [
-    "/bo", "/bo/", "/bo/profile", "/bo/staff", "/bo/workforce", "/bo/workforce/check-in-exceptions", "/bo/workforce/timekeeping", "/bo/workforce/duty-exceptions", "/bo/training", "/bo/learners", "/bo/subscriptions", "/bo/open-studio", "/bo/delivery-activation", "/bo/calendar",
-    "/bo/running-classes", "/bo/sessions", "/bo/registrations", "/bo/syllabus", "/bo/practice", "/bo/pinoria-wish", "/bo/pinoria-companions", "/bo/pinoria-ward/learners", "/bo/pinoria-effects",
+    "/bo", "/bo/", "/bo/profile", "/bo/staff", "/bo/workforce", "/bo/workforce/check-in-exceptions", "/bo/workforce/timekeeping", "/bo/workforce/duty-exceptions", "/bo/training", "/bo/training/builder", "/bo/training/builder/", "/bo/learners", "/bo/subscriptions", "/bo/open-studio", "/bo/delivery-activation", "/bo/calendar",
+    "/bo/running-classes", "/bo/sessions", "/bo/registrations", "/bo/syllabus", "/bo/practice", "/bo/pinoria-wish", "/bo/pinoria-companions", "/bo/pinoria-ward/learners", "/bo/pinoria-effects", "/bo/content",
     "/bo/system/audit", "/bo/system/ai-data",
     "/api/founder/ai/change-sets", "/api/founder/web-cms/manifests/sync", `/api/founder/ai/change-sets/${roleId}`, `/api/founder/ai/change-sets/${roleId}/approve`, `/api/founder/ai/change-sets/${roleId}/reject`, `/api/founder/ai/change-sets/${roleId}/reconcile`,
     "/api/founder/pinoria/wish/catalog", `/api/founder/pinoria/wish/catalog/bearers/${roleId}`, `/api/founder/pinoria/wish/catalog/wearables/${roleId}/projection`, "/api/founder/pinoria/wish/banners", `/api/founder/pinoria/wish/banners/${roleId}/validation`, "/api/founder/pinoria/wish/rules", "/api/founder/pinoria/wish/release-phases", `/api/founder/pinoria/wish/release-phases/${roleId}/assign`, "/api/founder/pinoria/wish/resources/energy-seeds/learners", `/api/founder/pinoria/wish/resources/energy-seeds/learners/${roleId}/corrections`, "/api/founder/pinoria/companions/species", `/api/founder/pinoria/companions/species/${roleId}/activate`, "/api/founder/pinoria/companions/eggs",
@@ -199,9 +199,6 @@ test("BO root redirects on the same host and only governed BO routes are availab
 });
 
 test("BO cannot reach TOS, Companion, Founder, or unapproved BO routes", () => {
-  for (const pathname of ["/bo/training/builder", "/bo/training/builder/", "/bo/content", "/bo/content/", "/bo/system/policies", "/bo/system/policies/"]) {
-    assert.deepEqual(decideHostBoundary(BO_HOSTNAME, pathname), { action: "not_found" }, pathname);
-  }
   for (const pathname of [
     "/bo/workforce-term-weeks", "/bo/pinoria-world", "/bo/pinoria-ward", "/bo/pinoria-ward/sets", "/bo/system/users", "/bo/system/roles",
     "/dashboard", "/schedule", "/classroom", "/timesheet", "/check-in", "/companion",
@@ -596,7 +593,7 @@ test("PAP-2358 exact HO Staging Staff directory GET only",()=>{
 
 test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and session gated", () => {
   const hosts = [TOS_STAGING_HOSTNAME,"pino-team-os-staging.minhtri-van42.workers.dev"];
-  const paths = ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/classroom","/tos/classroom/019d9881-1025-7000-8000-000000000400/2026-11-29/opening","/tos/reception","/tos/reception/overview","/tos/reception/arrivals","/tos/reception/pinoria","/tos/station","/tos/station/overview","/tos/station/pinoria","/tos/station/students","/tos/station/devices","/tos/station/tv","/tos/shift-lead","/tos/training","/tos/training/progress","/tos/training/certificates"];
+  const paths = ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/classroom","/tos/classroom/019d9881-1025-7000-8000-000000000400/2026-11-29/opening"];
   for (const path of paths) {
     for (const host of hosts) {
       for (const method of ["GET","HEAD"]) assert.deepEqual(decideHostBoundary(host,path,method),{action:"next"});
@@ -605,5 +602,5 @@ test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and sess
     }
     for (const host of [TOS_HOSTNAME,BO_HOSTNAME,BO_STAGING_HOSTNAME,HO_STAGING_HOSTNAME,"localhost","unknown.example"]) assert.deepEqual(decideHostBoundary(host,path),{action:"not_found"});
   }
-  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals/extra","/tos/station/tv/extra","/tos/shift-lead/extra","/tos/classroom/record","/tos/training/certificates/extra"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
+  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/certificates"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
 });

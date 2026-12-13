@@ -1,8 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {AppButton,AppSheet} from "../tos-ds";
-import {workforceApi as defaultWorkforceApi,type Availability,type ShiftTemplate,type WorkforceWindowDecision} from "@/lib/workforce-api";
-import type {ShiftReadPorts} from "@/lib/tos-m11-native-shift-ports";
+import {workforceApi,type Availability,type ShiftTemplate,type WorkforceWindowDecision} from "@/lib/workforce-api";
 import {shiftWeek} from "@/lib/tos-vnext-shift-view-model";
 import styles from "./shift.module.css";
 
@@ -11,10 +10,9 @@ type EditState={centerId:string;weekId:string;submission:Availability;templates:
 function errorText(cause:unknown){return cause instanceof Error?cause.message:"Không thể tải dữ liệu từ Core."}
 
 /** PAP-1136: staff-own registration, never an assigned shift. All Center and week IDs are Core-authorized. */
-export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate,nativeShiftPorts}:{
- centerId:string;weekStart:string;weekEnd:string;selectedDate:string;nativeShiftPorts?:ShiftReadPorts
+export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
+ centerId:string;weekStart:string;weekEnd:string;selectedDate:string
 }){
- const workforceApi=nativeShiftPorts?.workforce??defaultWorkforceApi;
  const [read,setRead]=useState<ReadState|null>(null);
  const [readError,setReadError]=useState("");
  const [edit,setEdit]=useState<EditState|null>(null);
@@ -42,7 +40,7 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate,na
   }
   void load();
   return()=>{live=false};
- },[centerId,weekStart,weekEnd,workforceApi]);
+ },[centerId,weekStart,weekEnd]);
  async function begin(){
   if(!scoped?.weekId||!editable||busy)return;
   setBusy(true);setActionError("");setActionNotice("");

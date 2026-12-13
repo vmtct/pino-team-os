@@ -3,11 +3,7 @@
  * PAP-938 integration workstation. Isolated worktree ONLY: not a production route.
  * Actual /api/workforce and /api/tos-learning reads; no mutation/fake successful state.
  */
-import {useEffect,useMemo,useRef,useState} from "react";
-import {defaultShiftReadPorts,m11NativeShiftPorts} from "@/lib/tos-m11-native-shift-ports";
-import {createM11ClassroomReadPorts} from "@/lib/tos-m11-native-classroom-ports";
-import {createM11ReceptionPorts} from "@/lib/tos-m11-native-reception-ports";
-import {m11TosShiftScopeMatches,type M11TosShiftScope} from "@/lib/tos-m11-native-shift";
+import {useEffect,useRef,useState} from "react";
 import {shiftRuntimeProps,type ShiftRuntimeProof} from "@/lib/pap1431-shift-runtime-admission";
 import {workforceApi,type WorkforceContext,type FounderCenterTimekeeping,type FounderCenterDuty,type FounderCenterTraining,type FounderCenterStation} from "@/lib/workforce-api";
 import {TosVNextShift} from "@/app/components/tos-vnext/TosVNextShift";
@@ -32,7 +28,6 @@ import type {Assignment,TimekeepingSession} from "@/lib/workforce-api";
 import type {OwnIncomePage,OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import {scopedExtraTimeCenter} from "@/lib/tos-payroll-extra-time-api";
 import {tosVNextScopedHref,tosShiftCanonicalPath,isTosVNextCenterAuthorized,type TosVNextHomeShiftEntry,type TosShiftTab} from "@/lib/tos-vnext-canonical-entry";
-import {TOS_VNEXT_DEFAULT_PATH} from "@/lib/tos-vnext-pathnames";
 
 
 
@@ -45,10 +40,7 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
-export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,nativeShiftScope,nativeReception,nativeContextReads=false,nativeStationReads=false,nativeClassroomReads=false}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeShiftScope?:M11TosShiftScope;nativeReception?:{passWrites:boolean};nativeContextReads?:boolean;nativeStationReads?:boolean;nativeClassroomReads?:boolean}={}){
- const shiftPorts=useMemo(()=>nativeShiftScope?m11NativeShiftPorts(nativeShiftScope,undefined,nativeContextReads,nativeStationReads):defaultShiftReadPorts,[nativeShiftScope,nativeContextReads,nativeStationReads]);
- const classroomRead=useMemo(()=>nativeShiftScope&&nativeClassroomReads?createM11ClassroomReadPorts(nativeShiftScope):undefined,[nativeShiftScope,nativeClassroomReads]);
- const receptionPorts=useMemo(()=>nativeShiftScope&&nativeReception?createM11ReceptionPorts(nativeShiftScope,nativeReception.passWrites):undefined,[nativeShiftScope,nativeReception]);
+export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null}={}){
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
  const [homeNotice,setHomeNotice]=useState("");
@@ -101,12 +93,10 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   const media=window.matchMedia("(min-width:1024px)");
   const fn=()=>setDesktop(media.matches);fn();media.addEventListener("change",fn);
   let valid=true;
-  if(!nativeShiftScope)void workforceApi.profile().then(value=>{if(valid)setProfileLabel(value.data.displayLabel)}).catch(()=>{});
-  void staffContext(shiftPorts.workforce).then(value=>{
+  void workforceApi.profile().then(value=>{if(valid)setProfileLabel(value.data.displayLabel)}).catch(()=>{});
+  void staffContext().then(value=>{
    if(!valid)return;
-   if(nativeShiftScope&&!m11TosShiftScopeMatches(value,nativeShiftScope))throw Error("STAFF_SCOPE_INVALID");
    setCtx(value);
-   if(nativeShiftScope)void shiftPorts.workforce.profile().then(profile=>{if(valid)setProfileLabel(profile.data.displayLabel)}).catch(()=>{});
    if(canonicalEntry){
     if(!isTosVNextCenterAuthorized(canonicalEntry.centerId,value.centers)){
      setCenterId("");setError("Cơ sở yêu cầu chưa được cấp quyền.");return;
@@ -159,12 +149,12 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   void shiftReadModel(centerId,fromDate.slice(0,8)+"01",today(zone,14),fromDate,progressiveHome?{
    expectedStaff:ctx,
    onSchedule(assignments){if(active)setHomeSchedule({scope:homeScope,assignments});}
-  }:undefined,shiftPorts).then(v=>{
+  }:undefined).then(v=>{
    if(active&&!interactionHeld.current)setData(prev=>({...prev,shift:{assignments:v.assignments,current:v.current,history:v.history,income:v.income,dailyIncome:v.dailyIncome,warnings:v.warnings}}));
   }).catch(e=>{if(active){setHomeSchedule(null);setError(e instanceof Error?e.message:"Không thể tải trạng thái ca.");}})
    .finally(()=>{if(active)setShiftLoading(false)});
   return()=>{active=false};
- },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope,shiftPorts]);
+ },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope]);
  async function choose(next:Section){
   if(interactionHeld.current)return;
   if(next==="home"){
@@ -176,8 +166,8 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    desktop})){
    setHomeNotice("Tài khoản hoặc cơ sở chưa sẵn sàng.");return;
   }
-  if(canonicalEntry&&!ctx.founderMode){window.location.assign(tosVNextScopedHref(TOS_VNEXT_DEFAULT_PATH[next],centerId));return}
   if(canonicalEntry&&next==="shift"){window.location.assign(tosVNextScopedHref("/tos/shift/today",centerId));return}
+  if(canonicalEntry&&next==="classroom"&&!ctx.founderMode){window.location.assign(tosVNextScopedHref("/tos/classroom",centerId));return}
   setApp(next);setError("");
  }
  const nowLocalTime=new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(clockNow);
@@ -323,15 +313,13 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    desktop})}
   onOpen={id=>void choose(id)} onNotify={()=>setHomeNotice("Thông báo chưa sẵn sàng.")}
   notice={homeNotice||error}/>;
- if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation nativeStationRead={nativeStationReads?shiftPorts.stationRead:undefined} desktop={desktop} centerName={center?.displayName||""}
+ if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation desktop={desktop} centerName={center?.displayName||""}
    centerId={center?.id??null} authorizedCenterIds={ctx?.founderMode?[]:ctx?.centers.map(c=>c.id)??[]}
-   initialTab={canonicalEntry?.route.app==="station"?canonicalEntry.route.tab:undefined}
-   canonicalCenterId={canonicalEntry?.route.app==="station"?canonicalEntry.centerId??undefined:undefined}
    onHome={()=>void choose("home")}/></TosVNextFrame>;
  return <TosVNextFrame app={app} mode="mobile">
   {(app!=="classroom"||!classDetailOpen)&&<TosVNextAppHeader app={app} station={center?.displayName} onHome={()=>void choose("home")}/> }
-  {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} nativePorts={receptionPorts} initialTab={canonicalEntry?.route.app==="reception"?canonicalEntry.route.tab:undefined} canonicalCenterId={canonicalEntry?.route.app==="reception"?canonicalEntry.centerId??undefined:undefined} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining nativePorts={nativeContextReads?shiftPorts:undefined} initialTab={canonicalEntry?.route.app==="training"?canonicalEntry.route.tab:undefined} canonicalCenterId={canonicalEntry?.route.app==="training"?canonicalEntry.centerId??undefined:undefined}/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} nativeRead={classroomRead} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}><TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current)return;const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} nativeShiftPorts={nativeShiftScope?shiftPorts:undefined} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate}/></div>:<TosVNextContent>
-   {app==="shift-lead"&&<TosVNextShiftLead centerId={centerId} workDate={today(zone)} nativePorts={nativeContextReads?shiftPorts:undefined}/>}
+  {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}><TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current)return;const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate}/></div>:<TosVNextContent>
+   {app==="shift-lead"&&<TosVNextShiftLead centerId={centerId} workDate={today(zone)}/>}
    {shiftLoading&&<p role="status">Đang tải dữ liệu ca từ Core…</p>}
    {app==="shift"&&!shiftLoading&&!data.shift&&<TosVNextCard><p role="status">Lịch ca và giờ công chưa khả dụng. Trạng thái chấm công chưa được xác minh.</p></TosVNextCard>}
    {error&&<TosVNextCard><p role="alert">{error}</p></TosVNextCard>}

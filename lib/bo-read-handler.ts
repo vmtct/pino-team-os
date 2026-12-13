@@ -1,25 +1,14 @@
 import { authorizeHoProductionRead, authorizeHoShell, targetsHoProduction, type HoEnv } from "./ho-auth";
-import { isHoProductionAccessReadApi } from "./ho-production-admission";
 import { BoShellGateError } from "./bo-shell-gate";
 import { BO_STAGING_HOSTNAME, HO_STAGING_HOSTNAME } from "./host-boundary";
 import { hoAccessReadAllowed, validateHoAuditQuery, projectHoAuditResponse } from "./ho-access-guard";
 import {validateHoA1Query} from "./ho-a1-query";
 import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
-import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
-import {guardM11DirectoryRead,guardM11SchoolRead,authorizeM11StaffRead,authorizeM11DiaryRead,authorizeM11MissionRequest,authorizeM11PassRequest} from "./bo-m11-workforce-auth";
-import {targetsM11PassApi,m11PassReadApi,projectM11PassInventory,projectM11PassHistory} from "./bo-m11-pass-contract";
-import {targetsM11MissionApi,m11MissionReadApi,m11MissionId} from "./bo-m11-mission-contract";
-import {parseMissionAssignment,parseLinkedMissionDiaryPage} from "./bo-mission-assignments";
-import {projectMissionHistoryPage} from "./mission-history";
-import {targetsM11StaffScopedRead,verifyM11StaffCompensation} from "./bo-m11-staff-contract";
-import {targetsM11IssuedBill,m11IssuedBillQuery} from "./bo-m11-school-contract";
-import {assertBillDraft} from "./bo-bills-api";
-import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
 import { AFTERSCHOOL_HISTORY_READ, afterschoolHistoryCoreRequest, validateAfterschoolHistoryPage } from "./bo-afterschool-history";
 import { boPublicViewCoreRoute } from "./bo-public-view-route-guard";
 
-export type BoReadEnv = HoEnv & BoM11NativeEnv;
+export type BoReadEnv = HoEnv;
 
 const DELIVERY_FUTURE_RESERVATION_POLICY_READ = /^policies\/delivery\/future_reservation\.v1\/(effective|stream)$/;
 const OPEN_STUDIO_POLICY_READ = /^policies\/open_studio\/(monthly_path_pass\.v1|bring_a_friend\.v1|public_acquisition\.v1|cancellation\.v1)\/(effective|stream)$/;
@@ -95,10 +84,8 @@ export async function handleBoOperationalReadRequest(
     if (!isOperationalReadPath(path)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
     const url = new URL(request.url);
     if (targetsHoProduction(request, url)) {
-      const apiPath = "/api/bo/" + path;
-      if (path !== "centers" && !isHoProductionAccessReadApi(apiPath)) return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
-      await authorizeHoProductionRead(request, url, env, apiPath);
-      if (path === "access/audit") validateHoAuditQuery(url.searchParams);
+      if (path !== "centers") return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
+      await authorizeHoProductionRead(request, url, env, "/api/bo/centers");
     } else if (url.hostname === HO_STAGING_HOSTNAME) {
       if (!hoAccessReadAllowed(path)) return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
       await authorizeHoShell(request.headers, env);
@@ -106,23 +93,7 @@ export async function handleBoOperationalReadRequest(
       if (auditRead) validateHoAuditQuery(url.searchParams);
       validateHoA1Query(path,url.searchParams);
     }
-    if(path===AFTERSCHOOL_DIRECTORY_READ||AFTERSCHOOL_HISTORY_READ.test(path)){const denied=await guardM11DirectoryRead(request,env);if(denied)return denied;}
-    const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(url.hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
-    if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
-    const nativePass=url.hostname==="bo.pinohouse.art"&&targetsM11PassApi(url.pathname,request.headers);
-    const passScope=nativePass?m11PassReadApi(url,request.method):null;
-    if(nativePass&&(!passScope||url.pathname!=="/api/bo/"+path))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
-    const passActor=passScope?await authorizeM11PassRequest(request,env,passScope.centerId):null;
-    const nativeMission=url.hostname==="bo.pinohouse.art"&&targetsM11MissionApi(url.pathname,request.headers);
-    const missionScope=nativeMission?m11MissionReadApi(url,request.method):null;
-    if(nativeMission&&(!missionScope||url.pathname!=="/api/bo/"+path))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
-    const missionActor=missionScope?await authorizeM11MissionRequest(request,env,missionScope.centerId):null;
-    const nativeDiary=url.hostname==="bo.pinohouse.art"&&BO_DIARY_READ.test(path);
-    const diaryProof=nativeDiary?await authorizeM11DiaryRead(request,env):null;
     const credential = await teamCredential(request, env, "BO");
-    if((missionActor||passActor)&&credential.kind!=="password")return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-    if(diaryProof&&(credential.kind!=="password"||url.pathname!=="/api/bo/"+path))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-    if(nativeParent&&(credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session="))))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
     // PAP-1886 · BO Users TDD / PAP-1832 Piner Identity.
     if (path === AFTERSCHOOL_DIRECTORY_READ || path === PERSON_PICKER_READ) {
       const directoryRequest = afterschoolDirectoryRequest(url, path === PERSON_PICKER_READ);
@@ -134,7 +105,7 @@ export async function handleBoOperationalReadRequest(
       return json(result.body, result.status, { "x-request-id": result.requestId });
     }
     if (AFTERSCHOOL_HISTORY_READ.test(path)) {
-      if (url.hostname !== BO_STAGING_HOSTNAME && url.hostname !== "bo.pinohouse.art") return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
+      if (url.hostname !== BO_STAGING_HOSTNAME) return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
       const history=afterschoolHistoryCoreRequest(path,url);
       const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,history.request,credential);
       if(result.status!==200) return json({error:{code:"AFTERSCHOOL_HISTORY_UNAVAILABLE",message:"History unavailable"}},result.status,{"x-request-id":result.requestId});
@@ -147,85 +118,12 @@ export async function handleBoOperationalReadRequest(
       }
     }
 
-    const readBody = missionScope?.operation==="learners"?{limit:Number(url.searchParams.get("limit")??"100"),...(url.searchParams.has("beforeStudentId")?{beforeStudentId:url.searchParams.get("beforeStudentId")}: {})}:readQueryBody(path, url);
-    const nativeBill=m11BoNativeBeEnabled(env,url.hostname)&&targetsM11IssuedBill(url,request.method);
-    if(nativeBill){
-      const denied=await guardM11SchoolRead(request,env);if(denied)return denied;
-      const scope=m11IssuedBillQuery(url,request.method);
-      const reject=(status:number)=>json({error:{code:"BILL_RELATION_UNVERIFIED"}},status);
-      if(!scope||path!=="billing/bills/"+scope.billId||credential.kind!=="password")return reject(403);
-      const resource={centerId:scope.centerId};
-      // Never infer issued-Draft ownership from caller Center or from a globally readable Bill.
-      // Verify the source Draft with the same private credential, then request the linked Bill only.
-      const proof=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"billing/bill-drafts/"+scope.draftId,resource},credential);
-      if(proof.status!==200)return reject([401,403,404,409,429,503].includes(proof.status)?proof.status:502);
-      const source=(proof.body as {data?:unknown}|null)?.data;
-      try{assertBillDraft(source,scope.centerId,scope.draftId);}catch{return reject(403);}
-      if(source.status!=="ISSUED"||source.issuedBillId!==scope.billId)return reject(403);
-      const summary=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path,resource},credential);
-      if(summary.status!==200)return reject([401,403,404,409,429,503].includes(summary.status)?summary.status:502);
-      const data=(summary.body as {data?:{bill?:{id?:string;payerParentUserId?:string;currency?:string};items?:{billId?:string;subscriptionId?:string;studentProfileId?:string}[];specialtyItems?:{billId?:string}[];transactions?:{billId?:string}[]}}|null)?.data;
-      if(data?.bill?.id!==scope.billId||data.bill.payerParentUserId!==source.payerParentUserId||data.bill.currency!==source.currency||!Array.isArray(data.items)||!Array.isArray(data.specialtyItems)||!Array.isArray(data.transactions))return reject(502);
-      if(data.items.length!==source.items.length||data.specialtyItems.length!==0||data.items.some(item=>!item||item.billId!==scope.billId||!source.items.some(line=>line.subscriptionId===item.subscriptionId&&line.studentProfileId===item.studentProfileId))||new Set(data.items.map(item=>item.subscriptionId)).size!==data.items.length||data.transactions.some(tx=>!tx||tx.billId!==scope.billId))return reject(502);
-      return json(summary.body,200,{"x-request-id":summary.requestId});
-    }
-    const nativeStaff=url.hostname==="bo.pinohouse.art"&&targetsM11StaffScopedRead(url,request.headers);
-    const staffProof=nativeStaff?await authorizeM11StaffRead(request,env):null;
-    if(staffProof&&(credential.kind!=="password"||url.pathname!=="/api/bo/"+path))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-    const readResource = staffProof?{centerId:staffProof.scope.centerId}:readQueryResource(path, url);
+    const readBody = readQueryBody(path, url);
+    const readResource = readQueryResource(path, url);
     // PAP-1536: the exact Center query is forwarded to the mounted Core
     // membership reader. Release only after its exact serving contract is verified.
     const corePath = readCorePath(path, url);
     const result = await callBoAccessCoreWithCredential(env.PINO_BO_CORE, { method: "GET", path: corePath, ...(readResource ? { resource: readResource } : {}), ...(readBody ? { body: readBody } : {}) }, credential);
-    if(passScope&&passActor&&result.status===200){
-      const fresh=await authorizeM11PassRequest(request,env,passScope.centerId);
-      if(fresh.userId!==passActor.userId||fresh.staffMemberId!==passActor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-      try{const raw=(result.body as {data?:unknown}|null)?.data;
-       if(passScope.operation==="inventory")return json({data:projectM11PassInventory(raw,passScope.centerId,Number(url.searchParams.get("limit")??"100"))},200,{"x-request-id":result.requestId});
-       if(passScope.operation==="history")return json({data:projectM11PassHistory(raw,passScope.centerId)},200,{"x-request-id":result.requestId});
-       if(!raw||typeof raw!=="object"||!("scopeCenterId" in raw)||raw.scopeCenterId!==passScope.centerId)throw Error("Unverified Parent scope");
-      }catch{return json({error:{code:"UNVERIFIED_PASS_SCOPE"}},502);}
-    }
-    if(missionScope&&missionActor&&result.status===200){
-      const fresh=await authorizeM11MissionRequest(request,env,missionScope.centerId);
-      if(fresh.userId!==missionActor.userId||fresh.staffMemberId!==missionActor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-      try{
-        const data=(result.body as {data?:unknown}|null)?.data,centerId=missionScope.centerId,assignmentId=missionScope.assignmentId;
-        if(missionScope.operation==="list"){
-          if(!Array.isArray(data)||data.length>Number(url.searchParams.get("limit")??"50"))throw Error("Invalid Mission list");
-          const rows=data.map(r=>parseMissionAssignment(r,centerId));if(new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>url.searchParams.has("studentId")&&r.studentId!==url.searchParams.get("studentId")||url.searchParams.has("missionId")&&r.missionId!==url.searchParams.get("missionId")||url.searchParams.has("status")&&r.status!==url.searchParams.get("status")))throw Error("Invalid Mission list scope");
-          return json({data:rows},200,{"x-request-id":result.requestId});
-        }
-        if(missionScope.operation==="detail")return json({data:parseMissionAssignment(data,centerId,assignmentId!)},200,{"x-request-id":result.requestId});
-        if(missionScope.operation==="diaries")parseLinkedMissionDiaryPage(data,centerId,assignmentId!);
-        if(missionScope.operation==="history")projectMissionHistoryPage(data,{type:"student_mission_assignment",id:assignmentId!});
-        if(missionScope.operation==="learners"){
-          if(!Array.isArray(data)||data.length>Number(url.searchParams.get("limit")??"100")||data.some(r=>!r||!m11MissionId(r.id)||typeof r.displayName!=="string"||!r.displayName.trim()||r.displayName.length>500)||new Set(data.map(r=>r.id)).size!==data.length)throw Error("Invalid learner name projection");
-          return json({data:data.map(r=>({id:r.id,displayName:r.displayName}))},200,{"x-request-id":result.requestId});
-        }
-      }catch{return json({error:{code:"UNVERIFIED_MISSION_SCOPE"}},502);}
-    }
-    if(diaryProof&&result.status===200){
-      const fresh=await authorizeM11DiaryRead(request,env);
-      if(fresh.actor.userId!==diaryProof.actor.userId||fresh.actor.staffMemberId!==diaryProof.actor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-      const data=(result.body as {data?:unknown}|null)?.data as any,centerId=diaryProof.scope.centerId;
-      if(path==="learning/path-diaries"){
-        if(!data||data.centerId!==centerId||data.localDate!==url.searchParams.get("localDate")||!Array.isArray(data.diaries)||data.diaries.length>100||data.diaries.some((r: any)=>!r||r.centerId!==centerId))return json({error:{code:"UNVERIFIED_DIARY_SCOPE"}},502);
-      }else if(path.endsWith("/mission-links")){
-        const diaryId=path.split("/")[2];if(!Array.isArray(data)||data.length>100||data.some(r=>!r||r.diaryId!==diaryId))return json({error:{code:"UNVERIFIED_DIARY_RELATION"}},502);
-      }else if(!data||data.id!==path.split("/")[2]||data.centerId!==centerId)return json({error:{code:"UNVERIFIED_DIARY_SCOPE"}},502);
-    }
-    if(staffProof&&result.status===200){
-      const fresh=await authorizeM11StaffRead(request,env);
-      if(fresh.actor.userId!==staffProof.actor.userId||fresh.actor.staffMemberId!==staffProof.actor.staffMemberId)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-      if(staffProof.scope.staffMemberId){
-        const membership=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"workforce/staff-records",resource:{centerId:staffProof.scope.centerId}},credential);
-        const members=(membership.body as {data?:unknown}|null)?.data;
-        if(membership.status!==200||!Array.isArray(members)||members.filter(m=>m&&typeof m==="object"&&m.id===staffProof.scope.staffMemberId&&Object.keys(m).sort().join(",")==="department,displayLabel,id,roleLabel,status").length!==1)return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-        try{const rows=(result.body as {data?:unknown}|null)?.data;const verified=verifyM11StaffCompensation(rows,staffProof.scope.staffMemberId);return json({data:verified},200,{"x-request-id":result.requestId});}
-        catch{return json({error:{code:"PLATFORM_INTERNAL_ERROR",message:"Unverified compensation response"}},502);}
-      }
-    }
     if (path === "workforce/staff-records" && readResource?.centerId && result.status === 200) {
       // Never expose unexpected private fields or an invalid projection.
       const rows = (result.body as { data?: unknown } | null)?.data;
@@ -238,7 +136,7 @@ export async function handleBoOperationalReadRequest(
       }
       return json({ data: rows }, 200, { "x-request-id": result.requestId });
     }
-    return json((url.hostname === HO_STAGING_HOSTNAME || targetsHoProduction(request, url)) && path === "access/audit" && result.status === 200 ? projectHoAuditResponse(result.body) : result.body, result.status, { "x-request-id": result.requestId });
+    return json(url.hostname === HO_STAGING_HOSTNAME && path === "access/audit" && result.status === 200 ? projectHoAuditResponse(result.body) : result.body, result.status, { "x-request-id": result.requestId });
   } catch (error) {
     if (error instanceof BoShellGateError) return json({ error: { code: "HO_ACCESS_DENIED", message: error.message } }, error.status);
     if (error instanceof RangeError) return json({ error: { code: "PLATFORM_INVALID_INPUT", message: "Invalid directory filter" } }, 400);

@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import {useTosCanonicalTab} from "./useTosCanonicalTab";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt, faChevronRight, faDesktop, faGear, faShieldHalved, faStar, faTabletScreenButton, faTv, faUsers, faVolumeHigh, faWandMagicSparkles, faWifi } from "@fortawesome/free-solid-svg-icons";
 import StationDesktopFrame from "./StationV4Frame";
@@ -16,9 +15,9 @@ type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
-export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",canonicalCenterId,nativeStationRead}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;canonicalCenterId?:string;nativeStationRead?:typeof readStaffStationTvs}){
+export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview"}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab}){
  const state=model,guests=model.guests,assetNames=model.assetNames,outfits=model.outfits;
- const [tab,setTab]=useTosCanonicalTab("station",initialTab,canonicalCenterId);
+ const [tab,setTab]=useState<Tab>(initialTab);
  const [studentId,setStudentId]=useState<string|null>(model.guests[0]?.id??null);
  const [query,setQuery]=useState("");
  const [tvRead,setTvRead]=useState<{
@@ -37,12 +36,11 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  useEffect(()=>{
   if(tab!=="tv"||!centerId||!tvCenterAuthorized)return;
   const controller=new AbortController();
-  const read=nativeStationRead?nativeStationRead(centerId,authorizedCenterIds,{signal:controller.signal}):readStaffStationTvs(centerId,authorizedCenterIds,{signal:controller.signal});
-  void read
+  void readStaffStationTvs(centerId,authorizedCenterIds,{signal:controller.signal})
    .then(rows=>{if(!controller.signal.aborted)setTvRead({centerId,status:"ready",rows});})
    .catch(()=>{if(!controller.signal.aborted)setTvRead({centerId,status:"error",rows:[]});});
   return()=>controller.abort();
- },[tab,centerId,tvCenterAuthorized,nativeStationRead]);
+ },[tab,centerId,tvCenterAuthorized]);
  const currentTvRead=tvRead.centerId===centerId?tvRead:
   {status:"loading" as const,rows:[] as readonly LogicalTvListItem[]};
  const navigate=(next:Tab)=>{
@@ -127,6 +125,6 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
   </>}
   {tab==="tv"&&<StationLogicalTv centerId={centerId} centerName={centerName}
     authorizedCenterIds={authorizedCenterIds} tvs={currentTvRead.rows}
-    readStatus={currentTvRead.status} viewerEnabled={!nativeStationRead} />}
+    readStatus={currentTvRead.status} />}
  </StationDesktopFrame>;
 }

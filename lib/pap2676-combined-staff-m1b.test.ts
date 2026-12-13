@@ -81,27 +81,27 @@ test("registered Staff TDD contract owns the exact combined M1B dependencies and
  assert.doesNotMatch(sample,/\{\.\.\./);
 });
 
-test("reconciled M11 production and ACL review stay disjoint across exact hosts",async()=>{
- const {decideM11ShellRequest,M11_SHELL_FLAG}=await import("./team-m11-shell-admission");
+test("current Greenfield perimeter and Staff ACL review stay disjoint across exact hosts",async()=>{
  const {decideHoProductionIngress,HO_PRODUCTION_ORIGIN}=await import("./ho-production-admission");
- const production={...env,APP_ENV:"production",TEAM_M11_SHELL_ONLY:M11_SHELL_FLAG,TOS_PRODUCTION_ADMISSION:"m11-shell-only-v1",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:real,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"};
- const request=(h:string,p:string,method="GET")=>new Request("https://"+h+p,{method,headers:{host:h}});
- for(const [h,p,kind] of [["bo.pinohouse.art","/bo","bo"],["tos.pinohouse.art","/tos","tos"]] as const){
+ const production={...env,APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:real};
+ for(const h of [host,"bo.pinohouse.art","tos.pinohouse.art","ho.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art"]){
   assert.equal(staffCombinedM1BEnabled(production,h),false);
-  assert.equal(decideM11ShellRequest(request(h,p),production).kind,kind);
-  assert.equal(decideM11ShellRequest(request(h,p,"POST"),production).kind,"deny");
  }
- assert.equal(staffCombinedM1BEnabled(production,"ho.pinohouse.art"),false);
- assert.equal(decideHoProductionIngress(new Request(HO_PRODUCTION_ORIGIN+path+"?record=STAFF-MOCK-001",{headers:{host:"ho.pinohouse.art"}}),production),"deny");
+ const request=(p:string,method="GET")=>new Request(HO_PRODUCTION_ORIGIN+p,{method,headers:{host:"ho.pinohouse.art",origin:HO_PRODUCTION_ORIGIN}});
+ for(const method of ["GET","HEAD","POST"])for(const p of [path,path+"?record=STAFF-MOCK-001",path+"?staffReview=1"]){
+  assert.equal(decideHoProductionIngress(request(p,method),production),"deny");
+ }
+ assert.equal(decideHoProductionIngress(request("/ho/centers"),production),"application");
  const stage={...production,APP_ENV:"staging"};
  assert.equal(staffCombinedM1BEnabled(stage,host),true);
- assert.equal(decideM11ShellRequest(request(host,path+"?record=STAFF-MOCK-001"),stage).kind,"legacy");
+ for(const h of ["ho.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art"])assert.equal(staffCombinedM1BEnabled(stage,h),false);
  const page=readFileSync("app/ho/staff/page.tsx","utf8"),mw=readFileSync("middleware.ts","utf8");
- const guard=page.indexOf('if(incoming.get("host")===HO_PRODUCTION_HOSTNAME)'),preview=page.indexOf("if(staffCombinedM1BEnabled(env,host))");
- assert.ok(guard>=0&&preview>guard);
- assert.ok(page.indexOf('createAdmission="record-only"')>guard&&page.indexOf('createAdmission="record-only"')<preview);
- const prod=mw.indexOf("return handleHoProductionMiddleware(request, env);"),shell=mw.indexOf("const shell=decideM11ShellRequest(request,shellEnv);"),acl=mw.indexOf("let staffCombinedEnabled=");
- assert.ok(prod>=0&&shell>prod&&acl>shell);
+ const preview=page.indexOf("if(staffCombinedM1BEnabled(env,host))");
+ assert.ok(preview>=0&&page.indexOf('createAdmission="record-only"')>preview);
+ const prod=mw.indexOf("return handleHoProductionMiddleware(request, env);"),acl=mw.indexOf("let staffCombinedEnabled=");
+ assert.ok(prod>=0&&acl>prod);
+ assert.doesNotMatch(page,/m11HoStaffPage|hoProductionNativeBeEnabled/);
+ assert.doesNotMatch(mw,/decideM11ShellRequest|M11_BO_ROUTE_HEADER|M11_TOS_ROUTE_HEADER/);
  const entry=JSON.parse(readFileSync("config/tdd-admission.json","utf8")).modules.find((m:{route:string})=>m.route==="/ho/staff");
- assert.equal(entry.externalReferences.filter((r:{file:string;owner:string})=>r.file==="lib/ho-m11-staff-contract.ts"&&r.owner==="PAP-2715").length,1);
+ assert.equal(entry.externalReferences.filter((r:{file:string})=>r.file==="lib/ho-m11-staff-contract.ts").length,0);
 });

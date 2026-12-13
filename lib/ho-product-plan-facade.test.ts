@@ -85,36 +85,3 @@ test("browser rejects intermediary error envelope; accepts explicit BFF rejectio
  const run=(body:unknown)=>createPlanBrowserPort(actor,origin,async()=>Response.json(body,{status:409}))(catalogPath+"/"+id,{method:"PATCH",body:{expectedVersion:1,listPriceMinor:100},signal});
  await assert.rejects(run({error:{code:"proxy_error"}}));assert.equal((await run({error:{code:"HO_PRODUCT_PLAN_UNAVAILABLE"}})).status,409);
 });
-
-test("PAP-2706 pinned Core is Staging-only: Production catalog dispatch is denied even with valid Founder and grants",async()=>{
- const productionOrigin="https://ho.pinohouse.art";
- const make=(suffix="",method="GET",extra:Record<string,string>={})=>new Request(productionOrigin+catalogPath+suffix,{method,headers:{host:"ho.pinohouse.art",cookie:"pino_staff_password_session=synthetic",[planActorHeader]:actor,origin:productionOrigin,"content-type":"application/json",...extra},...(method==="PATCH"?{body:JSON.stringify({expectedVersion:1,listPriceMinor:100})}:{})});
- const f=setup();const prod={...f.env,APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"};
- assert.equal((await handleHoProductPlans(make(),{...prod,HO_PRODUCTION_NATIVE_BE:"disabled"})).status,404);
- assert.equal((await handleHoProductPlans(make(),prod)).status,404);
- assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),prod)).status,404);
- assert.equal(f.calls.length,0);
- const count=f.calls.length;
- for(const [request,env] of [[make("/"+id,"PATCH",{origin:"https://evil.invalid"}),prod],[make("", "GET",{host:planHost}),prod],[make("", "GET",{cookie:""}),prod],[make("", "GET",{[planActorHeader]:other}),prod],[make("/"+id+"/history","PATCH"),prod],[make("", "GET"),{...prod,HO_PRODUCTION_FOUNDER_USER_IDS:other}]] as const){
-  assert.ok([401,403,404].includes((await handleHoProductPlans(request,env)).status));
- }
- assert.equal(f.calls.length,count);
- for(const options of [{admitted:false},{permissionKeys:["team.bo.access","billing.view"]}]){
-  const denied=setup(options);
-  assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),{...denied.env,...{APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1"}})).status,404);
-  assert.equal(denied.calls.length,0);
- }
- const port=createPlanBrowserPort(actor,productionOrigin,async()=>Response.json({data:dto}));
- assert.equal((await port(catalogPath,{method:"GET",signal:new AbortController().signal})).status,200);
-});
-
-test("PAP-2715 exact Core tree and Founder cohort enable only native Product Plan operations",async()=>{
- const f=setup();const prod={...f.env,APP_ENV:"production",HO_PRODUCTION_ADMISSION:"enabled",HO_PRODUCTION_FOUNDER_USER_IDS:actor,HO_PRODUCTION_NATIVE_BE:"m11-native-be-v1",PAP2715_HO_PRODUCTION_COMPATIBILITY:"pap2715-v1",PAP2715_HO_PRODUCTION_FOUNDER_ID:actor,PAP2715_CORE_COMPATIBILITY_TREE:"861bb50f1b5385da2658549da1801cfb7aecfbd6"};
- const make=(suffix="",method="GET",extra:Record<string,string>={})=>new Request("https://ho.pinohouse.art"+catalogPath+suffix,{method,headers:{host:"ho.pinohouse.art",cookie:"pino_staff_password_session=synthetic",[planActorHeader]:actor,origin:"https://ho.pinohouse.art","content-type":"application/json",...extra},...(method==="PATCH"?{body:JSON.stringify({expectedVersion:1,listPriceMinor:100})}:{})});
- for(const env of [{...prod,PAP2715_CORE_COMPATIBILITY_TREE:"wrong"},{...prod,PAP2715_CORE_COMPATIBILITY_TREE:"9e7eb0aadbb4222d2fd51a8a32008977a1016b14"},{...prod,PAP2715_HO_PRODUCTION_COMPATIBILITY:""},{...prod,PAP2715_HO_PRODUCTION_FOUNDER_ID:other},{...prod,HO_PRODUCTION_FOUNDER_USER_IDS:actor+","+other}])assert.equal((await handleHoProductPlans(make(),env)).status,404);
- for(const request of [make("","GET",{[planActorHeader]:other}),make("","GET",{origin:"https://evil.invalid"}),make("","GET",{"sec-fetch-site":"cross-site"}),make("","GET",{"x-pino-staging-core-version":"mock"}),make("","GET",{"next-action":"fake"}),make("/"+id+"/history","PATCH"),make("?limit=25"),make("/"+id,"PATCH",{origin:"https://evil.invalid"})])assert.equal((await handleHoProductPlans(request,prod)).status,404);
- assert.equal(f.calls.length,0);
- for(const [suffix,method] of [["","GET"],["/"+id,"GET"],["/"+id,"PATCH"]])assert.equal((await handleHoProductPlans(make(suffix,method),prod)).status,200);
- assert.deepEqual(f.calls.map(x=>[x.method,x.path]),[["GET","ho/billing/product-plans"],["GET","ho/billing/product-plans/"+id],["PATCH","ho/billing/product-plans/"+id]]);
- for(const options of [{admitted:false},{secondActor:other},{permissionKeys:["team.bo.access","billing.view"]}]){const d=setup(options);assert.equal((await handleHoProductPlans(make("/"+id,"PATCH"),{...prod,PINO_BO_CORE:d.env.PINO_BO_CORE,PINO_HO_WORLD_CORE:d.env.PINO_HO_WORLD_CORE})).status,403);assert.equal(d.calls.length,0)}
-});

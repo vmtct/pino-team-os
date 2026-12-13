@@ -11,8 +11,6 @@ import { boScopedModuleHref } from "../components/registration/BoGlobalCenterPol
 import { BoContentCenterBoundary, useBoCenterSelection } from "../components/registration/BoCenterSelection";
 import { unifiedBoWorkspaceSource } from "../architecture/bo-unified-workspace-source";
 import { boNavigation } from "../navigation";
-import { isBoM11RetiredUiPath } from "@/lib/team-m11-product-scope";
-import {M11_BO_SHELL_MODULES,m11BoShellKey} from "@/lib/team-m11-shell-admission";
 import {openingEvidenceBoModule} from "@/lib/opening-evidence-host-contract";
 import { nativePayrollModule } from "@/lib/bo-native-payroll-route";
 import { boProductionNativeReadPath, isBoProductionNativeReadModule } from "@/lib/bo-production-native-read";
@@ -22,7 +20,7 @@ import { boProductionNativeReadPath, isBoProductionNativeReadModule } from "@/li
 const destinations = boNavigation.flatMap(group => group.items.flatMap(item => [
   ...(item.href && item.href !== "/bo/open-studio-passes" && item.href !== "/bo/piner-posts" && item.href !== "/bo/guests" && item.href !== "/bo/mytime-workshops" && item.href !== "/bo/enrollments" ? [{ href: item.href, label: item.label, group: group.label }] : []),
   ...(item.children ?? []).filter(child => child.href !== item.href).map(child => ({ ...child, group: group.label })),
-])).filter(item => !isBoM11RetiredUiPath(item.href)).map(item => item.href === "/bo/training" ? {...item,label:"Training Assignment"} : item);
+]));
 const destinationKey = (href: string) => href === "/bo" ? "overview" : href.slice("/bo/".length);
 const productionSource: BoWorkspaceSource = {
   modules: Object.fromEntries(destinations.map(item => [destinationKey(item.href), { label: item.label, group: item.group, fields: [] }])),
@@ -50,11 +48,10 @@ const stagingSource: BoWorkspaceSource = {
 };
 
 /** One BO chrome owner for content-only and workspace-owning routes on both hosts. */
-export function BoApplicationShell({ currentUser, staging, productionNativeReads = false, shellPath, children }: {
+export function BoApplicationShell({ currentUser, staging, productionNativeReads = false, children }: {
   currentUser: Pick<BoShellContext, "displayName" | "email">;
   staging: boolean;
   productionNativeReads?: boolean;
-  shellPath?:string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -134,18 +131,6 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   const stagingKey = pathname === "/bo" || pathname === "/bo/"
     ? query.get("module") ?? "students"
     : pathname==="/bo/running-classes"?"classes":pathname==="/bo/workforce/staffs"?"staffs":nativePayrollModule(pathname) ?? openingEvidenceBoModule(pathname) ?? pathname.slice("/bo/".length);
-  if(shellPath&&!staging){
-    const approvedCenter=!center?.loading&&!center?.error&&center?.centers.some(c=>c.id===center.selected)?center.selected:"";
-    const source:BoWorkspaceSource={
-      modules:Object.fromEntries(M11_BO_SHELL_MODULES.map(([path,label,group])=>[m11BoShellKey(path),{label,group,fields:[]}])),
-      routeForModule:key=>{
-        const path=M11_BO_SHELL_MODULES.find(([p])=>m11BoShellKey(p)===key)?.[0]??"/bo";
-        return path+(approvedCenter?"?"+new URLSearchParams({centerId:approvedCenter}).toString():"");
-      },
-      fullDocumentNavigation:true,readOnly:true,scopeLabel:()=>"",load:async()=>{throw Error("Deferred shell has no domain reader");},
-    };
-    return <BoRegistrationWorkspace shellOnly currentUser={currentUser} moduleKey={m11BoShellKey(shellPath)} source={source} content={children}/>;
-  }
   return <BoRegistrationWorkspace shellOnly currentUser={currentUser}
     moduleKey={staging ? stagingKey : productionKey}
     source={staging ? scopedSource : productionScopedSource}

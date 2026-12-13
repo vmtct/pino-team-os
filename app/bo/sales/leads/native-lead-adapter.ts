@@ -5,11 +5,10 @@ import {createLeadIntentApi} from "@/lib/bo-lead-intent-api";
 import {createLeadRecoveryApi} from "@/lib/bo-lead-recovery-api";
 import {leadHouseholdRoute} from "@/lib/bo-lead-household-route";
 import {LeadRecoveryJournal} from "./lead-recovery-journal";
-const origins=["https://bo.staging.pinohouse.art","https://bo.pinohouse.art"],prefix="/api/bo/";
+const origin="https://bo.staging.pinohouse.art",prefix="/api/bo/";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function openNativeLeadAdapter(actorId:string,actualOrigin:string,storage:Pick<Storage,"getItem"|"setItem"|"removeItem">,fetcher:typeof fetch=fetch){
- if(!origins.includes(actualOrigin)||(typeof window!=="undefined"&&window.location.origin!==actualOrigin)||!uuid.test(actorId))throw new LeadApiError(403,"LEAD_SESSION_INVALID",null);
- const origin=actualOrigin;
+ if(actualOrigin!==origin||!uuid.test(actorId))throw new LeadApiError(403,"LEAD_SESSION_INVALID",null);
  const lifetime=new AbortController();
  const guardedFetch:typeof fetch=async(input,init)=>{
   lifetime.signal.throwIfAborted();

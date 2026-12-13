@@ -3,23 +3,22 @@
 import {useEffect,useState} from "react";
 import type {StaffDutyBoard} from "@/lib/workforce-api";
 import {dutyContextReadModel} from "./core-adapters";
-import type {ShiftReadPorts} from "@/lib/tos-m11-native-shift-ports";
 import {ownShiftLeadDutySummary} from "@/lib/tos-vnext-shift-lead";
 import {TosVNextButton,TosVNextCard,TosVNextHeading,TosVNextStatus} from "../tos-ds";
 import styles from "./tos-vnext.module.css";
-export function TosVNextShiftLead({centerId,workDate,nativePorts}:{centerId:string;workDate:string;nativePorts?:ShiftReadPorts}){
+export function TosVNextShiftLead({centerId,workDate}:{centerId:string;workDate:string}){
  const [board,setBoard]=useState<StaffDutyBoard|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [epoch,setEpoch]=useState(0);
  useEffect(()=>{
   let active=true;setLoading(true);setError("");setBoard(null);
-  void dutyContextReadModel(centerId,workDate,nativePorts)
+  void dutyContextReadModel(centerId,workDate)
    .then(value=>{if(active)setBoard(value)})
    .catch(e=>{if(active)setError(e instanceof Error?e.message:"Không thể tải bảng ca.")})
    .finally(()=>{if(active)setLoading(false)});
   return()=>{active=false};
- },[centerId,workDate,epoch,nativePorts]);
+ },[centerId,workDate,epoch]);
  const summary=board?ownShiftLeadDutySummary(board):null;
  return <>
   <TosVNextHeading title="Trưởng Ca" meta={workDate}/>

@@ -1,14 +1,9 @@
 import { callBoAccessCoreWithCredential, type BoAccessCoreBinding, type BoAccessRequest } from "./bo-core";
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
-import {m11BoNativeBeEnabled,m11NativeParentApiAllowed,type BoM11NativeEnv} from "./bo-m11-native-be";
-import {targetsM11PassApi,m11PassAssignRequest,parseM11PassAssign,projectM11Pass,projectM11PassInventory} from "./bo-m11-pass-contract";
-import {authorizeM11PassRequest} from "./bo-m11-workforce-auth";
-import {BoShellGateError} from "./bo-shell-gate";
-import {targetsM11ParentApi} from "./bo-m11-guest-parent-contract";
 import { BO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import {handleRunningClassCommand,runningClassCommandMethod} from "./running-class-command-handler";
 
-export interface BoWriteEnv extends TeamAccessEnv,BoM11NativeEnv {
+export interface BoWriteEnv extends TeamAccessEnv {
   PINO_BO_CORE: BoAccessCoreBinding;
   APP_ENV?: string;
 }
@@ -152,11 +147,6 @@ export async function handleBoWriteRequest(
   _legacyKeyResolver?: unknown,
 ): Promise<Response> {
   try {
-    const passUrl=new URL(request.url);
-    if(passUrl.hostname==="bo.pinohouse.art"&&targetsM11PassApi(passUrl.pathname,request.headers)){
-      if(path!=="open-studio/walkin/assign"||!m11PassAssignRequest(passUrl,request.method,request.headers))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
-      return await handleNativePassAssign(request,env,path);
-    }
     // PAP-1043 / PAP-2225: exact scoped Staging commands, never generic legacy writes.
     if(runningClassCommandMethod(path))return handleRunningClassCommand(request,env,path);
     // PAP-2097 / PNR-WORLD: definition writes belong to HO. Reject before body, auth or RPC.
@@ -217,10 +207,7 @@ export async function handleBoWriteRequest(
     ) return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
     if (!isAllowedPostPath(path) && !(request.method === "PATCH" && (RUNNING_CLASS_PATCH.test(path) || STUDENT_PROFILE_PATCH.test(path) || PARENT_NAME_PATCH.test(path) || STUDENT_GENDER_PATCH.test(path))) && !(request.method === "PATCH" && STUDENT_BIRTH_PATCH.test(path))) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
 
-    const nativeParent=m11BoNativeBeEnabled(env,"bo.pinohouse.art")&&targetsM11ParentApi("/api/bo/"+path,request.method)&&(new URL(request.url).hostname==="bo.pinohouse.art"||request.headers.get("host")==="bo.pinohouse.art");
-    if(nativeParent&&!m11NativeParentApiAllowed(request,env))return json({error:{code:"PLATFORM_NOT_FOUND"}},404);
     const credential = await teamCredential(request, env, "BO");
-    if(nativeParent&&(credential.kind!=="password"||request.headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session="))))return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
 
     const idempotencyKey = request.headers.get("idempotency-key")?.trim();
     if (((TV_SPATIAL_CONFIG_POST.has(path) || TV_DIALOGUE_CONFIG_POST.has(path)) || TV_POLICY_POST.has(path) || path === MISSION_CATALOG_CREATE || MISSION_CATALOG_UPDATE.test(path) || path === PAP21_LEGACY_IMPORT_EXECUTE || path === BILLING_SALE_PATH || BILLING_TRANSACTION_PATH.test(path) || path === SPECIALTY_PURCHASE_CREATE_PATH || SPECIALTY_CLAIM_PATH.test(path) || SPECIALTY_COMPLETE_PATH.test(path) || SUBSCRIPTION_NEUTRALIZE_PATH.test(path) || path === STAFF_ONBOARDING_PATH || path === PARENT_CREATE_PATH || path === STUDENT_INTAKE_PATH || path === STUDENT_INTAKE_CENTER_PATH || path === STAGING_CENTER_AFFILIATION_FIXTURE_PATH || path === STUDENT_VISIT_CHECK_IN || STUDENT_VISIT_COMMAND.test(path) || path === "delivery/calendar-exclusions" || STUDENT_INTAKE_VOID_PATH.test(path) || path === "delivery/terms" || path === "delivery/term-weeks" || TERM_WEEK_COMMAND.test(path) || TERM_NEUTRALIZE_COMMAND.test(path) || path === ACQUISITION_INTENT_CREATE || ACQUISITION_INTENT_COMMAND.test(path) || ACQUISITION_LEAD_ARCHIVE.test(path) || path === PANCAKE_SETTINGS_COMMAND || PANCAKE_CHANNEL_CONFIG.test(path) || STAFF_REGISTRATION_REVIEW_PATH.test(path) || STAFF_PASSWORD_RESET_PATH.test(path) || LEARNING_OWNER_PATH.test(path) || SESSION_SYLLABUS_BINDING_PATH.test(path) || STUDENT_COMPANION_FEED_PATH.test(path) || isPracticeWritePath(path) || isLearningSyllabusPostPath(path) || WEB_CMS_WRITE.test(path) || TIMEKEEPING_CORRECTION_PATH.test(path) || TIMEKEEPING_MISSED_CHECKOUT_PATH.test(path) || WORKFORCE_POLICY_VERSION.test(path) || WORKFORCE_POLICY_PUBLISH.test(path)) && !idempotencyKey) {
@@ -517,26 +504,4 @@ export const handleBoStaffOnboardingRequest = handleBoWriteRequest;
 
 function json(body: unknown, status: number, headers: HeadersInit = {}): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
-}
-
-/** Existing Core atomic assignment; no claim of durable replay where Core has none. */
-async function handleNativePassAssign(request:Request,env:BoWriteEnv,path:string){
- let payload:ReturnType<typeof parseM11PassAssign>;try{const raw=await request.text();if(raw.length>2048)throw Error();payload=parseM11PassAssign(JSON.parse(raw));}catch{return json({error:{code:"PLATFORM_INVALID_INPUT"}},400);}
- let dispatched=false;const unknown=()=>json({error:{code:"PASS_ASSIGNMENT_OUTCOME_UNVERIFIED"}},503);
- try{
-  const actor=await authorizeM11PassRequest(request,env,payload.centerId,true),credential=await teamCredential(request,env,"BO");
-  if(credential.kind!=="password")return json({error:{code:"ACCESS_PERMISSION_DENIED"}},403);
-  dispatched=true;
-  const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"POST",path,body:payload,idempotencyKey:request.headers.get("idempotency-key")!},credential);
-  if(result.status!==200)return result.status>=500?unknown():json({error:{code:"PASS_ASSIGNMENT_DENIED_OR_CONFLICT"}},result.status,{"x-request-id":result.requestId});
-  const receipt=projectM11Pass((result.body as {data?:unknown}|null)?.data,payload.centerId);
-  if(receipt.status!=="ASSIGNED"||receipt.parent_user_id!==payload.parentId||receipt.path_code!==payload.path)return unknown();
-  const fresh=await authorizeM11PassRequest(request,env,payload.centerId,true);if(fresh.userId!==actor.userId||fresh.staffMemberId!==actor.staffMemberId)return unknown();
-  const reread=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,{method:"GET",path:"open-studio/walkin/inventory?centerId="+payload.centerId},credential);
-  if(reread.status!==200)return unknown();
-  const rows=projectM11PassInventory((reread.body as {data?:unknown}|null)?.data,payload.centerId);
-  if(rows.filter(r=>r.id===receipt.id&&r.code===receipt.code&&r.status==="ASSIGNED"&&r.parent_user_id===payload.parentId&&r.path_code===payload.path).length!==1)return unknown();
-  const final=await authorizeM11PassRequest(request,env,payload.centerId,true);if(final.userId!==actor.userId||final.staffMemberId!==actor.staffMemberId)return unknown();
-  return json({data:receipt},200,{"x-request-id":result.requestId});
- }catch(e){return dispatched?unknown():json({error:{code:"PASS_AUTHORITY_DENIED"}},e instanceof BoShellGateError||e instanceof TeamAuthError?e.status:503);}
 }
