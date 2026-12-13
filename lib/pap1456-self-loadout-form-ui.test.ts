@@ -134,20 +134,32 @@ test("PAP-1456 independent inventory read, stable saved media and explicit confl
 // Run the actual component effect with decoded-image/canvas IO doubles. No tabs,
 // media requests or persistent state are touched. Alpha tests are MIME-independent.
 type Sprite={alpha:number;mime:string;width:number;height:number;fail?:boolean;unreadable?:boolean};
-async function composite(sprites:Record<string,Sprite>,renderStack:string[],foreign=false){
+type Calibration={positionX:number;positionY:number;scale:number;rotationDegrees:number|null};
+async function composite(
+  sprites:Record<string,Sprite>,
+  renderStack:string[],
+  foreign=false,
+  options:{calibration?:Calibration;activeSet?:boolean}={},
+){
   const draws:{src:string;alpha:number;geometry:number[]}[]=[];
   const samples:string[]=[];
   const state:unknown[]=[];
   let effect:()=>void=()=>{};
   let finish:()=>void=()=>{};
   const done=new Promise<void>(resolve=>{finish=resolve;});
-  const ctx={globalAlpha:1,clearRect(){},save(){},restore(){this.globalAlpha=1;},translate(){},rotate(){},scale(){},
+  const transforms:{operation:string;values:number[]}[]=[];
+  const ctx={globalAlpha:1,clearRect(){},fillRect(){},save(){},restore(){this.globalAlpha=1;},
+    translate(...values:number[]){transforms.push({operation:"translate",values});},
+    rotate(...values:number[]){transforms.push({operation:"rotate",values});},
+    scale(...values:number[]){transforms.push({operation:"scale",values});},
     drawImage(img:{src:string},...geometry:number[]){draws.push({src:img.src,alpha:this.globalAlpha,geometry});}};
   class DecodedImage {
     onload:(()=>void)|null=null;
     onerror:(()=>void)|null=null;
     value="";
     get src(){return this.value;}
+    get naturalWidth(){return sprites[this.value]?.width??1080;}
+    get naturalHeight(){return sprites[this.value]?.height??1920;}
     set src(value:string){this.value=value;if(value)queueMicrotask(()=>{
       if(sprites[value]?.fail)this.onerror?.();else this.onload?.();
     });}
@@ -160,6 +172,7 @@ async function composite(sprites:Record<string,Sprite>,renderStack:string[],fore
       width:number;height:number;
       constructor(width:number,height:number){this.width=width;this.height=height;}
       getContext(){
+        if(this.width===270&&this.height===480)return ctx;
         const sample=this;
         let sprite:Sprite;
         return {drawImage(img:{src:string},...geometry:number[]){
@@ -202,11 +215,18 @@ async function composite(sprites:Record<string,Sprite>,renderStack:string[],fore
       throw Error(name);
     },
   });
-  const slots=Object.fromEntries(Object.keys(sprites).map(slot=>[slot,{itemId:slot,displayName:slot,positionX:0,positionY:0,scale:1,rotationDegrees:null}]));
-  exports.SelfLoadoutPreview({loadout:{version:4,slots,renderStack},mediaSrc:(slot:string)=>foreign?"https://foreign.example/"+slot:slot});
+  const calibration=options.calibration??{positionX:0,positionY:0,scale:1,rotationDegrees:null};
+  const slots=Object.fromEntries(Object.keys(sprites).map(slot=>[slot,{itemId:slot,displayName:slot,...calibration}]));
+  const members=Object.entries(slots).map(([slot,item])=>({slot,...item}));
+  exports.SelfLoadoutPreview({
+    loadout:{version:4,slots,renderStack},
+    mediaSrc:(slot:string)=>foreign?"https://foreign.example/"+slot:slot,
+    activeSet:options.activeSet?{setItemId:"set",version:1,members}:undefined,
+    setMemberSrc:(index:number)=>members[index].slot,
+  });
   effect();
   await done;
-  return {draws,samples,missing:JSON.parse(JSON.stringify(state[0])),warnings:JSON.parse(JSON.stringify(state[1]))};
+  return {draws,samples,transforms,missing:JSON.parse(JSON.stringify(state[0])),warnings:JSON.parse(JSON.stringify(state[1]))};
 }
 const opaqueQa:Sprite={alpha:255,mime:"image/png",width:120,height:120};
 const transparentWebp:Sprite={alpha:0,mime:"image/webp",width:96,height:128};
@@ -217,9 +237,29 @@ test("PAP-1456 opaque QA HAIR/FACE/OUTFIT cannot cover Boy; transparent WebP sti
   assert.equal(result.draws[0].alpha,.35);
   assert.deepEqual(result.draws[0].geometry,[0,0,270,480]);
   assert.equal(result.draws[1].alpha,1);
-  assert.deepEqual(result.draws[1].geometry,[-135,-240,270,480]);
+  assert.deepEqual(result.draws[1].geometry,[-135,60-480*.52,270,360]);
   assert.deepEqual(result.warnings,{opaque:["OUTFIT","HAIR","FACE"],unchecked:[]});
   assert.deepEqual(result.missing,[]);
+});
+
+test("HO calibration geometry is retained in BO equipment and active Set previews",async()=>{
+  const sprite={...transparentWebp,width:2048,height:2048};
+  const sprites={HAIR:sprite,FACE:sprite,OUTFIT:sprite};
+  const calibration={positionX:.2,positionY:-.125,scale:.5,rotationDegrees:30};
+  for(const activeSet of [false,true]){
+    const result=await composite(sprites,["CHAR_BASE","HAIR","FACE","OUTFIT"],false,{calibration,activeSet});
+    assert.deepEqual(result.missing,[]);
+    const transforms=[
+      {operation:"translate",values:[189,480*.52-60]},
+      {operation:"rotate",values:[Math.PI/6]},
+      {operation:"scale",values:[.5,.5]},
+    ];
+    assert.deepEqual(result.transforms,[...transforms,...transforms,...transforms]);
+    for(const slot of Object.keys(sprites)){
+      const draw=result.draws.find(entry=>entry.src===slot);
+      assert.deepEqual(draw?.geometry,[-135,105-480*.52,270,270]);
+    }
+  }
 });
 
 test("PAP-1456 PNG/WebP alpha sprites pass; Core order, pre-base and aura media are preserved",async()=>{

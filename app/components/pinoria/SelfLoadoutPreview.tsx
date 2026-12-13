@@ -21,6 +21,24 @@ function safe(item:Snapshot):boolean {
     Number.isFinite(item.scale)&&item.scale>0&&item.scale<=10 &&
     (item.rotationDegrees===null||(Number.isFinite(item.rotationDegrees)&&item.rotationDegrees>=-360&&item.rotationDegrees<=360));
 }
+function drawCalibratedItem(
+  ctx:CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D,
+  img:HTMLImageElement,
+  item:Snapshot,
+) {
+  // Match HO's centered contain and 50% 52% transform origin on the 9:16 stage.
+  const fit=Math.min(WIDTH/img.naturalWidth,HEIGHT/img.naturalHeight);
+  const width=img.naturalWidth*fit;
+  const height=img.naturalHeight*fit;
+  const originX=WIDTH/2;
+  const originY=HEIGHT*.52;
+  ctx.save();
+  ctx.translate(originX+item.positionX*WIDTH,originY+item.positionY*HEIGHT);
+  ctx.rotate(((item.rotationDegrees??0)*Math.PI)/180);
+  ctx.scale(item.scale,item.scale);
+  ctx.drawImage(img,(WIDTH-width)/2-originX,(HEIGHT-height)/2-originY,width,height);
+  ctx.restore();
+}
 function imageFrom(src:string,signal:AbortSignal):Promise<HTMLImageElement>{
   return new Promise((resolve,reject)=>{
     const img=new Image();
@@ -105,12 +123,7 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
             // Set members are calibrated transparent sprites. A fully opaque
             // member would hide other members and be an unapproved full-frame asset.
             if(opaqueForeground(img))throw Error("SET_MEMBER_OPAQUE");
-            painter.save();
-            painter.translate(WIDTH/2+(member.positionX*WIDTH)/2,HEIGHT/2+(member.positionY*HEIGHT)/2);
-            painter.rotate(((member.rotationDegrees??0)*Math.PI)/180);
-            painter.scale(member.scale,member.scale);
-            painter.drawImage(img,-WIDTH/2,-HEIGHT/2,WIDTH,HEIGHT);
-            painter.restore();
+            drawCalibratedItem(painter,img,member);
           }
           if(!["HAIR","FACE","OUTFIT"].every(slot=>seen.has(slot)))throw Error("SET_INCOMPLETE");
           ctx.drawImage(backing,0,0,WIDTH,HEIGHT);
@@ -146,17 +159,14 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
               unchecked.push(layer);continue;
             }
           }
-          ctx.save();
           if(base){
+            ctx.save();
             ctx.globalAlpha=.35; // S1 confirmed CHAR_BASE treatment.
             ctx.drawImage(img,0,0,WIDTH,HEIGHT);
+            ctx.restore();
           } else if(item){
-            ctx.translate(WIDTH/2+(item.positionX*WIDTH)/2,HEIGHT/2+(item.positionY*HEIGHT)/2);
-            ctx.rotate(((item.rotationDegrees??0)*Math.PI)/180);
-            ctx.scale(item.scale,item.scale);
-            ctx.drawImage(img,-WIDTH/2,-HEIGHT/2,WIDTH,HEIGHT);
+            drawCalibratedItem(ctx,img,item);
           }
-          ctx.restore();
         }catch{
           if(ctl.signal.aborted)return;
           unavailable.push(layer);
