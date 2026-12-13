@@ -13,6 +13,11 @@ import {authorizeShiftRuntime,type ShiftServerEnv} from "@/lib/pap1431-shift-run
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
 import {TOS_STAGING_RETURN_HOST,tosStagingAuthPath} from "@/lib/tos-staging-return-to";
+import {PAP2768_STATION_ROUTE} from "@/lib/pap2768-student-house-native-route";
+import {configuredStudentHouseStage,studentHouseStageRoute,STUDENT_HOUSE_STAGE_HOST} from "@/lib/pap2768-student-house-stage-contract";
+import {studentHouseStageUrl} from "@/lib/pap2768-student-house-stage-ingress";
+import {authorizeStudentHouseStage,type StudentHouseAdmissionEnv} from "@/lib/pap2768-student-house-stage-admission.server";
+import {StudentHouseStageReview} from "@/app/components/tos-vnext/StudentHouseStageReview";
 
 export const dynamic="force-dynamic";
 /** PAP-2450 first canonical entry; the existing Core gate remains authoritative. */
@@ -21,9 +26,23 @@ export default async function TosCanonicalPage({params,searchParams}:{
 }){
  const {segments}=await params;
  const pathname="/tos"+(segments?.length?"/"+segments.join("/"):"");
- const entry=resolveTosVNextHomeShiftEntry(pathname,await searchParams);
- if(!entry)notFound();
+ const query=await searchParams;
  const incoming=new Headers(await headers());
+ // PAP-2768 exact synthetic Station only. Never activate another TOS app or business runtime.
+ if(pathname===PAP2768_STATION_ROUTE&&incoming.get("host")===STUDENT_HOUSE_STAGE_HOST){
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:StudentHouseAdmissionEnv};
+  const config=configuredStudentHouseStage(env);
+  if(config){
+   const url=studentHouseStageUrl(pathname,query);
+   if(studentHouseStageRoute(url,config)!=="STATION")notFound();
+   let proof:Awaited<ReturnType<typeof authorizeStudentHouseStage>>;
+   try{proof=await authorizeStudentHouseStage(url,incoming,env)}catch{forbidden();}
+   return <StudentHouseStageReview key={proof.actorId+":"+proof.staffMemberId+":"+proof.centerId+":STATION"} proof={proof}/>;
+  }
+ }
+ // Existing resolver, route scope, Camera/Checklist and runtime branches remain unchanged.
+ const entry=resolveTosVNextHomeShiftEntry(pathname,query);
+ if(!entry)notFound();
  const returnTo=incoming.get("host")===TOS_STAGING_RETURN_HOST?tosVNextScopedHref(entry.route.path,entry.centerId):null;
  let checklistProof:Awaited<ReturnType<typeof authorizeTosChecklistStage>>|null=null;
  let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;

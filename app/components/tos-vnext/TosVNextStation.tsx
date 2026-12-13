@@ -5,6 +5,7 @@ import { faBolt, faChevronRight, faDesktop, faGear, faShieldHalved, faStar, faTa
 import StationDesktopFrame from "./StationV4Frame";
 import { Initials } from "./OpsInitials";
 import { StationLogicalTv } from "./StationLogicalTv";
+import { StationHouseGift, type StationGiftAdapter } from "./StationHouseGift";
 import { readStaffStationTvs } from "@/lib/pnr-tv-station-read";
 import type { LogicalTvListItem } from "@/lib/pnr-tv-logical-visibility";
 import {unavailableOpsReadModel,type OpsReadModel} from "@/lib/tos-ops-v4-view-model";
@@ -15,7 +16,7 @@ type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
-export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview"}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab}){
+export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",giftAdapter,localReview=false}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;giftAdapter?:StationGiftAdapter;localReview?:boolean}){
  const state=model,guests=model.guests,assetNames=model.assetNames,outfits=model.outfits;
  const [tab,setTab]=useState<Tab>(initialTab);
  const [studentId,setStudentId]=useState<string|null>(model.guests[0]?.id??null);
@@ -34,22 +35,24 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  // A result from a previous Center must never remain visible.
  const tvCenterAuthorized=Boolean(centerId&&authorizedCenterIds.includes(centerId));
  useEffect(()=>{
-  if(tab!=="tv"||!centerId||!tvCenterAuthorized)return;
+  if(localReview||tab!=="tv"||!centerId||!tvCenterAuthorized)return;
   const controller=new AbortController();
   void readStaffStationTvs(centerId,authorizedCenterIds,{signal:controller.signal})
    .then(rows=>{if(!controller.signal.aborted)setTvRead({centerId,status:"ready",rows});})
    .catch(()=>{if(!controller.signal.aborted)setTvRead({centerId,status:"error",rows:[]});});
   return()=>controller.abort();
- },[tab,centerId,tvCenterAuthorized]);
+ },[tab,centerId,tvCenterAuthorized,localReview]);
  const currentTvRead=tvRead.centerId===centerId?tvRead:
   {status:"loading" as const,rows:[] as readonly LogicalTvListItem[]};
  const navigate=(next:Tab)=>{
+  if(localReview&&next!=="overview")return;
   if(next==="tv")setTvRead({centerId:null,status:"loading",rows:[]});
   setTab(next);
  };
  return <StationDesktopFrame desktop={desktop} centerName={centerName} tab={tab} onTab={navigate} onHome={onHome} query={query} onQuery={setQuery}
-  onReset={()=>{}} notice={notice}>
+  onReset={()=>{}} notice={notice} localReview={localReview}>
   {tab==="overview"&&<>
+    {giftAdapter&&<StationHouseGift adapter={giftAdapter} centerId={centerId} authorizedCenterIds={authorizedCenterIds}/>}
     <div className={desk.metricGrid}>
       <div className={desk.metricCard}><FontAwesomeIcon icon={faUsers}/><strong>{model.loaded?arrived.length:"—"}</strong><span>Học viên tại PINO</span></div>
       <div className={desk.metricCard}><FontAwesomeIcon icon={faStar}/><strong>{model.loaded?wishes:"—"}</strong><span>Wish đang chờ</span></div>

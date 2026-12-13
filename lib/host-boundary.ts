@@ -21,6 +21,7 @@ import {isHoTvVisibilityRequest} from "./ho-tv-visibility-contract";
 import {billMethodAllowed} from "./bo-bills-paths";
 import {billTableCenter,billTableRoot} from "./bo-bill-table-contract";
 import {tosV4StagingHost} from "./tos-v4-staging-host";
+import {studentHouseIngress,isStudentHouseStagePage} from "./pap2768-student-house-stage-ingress";
 import {resolveTosVNextStaticPath,resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
 function isScopedTosCanonicalPath(pathname:string):boolean{
  const route=resolveTosVNextStaticPath(pathname);
@@ -49,6 +50,8 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  const studentHouse=studentHouseIngress(hostname,pathname,method);
+  if(studentHouse)return {action:studentHouse};
   // PAP-1017: an unmounted HO Production host must never use the generic BO fallback.
   // Keep this deny until the independently reviewed exact request gate is wired.
   if (targetsHoProductionHost(host)) return { action: "not_found" };
@@ -831,6 +834,7 @@ function isApprovedBoPath(pathname: string): boolean {
 }
 
 export function requiresTosStaffSession(host: string, pathname: string): boolean {
+  if(normalizeHostname(host)===TOS_STAGING_HOSTNAME&&isStudentHouseStagePage(pathname))return true;
   if (tosV4StagingHost(normalizeHostname(host)) &&
       (isPathWithin(pathname, "/tos-v4") || isScopedTosCanonicalPath(pathname))) return true;
   if (![TOS_HOSTNAME, TOS_STAGING_HOSTNAME].includes(normalizeHostname(host))) return false;

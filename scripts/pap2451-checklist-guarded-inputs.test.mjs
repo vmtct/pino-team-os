@@ -45,6 +45,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.copyFileSync(new URL("./pap1432-bo-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1432-bo-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2472-post-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2472-post-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1568-guest-house-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1568-guest-house-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2768-student-house-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2768-student-house-guarded-inputs.mjs"));
   fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
   const output=path.join(dir,".wrangler.guarded-staging.generated.json");
   const post={BO_POST_DIRECT_M1_REVIEW:"enabled",BO_POST_DIRECT_M1_ACTOR_ID:ids[1],BO_POST_DIRECT_M1_CENTER_ID:ids[0]};
@@ -74,6 +75,14 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   for(const key of Object.keys(guest))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const allGuest=run({...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest});assert.equal(allGuest.status,0,allGuest.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});fs.unlinkSync(output);
   for(const bad of [{TOS_GUEST_HOUSE_MODE:"GUEST_V1"},{TOS_GUEST_HOUSE_CORE_VERSION_ID:guest.TOS_GUEST_HOUSE_CORE_VERSION_ID},{...guest,TOS_GUEST_HOUSE_MODE:"HOLD"}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
+  // PAP-2768: run the real guarded resolver with Gift enabled alongside every existing runtime.
+  const gift={STUDENT_HOUSE_M1_REVIEW:"enabled",STUDENT_HOUSE_M1_REVIEW_ACTOR_ID:ids[2],STUDENT_HOUSE_M1_REVIEW_CENTER_ID:ids[0]};
+  for(const key of Object.keys(gift))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+  const combined={...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest};
+  const expected={...base,vars:{...base.vars,...combined,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]};
+  const dormant=run({...combined,...gift,STUDENT_HOUSE_M1_REVIEW:""});assert.equal(dormant.status,0,dormant.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),expected);fs.unlinkSync(output);
+  const allGift=run({...combined,...gift});assert.equal(allGift.status,0,allGift.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...gift}});fs.unlinkSync(output);
+  for(const bad of [{...gift,STUDENT_HOUSE_M1_REVIEW_ACTOR_ID:""},{...gift,STUDENT_HOUSE_M1_REVIEW_CENTER_ID:ids[2]},{...gift,STUDENT_HOUSE_M1_REVIEW:"true"},{STUDENT_HOUSE_M1_REVIEW:"enabled"}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...post,BO_POST_DIRECT_M1_ACTOR_ID:""},{...post,BO_POST_DIRECT_M1_CENTER_ID:ids[1]},{...post,BO_POST_DIRECT_M1_REVIEW:"true"},{BO_POST_DIRECT_M1_ACTOR_ID:ids[1]}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...bo},{...camera,BO_TIMEKEEPING_EVIDENCE_RUNTIME:"true"},{...camera,...bo,BO_CAMERA_M1_REVIEW_ACTOR_ID:ids[0]},{...camera,...runtime,TOS_SHIFT_RUNTIME_ACTOR_ID:ids[1]},{...camera,...runtime,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:""},{...camera,...runtime,TOS_SHIFT_RUNTIME_ADMISSION:""},{...camera,[checklistFlag]:"enabled"},{...camera,...valid,[checklistIds[1]]:""},{...camera,...valid,[checklistFlag]:"true"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
