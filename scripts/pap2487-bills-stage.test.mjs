@@ -13,10 +13,10 @@ test("exact BO and HO staging routes, mock bill only",()=>{
  assert.equal(billPiiStageLocation("HO",ho,"/ho/billing/bills","?centerId="+c,""),false);
  assert.equal(billPiiStageLocation("HO",bo,"/ho/billing/bills","",""),false);assert.equal(billPiiStageQuery({record:["a"]}),null);
 });
-test("server admission, scoped Core list proof and read-only synthetic adapter",()=>{
+test("pilot routes stay native; isolated fixture retains scoped Core list proof and read-only adapter",()=>{
  const bo=readFileSync("app/bo/bills/page.tsx","utf8"),ho=readFileSync("app/ho/billing/bills/page.tsx","utf8"),boEntry=readFileSync("app/bo/bills/BillPiiStagingEntry.tsx","utf8"),hoEntry=readFileSync("app/ho/billing/bills/HoBillPiiStagingEntry.tsx","utf8"),entry=readFileSync("lib/use-bill-pii-stage.ts","utf8"),ready=readFileSync("lib/bill-pii-m1-ready.ts","utf8");
- assert.match(bo,/await authorizeBoShell/);assert.match(bo,/permissionKeys\.includes\("billing.view"\)/);assert.match(ho,/await authorizeHoShell/);
- for(const page of [bo,ho]){assert.match(page,/PAP2487_BILLS_PII_M1_FIXTURE!=="1"/);assert.match(page,/env\.APP_ENV!=="staging"/);}
- assert.match(entry,/await live\.list\(binding.query,signal\)/);assert.match(entry,/principal\.userId!==actorId/);assert.match(entry,/current\.userId!==actorId/);assert.match(boEntry,/selection\?\.centers\.some/);assert.match(hoEntry,/localPreview=\{preview\}/);assert.match(boEntry,/useBillStage\(actorId,"BO"/);assert.match(hoEntry,/useBillStage\(actorId,"HO"/);assert.doesNotMatch(boEntry,/app\/ho\/billing\/bills/);assert.doesNotMatch(hoEntry,/app\/bo\/bills/);assert.doesNotMatch(entry,/app\/(?:bo|ho)\/.*bills/);assert.match(ho,/from "\.\/HoBillPiiStagingEntry"/);
+ assert.match(bo,/return <BoBillsTdd\/>/);assert.match(bo,/if\(host!=="bo\.staging\.pinohouse\.art"\)notFound\(\)/);assert.match(ho,/return <HoBillsTdd\/>/);
+ for(const page of [bo,ho])assert.doesNotMatch(page,/PAP2487_BILLS_PII_M1_FIXTURE|BillPiiStagingEntry|billPiiStageQuery|billPiiStageLocation/);
+ assert.match(entry,/await live\.list\(binding.query,signal\)/);assert.match(entry,/principal\.userId!==actorId/);assert.match(entry,/current\.userId!==actorId/);assert.match(boEntry,/selection\?\.centers\.some/);assert.match(hoEntry,/localPreview=\{preview\}/);assert.match(boEntry,/useBillStage\(actorId,"BO"/);assert.match(hoEntry,/useBillStage\(actorId,"HO"/);assert.doesNotMatch(boEntry,/app\/ho\/billing\/bills/);assert.doesNotMatch(hoEntry,/app\/bo\/bills/);assert.doesNotMatch(entry,/app\/(?:bo|ho)\/.*bills/);
  assert.match(ready,/await proof\?\.verifyRead\(signal\)/);assert.match(ready,/edit:false,create:false,delete:false,reveal:false,audit:false/);assert.doesNotMatch(ready,/fetch\(|mutation:/);
 });

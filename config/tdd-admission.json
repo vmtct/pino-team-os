@@ -1017,8 +1017,7 @@
         "lib/bo-bills-paths.ts",
         "lib/bill-table-presentation.ts",
         "lib/bo-bill-table-client.ts",
-        "lib/bo-bill-table-contract.ts",
-        "app/bo/bills/BillPiiStagingEntry.tsx"
+        "lib/bo-bill-table-contract.ts"
       ],
       "schema": {
         "export": "billSchema",
@@ -1032,7 +1031,8 @@
         "lib/bo-bills-paths.test.ts",
         "lib/pap1526-bo-bill-table.test.ts",
         "scripts/pap2477-bill-pii-m1a.test.mjs",
-        "scripts/pap2487-bills-stage.test.mjs"
+        "scripts/pap2487-bills-stage.test.mjs",
+        "scripts/pap2750-bills-pilot.test.mjs"
       ],
       "externalReferences": [
         {
@@ -1072,24 +1072,9 @@
           "owner": "PAP-1740"
         },
         {
-          "file": "lib/bill-pii-stage-route.ts",
-          "owner": "PAP-2477"
-        },
-        {
-          "file": "lib/bill-pii-m1-ready.ts",
-          "owner": "PAP-2477"
-        },
-        {
-          "file": "lib/bill-pii-m1-fixture.ts",
-          "owner": "PAP-2477"
-        },
-        {
-          "file": "lib/use-bill-pii-stage.ts",
-          "owner": "PAP-2477"
-        },
-        {"file":"lib/bo-skeleton.ts","owner":"PAP-1017"},
-        {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
+          "file": "lib/workspace-adapters/navigation.ts",
+          "owner": "PAP-1017"
+        }
       ]
     }
 ,
@@ -1107,8 +1092,7 @@
         "lib/ho-bills-client.ts",
         "lib/ho-bills-contract.ts",
         "lib/ho-bills-facade.ts",
-        "lib/bill-table-presentation.ts",
-        "app/ho/billing/bills/HoBillPiiStagingEntry.tsx"
+        "lib/bill-table-presentation.ts"
       ],
       "schema": {
         "export": "billSchema",
@@ -1122,7 +1106,8 @@
         "lib/pap1422-ho-bills.test.ts",
         "lib/ho-bills-contract.test.ts",
         "scripts/pap2477-bill-pii-m1a.test.mjs",
-        "scripts/pap2487-bills-stage.test.mjs"
+        "scripts/pap2487-bills-stage.test.mjs",
+        "scripts/pap2750-bills-pilot.test.mjs"
       ],
       "externalReferences": [
         {
@@ -1146,23 +1131,9 @@
           "owner": "PAP-1221"
         },
         {
-          "file": "lib/bill-pii-stage-route.ts",
-          "owner": "PAP-2477"
-        },
-        {
-          "file": "lib/bill-pii-m1-ready.ts",
-          "owner": "PAP-2477"
-        },
-        {
-          "file": "lib/bill-pii-m1-fixture.ts",
-          "owner": "PAP-2477"
-        },
-        {
-          "file": "lib/use-bill-pii-stage.ts",
-          "owner": "PAP-2477"
-        },
-        {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
-        {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
+          "file": "lib/workspace-adapters/navigation.ts",
+          "owner": "PAP-1017"
+        }
       ]
     },
 
