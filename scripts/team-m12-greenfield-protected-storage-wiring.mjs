@@ -114,5 +114,5 @@ export function createProtectedGreenfieldStorageWiring({plan,env,readNativeAdmis
   assert.ok((createdDbId&&path===base+'/d1/database/'+createdDbId)||[...createdBuckets].some(n=>path===base+'/r2/buckets/'+n),'M12_STORAGE_CLEANUP_OUT_OF_SCOPE');
   return request('cleanup','DELETE',path);
  };
- return createGreenfieldStorageProvider({plan,accountId:draft.accountId,read:checkedRead,create:checkedCreate,cleanup:checkedCleanup,readAuthority,assertFence:assertNativeFence,assertNoReferences,record});
+ return {...createGreenfieldStorageProvider({plan,accountId:draft.accountId,read:checkedRead,create:checkedCreate,cleanup:checkedCleanup,readAuthority,assertFence:assertNativeFence,assertNoReferences,record}),readAuthority};
 }
