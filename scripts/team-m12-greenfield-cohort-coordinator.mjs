@@ -47,9 +47,9 @@ export async function coordinateGreenfieldPrivateCohort({plan,storage,createWork
   await checkFence('PRIVATE_NATIVE_CHECKS');await fresh();
   checks=await runPrivateChecks({worker,seed,storageReceipts:structuredClone(receipts)});
   assert.equal(checks.kind,'M12_PRIVATE_NATIVE_AND_ASSET_CHECKS');assert.equal(checks.nativeRoles,3);
-  assert.equal(checks.nativeChecks,35);assert.equal(checks.assets,297);assert.equal(checks.eligibleActionSafety,'PASS');
+  assert.equal(checks.nativeChecks,35);assert.equal(checks.assets,297);assert.ok(['PASS','NOT_RUN'].includes(checks.eligibleActionSafety));
   assert.equal(checks.syntheticOnly,true);assert.equal(checks.productionMutation,false);assert.equal(checks.releaseAuthorized,false);
-  await fresh();await mark('PRIVATE_CHECKS_OBSERVED',{nativeChecks:35,assets:297,eligibleActionSafety:'PASS'});
+  await fresh();await mark('PRIVATE_CHECKS_OBSERVED',{nativeChecks:35,assets:297,eligibleActionSafety:checks.eligibleActionSafety});if(checks.eligibleActionSafety!=='PASS')failed='ELIGIBLE_ACTION_SAFETY_NOT_QUALIFIED';
  }catch{failed='COHORT_STAGE_FAILED';}
  // Even after a failed create or native check, use only exact observed
  // ownership. No name-only cleanup, no retry and no storage deletion while
