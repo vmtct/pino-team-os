@@ -24,14 +24,14 @@ test("PAP-2450 occurrence opening remains protected by exact TOS staging host an
  for(const method of ["POST","PATCH","DELETE"])assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art",path,method),{action:"not_found"});
  for(const host of ["tos.pinohouse.art","bo.staging.pinohouse.art","ho.staging.pinohouse.art"])assert.deepEqual(decideHostBoundary(host,path,"GET"),{action:"not_found"});
  for(const denied of ["/tos/station/tv","/tos/training/certificates","/tos/shift-lead","/tos/reception/arrivals"]) {
-  assert.equal(resolve(denied,{}),null);assert.equal(safe(denied),null);assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art",denied,"GET"),{action:"not_found"});
+  assert.equal(resolve(denied,{}),null);assert.equal(safe(denied),null);assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art",denied,"GET"),{action:"next"});assert.equal(requiresTosStaffSession("tos.staging.pinohouse.art",denied),true);
  }
  assert.equal(requiresTosStaffSession("tos.staging.pinohouse.art",path),true);
  assert.equal(requiresTosStaffSession("tos.staging.pinohouse.art",path+"/unknown"),false);
  const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");
  assert.match(page,/await authorizeTosV4Staging\(incoming,env\)/);
  assert.match(page,/if\(!isTosVNextCenterAuthorized\(entry.centerId,actor.centers\)\)forbidden\(\)/);
- assert.match(page,/if\("view" in entry.route&&\(actor.founderMode===true\|\|typeof actor.staffMemberId!==/);
+ assert.match(page,/if\(requiresExplicitTosCenter\(entry.route\)&&\(actor.founderMode===true\|\|typeof actor.staffMemberId!==/);
  const shell=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
  assert.match(shell,/openingRoute=\{canonicalEntry&&"view" in canonicalEntry.route\?canonicalEntry.route:undefined\}/);
  assert.doesNotMatch(page,/setSession|confirmedSkip|initialView/);

@@ -18,7 +18,7 @@ import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId, initialTab, canonicalCenterId,
 }: {
   centerId: string;
   guestHouse?: GuestHouseRuntimePort;
@@ -28,6 +28,8 @@ export function TosVNextReception({
   currentSession?: TimekeepingSession|null;
   centerName?: string;
   profileLabel?: string;
+  initialTab?:"overview"|"arrivals"|"pinoria";
+  canonicalCenterId?:string;
 }) {
   const [guestAdmission,setGuestAdmission]=useState<{scope:string;port:GuestHouseRuntimePort|null}|null>(null);
   const guestAdmissionScope=JSON.stringify([guestActorId,centerId]);
@@ -87,6 +89,8 @@ export function TosVNextReception({
     profileLabel={profileLabel}
     workDate={workDate}
     shiftTime={shiftTime}
+    initialTab={initialTab}
+    canonicalCenterId={canonicalCenterId}
     slots={Array.from(new Map(today.map(a=>[a.shiftTemplateId,{centerId,workDate,shiftTemplateId:a.shiftTemplateId,
       label:(a.shift?.displayLabel??"Ca tiếp tân")+" · "+(a.shift?.startLocalTime??"")+" — "+(a.shift?.endLocalTime??"")}])).values())}
     compactArrivalIntro

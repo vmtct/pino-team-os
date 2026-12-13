@@ -1,6 +1,7 @@
 "use client";
 /** PAP-946: approved two-tab Thăng Tiến / Chứng Nhận, no mock state. */
 import {useEffect,useState} from "react";
+import {useTosCanonicalTab} from "./useTosCanonicalTab";
 import {tosTrainingV5Api,TrainingV5ApiError,
  type TrainingV5CatalogItem,type TrainingV5Eligibility,type TrainingV5Registration} from "@/lib/tos-training-v5-api";
 import {workforceTraining} from "@/lib/workforce-training-client";
@@ -12,8 +13,8 @@ function errorText(e:unknown){
   return "Core Training V5 chưa được phát hành. Chức năng Đăng ký tạm khóa.";
  return e instanceof Error?e.message:"Không thể tải Training.";
 }
-export function TosVNextTraining(){
- const [tab,setTab]=useState<Tab>("progress");
+export function TosVNextTraining({initialTab="progress",canonicalCenterId}:{initialTab?:Tab;canonicalCenterId?:string}={}){
+ const [tab,setTab]=useTosCanonicalTab("training",initialTab,canonicalCenterId);
  const [catalog,setCatalog]=useState<TrainingV5CatalogItem[]>([]);
  const [offset,setOffset]=useState(0);
  const [total,setTotal]=useState(0);
