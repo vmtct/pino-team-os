@@ -12,7 +12,7 @@ const body = [
   `workflow-head: ${workflowHead}`,
   `team-source: ${teamSource}`,
   'team-artifact: 16608921188',
-  'core-control-source: 4ff8d6f6fbd2ee72533cfb155a7dc6c77e80525b',
+  'core-control-source: ffe0671d37aee7f5c4a205e01e12ff3d5519eeff',
 ].join('\n');
 const event = {
   action: 'opened', repository: repo, sender: founder,
@@ -38,6 +38,8 @@ test('source review rejects pilot authority, hosted approval claims and non-nati
     { issue: { ...event.issue, title: '[GPT] Team M12 protected source review' } },
     { issue: { ...event.issue, body: body.replace('ho-bo-tos-mvp-v1', 'workforce-read-v1') } },
     { issue: { ...event.issue, body: body.replace('source-review-only', 'hosted') } },
+    { issue: { ...event.issue, body: body.replace('ffe0671d37aee7f5c4a205e01e12ff3d5519eeff', '4ff8d6f6fbd2ee72533cfb155a7dc6c77e80525b') } },
+    { issue: { ...event.issue, body: body.replace('ffe0671d37aee7f5c4a205e01e12ff3d5519eeff', 'd48dc7f8c5055f6171eb525c26993e4cdf03c0da') } },
     { issue: { ...event.issue, body: `${body}\nrelease-authorized: true` } },
   ]) {
     assert.throws(() => assertM12SourceReviewEvent({ ...event, ...candidate }, runtime));

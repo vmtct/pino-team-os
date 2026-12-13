@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { M12_CORE_CONTROL_SOURCE, verifyM12CoreControlChain } from './team-m12-core-control-chain.mjs';
+import { M12_CORE_CONTROL_SOURCE, M12_CORE_CONTROL_HOP_COUNT, verifyM12CoreControlChain } from './team-m12-core-control-chain.mjs';
 
 const [evidenceDir, coreRepo, inputPath, ...extra] = process.argv.slice(2);
 assert.ok(evidenceDir && coreRepo && inputPath && extra.length === 0,
@@ -22,7 +22,7 @@ function loadEvidence(meta) {
 
 const native = JSON.parse(readFileSync(join(evidenceDir, 'native.json'), 'utf8'));
 assert.equal(native.currentMainSha, M12_CORE_CONTROL_SOURCE);
-assert.ok(Array.isArray(native.successors) && native.successors.length === 5);
+assert.ok(Array.isArray(native.successors) && native.successors.length === M12_CORE_CONTROL_HOP_COUNT);
 const qualification = verifyM12CoreControlChain({
   first: {
     historical: { ...loadEvidence(native.historical), inputBytes: readFileSync(inputPath) },
