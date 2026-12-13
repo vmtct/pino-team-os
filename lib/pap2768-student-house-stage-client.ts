@@ -1,6 +1,6 @@
 /** Presentation recheck only; server remains authoritative. No business command. */
 import {studentHouseStageRoute,STUDENT_HOUSE_STAGE_HOST,type StudentHouseStageProof} from "./pap2768-student-house-stage-contract";
-const proofPath="/api/workforce/student-house-review-admission";
+import {STUDENT_HOUSE_PROOF_PATH as proofPath} from "./pap2768-student-house-stage-ingress";
 const fail=():never=>{throw Error("Student House review admission denied");};
 export async function verifyStudentHouseStageClient(url:URL,proof:StudentHouseStageProof,signal:AbortSignal,fetcher:typeof fetch=fetch){
  const route=studentHouseStageRoute(url,{actorId:proof.actorId,centerId:proof.centerId});

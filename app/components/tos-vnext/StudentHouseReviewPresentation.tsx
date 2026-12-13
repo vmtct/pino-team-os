@@ -24,7 +24,7 @@ function Preview({count,reset,milestone,onHome}:{count:number;reset:()=>void;mil
  {phase!=="WAITING"&&phase!=="FAREWELL"&&phase!=="DONE"?<button onClick={review.checkout}>Mô phỏng check-out</button>:null}
  <button onClick={()=>setMirror(!mirror)}>{mirror?"Quay về Trạm":"Xem TV mô phỏng"}</button><button onClick={reset}>Lượt mới</button>
  </div></div>
- {mirror?<main className="pap2768-mirror" aria-label="TV mô phỏng chỉ trình chiếu">
+ {mirror?<main data-tos-system className="pap2768-mirror" aria-label="TV mô phỏng chỉ trình chiếu">
  {phase==="CHOICE"||phase==="CONFIRMED"?<StudentHouseDressingReview state={review.state} viewerAllowed/>:<><AmbientHouseRuntime actors={[]} showText={false}/><div className="pap2768-phase">{phase==="HELLO"?"Chào học viên mẫu!":phase==="FAREWELL"?"Hẹn gặp lại học viên mẫu!":"Ambient House"}<small>Mock lifecycle · chưa nối TV runtime</small></div></>}
  </main>:null}<div hidden={mirror}><StudentHouseStationReview review={review} operatorAllowed host={{onHome,desktop,centerName:"Cần Thơ · Mẫu",centerId:GIFT_REVIEW_CENTER,authorizedCenterIds:[GIFT_REVIEW_CENTER],model,initialTab:"overview",localReview:true}}/></div>
  </>;
@@ -32,5 +32,5 @@ function Preview({count,reset,milestone,onHome}:{count:number;reset:()=>void;mil
 function StationPreview({milestone,onHome}:{milestone:"M1A"|"M1B";onHome:()=>void}){const [fixture,setFixture]=useState({count:3,epoch:0});return <><div className="pap2768-count" data-tos-system><label>Số món mô phỏng <select value={fixture.count} onChange={e=>setFixture(s=>({count:Number(e.target.value),epoch:s.epoch+1}))}>{[0,1,2,3].map(n=><option key={n} value={n}>{n}</option>)}</select></label></div><Preview key={fixture.epoch} milestone={milestone} onHome={onHome} count={fixture.count} reset={()=>setFixture(s=>({...s,epoch:s.epoch+1}))}/></>;}
 
 export function StudentHouseReviewPresentation({surface,milestone,onHome}:{surface:"STATION"|"TV";milestone:"M1A"|"M1B";onHome:()=>void}){
- return surface==="TV"?<main className="pap2768-tv-only" aria-label="TV House Ambient · dữ liệu mô phỏng"><StudentHouseDressingReview state={defaultTvState} viewerAllowed/><small className="pap2768-tv-marker">{milestone} · Mô phỏng độc lập · TV chỉ trình chiếu</small></main>:<StationPreview milestone={milestone} onHome={onHome}/>;
+ return surface==="TV"?<main data-tos-system className="pap2768-tv-only" aria-label="TV House Ambient · dữ liệu mô phỏng"><StudentHouseDressingReview state={defaultTvState} viewerAllowed/><small className="pap2768-tv-marker">{milestone} · Mô phỏng độc lập · TV chỉ trình chiếu</small></main>:<StationPreview milestone={milestone} onHome={onHome}/>;
 }

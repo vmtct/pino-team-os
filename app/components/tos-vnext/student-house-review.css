@@ -1,8 +1,8 @@
-.pap2768-count,.pap2768-review-tools{position:relative;z-index:100;background:#f5f3ef;color:#262626;padding:8px 16px;font:500 12px/1.4 system-ui;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pap2768-count,.pap2768-review-tools{position:relative;z-index:100;background:var(--tos-color-warm-surface);color:var(--tos-color-ink);padding:8px 16px;font:500 12px/1.4 system-ui;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .pap2768-count select{margin-left:6px}.pap2768-review-tools strong,.pap2768-review-tools small{display:block}
 .pap2768-review-tools{justify-content:space-between}.pap2768-review-actions{display:flex;gap:8px;flex-wrap:wrap}
-.pap2768-review-actions button,.pap2768-count select{border:1px solid #bcb6ab;background:white;border-radius:8px;padding:8px 12px;font:inherit;color:inherit}
-.pap2768-mirror{position:relative;isolation:isolate;contain:layout paint;pointer-events:none;height:calc(100dvh - 120px);min-height:300px;background:#39241d;overflow:hidden}
-.pap2768-tv-only{position:fixed;inset:0;background:#39241d;overflow:hidden}
-.pap2768-phase{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:white;font-size:clamp(20px,4vw,44px);background:linear-gradient(transparent,#25180fa0);pointer-events:none}
-.pap2768-phase small{font-size:14px}.pap2768-tv-marker{position:absolute;z-index:20;top:8px;left:12px;color:white;background:#39241da0;padding:4px 8px;border-radius:6px;font:500 11px/1.4 system-ui;pointer-events:none}
+.pap2768-review-actions button,.pap2768-count select{border:1px solid var(--tos-color-border);background:var(--tos-color-surface);border-radius:8px;padding:8px 12px;font:inherit;color:inherit}
+.pap2768-mirror{position:relative;isolation:isolate;contain:layout paint;pointer-events:none;height:calc(100dvh - 120px);min-height:300px;background:var(--tos-color-night);overflow:hidden}
+.pap2768-tv-only{position:fixed;inset:0;background:var(--tos-color-night);overflow:hidden}
+.pap2768-phase{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--tos-color-inverse);font-size:clamp(20px,4vw,44px);background:linear-gradient(transparent,var(--tos-color-backdrop));pointer-events:none}
+.pap2768-phase small{font-size:14px}.pap2768-tv-marker{position:absolute;z-index:20;top:8px;left:12px;color:var(--tos-color-inverse);background:var(--tos-color-backdrop);padding:4px 8px;border-radius:6px;font:500 11px/1.4 system-ui;pointer-events:none}

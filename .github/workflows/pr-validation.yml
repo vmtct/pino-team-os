@@ -63,6 +63,7 @@ jobs:
           node --test scripts/pap1472-guarded-staging-cd.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs
+          node --test scripts/pap2768-student-house-guarded-inputs.test.mjs scripts/pap2768-native-provenance.test.mjs
       - name: Check BO V2.3 pilot parity contract (PAP-889)
         run: |
           node --test public/bo-ui-replica/*.test.cjs

@@ -1,5 +1,5 @@
 /** PAP-2768 M1B preparation. Uses only existing Core read authorities.
- * Not mounted in the shared host until PAP-2450 coordination is resolved.
+ * Exact bounded M1B ingress; real TV policies and all business writes stay separate.
  */
 import {authorizeTosV4Staging,type TosV4GateEnv} from "./tos-v4-staging-gate";
 import {teamCredentialFromHeaders} from "./team-auth";
@@ -9,7 +9,7 @@ import {parseStaffTvRead} from "./pnr-tv-station-read";
 import {configuredStudentHouseStage,STUDENT_HOUSE_STAGE_HOST,studentHouseStageRoute,verifyStudentHouseStageProof,type StudentHouseStageEnv} from "./pap2768-student-house-stage-contract";
 import {PAP2768_STATION_ROUTE,PAP2768_TV_ROUTE} from "./pap2768-student-house-native-route";
 export type StudentHouseAdmissionEnv=TosV4GateEnv&StudentHouseStageEnv&{PINO_TOS_LEARNING_CORE:TosLearningCoreBinding};
-export const STUDENT_HOUSE_PROOF_PATH="/api/workforce/student-house-review-admission";
+import {STUDENT_HOUSE_PROOF_PATH} from "./pap2768-student-house-stage-ingress";
 const origin="https://"+STUDENT_HOUSE_STAGE_HOST;
 const fail=():never=>{throw Error("Student House review admission denied");};
 export async function authorizeStudentHouseStage(url:URL,headers:Headers,env:StudentHouseAdmissionEnv){
