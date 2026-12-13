@@ -1,17 +1,14 @@
-import { authorizeHoShell, type HoEnv } from "./ho-auth";
+import { authorizeHoProductionRead, authorizeHoShell, targetsHoProduction, type HoEnv } from "./ho-auth";
 import { BoShellGateError } from "./bo-shell-gate";
 import { BO_STAGING_HOSTNAME, HO_STAGING_HOSTNAME } from "./host-boundary";
 import { hoAccessReadAllowed, validateHoAuditQuery, projectHoAuditResponse } from "./ho-access-guard";
 import {validateHoA1Query} from "./ho-a1-query";
-import { callBoAccessCoreWithCredential, type BoAccessCoreBinding, type BoAccessRequest } from "./bo-core";
-import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
+import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core";
+import { teamCredential, TeamAuthError } from "./team-auth";
 import { AFTERSCHOOL_HISTORY_READ, afterschoolHistoryCoreRequest, validateAfterschoolHistoryPage } from "./bo-afterschool-history";
 import { boPublicViewCoreRoute } from "./bo-public-view-route-guard";
 
-export interface BoReadEnv extends TeamAccessEnv {
-  APP_ENV?: string; HO_PILOT_FOUNDER_USER_IDS?: string;
-  PINO_BO_CORE: BoAccessCoreBinding;
-}
+export type BoReadEnv = HoEnv;
 
 const DELIVERY_FUTURE_RESERVATION_POLICY_READ = /^policies\/delivery\/future_reservation\.v1\/(effective|stream)$/;
 const OPEN_STUDIO_POLICY_READ = /^policies\/open_studio\/(monthly_path_pass\.v1|bring_a_friend\.v1|public_acquisition\.v1|cancellation\.v1)\/(effective|stream)$/;
@@ -85,15 +82,18 @@ export async function handleBoOperationalReadRequest(
   try {
     if (request.method !== "GET") return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
     if (!isOperationalReadPath(path)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
-    if (new URL(request.url).hostname === HO_STAGING_HOSTNAME) {
+    const url = new URL(request.url);
+    if (targetsHoProduction(request, url)) {
+      if (path !== "centers") return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
+      await authorizeHoProductionRead(request, url, env, "/api/bo/centers");
+    } else if (url.hostname === HO_STAGING_HOSTNAME) {
       if (!hoAccessReadAllowed(path)) return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
-      await authorizeHoShell(request.headers, env as HoEnv);
+      await authorizeHoShell(request.headers, env);
       const auditRead = path === "access/audit";
-      if (auditRead) validateHoAuditQuery(new URL(request.url).searchParams);
-      validateHoA1Query(path,new URL(request.url).searchParams);
+      if (auditRead) validateHoAuditQuery(url.searchParams);
+      validateHoA1Query(path,url.searchParams);
     }
     const credential = await teamCredential(request, env, "BO");
-    const url = new URL(request.url);
     // PAP-1886 · BO Users TDD / PAP-1832 Piner Identity.
     if (path === AFTERSCHOOL_DIRECTORY_READ || path === PERSON_PICKER_READ) {
       const directoryRequest = afterschoolDirectoryRequest(url, path === PERSON_PICKER_READ);

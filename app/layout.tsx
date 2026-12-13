@@ -1,5 +1,6 @@
 import { BO_HOSTNAME, normalizeHostname, HO_STAGING_HOSTNAME } from "@/lib/host-boundary";
 import type { Metadata } from "next";
+import { isHoProductionHost } from "@/lib/ho-production-admission";
 import { headers } from "next/headers";
 import { isBoStagingHost } from "@/lib/bo-skeleton-routing";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -13,7 +14,7 @@ const pinoHoLogoIcon = "https://assets.pinohouse.art/core/Pino%20Logo.png";
 // Brand the entire HO staging host (including /staff-login), not other surfaces.
 export async function generateMetadata(): Promise<Metadata> {
   const hostname = (await headers()).get("host")?.toLowerCase() ?? "";
-  const icon = hostname === HO_STAGING_HOSTNAME ? pinoHoLogoIcon : pinoSigilIcon;
+  const icon = (hostname === HO_STAGING_HOSTNAME || isHoProductionHost(hostname)) ? pinoHoLogoIcon : pinoSigilIcon;
   return {
     title: "PINO Team OS",
     description: "Personal workspace for PINO Team",
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     } catch { /* No implicit staging flag or styling fallback on other deployments. */ }
   }
   // Distinct stylesheet pipelines: global TOS rules cannot leak into the BO authority.
-  const ho = incoming.get("host") === HO_STAGING_HOSTNAME;
+  const ho = incoming.get("host") === HO_STAGING_HOSTNAME || isHoProductionHost(host);
   const hoAuthPage = ho && incoming.get("x-pino-ho-auth-page") === "1";
   // Login must render from its public CSS module, not fetch a guarded HO asset.
   const css = (bo || (ho && !hoAuthPage)) ? (ho ? HO_AUTHORITY_STYLES : BO_AUTHORITY_STYLES).map(file => "/bo-skeleton/" + file) : hoAuthPage ? [] : ["/team-legacy-global.css"];

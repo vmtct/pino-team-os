@@ -336,9 +336,9 @@ test("HO staging serves only the consolidated authenticated CSS authority route"
   assert.deepEqual(decideHostBoundary(bo, "/bo-skeleton/ho-scoped.css"), { action: "not_found" });
   // TOS/general hosts are filtered again by the authenticated skeleton controller;
   // their existing broad public route policy must not be narrowed by HO changes.
-  for (const host of ["tos.staging.pinohouse.art", "ho.pinohouse.art"]) {
-    assert.deepEqual(decideHostBoundary(host, "/bo-skeleton/ho-scoped.css"), { action: "next" });
-  }
+  assert.deepEqual(decideHostBoundary("tos.staging.pinohouse.art", "/bo-skeleton/ho-scoped.css"), { action: "next" });
+  // PAP-1017: Production HO is not a generic host; unmounted ingress must fail closed.
+  assert.deepEqual(decideHostBoundary("ho.pinohouse.art", "/bo-skeleton/ho-scoped.css"), { action: "not_found" });
 });
 
 test("PAP-1016 retired HO prototype is never served on any host or method", () => {

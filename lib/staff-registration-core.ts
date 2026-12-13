@@ -1,3 +1,5 @@
+import { isStaffGender, type StaffGender } from "./staff-registration-gender";
+
 export interface StaffRegistrationIntakeState {
   enabled: boolean;
 }
@@ -16,6 +18,7 @@ export interface StaffRegistrationSubmissionInput {
   password: string;
   mobile: string | null;
   dateOfBirth: string | null;
+  gender?: StaffGender;
   currentAddress: string | null;
   governmentIdNumber: string | null;
   bankName: string | null;
@@ -25,6 +28,15 @@ export interface StaffRegistrationSubmissionInput {
   governmentIdFront: StaffRegistrationDocumentInput | null;
   governmentIdBack: StaffRegistrationDocumentInput | null;
   consentAccepted: true;
+}
+
+/** PAP-2488: optional canonical enum; missing/blank is null, duplicate or file is invalid. */
+export function parseStaffRegistrationGender(form: FormData): {valid:true;value:StaffGender}|{valid:false} {
+  const values=form.getAll("gender");
+  if(values.length===0)return {valid:true,value:null};
+  if(values.length!==1)return {valid:false};
+  const value=values[0]===""?null:values[0];
+  return isStaffGender(value)?{valid:true,value}:{valid:false};
 }
 
 export function hasAffirmativeStaffRegistrationConsent(form: FormData): boolean {

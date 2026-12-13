@@ -1,13 +1,10 @@
-import { authorizeHoShell, type HoEnv } from "./ho-auth";
+import { authorizeHoProductionRead, authorizeHoShell, targetsHoProduction, type HoEnv } from "./ho-auth";
 import { BoShellGateError } from "./bo-shell-gate";
 import { HO_STAGING_HOSTNAME } from "./host-boundary";
-import { callBoAccessCoreWithCredential, type BoAccessCoreBinding } from "./bo-core";
-import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
+import { callBoAccessCoreWithCredential } from "./bo-core";
+import { teamCredential, TeamAuthError } from "./team-auth";
 
-export interface BoContextEnv extends TeamAccessEnv {
-  APP_ENV?: string; HO_PILOT_FOUNDER_USER_IDS?: string;
-  PINO_BO_CORE: BoAccessCoreBinding;
-}
+export type BoContextEnv = HoEnv;
 
 export async function handleBoContextRequest(
   request: Request,
@@ -16,12 +13,17 @@ export async function handleBoContextRequest(
 ): Promise<Response> {
   try {
     if (request.method !== "GET") return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
-    if (new URL(request.url).hostname === HO_STAGING_HOSTNAME) {
-      const context = await authorizeHoShell(request.headers, env as HoEnv);
+    const url = new URL(request.url);
+    if (targetsHoProduction(request, url)) {
+      const context = await authorizeHoProductionRead(request, url, env, "/api/bo/context");
+      return json({ data: context }, 200);
+    }
+    if (url.hostname === HO_STAGING_HOSTNAME) {
+      const context = await authorizeHoShell(request.headers, env);
       return json({ data: context }, 200);
     }
     // PAP-1426: a strict selected-Center capability projection; the URL is never a grant.
-    const query = new URL(request.url).searchParams;
+    const query = url.searchParams;
     const keys = [...query.keys()];
     const centers = query.getAll("centerId");
     if (keys.length && (keys.length !== 1 || keys[0] !== "centerId" || centers.length !== 1 ||

@@ -1,0 +1,2611 @@
+{
+  "schemaVersion": 1,
+  "kind": "PAP2724_M12_GREENFIELD_INPUT_DRAFT",
+  "scope": "ho-bo-tos-mvp-v1",
+  "train": "RT-20261211-TW-01",
+  "candidate": {
+    "source": "ce922500bf1a3643056724ec532de23beb2a26e7",
+    "tree": "94040b36b89c491851f4a3d0b068ad2a7cc869a8",
+    "run": 48954478168,
+    "artifact": 16608921188,
+    "archive": "85736f39bf8456e76e8eb30d99904a0a50c79c82d28e4a581949382cda45730d",
+    "manifest": "469a1a9796bad4b10528f312246311e6692df0adf136134fe48a076b3041d511",
+    "receipt": "ceb916e3f1b65e6c4f76cd0e3032758eb916d42e77aa1e255cc861a030631160",
+    "worker": "b8f5b30db5818f1484881b3fc2994c3ea51c466a87b28776982aeecc7495d8e0",
+    "inventory": "1b39589ce573cb58a3183e68a5aadd1fc881d23d15518ec5e9ee1782c1cf312d",
+    "buildManifest": "18e6835734ea7f55d91764409216f5fc3adeef868fd2dc3314a4e5addace748a",
+    "config": "b15cfa36baf8e8505323d31611f7c1ad8a5adb487388eba06454b35d6cfa7b7b",
+    "assets": 297,
+    "files": 299,
+    "hostedCi": "SUCCESS_OBSERVED",
+    "localPackageReadback": "PASS"
+  },
+  "core": {
+    "source": "63eaab0c0c613908047c197d00ff9e6414d5ce5b",
+    "tree": "ad34efc0cb1f1edd79b4416fabfffb9bbd65814a",
+    "deployment": "0112c73b-d44b-46d1-99d2-12f7b6b36392",
+    "version": "f38cb133-8201-47a3-8de1-3812314a762f",
+    "traffic": 100,
+    "ingress": "OPEN",
+    "releaseIssue": 2412,
+    "releaseRun": 48017446480,
+    "authorityArtifact": 16150209355,
+    "sourceIndexBlob": "7c07b9d89175e223d60d2c9d39dbf9d8523a4d2a"
+  },
+  "teamPredecessor": {
+    "source": "83a5c09df780f170e43d00c0ecea84afe1ca8738",
+    "deployment": "57f0099d-b814-4849-a0e5-54c70e023508",
+    "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa",
+    "traffic": 100
+  },
+  "evaluator": {
+    "source": "55709b2dd68b0eb88d2a17c230e8e366f2cc27ec",
+    "deployment": "c27f737e-e402-41e3-a160-c8b38f3bb3eb",
+    "version": "41395664-c1c8-494d-9b64-915a28a4aa40",
+    "traffic": 100
+  },
+  "bindingPlan": {
+    "inheritFromServingVersionOnly": [
+      {
+        "name": "CF_ACCESS_AUDIENCE",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "CF_ACCESS_BO_AUD",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "CF_ACCESS_TEAM_DOMAIN",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "CF_ACCESS_TOS_AUD",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "FOUNDER_EMAIL",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "NOTION_SCHEDULE_DB_ID",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "NOTION_STAFF_DB_ID",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "NOTION_TOKEN",
+        "type": "secret_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "PINORIA_CENTER_ID",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "SCHEDULE_E2E_EMAIL",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "SCHEDULE_E2E_SECRET",
+        "type": "secret_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      },
+      {
+        "name": "STAFF_PASSWORD_RESET_FROM_EMAIL",
+        "type": "plain_text",
+        "version": "e0cc8a85-4450-4195-9ded-05edc6c0c2fa"
+      }
+    ],
+    "assetBinding": "ASSETS",
+    "emailBinding": "PINO_STAFF_PASSWORD_EMAIL",
+    "serviceBindings": [
+      {
+        "binding": "PINO_CORE",
+        "service": "pino-core",
+        "entrypoint": "FounderControlPlane"
+      },
+      {
+        "binding": "PINO_WORKFORCE_CORE",
+        "service": "pino-core",
+        "entrypoint": "WorkforceControlPlane"
+      },
+      {
+        "binding": "PINO_BO_CORE",
+        "service": "pino-core",
+        "entrypoint": "BoAccessControlPlane"
+      },
+      {
+        "binding": "PINO_STAFF_REGISTRATION_CORE",
+        "service": "pino-core",
+        "entrypoint": "StaffRegistrationControlPlane"
+      },
+      {
+        "binding": "PINO_TOS_LEARNING_CORE",
+        "service": "pino-core",
+        "entrypoint": "TosLearningControlPlane"
+      },
+      {
+        "binding": "PINO_STAFF_PASSWORD_CORE",
+        "service": "pino-core",
+        "entrypoint": "StaffPasswordControlPlane"
+      },
+      {
+        "binding": "PINO_PINORIA_TV_CORE",
+        "service": "pino-core",
+        "entrypoint": "PinoriaTvControlPlane"
+      },
+      {
+        "binding": "PINO_TV_RUNTIME_CORE",
+        "service": "pino-core",
+        "entrypoint": "DisplayRuntimeControlPlane"
+      },
+      {
+        "binding": "PINO_ACCESS_SYNC",
+        "service": "pino-access-evaluator",
+        "entrypoint": "AccessSyncControlPlane"
+      },
+      {
+        "binding": "PINO_HO_EDITORIAL_CORE",
+        "service": "pino-core",
+        "entrypoint": "HoEditorialControlPlane"
+      },
+      {
+        "binding": "PINO_HO_ITEM_CORE",
+        "service": "pino-core",
+        "entrypoint": "HoPinoriaItemControlPlane"
+      },
+      {
+        "binding": "PINO_HO_WORLD_CORE",
+        "service": "pino-core",
+        "entrypoint": "HoWorldControlPlane"
+      },
+      {
+        "binding": "PINO_WORKFORCE_NETWORK_CORE",
+        "service": "pino-core",
+        "entrypoint": "WorkforceNetworkPresenceControlPlane"
+      }
+    ],
+    "additions": [
+      "PINO_HO_EDITORIAL_CORE",
+      "PINO_HO_ITEM_CORE",
+      "PINO_HO_WORLD_CORE",
+      "PINO_WORKFORCE_NETWORK_CORE"
+    ],
+    "expectedTargetInventory": [
+      [
+        "APP_ENV",
+        "plain_text"
+      ],
+      [
+        "ASSETS",
+        "assets"
+      ],
+      [
+        "BO_PRODUCTION_NATIVE_BE",
+        "plain_text"
+      ],
+      [
+        "BO_PRODUCTION_NATIVE_READS",
+        "plain_text"
+      ],
+      [
+        "CF_ACCESS_AUDIENCE",
+        "plain_text"
+      ],
+      [
+        "CF_ACCESS_BO_AUD",
+        "plain_text"
+      ],
+      [
+        "CF_ACCESS_TEAM_DOMAIN",
+        "plain_text"
+      ],
+      [
+        "CF_ACCESS_TOS_AUD",
+        "plain_text"
+      ],
+      [
+        "FOUNDER_EMAIL",
+        "plain_text"
+      ],
+      [
+        "HO_PRODUCTION_ACCESS_READS",
+        "plain_text"
+      ],
+      [
+        "HO_PRODUCTION_ADMISSION",
+        "plain_text"
+      ],
+      [
+        "HO_PRODUCTION_FOUNDER_USER_IDS",
+        "plain_text"
+      ],
+      [
+        "HO_PRODUCTION_NATIVE_BE",
+        "plain_text"
+      ],
+      [
+        "NOTION_SCHEDULE_DB_ID",
+        "plain_text"
+      ],
+      [
+        "NOTION_STAFF_DB_ID",
+        "plain_text"
+      ],
+      [
+        "NOTION_TOKEN",
+        "secret_text"
+      ],
+      [
+        "PAP2715_HO_PRODUCTION_COMPATIBILITY",
+        "plain_text"
+      ],
+      [
+        "PINORIA_CENTER_ID",
+        "plain_text"
+      ],
+      [
+        "PINO_ACCESS_SYNC",
+        "service"
+      ],
+      [
+        "PINO_BO_CORE",
+        "service"
+      ],
+      [
+        "PINO_CORE",
+        "service"
+      ],
+      [
+        "PINO_HO_EDITORIAL_CORE",
+        "service"
+      ],
+      [
+        "PINO_HO_ITEM_CORE",
+        "service"
+      ],
+      [
+        "PINO_HO_WORLD_CORE",
+        "service"
+      ],
+      [
+        "PINO_PINORIA_TV_CORE",
+        "service"
+      ],
+      [
+        "PINO_STAFF_PASSWORD_CORE",
+        "service"
+      ],
+      [
+        "PINO_STAFF_PASSWORD_EMAIL",
+        "send_email"
+      ],
+      [
+        "PINO_STAFF_REGISTRATION_CORE",
+        "service"
+      ],
+      [
+        "PINO_TOS_LEARNING_CORE",
+        "service"
+      ],
+      [
+        "PINO_TV_RUNTIME_CORE",
+        "service"
+      ],
+      [
+        "PINO_WORKFORCE_CORE",
+        "service"
+      ],
+      [
+        "PINO_WORKFORCE_NETWORK_CORE",
+        "service"
+      ],
+      [
+        "SCHEDULE_E2E_EMAIL",
+        "plain_text"
+      ],
+      [
+        "SCHEDULE_E2E_SECRET",
+        "secret_text"
+      ],
+      [
+        "STAFF_PASSWORD_RESET_FROM_EMAIL",
+        "plain_text"
+      ],
+      [
+        "TEAM_M11_SHELL_ONLY",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_ADMISSION",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_CLASSROOM_READS",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_CONTEXT_READS",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_NATIVE_BE",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_PASS_WRITE",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_RECEPTION_BE",
+        "plain_text"
+      ],
+      [
+        "TOS_PRODUCTION_STATION_READS",
+        "plain_text"
+      ]
+    ],
+    "keep_vars": false,
+    "settingsLatestIsNotServing": true,
+    "scriptSettingsMustRemainUnchanged": true,
+    "additionalEntrypointSourceObservation": [
+      "HoEditorialControlPlane",
+      "HoPinoriaItemControlPlane",
+      "HoWorldControlPlane",
+      "WorkforceNetworkPresenceControlPlane"
+    ],
+    "providerBindingQualification": "NOT_RUN"
+  },
+  "desiredFlags": {
+    "APP_ENV": "production",
+    "HO_PRODUCTION_ADMISSION": "enabled",
+    "HO_PRODUCTION_ACCESS_READS": "users-roles-audit-read-v1",
+    "HO_PRODUCTION_NATIVE_BE": "m11-native-be-v1",
+    "BO_PRODUCTION_NATIVE_BE": "m11-native-be-v1",
+    "TEAM_M11_SHELL_ONLY": "ho-bo-tos-shell-v1",
+    "TOS_PRODUCTION_ADMISSION": "m11-shell-only-v1",
+    "TOS_PRODUCTION_NATIVE_BE": "m11-native-shift-v1",
+    "TOS_PRODUCTION_RECEPTION_BE": "m11-native-reception-v1",
+    "TOS_PRODUCTION_PASS_WRITE": "disabled",
+    "TOS_PRODUCTION_CONTEXT_READS": "m11-context-reads-v1",
+    "TOS_PRODUCTION_STATION_READS": "m11-station-read-v1",
+    "TOS_PRODUCTION_CLASSROOM_READS": "m11-classroom-read-v1",
+    "BO_PRODUCTION_NATIVE_READS": "disabled",
+    "PAP2715_HO_PRODUCTION_COMPATIBILITY": "disabled"
+  },
+  "founderBindingPlan": {
+    "names": [
+      "HO_PRODUCTION_FOUNDER_USER_IDS"
+    ],
+    "source": "PROTECTED_NATIVE_D1_SINGLE_ACTIVE_FOUNDER_READBACK",
+    "value": null
+  },
+  "packageInventory": [
+    {
+      "path": "assets/BUILD_ID",
+      "bytes": 21,
+      "sha256": "7c83a7a817080650c3ff17de7c3e5f01b87980f658cac2ddd0238e19e469cdad"
+    },
+    {
+      "path": "assets/_next/static/7m0Lmws-g7qfgGQ_ZWqGJ/_buildManifest.js",
+      "bytes": 219,
+      "sha256": "9476e0afd3f9da68a64e6ec58631191fd3eaca62c9f5a377e7517fe9a89e59ea"
+    },
+    {
+      "path": "assets/_next/static/7m0Lmws-g7qfgGQ_ZWqGJ/_clientMiddlewareManifest.js",
+      "bytes": 160,
+      "sha256": "4b2baff64b383d3f99c61a1dcbd7677b83daa8b5fd071865cb8837dd674ee04b"
+    },
+    {
+      "path": "assets/_next/static/7m0Lmws-g7qfgGQ_ZWqGJ/_ssgManifest.js",
+      "bytes": 80,
+      "sha256": "678f6ce2cb80b1fe72fc67e7412be6e2ab6ada083111b64f7c40d35e3cba5e00"
+    },
+    {
+      "path": "assets/_next/static/chunks/0-enlus-hdbfd.js",
+      "bytes": 6610,
+      "sha256": "ee43802bd8ffbb93d5edb6d7100030dd38df9fc276d5b4764e1c2ddc373485b0"
+    },
+    {
+      "path": "assets/_next/static/chunks/0-y32u__hhgyy.js",
+      "bytes": 11866,
+      "sha256": "b063d32923c489f78d934d5dbcef5e4feb99083e353322bc0abccba623feb8e0"
+    },
+    {
+      "path": "assets/_next/static/chunks/008jf7z81zie4.css",
+      "bytes": 8909,
+      "sha256": "d912fd198413daa4bb60d6e323c85682579c70b0ab1757f5665feee21def4bbd"
+    },
+    {
+      "path": "assets/_next/static/chunks/00jpltfhsuxcm.js",
+      "bytes": 50385,
+      "sha256": "715a82135a81b564336448fcbe8b72beab6d86028387ffbf5eead01310afb4a6"
+    },
+    {
+      "path": "assets/_next/static/chunks/00q0wjl7tqnvs.js",
+      "bytes": 10558,
+      "sha256": "4bff01b3b2e719f81c53960b3d59b0b2e3526834a5e2cb1beeb43feb467b66fc"
+    },
+    {
+      "path": "assets/_next/static/chunks/012wd5zl2yylq.js",
+      "bytes": 10919,
+      "sha256": "9f5ac0b29d6185ced6ddd22036c541b367707130116ab276795d4f89b60746c4"
+    },
+    {
+      "path": "assets/_next/static/chunks/01s_i4afx9vfq.css",
+      "bytes": 4635,
+      "sha256": "34e2ea47d564cdc3e989a4f2862d10ef05a371fc817de0226750aaccdcd7e63e"
+    },
+    {
+      "path": "assets/_next/static/chunks/01tzm7l0unwup.js",
+      "bytes": 37175,
+      "sha256": "2e89bd522b04b0e54f2a881839f975de89875f5c9fe1a332a57e8843820b6ba6"
+    },
+    {
+      "path": "assets/_next/static/chunks/02e9ugb0qn7i6.js",
+      "bytes": 277014,
+      "sha256": "c74b18bc6a09b8ce67d695100fe6c0e3af449cb0906aa88290b194251e742ed1"
+    },
+    {
+      "path": "assets/_next/static/chunks/03k2amfnh6cdw.js",
+      "bytes": 14884,
+      "sha256": "d17d6944519df4cca7e4643c2e59ab131a7b2ce0c73ba0df4d5f175445f26162"
+    },
+    {
+      "path": "assets/_next/static/chunks/03xmjow8rbajm.js",
+      "bytes": 13399,
+      "sha256": "1c29a80efa305e6bf3b8d72ee0befdad41026e316652ff4dcd922403215805c7"
+    },
+    {
+      "path": "assets/_next/static/chunks/05-e4qkvl29b7.js",
+      "bytes": 40063,
+      "sha256": "a794ffb92901344adac81a0df2ceb45fc4b4833b24ce5b998b9c4c5219bb93ca"
+    },
+    {
+      "path": "assets/_next/static/chunks/05a4el-7ur5no.js",
+      "bytes": 223587,
+      "sha256": "9444cdc333798f9d3f587ce126a88c439542e60c0497feda9741ed249557ebdc"
+    },
+    {
+      "path": "assets/_next/static/chunks/05fffoswgb07y.js",
+      "bytes": 32240,
+      "sha256": "1c14e2ff180d36d8126835ae6c1deb1afc5445c68603ce20d246fb618b50579b"
+    },
+    {
+      "path": "assets/_next/static/chunks/05ncsn_xppzsq.js",
+      "bytes": 15718,
+      "sha256": "88740b24eabce66e122c1378bb42721264449ab762c213f0bd6272f7c5be591d"
+    },
+    {
+      "path": "assets/_next/static/chunks/05w2jy3rag2yj.js",
+      "bytes": 25505,
+      "sha256": "cc3fa44ce339dfd3f3d4d426f44cd0200a67417804c6b98eb78c65987fb52cb7"
+    },
+    {
+      "path": "assets/_next/static/chunks/05xzq79dzghkw.js",
+      "bytes": 1231,
+      "sha256": "8d41c3cad409ae78063a5f741a493cbcf32ecf9e96b901b935453ad5ea413c8d"
+    },
+    {
+      "path": "assets/_next/static/chunks/06aantlk6hhqa.js",
+      "bytes": 41163,
+      "sha256": "5acf5026365d66b90124feacf840ddf12690a67afe91e79f9e2d5d23397838b6"
+    },
+    {
+      "path": "assets/_next/static/chunks/070ci26hve1fo.js",
+      "bytes": 14525,
+      "sha256": "ffbd3adb085ee66adbdde51cc4bbf5aafba632fcd38182ee4aab90504cad4fc6"
+    },
+    {
+      "path": "assets/_next/static/chunks/074_3ndc459gc.js",
+      "bytes": 30293,
+      "sha256": "767671159c7125933a8e89768e17c890ec581f57f7cb1fa07502e79a1ccf7473"
+    },
+    {
+      "path": "assets/_next/static/chunks/07lthtoft5uqb.js",
+      "bytes": 14269,
+      "sha256": "e046492323174ab038d1b934a2528a3948c6fb1723ea37612fc3e9856ed2095a"
+    },
+    {
+      "path": "assets/_next/static/chunks/07p57zgsgvxdq.js",
+      "bytes": 18194,
+      "sha256": "88d59517177909d4ebb2944750eb4571d022f2781ff15c95fc36e223344cd1e1"
+    },
+    {
+      "path": "assets/_next/static/chunks/07tgoaqc0ohwx.js",
+      "bytes": 42350,
+      "sha256": "aca58d349f11828cccb54a0b7fd5316a443dbe873226d51e2b6cdca6993bf01f"
+    },
+    {
+      "path": "assets/_next/static/chunks/07yo4kkaaljhp.js",
+      "bytes": 27032,
+      "sha256": "eaa6cd57f60fb251e2d4bad477fc0c70d6552d19fd2e37c5cb9a60dcad5d0e30"
+    },
+    {
+      "path": "assets/_next/static/chunks/080chg9sweixj.js",
+      "bytes": 9348,
+      "sha256": "4c394f49f155c343f174732daeead5269e1999a0d1cce401abc49884905c5bac"
+    },
+    {
+      "path": "assets/_next/static/chunks/08ev5dgtrcj97.js",
+      "bytes": 55190,
+      "sha256": "02e09a9c1a9a54c81273d06eb9dd9fa347028fda4321efddf9e190b6b15cf0d0"
+    },
+    {
+      "path": "assets/_next/static/chunks/0977ax2np8m40.js",
+      "bytes": 11347,
+      "sha256": "353b45586a8765ab18cecdc00a3ada6dbb08c3f5d13726c3be30b8daf96a8e52"
+    },
+    {
+      "path": "assets/_next/static/chunks/0_4jlcx2j9kb1.js",
+      "bytes": 27465,
+      "sha256": "2059bb765a5f9288bb200aea499ded160cb122276a32cba17eba23814878cb42"
+    },
+    {
+      "path": "assets/_next/static/chunks/0_5ymn328mmky.js",
+      "bytes": 3519,
+      "sha256": "a3d7931737eda785042a4aa5e2b163f002dce2f5ed336473196558c94b7ecd00"
+    },
+    {
+      "path": "assets/_next/static/chunks/0b5mx9lttw4nr.js",
+      "bytes": 5317,
+      "sha256": "2614f6bd96ca537020f6417dad178c5458706a8b0a3a1fcd7f7a651b03387f0a"
+    },
+    {
+      "path": "assets/_next/static/chunks/0bcaf1tk5p1g-.js",
+      "bytes": 31966,
+      "sha256": "ed2b71c2f751270abefdceecbdb41e3ffee08e73c8d77711fd7ca8936bef952a"
+    },
+    {
+      "path": "assets/_next/static/chunks/0bdnyrvjelnok.js",
+      "bytes": 46760,
+      "sha256": "ab721627a5e068bb3b01e09c12bb1c8a3e6f6f15c4a88da42df1914c26c32012"
+    },
+    {
+      "path": "assets/_next/static/chunks/0c-ehbol7x02c.js",
+      "bytes": 9273,
+      "sha256": "39ad1d0c37ceb21a15b7df14610c00eeadf62ed0276d4967220eb79e154b5017"
+    },
+    {
+      "path": "assets/_next/static/chunks/0cz1d0mv5g_q7.js",
+      "bytes": 112594,
+      "sha256": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683"
+    },
+    {
+      "path": "assets/_next/static/chunks/0de8godz51_1b.css",
+      "bytes": 1403,
+      "sha256": "777a2869fc588dba77cead325ef753f1aef10b81d2ea4628cfd4d55887a4048c"
+    },
+    {
+      "path": "assets/_next/static/chunks/0e4107pp7xhe3.js",
+      "bytes": 23900,
+      "sha256": "a5428cc80e723a827dbd98c9b28b32bc300c792726bceda14ce156c6184ede33"
+    },
+    {
+      "path": "assets/_next/static/chunks/0e9map109qshy.js",
+      "bytes": 34314,
+      "sha256": "0151bf59bddb90c9357ac88e1ac53c46881385262f6971748a26a04de955ab01"
+    },
+    {
+      "path": "assets/_next/static/chunks/0emz4cpkqvgv3.js",
+      "bytes": 30402,
+      "sha256": "d79876ed1baef8484fd59e488dfb25bcb562bf87ec7613ca6926b03d52ee2165"
+    },
+    {
+      "path": "assets/_next/static/chunks/0fqo8d6hxk41r.js",
+      "bytes": 63269,
+      "sha256": "42bff36250c65ad5d860175b99e9be1d14f56f446a7d318231602b37e60ca514"
+    },
+    {
+      "path": "assets/_next/static/chunks/0gdc1y3_6ifwe.js",
+      "bytes": 29157,
+      "sha256": "4205382b087f4502afa3d2e003d32d6e8fd444ac9a9611f6abce31895de6e182"
+    },
+    {
+      "path": "assets/_next/static/chunks/0ip316q7s4v08.js",
+      "bytes": 35346,
+      "sha256": "165a1fdb43853b4f7c4d0da684e494d075c95bb2fcd30d4f2b920ffdf86b3df1"
+    },
+    {
+      "path": "assets/_next/static/chunks/0j-mg93kt9f3w.js",
+      "bytes": 41908,
+      "sha256": "eeea6fe9d65bf7eb72737709485188f85ead88a15e76806348f41ee1daa582e1"
+    },
+    {
+      "path": "assets/_next/static/chunks/0jk0nn9dq16e7.js",
+      "bytes": 34290,
+      "sha256": "6f124baab7564f5c99fc1cdf087ef114470de7f3fe06fc21e47b77a6550139a6"
+    },
+    {
+      "path": "assets/_next/static/chunks/0jwkggtqk82ga.js",
+      "bytes": 19655,
+      "sha256": "9f1e7e3a5e2bdf521a2e1f84db6f69c126c8b67376d1ea871a35f4b9acc72c0c"
+    },
+    {
+      "path": "assets/_next/static/chunks/0jz28bk3-80y5.js",
+      "bytes": 744,
+      "sha256": "77da21f9e66725675f5f552154a404ea9231b5d3512f50eb70768c646252c0f3"
+    },
+    {
+      "path": "assets/_next/static/chunks/0kfo3wugz82l9.js",
+      "bytes": 32630,
+      "sha256": "8406a1791bcf800ebfec12d68a6237c28875336fb95dd90da198137d5daa5183"
+    },
+    {
+      "path": "assets/_next/static/chunks/0kh353a5pvdl1.js",
+      "bytes": 4324,
+      "sha256": "e9aa9ce86712903f6c457d536755533e3842c6f26e7bdadae2b11d954b79d57b"
+    },
+    {
+      "path": "assets/_next/static/chunks/0ki408pse3g26.js",
+      "bytes": 28159,
+      "sha256": "e5c8fe626dc86cf582b5ad10b68c576aeef1bfc4b55142350f501c464a8f75c2"
+    },
+    {
+      "path": "assets/_next/static/chunks/0lf9fmsu23gj2.js",
+      "bytes": 109579,
+      "sha256": "c47b30484165714a56f5ddf580291e9cafafc6f73c44e13d0e5b1b6bc4777dd4"
+    },
+    {
+      "path": "assets/_next/static/chunks/0lmmcrevlnkla.css",
+      "bytes": 16812,
+      "sha256": "344a92d88869f82c3d7a38f33620769a610789ddc10e3085a77f43ec0db0ccfd"
+    },
+    {
+      "path": "assets/_next/static/chunks/0lz1v23-461ut.css",
+      "bytes": 7763,
+      "sha256": "c93596451cc1c004e01df102d8eda2b13d2f6983a91baccf52837b35ad8173d1"
+    },
+    {
+      "path": "assets/_next/static/chunks/0m2hp680z87a7.js",
+      "bytes": 9777,
+      "sha256": "5f74b587af7475d000e8104fcf0d683f273efccfb775a4918daa9aeb123da9f7"
+    },
+    {
+      "path": "assets/_next/static/chunks/0meh9cajf8x1s.css",
+      "bytes": 1556,
+      "sha256": "a5518e4278f59e6315d92e6baabe2d67e7c42f50eef56e1232a4c3fd142b1c36"
+    },
+    {
+      "path": "assets/_next/static/chunks/0oesptxc4un9g.js",
+      "bytes": 96383,
+      "sha256": "95e721b7642255b12009e043c486054713fa2d0118cb73e861eee4bd6f3f47ee"
+    },
+    {
+      "path": "assets/_next/static/chunks/0onoxttngrdm9.js",
+      "bytes": 71483,
+      "sha256": "b08bdbea7b96a075be562ce2f6fabd6b09469dabf2551718af1237ce229c2ec3"
+    },
+    {
+      "path": "assets/_next/static/chunks/0ov6-w2kbohr_.js",
+      "bytes": 30392,
+      "sha256": "49b6dcede4bdca128028d3a0f108ebec0a281c98de840d6def70a3bce755317f"
+    },
+    {
+      "path": "assets/_next/static/chunks/0pm34ye93ccw6.js",
+      "bytes": 28135,
+      "sha256": "12912c937fd1abd5e7c93f01d05e4675d04e68563449b5b38b0a61c66c095c39"
+    },
+    {
+      "path": "assets/_next/static/chunks/0q00z2y4_ldkz.js",
+      "bytes": 1483,
+      "sha256": "0e9fbbb33e59000baaeab32c50acd43f22425001f67114ad18d857579507731f"
+    },
+    {
+      "path": "assets/_next/static/chunks/0qqxnhdint8u2.js",
+      "bytes": 25405,
+      "sha256": "dcf50b83fdcfde9d73d1f936765905c92b477e524061abc79fdd8c850bd3dbb5"
+    },
+    {
+      "path": "assets/_next/static/chunks/0stpo5u9sl0kr.js",
+      "bytes": 9135,
+      "sha256": "6ce88106eb801d1dcc344416d89661daf4c92a42d8ed4d50d3ee2a21b5b7903c"
+    },
+    {
+      "path": "assets/_next/static/chunks/0tcp0zmlmjz8d.js",
+      "bytes": 67395,
+      "sha256": "ce5144ad102f71dae96e1c80945f14237211b161d41788a1902a40fbbc834f3e"
+    },
+    {
+      "path": "assets/_next/static/chunks/0u22tk9izhyb2.js",
+      "bytes": 37021,
+      "sha256": "1f87e64af5cbbfc90cffd75bed2581061580f04b18953c3140534b1f4fdb8e5e"
+    },
+    {
+      "path": "assets/_next/static/chunks/0uxezsiwgyecc.js",
+      "bytes": 38130,
+      "sha256": "382378fb2c22abb28767c7eb9faddb60aa5eea1b5ef1f06660d5b6d91142576a"
+    },
+    {
+      "path": "assets/_next/static/chunks/0v1_g-febj_vl.js",
+      "bytes": 15145,
+      "sha256": "80380d5fc9e7019cbbcaca57b61447de426c612060aeea6ee04c336feb5e31fb"
+    },
+    {
+      "path": "assets/_next/static/chunks/0v7idwu7oy5zu.js",
+      "bytes": 41423,
+      "sha256": "8791c0e40a71d9ffbf63e700aac98fd535a268d39603f6836e31ef435353809a"
+    },
+    {
+      "path": "assets/_next/static/chunks/0vk71h8h9lag3.js",
+      "bytes": 36577,
+      "sha256": "b0e26c8ab6473c901b264e95bdc7402315024961c30014dc40843f2ba0bf9f46"
+    },
+    {
+      "path": "assets/_next/static/chunks/0w2j3fi5g7t6f.js",
+      "bytes": 2925,
+      "sha256": "f30dfaaf7e33015e45505b9f346546589f3c57101cfbf57e0a489a67ecfd8ace"
+    },
+    {
+      "path": "assets/_next/static/chunks/0w85y-zbwevqr.js",
+      "bytes": 54038,
+      "sha256": "b891e2b726626842fdcd5e6f55ad7573cbaace04c24fb5f98b7599af29e2b0fe"
+    },
+    {
+      "path": "assets/_next/static/chunks/0wck6fo-xid-i.css",
+      "bytes": 5484,
+      "sha256": "1de25ff1ffffcc2675a7dabe384b155a2c5f4edfbe8186e557aa9cea816ea374"
+    },
+    {
+      "path": "assets/_next/static/chunks/0x__u64uhihsw.js",
+      "bytes": 10546,
+      "sha256": "4b96b7aa3f1d9e1aa4ed488f276fe20d27f9c00f616801b488993893b3d333e0"
+    },
+    {
+      "path": "assets/_next/static/chunks/0xinwxmh_7dhl.css",
+      "bytes": 3460,
+      "sha256": "0a8ee8fc50327536d68d99a69c4bc9a8ea72af6d8ea826ec9cfb354b1e816051"
+    },
+    {
+      "path": "assets/_next/static/chunks/0xlqnp38q2_b7.js",
+      "bytes": 35837,
+      "sha256": "f519e99b9768c97b4d36510abf6881019734788a32ec0165660e084ae73bbb32"
+    },
+    {
+      "path": "assets/_next/static/chunks/0yxfw64c7u3e0.js",
+      "bytes": 46894,
+      "sha256": "7af3df2ee5b321745068d212069811c07b4ff34a4562ec5f53e2d7e22d784239"
+    },
+    {
+      "path": "assets/_next/static/chunks/0zmbyq4bzado4.js",
+      "bytes": 41104,
+      "sha256": "589c6e90729c911db1c7b6955d4c7568ae8f6a36e9a405368db8b453cd3b623d"
+    },
+    {
+      "path": "assets/_next/static/chunks/1-205pszu8e5j.js",
+      "bytes": 26266,
+      "sha256": "aba82f5025e98591be187413ca53ea51148a423d7a14fbf528b32f02b82344f8"
+    },
+    {
+      "path": "assets/_next/static/chunks/1-js9xjy_swwp.js",
+      "bytes": 4082,
+      "sha256": "eaf7cb449b7feeb3262dcf4ab03c30e6532074c80e125c5c42c91001c8dec79b"
+    },
+    {
+      "path": "assets/_next/static/chunks/109pdarxhwlkh.js",
+      "bytes": 6139,
+      "sha256": "58e709e852ea77d5a6f395db36b91332347fa4b9e3346ac29130643980c2029a"
+    },
+    {
+      "path": "assets/_next/static/chunks/10dg9y1kv9y6d.js",
+      "bytes": 24897,
+      "sha256": "f3f7c45d698a1a1cdd3ec65bc9140dfd7fa07ef0b8aa820f41c77712979f7f72"
+    },
+    {
+      "path": "assets/_next/static/chunks/10imj922uwjay.css",
+      "bytes": 2158,
+      "sha256": "98ef3a117773e2c4e70a991c331ba72a92122649bfdb897c1fcd530add51b2e6"
+    },
+    {
+      "path": "assets/_next/static/chunks/11jrzp58c-sdg.css",
+      "bytes": 9584,
+      "sha256": "d1ea9f6d4059cfe292d06fa635074451386b28889623f3099f035861b9071d4f"
+    },
+    {
+      "path": "assets/_next/static/chunks/13xn7o4vlpb5b.css",
+      "bytes": 114373,
+      "sha256": "d72d223b7cdb8763edcc14a98e74e32a70f6b0f7a734e2552d88e0410215ee57"
+    },
+    {
+      "path": "assets/_next/static/chunks/162tuyh4m0wrj.css",
+      "bytes": 17069,
+      "sha256": "f4fbdd3f8158ee4f0536a1a1758f40497cd7a7fd5c152b2eec460af22efe3c75"
+    },
+    {
+      "path": "assets/_next/static/chunks/164kkrtp6gp6r.js",
+      "bytes": 28520,
+      "sha256": "bd2a020710ba8fc790fee1af9bc3b63b7ab5cfbb8c4991c591f346faf51ae64c"
+    },
+    {
+      "path": "assets/_next/static/chunks/178b0en2qldt8.js",
+      "bytes": 12017,
+      "sha256": "ebb28666d5d22aa9276ebb0310ebcefbbd5b9349a6ac4b62924ce6889beeed1e"
+    },
+    {
+      "path": "assets/_next/static/chunks/178m22_48yin5.js",
+      "bytes": 11985,
+      "sha256": "b1990b322bcba1c867dcd05fc13aba394d7a348dbb218f8bf07c1c3b22b76fe7"
+    },
+    {
+      "path": "assets/_next/static/chunks/17plzr_x17iv5.js",
+      "bytes": 53395,
+      "sha256": "ddc0099d3a8d7cc7155b4e9f3d953838b4e75e12d968f6c060b64c9628fc20d2"
+    },
+    {
+      "path": "assets/_next/static/chunks/17psfdxxec1i_.js",
+      "bytes": 42441,
+      "sha256": "ab3fe615a64d6781f27a1b2952c895ead7335d70cbe42e165b96cade88162661"
+    },
+    {
+      "path": "assets/_next/static/chunks/17sebvxjhzcap.js",
+      "bytes": 18508,
+      "sha256": "ee1f1e5c44aacebd70aef90648e427542c5ce69f0260e579373567114e0200e0"
+    },
+    {
+      "path": "assets/_next/static/chunks/18orom1rjol3o.js",
+      "bytes": 27839,
+      "sha256": "52e56b6065f82d23a27b72a96aac399f6fc3fabe21406d8ae6661a98d2b7ee67"
+    },
+    {
+      "path": "assets/_next/static/chunks/198evho4xwjs2.js",
+      "bytes": 159923,
+      "sha256": "f48051a7094de9510cdd9ee4b16ddafa9c6b08d53fcd365fc655a4a2fc1b8c51"
+    },
+    {
+      "path": "assets/_next/static/chunks/19l3ctb9n9bc0.css",
+      "bytes": 799,
+      "sha256": "b43df8142256d55ee64d84850cde19ddee6fb7ba5432baa776c5e9f8bed361f2"
+    },
+    {
+      "path": "assets/_next/static/chunks/19ptawms3lkmi.js",
+      "bytes": 26246,
+      "sha256": "2958083d48242cb9a2f0c69931a656b1bb9c69a8c392dc519f1910e5f659a4d9"
+    },
+    {
+      "path": "assets/_next/static/chunks/19qxl7h4mzzsg.css",
+      "bytes": 2758,
+      "sha256": "5cb9bd55fb2ef5782173084d9699cf28281c5371fadcc304777ebc62078ea96d"
+    },
+    {
+      "path": "assets/_next/static/chunks/1a0awj9zcbtwp.js",
+      "bytes": 25652,
+      "sha256": "4d8adb31812845f13a31e5ca00074aa9e9c1875e380002e81d0a25bbbe35e3a7"
+    },
+    {
+      "path": "assets/_next/static/chunks/1a8vyqm2gacup.js",
+      "bytes": 30958,
+      "sha256": "37f5ae3b5bad35d717c0054ec6c1f087ccd049fc48fc3049a8174a4893715e05"
+    },
+    {
+      "path": "assets/_next/static/chunks/1azkqo5g-a7pz.css",
+      "bytes": 349,
+      "sha256": "bf9fc15a7b91f539f64909edb27f63f035a9ee4582f7cac3d96e83ae972ed0b9"
+    },
+    {
+      "path": "assets/_next/static/chunks/1b1xmhg_aql1p.css",
+      "bytes": 8651,
+      "sha256": "0a529192db33f5687161cb5f1538d9a3063e43560cceddfae9e704211bceae17"
+    },
+    {
+      "path": "assets/_next/static/chunks/1b_ds-ucq06c3.js",
+      "bytes": 86108,
+      "sha256": "438f7c3e2187a69637acdcbb8ef0c6770d269a91d69ee261fa377dbc79e1a34a"
+    },
+    {
+      "path": "assets/_next/static/chunks/1bnl91b73eekf.js",
+      "bytes": 22540,
+      "sha256": "6ccd77a6fbd44ab5190e46cf224ed6deff2cdaface0ed0f9e69be05f821771bd"
+    },
+    {
+      "path": "assets/_next/static/chunks/1dbw15hi_px4o.js",
+      "bytes": 35210,
+      "sha256": "610aa17e3d80cbec1caeab2b6f70e5b54e59cc4ff601439e80193fb7d3fbabce"
+    },
+    {
+      "path": "assets/_next/static/chunks/1dxa476ezva-u.css",
+      "bytes": 5563,
+      "sha256": "47a3f9a4612d337dca2824b093f2bc8862eeae1026e87d784271c09299ca512e"
+    },
+    {
+      "path": "assets/_next/static/chunks/1fj94n83vvx0a.js",
+      "bytes": 1907,
+      "sha256": "2a778e0d29fa6fb374bea2df7da769f0657c08abba03fd3c64af09561684fed6"
+    },
+    {
+      "path": "assets/_next/static/chunks/1g4e4j2kw_o63.js",
+      "bytes": 23840,
+      "sha256": "829649c0180381db0f1d58b4c17b394cc83870a6383a54e044d7257e80b6b1fa"
+    },
+    {
+      "path": "assets/_next/static/chunks/1i07dv6-qtqa6.css",
+      "bytes": 2148,
+      "sha256": "577131e48cc0897b73a495a0e947ffa93f2b09d3cc9a56dc5372c5e1bca8b702"
+    },
+    {
+      "path": "assets/_next/static/chunks/1ib7arnxhbtzg.js",
+      "bytes": 46626,
+      "sha256": "3f269b627e715d2f0822573050239dffc1517acee84f20693ae084e3845fbb11"
+    },
+    {
+      "path": "assets/_next/static/chunks/1ic9x03-wvr9z.css",
+      "bytes": 652,
+      "sha256": "b79847fd4baf53f22fb70d7707bf49229573be236f99a055545ad617f79273ea"
+    },
+    {
+      "path": "assets/_next/static/chunks/1ik7gy2st7ejp.css",
+      "bytes": 393,
+      "sha256": "ef20572e4e86442dd5f3f5e31961873cd3999248d24be6c680b144554d9562c2"
+    },
+    {
+      "path": "assets/_next/static/chunks/1k51cb41edgrl.js",
+      "bytes": 60477,
+      "sha256": "4b33c8c6585a23794fdb62acdee01d9ba5786c12a53d6dcc887e17f9cd5b67f3"
+    },
+    {
+      "path": "assets/_next/static/chunks/1kodddng0m4sp.js",
+      "bytes": 11492,
+      "sha256": "a36a40780505b25bea4ee1fc81107f9ac1247202ec56452727c92c868cb317bf"
+    },
+    {
+      "path": "assets/_next/static/chunks/1ncgbptfoy3bu.css",
+      "bytes": 1252,
+      "sha256": "5d0ca7531c66052d51f93d227b4ea58bbdc4588012510df1269ce56a5aac802e"
+    },
+    {
+      "path": "assets/_next/static/chunks/1nxyxglgbocam.css",
+      "bytes": 8766,
+      "sha256": "0b269dd8e882d3724c953089f339011af38f05c8e6c88636ecf2ad897f25b41b"
+    },
+    {
+      "path": "assets/_next/static/chunks/1ockx6fxx6aq_.css",
+      "bytes": 53842,
+      "sha256": "ba7732fc1e7c11ecf2530da71a12410aa3a17c377c4c38bbef503fd591a6cf6d"
+    },
+    {
+      "path": "assets/_next/static/chunks/1osdxkijdmscy.css",
+      "bytes": 4147,
+      "sha256": "11dc9a1af8dd80577e80386094656c1c919e05f930dd64ca1889ce204d5ff090"
+    },
+    {
+      "path": "assets/_next/static/chunks/1pugz0frnzo25.js",
+      "bytes": 18594,
+      "sha256": "858df5f1550a80be7d6caff0842d03457caee79bfa690b83b983760ecaa62683"
+    },
+    {
+      "path": "assets/_next/static/chunks/1qo5avhtsolw4.js",
+      "bytes": 13305,
+      "sha256": "f2f635149e489ab4723590abe23c4078d1138a9f50d709fab72235dbed0c8983"
+    },
+    {
+      "path": "assets/_next/static/chunks/1sb7yu4la6xee.css",
+      "bytes": 12973,
+      "sha256": "83d42bb9fcd249f0f82793195efa0d8f37e8cb029d0b65620fff92ba0c441de4"
+    },
+    {
+      "path": "assets/_next/static/chunks/1sg-s7nyx_jr6.js",
+      "bytes": 9426,
+      "sha256": "624350bd830f48e2d4e522d89692f2d7296f4040fd11c9bfc33811db8a1aa616"
+    },
+    {
+      "path": "assets/_next/static/chunks/1sm01q9wfk32t.js",
+      "bytes": 43383,
+      "sha256": "a384511c22b17db6d69667101f944b2dc22cb1391cbb4294a5e92c30e4d98e84"
+    },
+    {
+      "path": "assets/_next/static/chunks/1spua7rt7m8cx.css",
+      "bytes": 4779,
+      "sha256": "5a425e0b65bb2c6dec514fb9b4bb781fddc6b9d42976bd72bec08d20242e27a3"
+    },
+    {
+      "path": "assets/_next/static/chunks/1t4w5l8g9gn5f.css",
+      "bytes": 793,
+      "sha256": "f2283fc6a77279f92414e13f55a6c685a5e9462f548060d834ac9bdf0c3765c7"
+    },
+    {
+      "path": "assets/_next/static/chunks/1t5h-6lthxyrd.js",
+      "bytes": 38153,
+      "sha256": "480c340b6a29786e5a174191307d86e121f8dc08fbe641ae40089e53291faef9"
+    },
+    {
+      "path": "assets/_next/static/chunks/1t86m82xc6yfg.css",
+      "bytes": 13461,
+      "sha256": "307a6c9bde93e12ca9ba4ca2c9cdd79b42296ecd5e79e298a2d574094d1931ed"
+    },
+    {
+      "path": "assets/_next/static/chunks/1t9_7nstatp2t.js",
+      "bytes": 21489,
+      "sha256": "0ab1f781a156f27d5629605b5c6e65eb4421bffb79f4cc4f2f0deeb5cca3cc27"
+    },
+    {
+      "path": "assets/_next/static/chunks/1ttgv1oyz6ta2.js",
+      "bytes": 47764,
+      "sha256": "2e7ccc85fc5366829464baa0c6f3b4826faea8b501674abb445b1b4d59d121e5"
+    },
+    {
+      "path": "assets/_next/static/chunks/1tugfncpn-cr9.js",
+      "bytes": 8720,
+      "sha256": "6496f80a64f42745a4789c241986b42ab2eaa5c0ddf5869f4cab48a8c9ee1aea"
+    },
+    {
+      "path": "assets/_next/static/chunks/1u6o540uly803.js",
+      "bytes": 151,
+      "sha256": "8259b139e8eb60d36c915c1d3d763a7da3f1918fb3add4452fd1340df4c7f347"
+    },
+    {
+      "path": "assets/_next/static/chunks/1w2eth404deov.js",
+      "bytes": 114006,
+      "sha256": "38cc16e6741d51b30735fc09373b08f63c9e5d81bb4bb7f04acfd4201fb38d1d"
+    },
+    {
+      "path": "assets/_next/static/chunks/1wreup12tzxov.js",
+      "bytes": 35426,
+      "sha256": "0c8ef1dcd6bbd6d7188920557b1016b2fd1e76f08d89450d5f512db15845842b"
+    },
+    {
+      "path": "assets/_next/static/chunks/1x-e4n6ugxjk9.js",
+      "bytes": 41952,
+      "sha256": "86e36fa0a3c016a2203f0e0de04af4620ec4a23f9441c3fa05a3d01f2dae003d"
+    },
+    {
+      "path": "assets/_next/static/chunks/1x6pelgbbuvec.js",
+      "bytes": 10108,
+      "sha256": "85560e0aa6eb92093c14ff8aba0af3d3c33a53c5ecb63aa6407ecba30a0723fe"
+    },
+    {
+      "path": "assets/_next/static/chunks/1yyf27di0yu6r.js",
+      "bytes": 22422,
+      "sha256": "ea14c0f57a99f697ef924654abee920de8bc2fb24e463016f7bb0d1ef00962e7"
+    },
+    {
+      "path": "assets/_next/static/chunks/2-wzc_8vzj9qs.js",
+      "bytes": 33060,
+      "sha256": "44bea0f906f955c9ad4d38a4c1e00f78d4cf2f7ab6dc83bd2f4a858403e69cd1"
+    },
+    {
+      "path": "assets/_next/static/chunks/206godr58aqcd.js",
+      "bytes": 8925,
+      "sha256": "a1e325d6c69f42782468f12afdfc63f54438fc92c352a9485a7608c4902db3a1"
+    },
+    {
+      "path": "assets/_next/static/chunks/21xv3-g2kut4j.js",
+      "bytes": 26421,
+      "sha256": "636ab3777c8cb5c2cc134679f71eefdc97937639b81189aced1b2cf3a3dc1368"
+    },
+    {
+      "path": "assets/_next/static/chunks/23097s-nv7-2m.js",
+      "bytes": 14032,
+      "sha256": "70e639e67b20b23b377d3d84f06022dc9668f4caee1d0ebe4372cddcedf4d0cd"
+    },
+    {
+      "path": "assets/_next/static/chunks/236j5w2x4loup.js",
+      "bytes": 11528,
+      "sha256": "3f9a291964c4e269f0d90908040490565980357ca494f538fc6d5a756623d4f9"
+    },
+    {
+      "path": "assets/_next/static/chunks/23e8ajwyze__l.js",
+      "bytes": 53011,
+      "sha256": "c2986f01e37566568924ab2383ffeddcb659c98cb8389aa412b763f206aafa92"
+    },
+    {
+      "path": "assets/_next/static/chunks/25s09-v_tlf2m.js",
+      "bytes": 32758,
+      "sha256": "2922c1e8c14b3d55315206aa675e40b7dcd08359da479f445bf83b7d90ae3492"
+    },
+    {
+      "path": "assets/_next/static/chunks/26qecqs2di084.css",
+      "bytes": 120053,
+      "sha256": "e50699f1a62f55e0e852e6493ad51c708fb24677c36a6611f1883c5f22f00e5f"
+    },
+    {
+      "path": "assets/_next/static/chunks/27n_i7c5_ovrc.js",
+      "bytes": 95160,
+      "sha256": "094fdab7d2ac7afd5b19cbff3d248a572524e53472c8777fec17e522057730d3"
+    },
+    {
+      "path": "assets/_next/static/chunks/28a_01s67or05.js",
+      "bytes": 4083,
+      "sha256": "28470faa06ff5a48959dbf893d9e998be57b2d788843ef589c3af1f45c5d822f"
+    },
+    {
+      "path": "assets/_next/static/chunks/28fb5ik99xg83.css",
+      "bytes": 1416,
+      "sha256": "375c1b20edd72e346aa0e31f447a9221a72fd6013a7f6cc69068be632648babf"
+    },
+    {
+      "path": "assets/_next/static/chunks/29dji2_9i5yf4.js",
+      "bytes": 14967,
+      "sha256": "cf514a7127c9550bbd3473070f989ec911b316a5595c96c3dcbeda93ebf3f085"
+    },
+    {
+      "path": "assets/_next/static/chunks/2_0aq4ek2_erd.js",
+      "bytes": 30882,
+      "sha256": "e13c38096775df1d1a6d309e6f1d6dd38060907f7ac0caeef6f5407b457bcc95"
+    },
+    {
+      "path": "assets/_next/static/chunks/2_k-bvl6jhw8u.js",
+      "bytes": 38047,
+      "sha256": "630f5111f8ba32496d6ce1e4bd1d8583a4dec94f68f23db53691351c9cf59dfd"
+    },
+    {
+      "path": "assets/_next/static/chunks/2_rlww4r2rbp2.js",
+      "bytes": 11687,
+      "sha256": "17016571e4bf41e6491d364e9a2c4ec2aa74ec51fd8a6d5b43b2b5fec04d64e3"
+    },
+    {
+      "path": "assets/_next/static/chunks/2a5ap96efgdhc.js",
+      "bytes": 13068,
+      "sha256": "dd51d17ac03d30d8e5777bcff0962bed91b117a33d1533c387194bb08bcc275a"
+    },
+    {
+      "path": "assets/_next/static/chunks/2a9gueoplm0be.js",
+      "bytes": 30706,
+      "sha256": "bf614a10d623d7173eeca4733e4b2d855ace0c05a221eb912f312d61ed3e20b0"
+    },
+    {
+      "path": "assets/_next/static/chunks/2bkm5f-0bt4v_.js",
+      "bytes": 1343,
+      "sha256": "17e3fccbdb630f5005363bc6e2b850f94e67c4fd2bb666f5d5ddf5b45ed0e926"
+    },
+    {
+      "path": "assets/_next/static/chunks/2ccccghfv9s32.js",
+      "bytes": 30438,
+      "sha256": "c47a787b363045f6b201c01fda634f10c63cbb2c8844789e81ab02018f9d5e9c"
+    },
+    {
+      "path": "assets/_next/static/chunks/2cdkd5qki73r6.css",
+      "bytes": 2298,
+      "sha256": "9a1dcacf7878e9e77dedd845fa5c9141cf472224c0e1810274a851e78108c30e"
+    },
+    {
+      "path": "assets/_next/static/chunks/2cxxit4cuyisu.css",
+      "bytes": 288,
+      "sha256": "66aec1e3c119f19274e2661ced32721b4b83d6ce9de102b90d988169dccd237a"
+    },
+    {
+      "path": "assets/_next/static/chunks/2dquge182gedv.js",
+      "bytes": 42738,
+      "sha256": "5eb8c87810104ba561d414f5367e47ba4f6da4b44da54e79b085ce9602af5424"
+    },
+    {
+      "path": "assets/_next/static/chunks/2ds13_2k_in7f.css",
+      "bytes": 4141,
+      "sha256": "9fc7926b538dd06d01d4e2129f16fe9680a67406834ad3de9838dc4705747953"
+    },
+    {
+      "path": "assets/_next/static/chunks/2dt0bx46d6d6a.js",
+      "bytes": 40172,
+      "sha256": "d5f4c05dec1e282f340c22e9429eb07b9dc2cdb74a73c7ccb7c0870bc7c117d9"
+    },
+    {
+      "path": "assets/_next/static/chunks/2ee3g2yyhc6ss.js",
+      "bytes": 30052,
+      "sha256": "e3a27c6de1fc822a24a21fb4f249a05da554b92d0505ac3022668addff72a293"
+    },
+    {
+      "path": "assets/_next/static/chunks/2g5c98wd74yru.js",
+      "bytes": 34920,
+      "sha256": "ac66587aa2f78dcb9328cb79bdf18b05ae810c15d92b58de0652eab3ca101394"
+    },
+    {
+      "path": "assets/_next/static/chunks/2gc4mhvylomy-.js",
+      "bytes": 11147,
+      "sha256": "f8d56644e0bc2dac5e65b299816e0ce4efe0a99c1c9fe283e9301e6a2ec0b9e7"
+    },
+    {
+      "path": "assets/_next/static/chunks/2grfx2k7dn1no.js",
+      "bytes": 43711,
+      "sha256": "d0390be7e2b71a77892fb6e9d873e84632b00e7402bb51deff0e3a19315507dd"
+    },
+    {
+      "path": "assets/_next/static/chunks/2h4gjb9ia6izb.js",
+      "bytes": 2853,
+      "sha256": "278c756df0e0fd620703faec067b76ccdd259d0e425e92c57979aadb5e5e52dc"
+    },
+    {
+      "path": "assets/_next/static/chunks/2hcqpezeerurz.js",
+      "bytes": 39079,
+      "sha256": "084ecca48b8e09de4a3c968229da614fc0c8ef808b1dd3c089da9a8d36aacc8f"
+    },
+    {
+      "path": "assets/_next/static/chunks/2hoym27e2h11x.js",
+      "bytes": 12219,
+      "sha256": "1b3ff68115b86bc939dd09062ff494affa1cbed3f00e7d931ec308c2dd2f7ec4"
+    },
+    {
+      "path": "assets/_next/static/chunks/2hrm6tm39e0zu.js",
+      "bytes": 41367,
+      "sha256": "a78e7fada8601d7587c86d8806381507ae4bc592580a4ef5d5d058721737c9c9"
+    },
+    {
+      "path": "assets/_next/static/chunks/2i7l6d-3kp3es.js",
+      "bytes": 40082,
+      "sha256": "4099ca9ea3af5b8e3e14db78cabb5b6c89a5a43aba51723a10fc91fe061cadcf"
+    },
+    {
+      "path": "assets/_next/static/chunks/2iuz5m2-nhdi_.js",
+      "bytes": 76135,
+      "sha256": "557d9adaeea717f711a8e3395e83ab4c13ebc7bbea0e13e317603d01d0275e17"
+    },
+    {
+      "path": "assets/_next/static/chunks/2k0n1zxsznw9i.js",
+      "bytes": 11004,
+      "sha256": "fc978c67ba6dfdd1c395e1504a93890d57985bdc8833be7464dfca041e3295a0"
+    },
+    {
+      "path": "assets/_next/static/chunks/2k7u8-i5iru24.js",
+      "bytes": 5602,
+      "sha256": "e2429be8ad2b59655c16212a06b018fbea185f72714f94ecff11b4014a8ac14e"
+    },
+    {
+      "path": "assets/_next/static/chunks/2klect5w_4q5g.js",
+      "bytes": 41876,
+      "sha256": "9b80133487d67a56fa019f562c93d9bb1225fb3243e428606b30b885144fcee2"
+    },
+    {
+      "path": "assets/_next/static/chunks/2l38amd22_3zt.js",
+      "bytes": 2355,
+      "sha256": "fe788b954af5ce2205b63ee68b701324a123aa13b14c5509c16eddcd6306655e"
+    },
+    {
+      "path": "assets/_next/static/chunks/2l_d8426w5o6o.js",
+      "bytes": 11327,
+      "sha256": "90c5836bc0e082c0613e92376d4c430cd00107bc7536dfe6939d59a4f08896f9"
+    },
+    {
+      "path": "assets/_next/static/chunks/2lav5dpw7u627.js",
+      "bytes": 12856,
+      "sha256": "9516cc223b2a8cbe9e21ee6fb4cc49107aff7fe92d83d3aa53a7aa23f6d06452"
+    },
+    {
+      "path": "assets/_next/static/chunks/2loulnt__mw7y.js",
+      "bytes": 32611,
+      "sha256": "96dbbffd84566aaeaa0881c0270061e569e8bb18ae09d51b2d10b97999e61db7"
+    },
+    {
+      "path": "assets/_next/static/chunks/2m3z-b0ka-7sv.js",
+      "bytes": 39965,
+      "sha256": "f5ee4304325c83947a684aa207a9e25cce483e43bb34bd30986a2762baaafe15"
+    },
+    {
+      "path": "assets/_next/static/chunks/2m9ja8eybml5r.js",
+      "bytes": 4685,
+      "sha256": "6b555d9067686e401fda721e4e7a12de94a7ed8e6a22b75cbb94bcd0b424242e"
+    },
+    {
+      "path": "assets/_next/static/chunks/2p4el8lohofyr.js",
+      "bytes": 11612,
+      "sha256": "c26ba48bebd0a2398d85dfc128714ba537caf098525de81a6de76955e991ea07"
+    },
+    {
+      "path": "assets/_next/static/chunks/2r4eo0jr8snl1.css",
+      "bytes": 2774,
+      "sha256": "6b30c0c978f3e7ebf6e7863ad5855def3e5b6b034534adc39ab741d79bbf0b1f"
+    },
+    {
+      "path": "assets/_next/static/chunks/2rq94tgnd-rvl.css",
+      "bytes": 3255,
+      "sha256": "4b51b3ddfef8dcc5e062b05fe2675282372c6132e2a9805931f74b9ad6cc98d0"
+    },
+    {
+      "path": "assets/_next/static/chunks/2s0kj1gfm47a1.js",
+      "bytes": 10437,
+      "sha256": "92485c9796c49981d451e7fdf4f6344acc1c288c087c92ba7e421219bad57069"
+    },
+    {
+      "path": "assets/_next/static/chunks/2s_2c7v_9sdgb.js",
+      "bytes": 110666,
+      "sha256": "72761699c3a718c8474cffb913541baa9bdb2a222513a6c26ba1f66986620f08"
+    },
+    {
+      "path": "assets/_next/static/chunks/2sbcrc0n4y27r.css",
+      "bytes": 5594,
+      "sha256": "e61acd4234d28c436d4e323958dd7388b6c362241d03cc746a8a7666e75ee0da"
+    },
+    {
+      "path": "assets/_next/static/chunks/2sywe0xtn39v7.js",
+      "bytes": 29871,
+      "sha256": "cbde8281c2d505e5ec300ee2b00056f7073c5041ec40efad3a74339fb6982c14"
+    },
+    {
+      "path": "assets/_next/static/chunks/2u3q17wacu3y2.js",
+      "bytes": 27768,
+      "sha256": "5c47a3ef0dd91775f464af53a976dc517a1a25fdc2e7df8785e7f22618709e65"
+    },
+    {
+      "path": "assets/_next/static/chunks/2vf7-r2nx-045.js",
+      "bytes": 24100,
+      "sha256": "67d97c2f4177073704e60ed6597433d13dd528e13c9d4437bff290c9cf5b52fb"
+    },
+    {
+      "path": "assets/_next/static/chunks/2wcruribacnmw.js",
+      "bytes": 13079,
+      "sha256": "f72415ba498a3aa7fb32f61b33db5c28cbf282af13af6fc124ddb0e75cd26982"
+    },
+    {
+      "path": "assets/_next/static/chunks/2wmuzofcytcha.js",
+      "bytes": 1343,
+      "sha256": "7dcca6b5610e4737da523f80dec30dfd7ee4111bfca1bfada51e13282711aa28"
+    },
+    {
+      "path": "assets/_next/static/chunks/2wtovvl-a0uuo.js",
+      "bytes": 40735,
+      "sha256": "744087bdceaa4b9d4417ffa879d51a403668187f2fcac28fba1fc6ea4156ea04"
+    },
+    {
+      "path": "assets/_next/static/chunks/2wydum-bb4c5v.css",
+      "bytes": 4547,
+      "sha256": "be61fbca902d196022d36b621da9f861a12c047f691bf3636d495be661c9afd2"
+    },
+    {
+      "path": "assets/_next/static/chunks/2xppp_8hoe21u.js",
+      "bytes": 5346,
+      "sha256": "146bfb4fedd5b2ba90cc40b1323252efa36dadb44cb27d8a38bcc17bfc6a13dd"
+    },
+    {
+      "path": "assets/_next/static/chunks/2y-slia5gdsy5.js",
+      "bytes": 2044,
+      "sha256": "2918b2a2f1940c1eb997aca95e05967b0d3ec0f73955c85cba53010c3adec695"
+    },
+    {
+      "path": "assets/_next/static/chunks/2za4yot2msf3m.css",
+      "bytes": 1494,
+      "sha256": "56a2caed4f64ef545ed1e68664b944b84e2fb8e81cb8de411ffce8a8af98441c"
+    },
+    {
+      "path": "assets/_next/static/chunks/3-9u5x1v7bgek.js",
+      "bytes": 10706,
+      "sha256": "70a7c4d39891656097b5039727446c9dfc51c9dadcde574ce521d75b6be9a044"
+    },
+    {
+      "path": "assets/_next/static/chunks/3009bh_62ga2q.js",
+      "bytes": 53576,
+      "sha256": "f85d40b26050354f160688288c0d98f6f30cbacb5d9cff1a288b7ed039fb0531"
+    },
+    {
+      "path": "assets/_next/static/chunks/30zubjmi_kpji.js",
+      "bytes": 20421,
+      "sha256": "017d896e7f679ce76fa54338b9b7554fabd679d4ddd5cd3655ab0e7b57a6da22"
+    },
+    {
+      "path": "assets/_next/static/chunks/31hgyno373jmo.js",
+      "bytes": 28997,
+      "sha256": "78741e5a8d481a2d941ef101892d34a69ec3f48384c7fea1c39834eb33bc54b1"
+    },
+    {
+      "path": "assets/_next/static/chunks/31w7e_vvy2i49.js",
+      "bytes": 26552,
+      "sha256": "66930c98d22e6b6698c6a09a7c95e645c5a593a7773c9ee6cc137200f50a8edd"
+    },
+    {
+      "path": "assets/_next/static/chunks/326se9rkydtz5.js",
+      "bytes": 27982,
+      "sha256": "a80c680ab73327c6ab3968afe1c79b58db67be1e0b91351cf56b7da2a93c533c"
+    },
+    {
+      "path": "assets/_next/static/chunks/332qmorj4j9fa.js",
+      "bytes": 48365,
+      "sha256": "77149122772a1aede2d737f346ee2e9820c81bc20872dce54b084465a313a42c"
+    },
+    {
+      "path": "assets/_next/static/chunks/33qkodqj_awuh.js",
+      "bytes": 32125,
+      "sha256": "7a7fa36d1326ac580f5a6e186a4d0d57540da5e81f8983d39274f7ac7d1667f2"
+    },
+    {
+      "path": "assets/_next/static/chunks/34cx-pl6ka24w.js",
+      "bytes": 11027,
+      "sha256": "f71a58e129a37a93fb74ebd95f8174dac98f2906bfdef86e04753e4870365254"
+    },
+    {
+      "path": "assets/_next/static/chunks/34qleb9thwaq5.js",
+      "bytes": 16512,
+      "sha256": "f64905f242aee3428a90f88c3b93592cfda0548e6634e22b62740c16fa45bdbe"
+    },
+    {
+      "path": "assets/_next/static/chunks/35a_ugj34l4jh.js",
+      "bytes": 25438,
+      "sha256": "98f85fd8b10534e55740e252747ec48589cb299233f1b2cec7b772f4bcd6bf8f"
+    },
+    {
+      "path": "assets/_next/static/chunks/37hn-vapyqyh0.js",
+      "bytes": 56286,
+      "sha256": "2160bd6819ad3e690d509ebe94f94c4301371a33a34cb3ab52262aa86c37383c"
+    },
+    {
+      "path": "assets/_next/static/chunks/37thjrzsfpvy9.css",
+      "bytes": 2995,
+      "sha256": "c24ec14946b492da6c9d1c2a3ad23ba5576177cc4074924ec516a26665452b9d"
+    },
+    {
+      "path": "assets/_next/static/chunks/38844umspbdhq.js",
+      "bytes": 24167,
+      "sha256": "19ca7ee0114332624f9e20a13024ad1fdd0288e5ecf34b5b920975b50cd3ab5d"
+    },
+    {
+      "path": "assets/_next/static/chunks/38b2el_bwkomr.js",
+      "bytes": 579,
+      "sha256": "2c84414f9f29a99c26e3c1484110e7175a72209450757ed16e57e560aa88bbf7"
+    },
+    {
+      "path": "assets/_next/static/chunks/38hz7w8oifqe3.js",
+      "bytes": 20171,
+      "sha256": "b94edeb4dd9d383338ba20225b70a6638e16976196cd64e3001fc84a6bc29f8f"
+    },
+    {
+      "path": "assets/_next/static/chunks/39hlrsjc8ozml.js",
+      "bytes": 35666,
+      "sha256": "e69d6a585f1e4c5c3ee9fac643619c04fe1c68d815eb861e873eca47f696085f"
+    },
+    {
+      "path": "assets/_next/static/chunks/39u3_et0ic4ee.js",
+      "bytes": 162064,
+      "sha256": "d752b7ee3625093b49b068bf50d784f430416fa6b803fabb7b5f7b480fe266f9"
+    },
+    {
+      "path": "assets/_next/static/chunks/3_m1c8n4a480u.js",
+      "bytes": 46048,
+      "sha256": "179508e90d7861efced0b8a8cad86dcf8b9f37f07ca0264d6937e3897f2c8fa8"
+    },
+    {
+      "path": "assets/_next/static/chunks/3avbqycj9gsd9.js",
+      "bytes": 1358,
+      "sha256": "d5e058fb5d8022e1590c117c0c60dd8d650ff372c03f3f9cddb9b84ddce4358b"
+    },
+    {
+      "path": "assets/_next/static/chunks/3bs53b-2j66dr.js",
+      "bytes": 30138,
+      "sha256": "458249044a8162349cd51da74f9b03e93683461d8b1dadf7669aa0fdafa5b2d3"
+    },
+    {
+      "path": "assets/_next/static/chunks/3cxbtvxgypkl0.js",
+      "bytes": 44951,
+      "sha256": "4e37d270b40eb8715e57a433092474883de6b554241e3694247c82b9f5372e2a"
+    },
+    {
+      "path": "assets/_next/static/chunks/3d8sqm7rpnbph.js",
+      "bytes": 24115,
+      "sha256": "895509182dce414143bb9cbfaf4c47b4440af308e9a6ba9d7892beeff73d6a1f"
+    },
+    {
+      "path": "assets/_next/static/chunks/3eiprx8j4hqzs.js",
+      "bytes": 44329,
+      "sha256": "5cc76ab1781ba275343890edd78164b56ba30a4932dea956351b2d2fb70d70a0"
+    },
+    {
+      "path": "assets/_next/static/chunks/3fsbqg1vexh4a.js",
+      "bytes": 12003,
+      "sha256": "34de220da1bc041fc3676793671626b76a699d97408afb452bee9b3b68560759"
+    },
+    {
+      "path": "assets/_next/static/chunks/3g_55mtueac2m.js",
+      "bytes": 38422,
+      "sha256": "ca79f27482e39e4cb18151ebd270f0a0f7daf3d4ebe728bbd90ec72a5cec24c9"
+    },
+    {
+      "path": "assets/_next/static/chunks/3glnsme1p0cr5.js",
+      "bytes": 10786,
+      "sha256": "0884033f0b4477619c353dc207b8584bbe9ba543d772992b07a47e27306185e3"
+    },
+    {
+      "path": "assets/_next/static/chunks/3jady70htcua-.js",
+      "bytes": 9479,
+      "sha256": "af7672262e5a350d595749f3650dbb005ce43357ca81e0c4661a140870261f82"
+    },
+    {
+      "path": "assets/_next/static/chunks/3mogpltwcz_if.js",
+      "bytes": 16961,
+      "sha256": "e0fbec19e76905503189733ad3cc0236d6b46bd4f70604126758cb3b7b8ea0aa"
+    },
+    {
+      "path": "assets/_next/static/chunks/3o0cpo9kjai-n.js",
+      "bytes": 5122,
+      "sha256": "c4a29eb7fbe8dc3dddbe82edf217f59c41445084f6dc8d60eab84291675e8b62"
+    },
+    {
+      "path": "assets/_next/static/chunks/3padqpqejsgo5.css",
+      "bytes": 130298,
+      "sha256": "1fe935ee7990279a1a3aad0f4c69c716f894eb41b25d60d6a3ec8837772cb67b"
+    },
+    {
+      "path": "assets/_next/static/chunks/3ph53vz8gfnfw.js",
+      "bytes": 92947,
+      "sha256": "b52a7aff4d033d778a96f7c852835eb3d3238591f2a8325496e078188d5d3e02"
+    },
+    {
+      "path": "assets/_next/static/chunks/3qzwkzd1q-8p4.js",
+      "bytes": 7290,
+      "sha256": "1f01aef18c29f7c5dcc5affbaec33b25db76f9575bde927e905d7b6093dd59be"
+    },
+    {
+      "path": "assets/_next/static/chunks/3rjxmij_ar7fh.js",
+      "bytes": 6726,
+      "sha256": "40d5c6a091dfbdfc39c7fd591fc8a7f2d2bcd53f50f103e4a62c4622b8fd1010"
+    },
+    {
+      "path": "assets/_next/static/chunks/3sjglgjg5zzs9.js",
+      "bytes": 71265,
+      "sha256": "c2dad10e6262e133dc9e6509d207899d464e4beea577edf2008054e620e248ce"
+    },
+    {
+      "path": "assets/_next/static/chunks/3smmfb-06931g.js",
+      "bytes": 38813,
+      "sha256": "a615480212e555ce5b4c2065b56f4dd65d409587fedf8fe2677c29b427b907c2"
+    },
+    {
+      "path": "assets/_next/static/chunks/3sp39pk5xrzx1.js",
+      "bytes": 12981,
+      "sha256": "3fb90c45d5e6e1713d5914c8ceeba5962c82e57c4463cc97349d8ca6ec461363"
+    },
+    {
+      "path": "assets/_next/static/chunks/3tasmexna4h8w.js",
+      "bytes": 59260,
+      "sha256": "8f14332e98a2c356d8df8eb367b0e5c0973c76fdc683a082f7b4ade6319af89e"
+    },
+    {
+      "path": "assets/_next/static/chunks/3ub669re6snc5.js",
+      "bytes": 229167,
+      "sha256": "3e221ce17d1f86965737466a9dea8ed700a18262220964991827c8ecd69da50d"
+    },
+    {
+      "path": "assets/_next/static/chunks/3xv3r14xmqgme.js",
+      "bytes": 39646,
+      "sha256": "6d54c232dbbdb8d085bd1fd93303ff4f15967de54925ef21b21159b9986cd579"
+    },
+    {
+      "path": "assets/_next/static/chunks/3z50w3tmvyra6.js",
+      "bytes": 14379,
+      "sha256": "c96c99a4a4bd8c7c592ce0638293533559225a38c3a2575d0637c126c961f828"
+    },
+    {
+      "path": "assets/_next/static/chunks/421c_el12128q.js",
+      "bytes": 14049,
+      "sha256": "bdeddf661477be4a9f02d45478add5b40fca5dbc1bf47fa26525b5b1500ad0ff"
+    },
+    {
+      "path": "assets/_next/static/chunks/42e80_lj4qmge.js",
+      "bytes": 32465,
+      "sha256": "eebd5dad914ecbbc13523c2408b3e498de3df83f9c4e2c16af8cdfec463dce48"
+    },
+    {
+      "path": "assets/_next/static/chunks/43_z8y6z330k1.js",
+      "bytes": 13111,
+      "sha256": "e9e91d5f8cdb32ad780f61d6d52d235ec7679e150221843805992dd7486ca83b"
+    },
+    {
+      "path": "assets/_next/static/chunks/43fq6dtp57u_a.js",
+      "bytes": 64616,
+      "sha256": "ece3092ef3644c4b04f6badeadb1ea737803b021f237a0309cf63cde75aaad48"
+    },
+    {
+      "path": "assets/_next/static/chunks/4406efgzky54n.js",
+      "bytes": 33679,
+      "sha256": "28e924cb9083ef4eb4a86f54ffd8b1c0108059d9a5c1c505d7d6079182dcf7de"
+    },
+    {
+      "path": "assets/_next/static/chunks/4449yp3dr53dj.js",
+      "bytes": 4082,
+      "sha256": "e53e8b370070a50e2bd34476dbcdb37757c812f030bde04c107c13fb35c3b2ad"
+    },
+    {
+      "path": "assets/_next/static/chunks/44jd5kyyf21iy.css",
+      "bytes": 642,
+      "sha256": "366f4f454e6573919e1fb71aa6fa726004cea610d6ce2a08760db148dc02afd6"
+    },
+    {
+      "path": "assets/_next/static/chunks/44ueji0ab_nuq.js",
+      "bytes": 22883,
+      "sha256": "aa6b4ec1d4d19a296b89407276210e0b962dc2b951f050e95359d18b0dfd9f03"
+    },
+    {
+      "path": "assets/_next/static/chunks/44x85jidsfhs0.js",
+      "bytes": 42398,
+      "sha256": "09be9878bcd24fba40a55b2cda6af92565e785f2c0ff9226ed5f2866d931590e"
+    },
+    {
+      "path": "assets/_next/static/chunks/4530lcqyyfeo_.js",
+      "bytes": 11717,
+      "sha256": "1a14291978e5b21670245078767f287086545247fcb73188276dfeaf611a8dc8"
+    },
+    {
+      "path": "assets/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+      "bytes": 9974,
+      "sha256": "439be7f075d69bbf510ceca09cbc0856956be6f1268f40948a2566148e13de07"
+    },
+    {
+      "path": "assets/bo-authority-source/CSS_AUTHORITY.json",
+      "bytes": 27493,
+      "sha256": "9e946d52f6912deadb784f9b86a52b941afe1f164ed677812acf3ad4d381b3bf"
+    },
+    {
+      "path": "assets/bo-authority-source/README.md",
+      "bytes": 4624,
+      "sha256": "aa969d8d593895791ee093b35c5a64e8149d8c23374de93f9e7556f093b70131"
+    },
+    {
+      "path": "assets/bo-authority-source/bo-form-extension.css",
+      "bytes": 8250,
+      "sha256": "8a34233d5d9b78bb2ed68c74d866c2de411da56381e74a979422476891872b63"
+    },
+    {
+      "path": "assets/bo-authority-source/bo-scoped.css",
+      "bytes": 172874,
+      "sha256": "0970f374c72a911377ca9f455e49f06d2e7ead2c64e8d13c9e6daa3541406702"
+    },
+    {
+      "path": "assets/bo-authority-source/full-detail-v24.css",
+      "bytes": 133,
+      "sha256": "f2768b2da2c912816ef7847c344c3dea05df0afdbdb9dad0cb4284d2713774a0"
+    },
+    {
+      "path": "assets/bo-authority-source/full-detail-v25.css",
+      "bytes": 133,
+      "sha256": "f2768b2da2c912816ef7847c344c3dea05df0afdbdb9dad0cb4284d2713774a0"
+    },
+    {
+      "path": "assets/bo-authority-source/manifest.json",
+      "bytes": 1091,
+      "sha256": "d0581a6d5b78246abb84d0ce87e87c4a2055ff9a97c525edb598886b3e0f25d9"
+    },
+    {
+      "path": "assets/bo-authority-source/playground-v22.css",
+      "bytes": 133,
+      "sha256": "f2768b2da2c912816ef7847c344c3dea05df0afdbdb9dad0cb4284d2713774a0"
+    },
+    {
+      "path": "assets/bo-authority-source/playground-v23.css",
+      "bytes": 133,
+      "sha256": "f2768b2da2c912816ef7847c344c3dea05df0afdbdb9dad0cb4284d2713774a0"
+    },
+    {
+      "path": "assets/bo-authority-source/playground.css",
+      "bytes": 133,
+      "sha256": "f2768b2da2c912816ef7847c344c3dea05df0afdbdb9dad0cb4284d2713774a0"
+    },
+    {
+      "path": "assets/bo-authority-source/playground.html",
+      "bytes": 7246,
+      "sha256": "104af8fd84df2a2b686ef3e95e8a038be92bcc1c0d3759959066ead895a4bd57"
+    },
+    {
+      "path": "assets/bo-authority-source/playground.js",
+      "bytes": 78221,
+      "sha256": "08f41d0ff5c4a6a294df92fd1938c14eb1d8dc07446af55a648f5067b9be30c0"
+    },
+    {
+      "path": "assets/bo-authority-source/school-adapters.d.ts",
+      "bytes": 318,
+      "sha256": "85faa94befcbc82a433c97a44e9bfd257030e82202ef45ae59432fe63174463c"
+    },
+    {
+      "path": "assets/bo-authority-source/school-adapters.js",
+      "bytes": 15491,
+      "sha256": "7cf9ff11fd115575148a74a675e2e281acef8a825ae35968375e713155f7c6a2"
+    },
+    {
+      "path": "assets/bo-authority-source/styles.css",
+      "bytes": 112628,
+      "sha256": "be13bc6002c4f177434f8e795a2fee0554361d317103b1f48dd9f86be56eacfb"
+    },
+    {
+      "path": "assets/bo-legacy-foundation.css",
+      "bytes": 1879,
+      "sha256": "52c666d2bb41e769a1603d0e0d861a1d632819d39f6b78e86aa9b33d0fbf1909"
+    },
+    {
+      "path": "assets/bo-ui-replica/app.js",
+      "bytes": 42058,
+      "sha256": "544b1af01bc536404c400105c919d355fa4367b2c07e5018466a1e6076fc14db"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-core-pilot-adapter.js",
+      "bytes": 10101,
+      "sha256": "33daba0da0c18acfbbe959a090f5d7eca3e49ecaf486e217c6531e5ac3178611"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-core-pilot-adapter.test.cjs",
+      "bytes": 7914,
+      "sha256": "90f1aa1633a58cbdffc637cb1eca5d90ed833169d7ccc1bbbbbd14354cb88123"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-design-system.js",
+      "bytes": 7518,
+      "sha256": "03a4c8204ee2ad6668aa7c24da5de2f9ea5d1c0f3e80821f550a264ba09fe646"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-design-system.test.cjs",
+      "bytes": 1558,
+      "sha256": "1cc190a00f0d92de1f36b02fd74419b174ee55686cd08abc4cdfe2bd8a8e9ac2"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-full-detail-slots.js",
+      "bytes": 1335,
+      "sha256": "7734791638184f5de7492f7bd3db886e0e25600558ef0f82e9780cf7189a7e3d"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-full-detail.js",
+      "bytes": 11989,
+      "sha256": "fd77a779bca9a3646e27b6250fbf03642e1a220c1a3b7071ec329531b4c932f0"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-history.js",
+      "bytes": 2898,
+      "sha256": "5b214d05192125142b5e3b6d336f9d3090d4774686619dc843391d59ae9f3082"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-history.test.cjs",
+      "bytes": 3593,
+      "sha256": "f4aef27877c1f00dbbb24d149c6d8f331b82aab0df4f5412b6556cff119ea07e"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-pilot-adapters.js",
+      "bytes": 2344,
+      "sha256": "ce4fd0e74b00d4ae303cf1cb16c91fbff02bd0710552df2d2c44280b21d26039"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-pilot-adapters.test.cjs",
+      "bytes": 1793,
+      "sha256": "e9d5ce39655167e39519e9d6f5b6e3a84cb96b392fa9f466d2628703a1d958df"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-pilot-entry.js",
+      "bytes": 474,
+      "sha256": "a495547c8c2c1e3bdd50a8a28b25110d4479260a466b9261d5c6d6786c2352f3"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-public-views.js",
+      "bytes": 23677,
+      "sha256": "c5c1511dfbece9a8683db33e95491f9335f1c32666c7c07a40329052a6ff9d69"
+    },
+    {
+      "path": "assets/bo-ui-replica/bo-workspace-entry.js",
+      "bytes": 1765,
+      "sha256": "55bfb4db10613a6b619e6cae4d2c61383d02929d9ab3ace232aec4b680b19cfe"
+    },
+    {
+      "path": "assets/bo-ui-replica/full-detail-v24.css",
+      "bytes": 5483,
+      "sha256": "99c1a813eaa42cbe09dbf06b3f70d92892351e389fa288e1f930841a2efe87da"
+    },
+    {
+      "path": "assets/bo-ui-replica/full-detail-v25.css",
+      "bytes": 3217,
+      "sha256": "7d0c9c8011418be8397fc7786695813d427ac7eee5eccca2d73062a41534eaf1"
+    },
+    {
+      "path": "assets/bo-ui-replica/index.html",
+      "bytes": 6885,
+      "sha256": "8b4fc493544c0231eff4190a33062db983001a4f58e0e188d08fc9ca0b78ff2c"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground-v22.css",
+      "bytes": 10108,
+      "sha256": "2bb0d9a8c911a5b7ea9e0d732159c89e136ed548cab7e5856cb57352d0aad65c"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground-v22.extension.js",
+      "bytes": 24724,
+      "sha256": "454f167bb65a3821d7afe87dee796281a0e7bf35f000c930fc7a1cf51b8c0494"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground-v23.css",
+      "bytes": 5378,
+      "sha256": "9a06ee1031ffa9a3b0ac5d94ee3a7e987391f22a5fbcc07c15c185e92db70afb"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground-v23.extension.js",
+      "bytes": 6897,
+      "sha256": "ea43cd6d9ec461e1f1be38071a1b15aa5f4ca9c12ee136fddf57c9bbeac0db02"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground.css",
+      "bytes": 10199,
+      "sha256": "597d8516eb149098d82cfefbcaafc3c858fc8e729669cf8eee573dcb67e48b09"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground.html",
+      "bytes": 7343,
+      "sha256": "13aa52f53b3e81353209fb3d81d329e033d74892aac8d603be87a365a7af21e6"
+    },
+    {
+      "path": "assets/bo-ui-replica/playground.js",
+      "bytes": 69053,
+      "sha256": "38f6dffc60c723c64524b888257b9fb8b7036a660881a2f524028e3854ae1c09"
+    },
+    {
+      "path": "assets/bo-ui-replica/styles.css",
+      "bytes": 31918,
+      "sha256": "c690f8593c628306695dfa727f806449505527f181017ba9dbe39dd819c139c8"
+    },
+    {
+      "path": "assets/ho-authority-source/full-detail-v24.css",
+      "bytes": 5483,
+      "sha256": "99c1a813eaa42cbe09dbf06b3f70d92892351e389fa288e1f930841a2efe87da"
+    },
+    {
+      "path": "assets/ho-authority-source/full-detail-v25.css",
+      "bytes": 5551,
+      "sha256": "3f3dfc04636e0d2139546539055887068e038f52c364c77a6d6c7d38af169c4a"
+    },
+    {
+      "path": "assets/ho-authority-source/ho-scoped.css",
+      "bytes": 139659,
+      "sha256": "c14613bd7ab2cb4b4f6c68cb8bcc594b09de76088fc7d905649d47b43e77f83f"
+    },
+    {
+      "path": "assets/ho-authority-source/manifest.json",
+      "bytes": 662,
+      "sha256": "99308788ea4fa0cab1c5fc2746ea0ad60a1f5980f882fa6d7d84e22a03b1a4cf"
+    },
+    {
+      "path": "assets/ho-authority-source/playground-v22.css",
+      "bytes": 10091,
+      "sha256": "5bd0d3df806bd3db260a2d5f808e2f0c10c08c28dd652988087772defa4a4ef1"
+    },
+    {
+      "path": "assets/ho-authority-source/playground-v23.css",
+      "bytes": 5266,
+      "sha256": "ec942f280ee2c4e8e55c8df4cffe5fcc98c0eea264ed4f943f9106ed817f3186"
+    },
+    {
+      "path": "assets/ho-authority-source/playground.css",
+      "bytes": 9978,
+      "sha256": "c8954038bcf831fbdcb4c2a7d4e0f2b4a46bda9b50ad6eddd4d7ba8d3f67fa98"
+    },
+    {
+      "path": "assets/ho-authority-source/styles.css",
+      "bytes": 31064,
+      "sha256": "5b7af5a0ec8a7d92e1778f3de8ad82248aa7539b220c7dc6dd90ef88a26a4425"
+    },
+    {
+      "path": "assets/pap659-build-provenance.json",
+      "bytes": 132,
+      "sha256": "2312e29ad1866cdbd67195530b3425dd45faaf7bcfca99ff33137b6c873d6e3e"
+    },
+    {
+      "path": "assets/team-legacy-global.css",
+      "bytes": 8086,
+      "sha256": "b2b5f7f7f10e4c027159202e99fc14283125dd749232098bdce1785b34e5561a"
+    },
+    {
+      "path": "worker.ho-production.js",
+      "bytes": 19600632,
+      "sha256": "b8f5b30db5818f1484881b3fc2994c3ea51c466a87b28776982aeecc7495d8e0"
+    },
+    {
+      "path": "wrangler.candidate.json",
+      "bytes": 3052,
+      "sha256": "b15cfa36baf8e8505323d31611f7c1ad8a5adb487388eba06454b35d6cfa7b7b"
+    }
+  ],
+  "pages": [
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/billing/bills",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/billing/product-plans",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "BACKEND_LOCKED_CORE_COMPATIBILITY"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/learning-spaces",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "BACKEND_LOCKED_CORE_COMPATIBILITY"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/checklist",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/centers",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/open-studio/walkin",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/mytime-workshops",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/workforce/term-weeks",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/operating-cycle/global-terms",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/workforce/shift-templates",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/staff",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "BACKEND_LOCKED_CORE_COMPATIBILITY"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/workforce/staff-links",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/learning/paths",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/learning/syllabi",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/learning/missions",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/learning/specialties",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/learning/diaries",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/content/post-approval",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/worlds",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/wardrobe",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/wardrobe-sets",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/starter-sets",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/wish-policies",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/wish-banners",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/effects",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/pinoria/tv-policies",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/system/custom-attributes",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/system/people",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/system/users",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/system/roles",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/system/audit",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/system/tdd-reference",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "ho",
+      "role": "Founder",
+      "path": "/ho/language-mappings",
+      "sourceDisposition": "LOCKED_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "SOURCE_LOCKED"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/running-classes",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/missions",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/parents",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/workforce/staffs",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/bills",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/workforce-shift-plans",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/workforce-availability",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/workforce-assignments",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/workforce/timekeeping",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/payroll-periods",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/payroll-daily",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/payroll-exceptions",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/pinoria-avatars",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/afterschool-accounts",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/open-studio-passes",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/classroom-diaries",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/piner-posts",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/sales/leads",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/guests",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/mytime-workshops",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/enrollments",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/opening-evidence",
+      "sourceDisposition": "NATIVE_PAGE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "bo",
+      "role": "Manager",
+      "path": "/bo/pinoria-wish-events",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/shift/today",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/shift/schedule",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/shift/history",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/shift/income",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/reception/overview",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/reception/arrivals",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/reception/pinoria",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/station/overview",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/station/pinoria",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/station/students",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/station/devices",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/station/tv",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/shift-lead",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/classroom",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/training/progress",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    },
+    {
+      "surface": "tos",
+      "role": "Staff",
+      "path": "/tos/training/certificates",
+      "sourceDisposition": "SHELL_ROUTE_SOURCE",
+      "runtimeEvidence": "NOT_RUN",
+      "actionEvidence": "NOT_RUN",
+      "greenfieldDisposition": "PENDING_AUTHENTICATED_CAPABILITY_EVIDENCE"
+    }
+  ],
+  "deferredRegister": [
+    {
+      "surface": "HO",
+      "route": "/ho/billing/product-plans",
+      "api": "/api/ho/billing/product-plans/**",
+      "action": "native read/write",
+      "reason": "CORE_COMPATIBILITY_NOT_SERVING",
+      "reopen": "separate exact Core compatibility admission and role QA"
+    },
+    {
+      "surface": "HO",
+      "route": "/ho/learning-spaces",
+      "api": "/api/ho/learning-spaces/**",
+      "action": "native read/write",
+      "reason": "CORE_COMPATIBILITY_NOT_SERVING",
+      "reopen": "separate exact Core compatibility admission and role QA"
+    },
+    {
+      "surface": "HO",
+      "route": "/ho/staff",
+      "api": "/api/ho/staff/directory and /api/ho/staff/create",
+      "action": "directory and record-only create",
+      "reason": "CORE_COMPATIBILITY_NOT_SERVING",
+      "reopen": "separate exact Core compatibility admission and role QA"
+    }
+  ],
+  "isolatedRehearsal": {
+    "roles": [
+      "Founder",
+      "Manager",
+      "Staff"
+    ],
+    "syntheticOnly": true,
+    "liveData": false,
+    "liveBindingWrites": false,
+    "publicIngress": false,
+    "privateCorePackageSource": "63eaab0c0c613908047c197d00ff9e6414d5ce5b",
+    "privateCorePackageTree": "ad34efc0cb1f1edd79b4416fabfffb9bbd65814a",
+    "privateCorePackageProof": "NOT_RUN",
+    "nativeFixtureAndCleanup": "NOT_RUN",
+    "protectedEnvironment": "NOT_VERIFIED",
+    "exactActionAllowlist": "NOT_COMPLETE"
+  },
+  "liveCohort": "GREENFIELD_FOUNDER_ONLY",
+  "liveManagerStaff": "DEFERRED_NOT_RUN",
+  "legacyPilotReceiptAccepted": false,
+  "sourceOnly": true,
+  "hostedAuthorized": false,
+  "providerMutation": false,
+  "sendable": false,
+  "releaseAuthorized": false,
+  "productionAcceptance": false
+}

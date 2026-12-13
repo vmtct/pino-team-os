@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 worker="${1:?worker}"; old_deployment="${2:?old deployment}"; old_version="${3:?old version}"; candidate_version="${4:?candidate version}"; marker="${5:?marker}"; mode="${6:?mode}"
+# PAP-2606 qualified private-rehearsal wave: exact ancestry and lost-response
+# reconciliation while preserving legacy recovery modes.
+if [ "$mode" = team ] && [[ "$marker" == PINO_TEAM_WAVE_PRODUCTION:* ]]; then
+  exec node scripts/team-wave-production-recovery.mjs "$worker" "$old_deployment" "$old_version" "$candidate_version" "$marker"
+fi
 account="${CF_ACCOUNT_ID:?CF_ACCOUNT_ID}"; token="${CF_API_TOKEN:?CF_API_TOKEN}"
 api="https://api.cloudflare.com/client/v4"; auth=(-H "Authorization: Bearer ${token}" -H 'Content-Type: application/json')
 state="$(curl -fsS "${api}/accounts/${account}/workers/scripts/${worker}/deployments" "${auth[@]}")"

@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { hasAffirmativeStaffRegistrationConsent, type StaffRegistrationDocumentInput, type StaffRegistrationEnv, type StaffRegistrationSubmissionInput } from "@/lib/staff-registration-core";
+import { hasAffirmativeStaffRegistrationConsent, parseStaffRegistrationGender, type StaffRegistrationDocumentInput, type StaffRegistrationEnv, type StaffRegistrationSubmissionInput } from "@/lib/staff-registration-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +45,8 @@ async function validate(form: FormData): Promise<StaffRegistrationSubmissionInpu
   // transport/Core contract. Still validate supplied values and document safety.
   const mobile = optional(form, "mobile", 30);
   const dateOfBirth = optional(form, "dateOfBirth", 10);
+  const gender = parseStaffRegistrationGender(form);
+  if (!gender.valid) throw new ValidationError("Giới tính không hợp lệ.");
   const currentAddress = optional(form, "currentAddress", 500);
   const governmentIdNumber = optional(form, "governmentIdNumber", 12);
   const bankName = optional(form, "bankName", 120);
@@ -56,7 +58,7 @@ async function validate(form: FormData): Promise<StaffRegistrationSubmissionInpu
   if (!hasAffirmativeStaffRegistrationConsent(form)) throw new ValidationError("Vui lòng xác nhận tính chính xác của hồ sơ.");
   const governmentIdFront = await document(form, "governmentIdFront", "mặt trước CCCD");
   const governmentIdBack = await document(form, "governmentIdBack", "mặt sau CCCD");
-  return { selectedCenterId, displayLabel, email, password, mobile, dateOfBirth, currentAddress, governmentIdNumber, bankName, bankAccountNumber, bankAccountHolder, bankBranch, governmentIdFront, governmentIdBack, consentAccepted: true };
+  return { selectedCenterId, displayLabel, email, password, mobile, dateOfBirth, gender: gender.value, currentAddress, governmentIdNumber, bankName, bankAccountNumber, bankAccountHolder, bankBranch, governmentIdFront, governmentIdBack, consentAccepted: true };
 }
 
 async function document(form: FormData, key: string, label: string): Promise<StaffRegistrationDocumentInput | null> {

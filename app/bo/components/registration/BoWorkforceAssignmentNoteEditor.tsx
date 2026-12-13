@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { BoRecord } from "@/lib/bo-registration";
 import { workforceRead } from "@/app/bo/architecture/workforce-read-client";
 import { workforceAssignmentNote } from "@/app/bo/architecture/workforce-shift-note";
@@ -9,7 +9,14 @@ type EditorState =
   | { kind: "error"; message: string }
   | { kind: "ready"; note: string | null; updatedAt: string; editable: boolean; reason: string };
 
-export function BoWorkforceAssignmentNoteEditor({ record, onSaved }: { record: BoRecord; onSaved: () => void }) {
+// PAP-1598: the two-route read-only pilot never mounts the existing writer.
+// Other consumers (including Staging) retain the original default behavior.
+export const BoWorkforceAssignmentReadOnlyContext = createContext(false);
+type NoteEditorProps = { record: BoRecord; onSaved: () => void };
+export function BoWorkforceAssignmentNoteEditor(props: NoteEditorProps) {
+  return useContext(BoWorkforceAssignmentReadOnlyContext) ? null : <BoWorkforceAssignmentNoteLiveEditor {...props} />;
+}
+function BoWorkforceAssignmentNoteLiveEditor({ record, onSaved }: NoteEditorProps) {
   const centerId = typeof record.centerId === "string" ? record.centerId : "";
   const weekId = typeof record.termWeekId === "string" ? record.termWeekId : "";
   const [state, setState] = useState<EditorState>({ kind: "loading" });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { boApi, BoApiError } from "@/lib/bo-api";
 import {formatPinoDateTime} from "@/lib/pino-datetime";
 import type { BoAccessSystemUser } from "@/lib/bo-access-model";
@@ -47,7 +47,7 @@ type ReviewAttempt = { requestId: string; fingerprint: string; key: string };
 const liveReviewKey = () => crypto.randomUUID();
 
 export type StaffRegistrationReviewService = Pick<typeof boApi,"accessUsers"|"staffRegistrationRequests"|"accessRoles"|"scopeCatalog"|"staffRecords"|"learners"|"approveStaffRegistration"|"rejectStaffRegistration">;
-export function StaffRegistrationReviewQueue({service=boApi,newKey=liveReviewKey,dossierReview,onDetailChange}:{service?:StaffRegistrationReviewService;newKey?:()=>string;dossierReview?:StaffDossierReviewPort;onDetailChange?:(detail:boolean)=>void}={}) {
+export function StaffRegistrationReviewQueue({service=boApi,newKey=liveReviewKey,dossierReview,onDetailChange,toolbarActions,toolbarFeedback}:{service?:StaffRegistrationReviewService;newKey?:()=>string;dossierReview?:StaffDossierReviewPort;onDetailChange?:(detail:boolean)=>void;toolbarActions?:ReactNode;toolbarFeedback?:ReactNode}={}) {
   const blankDraft = useCallback((): Draft => ({key:newKey(),roleId:"",scopeType:"GLOBAL",scopeId:""}),[newKey]);
   const [requests, setRequests] = useState<StaffDossierReviewRow[]>([]);
   const [roles, setRoles] = useState<BoAccessRole[]>([]);
@@ -260,12 +260,12 @@ export function StaffRegistrationReviewQueue({service=boApi,newKey=liveReviewKey
       <div><button type="button" className={styles.secondaryButton} onClick={() => setApproval(null)}>Đã hiểu</button></div>
     </section> : null}
 
-    {(!selected || surface !== "detail") && <BoDataGrid rows={visibleRequests} columns={requestColumns} rowKey={row => row.id}
+    {(!selected || surface !== "detail") && toolbarFeedback}{(!selected || surface !== "detail") && <BoDataGrid rows={visibleRequests} columns={requestColumns} rowKey={row => row.id}
       caption={dossierReview?"H\u1ed3 s\u01a1 \u0111\u0103ng k\u00fd nh\u00e2n s\u1ef1":"H\u1ed3 s\u01a1 nh\u00e2n s\u1ef1 ch\u1edd duy\u1ec7t"} state={loading ? "loading" : error && !requests.length ? "error" : "ready"}
       stateMessage={error} search={search} onSearchChange={setSearch} searchPlaceholder={"T\u00ecm t\u00ean ho\u1eb7c email"}
       onRowOpen={row => { if(reviewInFlight.current||busy)return;selectRecord(row.id); setApproval(null); setTab("overview"); setSurface("drawer"); }} quickViewOpener
       emptyTitle={"Ch\u01b0a c\u00f3 h\u1ed3 s\u01a1"} emptyMessage={"Kh\u00f4ng c\u00f3 h\u1ed3 s\u01a1 ph\u00f9 h\u1ee3p."} resultLabel={visibleRequests.length + " h\u1ed3 s\u01a1"}
-      toolbarActions={<button type="button" className={styles.secondaryButton} disabled={Boolean(busy) || loading} onClick={() => { setError(""); void refresh(); }}>{"T\u1ea3i l\u1ea1i"}</button>} /> }
+      toolbarActions={<>{toolbarActions}<button type="button" className={styles.secondaryButton} disabled={Boolean(busy) || loading} onClick={() => { setError(""); void refresh(); }}>{"T\u1ea3i l\u1ea1i"}</button></>} /> }
     {selected && surface === "drawer" && <BoDrawer title={selected.displayLabel} eyebrow={dossierStatus(selected)} onClose={() => { if(reviewInFlight.current||busy)return;setSurface("table"); selectRecord(""); }}
       footer={<button type="button" className={styles.primaryButton} onClick={() => setSurface("detail")}>{"M\u1edf chi ti\u1ebft"}</button>}>
       <BoProperties authority items={requestProperties(selected)} />

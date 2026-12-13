@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { hasAffirmativeStaffRegistrationConsent } from "./staff-registration-core";
+import { hasAffirmativeStaffRegistrationConsent, parseStaffRegistrationGender } from "./staff-registration-core";
 
 test("public Staff registration status exposes only intake decision and minimal Center options", () => {
   const source = fs.readFileSync(
@@ -78,4 +78,16 @@ test("registration consent uses only one affirmative checkbox and forwards an ex
   assert.match(route, /if \(!hasAffirmativeStaffRegistrationConsent\(form\)\) throw new ValidationError/);
   assert.match(route, /governmentIdFront, governmentIdBack, consentAccepted: true \};/);
   assert.doesNotMatch(route, /form\.get(?:All)?\("consentAccepted"\)/);
+});
+
+test("PAP-2488 canonical public gender field is optional and rejects ambiguous/non-string input",()=>{
+  for(const [values,expected] of [[[],{valid:true,value:null}],[[""],{valid:true,value:null}],[["MALE"],{valid:true,value:"MALE"}],[["FEMALE"],{valid:true,value:"FEMALE"}],[["male"],{valid:false}],[["OTHER"],{valid:false}],[[" MALE"],{valid:false}],[["MALE","MALE"],{valid:false}],[["","FEMALE"],{valid:false}]] as const){
+    const form=new FormData();for(const value of values)form.append("gender",value);assert.deepEqual(parseStaffRegistrationGender(form),expected);
+  }
+  const file=new FormData();file.append("gender",new Blob(["MALE"]),"gender.txt");assert.deepEqual(parseStaffRegistrationGender(file),{valid:false});
+  const route=fs.readFileSync(path.join(process.cwd(),"app/api/staff-registration/route.ts"),"utf8");
+  const page=fs.readFileSync(path.join(process.cwd(),"app/staff/register/page.tsx"),"utf8");
+  assert.match(route,/const gender = parseStaffRegistrationGender\(form\)/);assert.match(route,/gender: gender.value/);
+  assert.match(page,/<select name="gender" defaultValue="">/);assert.doesNotMatch(page,/localReview&&<label>Giới tính/);
+  assert.doesNotMatch(page,/name="gender"[^>]*required/);
 });

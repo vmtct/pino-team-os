@@ -63,7 +63,13 @@ jobs:
           [ "${#evaluator_issue_lines[@]}" -eq 1 ] || reject "Issue body must contain exactly one EVALUATOR_SECRET_ISSUE line."
           [ "${#evaluator_run_lines[@]}" -eq 1 ] || reject "Issue body must contain exactly one EVALUATOR_SECRET_RUN_ID line."
           [ "${#evaluator_sha_lines[@]}" -eq 1 ] || reject "Issue body must contain exactly one EVALUATOR_SHA line."
-          grep -Eq '^CONFIRM:[[:space:]]*RELEASE_TEAM_RUNTIME[[:space:]]*$' <<<"$ISSUE_BODY" || reject "Missing CONFIRM: RELEASE_TEAM_RUNTIME."
+          mapfile -t confirmations < <(printf '%s\n' "$ISSUE_BODY" | sed -nE 's/^CONFIRM:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')
+          [ "${#confirmations[@]}" -eq 1 ] && [ "$(grep -c '^CONFIRM:' <<<"$ISSUE_BODY")" -eq 1 ] || reject "Exactly one recognized CONFIRM line is required."
+          case "${confirmations[0]}" in
+            RELEASE_TEAM_RUNTIME) core_authority_mode=LEGACY ;;
+            RELEASE_TEAM_RUNTIME_AFTER_GREENFIELD) core_authority_mode=GREENFIELD_OPEN_20261208 ;;
+            *) reject "Unsupported Core authority mode." ;;
+          esac
           team_sha="$(tr 'A-F' 'a-f' <<<"${sha_lines[0]}")"
           team_build_uuid="$(tr 'A-F' 'a-f' <<<"${build_lines[0]}")"
           core_sha="$(tr 'A-F' 'a-f' <<<"${core_sha_lines[0]}")"
@@ -73,11 +79,18 @@ jobs:
           evaluator_secret_issue="${evaluator_issue_lines[0]}"
           evaluator_secret_run_id="${evaluator_run_lines[0]}"
           evaluator_expected_sha="$(tr 'A-F' 'a-f' <<<"${evaluator_sha_lines[0]}")"
+          if [ "$core_authority_mode" = GREENFIELD_OPEN_20261208 ]; then
+            [ "$team_sha" = db65bbf1a5fff635acead1a90d2cb7106f7e2e04 ] && [ "$team_build_uuid" = 452c754a-0ff9-484d-9844-1138573d50f9 ] &&
+            [ "$core_sha" = 63eaab0c0c613908047c197d00ff9e6414d5ce5b ] && [ "$core_deployment_id" = 0112c73b-d44b-46d1-99d2-12f7b6b36392 ] &&
+            [ "$core_release_issue" = 2412 ] && [ "$core_release_run_id" = 48017446480 ] &&
+            [ "$evaluator_secret_issue" = 1718 ] && [ "$evaluator_secret_run_id" = 47154642009 ] &&
+            [ "$evaluator_expected_sha" = 55709b2dd68b0eb88d2a17c230e8e366f2cc27ec ] || reject "Exact reviewed Team/greenfield/evaluator pins required."
+          fi
           main_sha="$(gh api "/repos/${repo}/git/ref/heads/main" --jq '.object.sha')" || reject "Cannot resolve Team main."
           compare="$(gh api "/repos/${repo}/compare/${team_sha}...${main_sha}")" || reject "Cannot compare target source with current main."
           status="$(jq -r '.status' <<<"$compare")"
           [ "$status" = "identical" ] || [ "$status" = "ahead" ] || reject "Target Team source is not an ancestor of current main."
-          unexpected="$(jq -r '.files[]?.filename' <<<"$compare" | grep -Ev '^(\.github/|docs/|.*\.md$|scripts/assert-evaluator-provider-authority\.sh$|scripts/assert-core-production-authority\.sh$|lib/team-production-release-governance\.test\.ts$)' || true)"
+          unexpected="$(jq -r '.files[]?.filename' <<<"$compare" | grep -Ev '^(\.github/|docs/|.*\.md$|scripts/assert-evaluator-provider-authority\.sh$|scripts/assert-core-production-authority\.sh$|scripts/assert-team-core-authority\.sh$|scripts/assert-greenfield-core-production-authority(\.test)?\.mjs$|lib/team-production-release-governance\.test\.ts$)' || true)"
           [ -z "$unexpected" ] || reject "Runtime-affecting Team drift exists after target: ${unexpected//$'\n'/, }."
           prs="$(gh api -H 'Accept: application/vnd.github+json' "/repos/${repo}/commits/${team_sha}/pulls")" || reject "Cannot resolve pull-request provenance."
           jq -e --arg sha "$team_sha" '[.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha)] | length >= 1' <<<"$prs" >/dev/null || reject "Target source is not proven as a merged PR into main."
@@ -95,6 +108,7 @@ jobs:
           echo "CORE_DEPLOYMENT_ID=$core_deployment_id" >> "$GITHUB_ENV"
           echo "CORE_RELEASE_ISSUE=$core_release_issue" >> "$GITHUB_ENV"
           echo "CORE_RELEASE_RUN_ID=$core_release_run_id" >> "$GITHUB_ENV"
+          echo "CORE_AUTHORITY_MODE=$core_authority_mode" >> "$GITHUB_ENV"
           echo "EVALUATOR_SECRET_ISSUE=$evaluator_secret_issue" >> "$GITHUB_ENV"
           echo "EVALUATOR_SECRET_RUN_ID=$evaluator_secret_run_id" >> "$GITHUB_ENV"
           echo "EVALUATOR_SHA=$evaluator_expected_sha" >> "$GITHUB_ENV"
@@ -164,6 +178,10 @@ jobs:
           test -f .open-next/worker.js
           test -z "$(git status --porcelain)"
           ) || fail "Exact Team source failed locked trusted build."
+          # Reject invalid greenfield evidence before even uploading a non-serving version.
+          if [ "$CORE_AUTHORITY_MODE" = GREENFIELD_OPEN_20261208 ]; then
+            bash scripts/assert-team-core-authority.sh "$CORE_AUTHORITY_MODE" "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Exact greenfield Core proof failed before upload."
+          fi
           trusted_tag="pino-team-trusted-${TEAM_SHA}"
           trusted_message="PINO trusted Team release ${TEAM_SHA} run ${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
           upload_output="$RUNNER_TEMP/team-version-upload.ndjson"; rm -f "$upload_output"
@@ -178,6 +196,10 @@ jobs:
           target="$(curl -fsS "${api}/accounts/${CF_ACCOUNT_ID}/workers/scripts/${TEAM_WORKER}/versions/${team_version}" "${auth[@]}")" || fail "Resolved Team version does not exist."
           jq -e '.success == true' <<<"$target" >/dev/null || fail "Cloudflare did not return resolved Team version successfully."
           [ "$(jq -r '.result.annotations["workers/tag"] // empty' <<<"$target")" = "$trusted_tag" ] || fail "Trusted Team version tag does not bind exact reviewed source."
+          if [ "$CORE_AUTHORITY_MODE" = GREENFIELD_OPEN_20261208 ]; then
+            jq -e '[.result.resources.bindings[]? | select(.name=="HO_PRODUCTION_ADMISSION")] | length==1 and .[0].type=="plain_text" and .[0].text=="disabled"' <<<"$target" >/dev/null || fail "HO admission must remain disabled in this Team release."
+            jq -e '[.result.resources.bindings[]? | select(.name=="HO_PRODUCTION_FOUNDER_USER_IDS")] | length==1 and .[0].type=="plain_text" and .[0].text==""' <<<"$target" >/dev/null || fail "HO cohort must remain empty in this Team release."
+          fi
           [ "$(jq -r '.result.annotations["workers/message"] // empty' <<<"$target")" = "$trusted_message" ] || fail "Trusted Team version message does not bind this release run."
           jq -e '[.result.resources.bindings[]? | select(.name=="PINORIA_TV_STAGING_BYPASS")] | length==0' <<<"$target" >/dev/null || fail "Production Team candidate inherits forbidden PINORIA_TV_STAGING_BYPASS."
           while IFS='|' read -r binding service entrypoint; do
@@ -193,7 +215,7 @@ jobs:
           PINO_TV_RUNTIME_CORE|pino-core|DisplayRuntimeControlPlane
           PINO_ACCESS_SYNC|pino-access-evaluator|AccessSyncControlPlane
           EOF
-          bash scripts/assert-core-production-authority.sh "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Pinned Core production authority is not canonical/current."
+          bash scripts/assert-team-core-authority.sh "$CORE_AUTHORITY_MODE" "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Pinned Core production authority is not canonical/current."
           evaluator_authority="$(bash scripts/assert-evaluator-provider-authority.sh "$EVALUATOR_SECRET_ISSUE" "$EVALUATOR_SECRET_RUN_ID")" || fail "Pinned Access evaluator provider authority is not canonical/current."
           evaluator_team_sha="$(jq -r '.teamSha' <<<"$evaluator_authority")"; evaluator_source_sha="$(jq -r '.evaluatorSha' <<<"$evaluator_authority")"; evaluator_version="$(jq -r '.version' <<<"$evaluator_authority")"; evaluator_deployment="$(jq -r '.deployment' <<<"$evaluator_authority")"
           [ "$evaluator_source_sha" = "$EVALUATOR_SHA" ] || fail "Evaluator provider source does not match the source pinned by this Team release authorization."
@@ -249,7 +271,7 @@ jobs:
             compare="$(gh api "/repos/${repo}/compare/${TEAM_SHA}...${main_sha}")" || return 1
             status="$(jq -r '.status' <<<"$compare")"
             [ "$status" = "identical" ] || [ "$status" = "ahead" ] || return 1
-            unexpected="$(jq -r '.files[]?.filename' <<<"$compare" | grep -Ev '^(\.github/|docs/|.*\.md$|scripts/assert-evaluator-provider-authority\.sh$|scripts/assert-core-production-authority\.sh$|lib/team-production-release-governance\.test\.ts$)' || true)"
+            unexpected="$(jq -r '.files[]?.filename' <<<"$compare" | grep -Ev '^(\.github/|docs/|.*\.md$|scripts/assert-evaluator-provider-authority\.sh$|scripts/assert-core-production-authority\.sh$|scripts/assert-team-core-authority\.sh$|scripts/assert-greenfield-core-production-authority(\.test)?\.mjs$|lib/team-production-release-governance\.test\.ts$)' || true)"
             [ -z "$unexpected" ]
           }
           rollback() {
@@ -290,7 +312,7 @@ jobs:
           }
 
           bash scripts/assert-live-issue-authority.sh "$repo" "$ISSUE_NUMBER" "[GPT] Team runtime production release" "$AUTH_BODY_HASH"
-          bash scripts/assert-core-production-authority.sh "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Core authority drifted before Team promotion."
+          bash scripts/assert-team-core-authority.sh "$CORE_AUTHORITY_MODE" "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Core authority drifted before Team promotion."
           evaluator_now="$(bash scripts/assert-evaluator-provider-authority.sh "$EVALUATOR_SECRET_ISSUE" "$EVALUATOR_SECRET_RUN_ID")" || fail "Evaluator authority drifted before Team promotion."
           [ "$(jq -r '.teamSha' <<<"$evaluator_now")" = "$TEAM_SHA" ] && [ "$(jq -r '.evaluatorSha' <<<"$evaluator_now")" = "$EVALUATOR_SOURCE_SHA" ] && [ "$(jq -r '.version' <<<"$evaluator_now")" = "$EVALUATOR_VERSION" ] && [ "$(jq -r '.deployment' <<<"$evaluator_now")" = "$EVALUATOR_DEPLOYMENT" ] || fail "Evaluator provider identity drifted before Team promotion."
           deployments_predeploy="$(curl -fsS "${api}/accounts/${CF_ACCOUNT_ID}/workers/scripts/${TEAM_WORKER}/deployments" "${auth[@]}")" || fail "Cannot re-read Team deployment immediately before promotion."
@@ -375,7 +397,7 @@ jobs:
           final_marker="$(jq -r '.result.deployments[0].annotations["workers/message"] // empty' <<<"$final")"
           [ "$final_deployment" = "$candidate_deployment_id" ] && [ "$final_active" = "$TEAM_VERSION" ] && [ "$final_marker" = "$deployment_marker" ] || fail "Team deployment drifted before terminal PASS."
           bash scripts/assert-live-issue-authority.sh "$repo" "$ISSUE_NUMBER" "[GPT] Team runtime production release" "$AUTH_BODY_HASH"
-          bash scripts/assert-core-production-authority.sh "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Core authority drifted before Team PASS."
+          bash scripts/assert-team-core-authority.sh "$CORE_AUTHORITY_MODE" "$CORE_SHA" "$CORE_DEPLOYMENT_ID" "$CORE_RELEASE_ISSUE" "$CORE_RELEASE_RUN_ID" || fail "Core authority drifted before Team PASS."
           evaluator_final="$(bash scripts/assert-evaluator-provider-authority.sh "$EVALUATOR_SECRET_ISSUE" "$EVALUATOR_SECRET_RUN_ID")" || fail "Evaluator authority drifted before Team PASS."
           [ "$(jq -r '.teamSha' <<<"$evaluator_final")" = "$TEAM_SHA" ] && [ "$(jq -r '.evaluatorSha' <<<"$evaluator_final")" = "$EVALUATOR_SOURCE_SHA" ] && [ "$(jq -r '.version' <<<"$evaluator_final")" = "$EVALUATOR_VERSION" ] && [ "$(jq -r '.deployment' <<<"$evaluator_final")" = "$EVALUATOR_DEPLOYMENT" ] || fail "Evaluator provider identity drifted before Team PASS."
           promotion_attempted=0

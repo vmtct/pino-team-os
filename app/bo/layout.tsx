@@ -7,6 +7,7 @@ import { authorizeBoShell, BoShellGateError, type BoShellContext, type BoShellGa
 import { BoSessionBoundary } from "./BoSessionBoundary";
 import { isBoStagingRouteAdmitted } from "./architecture/bo-staging-route-policy";
 import { boSkeletonEnabled } from "@/lib/bo-skeleton";
+import { boProductionNativeReadsEnabled, type BoProductionNativeReadEnv } from "@/lib/bo-production-native-read";
 import { BoRuntimeBoundary } from "./components/registration/BoRuntimeBoundary";
 import {BO_RETURN_HEADER,BO_STAGING_RETURN_HOST,boStagingAuthPath,safeBoStagingReturnTo} from "@/lib/bo-staging-return-to";
 
@@ -15,15 +16,17 @@ export const dynamic = "force-dynamic";
 export default async function BoLayout({ children }: { children: React.ReactNode }) {
   let currentUser: BoShellContext;
   let uiOnly = false;
+  let productionNativeReads = false;
   let routePath = "";
   let returnTo:string|null=null;
   try {
     const incoming = await headers();
     const requestHeaders = new Headers(incoming);
     if(requestHeaders.get("host")===BO_STAGING_RETURN_HOST)returnTo=safeBoStagingReturnTo(requestHeaders.get(BO_RETURN_HEADER),true);
-    const { env } = await getCloudflareContext({ async: true }) as unknown as { env: BoShellGateEnv & { APP_ENV?: string; BO_UI_ONLY?: string } };
+    const { env } = await getCloudflareContext({ async: true }) as unknown as { env: BoShellGateEnv & BoProductionNativeReadEnv };
     currentUser = await authorizeBoShell(requestHeaders, env);
     uiOnly = boSkeletonEnabled(env, requestHeaders.get("host") || "");
+    productionNativeReads = boProductionNativeReadsEnabled(env, requestHeaders.get("host") || "");
     routePath = requestHeaders.get("x-pino-bo-runtime-path") || "";
   } catch (error) {
     if (error instanceof BoShellGateError && error.code === "ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED" && returnTo) redirect(boStagingAuthPath("/staff-password/change",returnTo));
@@ -40,8 +43,8 @@ export default async function BoLayout({ children }: { children: React.ReactNode
     {/* Still consumed by retained V2.3 data-grid interiors, never the outer chrome. */}
     <link rel="stylesheet" href="/bo-legacy-foundation.css" />
     <BoSessionBoundary />
-    <BoRuntimeBoundary currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly}>
-      <BoApplicationShell currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly}>
+    <BoRuntimeBoundary currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads}>
+      <BoApplicationShell currentUser={{ displayName: currentUser.displayName, email: currentUser.email }} staging={uiOnly} productionNativeReads={productionNativeReads}>
         {children}
       </BoApplicationShell>
     </BoRuntimeBoundary>

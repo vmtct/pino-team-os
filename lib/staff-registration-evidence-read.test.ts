@@ -26,6 +26,13 @@ test("PAP-2488 exact original evidence, unknown consent/gender and private docum
   const scalar = { ...data, documents: [], documentMetadataAuthorized: false };
   assert.deepEqual(decodeApprovedRegistrationEvidence(scalar, selection), scalar);
 });
+test("PAP-2488 accepts only canonical submitted gender or historical null", () => {
+  for (const gender of ["MALE", "FEMALE", null] as const) {
+    const data = seed();
+    const raw = { ...data, original: { ...data.original, gender } };
+    assert.deepEqual(decodeApprovedRegistrationEvidence(raw, selection), raw);
+  }
+});
 test("PAP-2488 wrong Staff/registration/Center fails closed", () => {
   for (const key of ["staffMemberId", "registrationId", "selectedCenterId"] as const)
     assert.throws(() => decodeApprovedRegistrationEvidence({ ...seed(), [key]: id(9) }, selection));
@@ -40,7 +47,7 @@ test("PAP-2488 rejects extra fields, invalid metadata and invented historical fa
     { ...data, consentAccepted: "true" },
     { ...data, consentAccepted: 1 },
     { ...data, registrationVersion: 0 },
-    { ...data, original: { ...data.original, gender: "FEMALE" } },
+    ...["female", "", "OTHER", false, 1, undefined, {}, ["MALE"]].map(gender => ({ ...data, original: { ...data.original, gender } })),
     { ...data, original: { ...data.original, extra: "synthetic" } },
     { ...data, documents: [{ ...data.documents[0], objectKey: "synthetic" }] },
     { ...data, documents: [{ ...data.documents[0], byteSize: 0 }] },

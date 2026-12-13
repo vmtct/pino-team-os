@@ -97,7 +97,7 @@ export default function StaffRegistrationPage() {
             <label>Email cá nhân<input name="email" type="email" autoComplete="email" maxLength={320} required /></label>
             <label>Số điện thoại<input name="mobile" type="tel" autoComplete="tel" maxLength={30} required /></label>
             <label>Ngày sinh<input name="dateOfBirth" type="date" required /></label>
-            {localReview&&<label>Giới tính<select name="gender" defaultValue=""><option value="">Chưa cung cấp</option>{STAFF_GENDER_OPTIONS.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}</select></label>}
+            <label>Giới tính<select name="gender" defaultValue=""><option value="">Chưa cung cấp</option>{STAFF_GENDER_OPTIONS.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}</select></label>
             <label className={styles.span2}>Địa chỉ hiện tại<textarea name="currentAddress" rows={3} maxLength={500} required /></label>
           </div>
         </section>

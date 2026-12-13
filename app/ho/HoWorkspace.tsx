@@ -31,20 +31,22 @@ const source: BoWorkspaceSource = {
   return record;
  },
 };
-export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSchema[]>({module,content,tdd,tddAdapter}:{module:HoModule|"languageMappings";content?:ReactNode;tdd?:TddStage<F>;tddAdapter?:SurfaceWorkspaceProps<F>}) {
+export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSchema[]>({module,content,tdd,tddAdapter,productionReadOnly=false}:{module:HoModule|"languageMappings";content?:ReactNode;tdd?:TddStage<F>;tddAdapter?:SurfaceWorkspaceProps<F>;productionReadOnly?:boolean}) {
  const [displayName, setDisplayName] = useState<string | null>(null);
  const [workshopVisible,setWorkshopVisible]=useState(false);
  const [personVisible,setPersonVisible]=useState(false);
  useEffect(()=>{
+   if(productionReadOnly)return;
    const ctl=new AbortController();
    void canOpenWorkshop("HO",null,ctl.signal).then(allowed=>{if(!ctl.signal.aborted)setWorkshopVisible(allowed);});
    void import("./system/people/person-read-client").then(async ({createPersonReader})=>{try{await createPersonReader().unlinkedCounts(ctl.signal);if(!ctl.signal.aborted)setPersonVisible(true);}catch{/* fail closed */}});
    return ()=>ctl.abort();
- },[]);
+ },[productionReadOnly]);
  const admittedSource=useMemo<BoWorkspaceSource>(()=>{
+   if(productionReadOnly)return {...source,modules:{centers:source.modules.centers!}};
    if(workshopVisible&&personVisible)return source;
    return {...source,modules:Object.fromEntries(Object.entries(source.modules).filter(([key])=>(key!=="mytimeWorkshops"||workshopVisible||module==="mytimeWorkshops")&&(key!=="people"||personVisible||module==="people")))};
- },[workshopVisible,personVisible,module]);
+ },[workshopVisible,personVisible,module,productionReadOnly]);
  useEffect(() => {
    const controller = new AbortController();
    void fetch("/api/bo/context", { cache: "no-store", signal: controller.signal })
@@ -56,7 +58,7 @@ export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSch
          if (!controller.signal.aborted) setDisplayName(context.displayName.trim());
          return;
        }
-       if (typeof context?.staffMemberId === "string" && context.staffMemberId) {
+       if (!productionReadOnly && typeof context?.staffMemberId === "string" && context.staffMemberId) {
          try {
            const staff = (await boApi.staffRecords()).find(item => item.id === context.staffMemberId);
            if (staff?.displayLabel?.trim()) {
@@ -68,6 +70,6 @@ export function HoWorkspace<F extends readonly FieldSchema[] = readonly FieldSch
        if (!controller.signal.aborted && typeof context?.email === "string") setDisplayName(context.email);
      }).catch(() => { /* neutral fallback; no inferred identity */ });
    return () => controller.abort();
- }, []);
+ }, [productionReadOnly]);
  return <BoRegistrationWorkspace source={admittedSource} moduleKey={module} currentUser={{displayName}} content={content} tdd={tdd} tddAdapter={tddAdapter}/>;
 }

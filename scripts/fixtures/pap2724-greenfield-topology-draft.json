@@ -1,0 +1,218 @@
+{
+  "kind": "PAP2724_GREENFIELD_HOSTED_TOPOLOGY_DRAFT",
+  "scope": "ho-bo-tos-mvp-v1",
+  "runId": "1",
+  "sourceReviewRun": 49093861994,
+  "sourceReview": "PASS_SOURCE_ONLY",
+  "pins": {
+    "input": "b2c573ed14a2405b228381bd02ca5e17b4c02f19949ca83e25f2b6887e7237fa",
+    "source": "ce922500bf1a3643056724ec532de23beb2a26e7",
+    "tree": "94040b36b89c491851f4a3d0b068ad2a7cc869a8",
+    "coreSource": "63eaab0c0c613908047c197d00ff9e6414d5ce5b",
+    "coreTree": "ad34efc0cb1f1edd79b4416fabfffb9bbd65814a",
+    "coreVersion": "f38cb133-8201-47a3-8de1-3812314a762f",
+    "sourceReviewRun": 49093861994
+  },
+  "resourceNames": {
+    "core": "pino-qa-m12-1-core",
+    "team": "pino-qa-m12-1-team",
+    "caller": "pino-qa-m12-1-caller",
+    "d1": "pino-qa-m12-1-d1",
+    "media": "pino-qa-m12-1-media",
+    "staffDocs": "pino-qa-m12-1-staff-docs",
+    "memberMedia": "pino-qa-m12-1-member-media"
+  },
+  "createBudget": {
+    "workers": 3,
+    "d1": 1,
+    "r2": 3
+  },
+  "cleanupOrder": [
+    "pino-qa-m12-1-caller",
+    "pino-qa-m12-1-team",
+    "pino-qa-m12-1-core",
+    "pino-qa-m12-1-member-media",
+    "pino-qa-m12-1-staff-docs",
+    "pino-qa-m12-1-media",
+    "pino-qa-m12-1-d1"
+  ],
+  "configs": {
+    "team": {
+      "workers_dev": false,
+      "preview_urls": false,
+      "keep_vars": false,
+      "name": "pino-qa-m12-1-team",
+      "main": "worker.ho-production.js",
+      "compatibility_date": "2026-08-11",
+      "compatibility_flags": [
+        "nodejs_compat"
+      ],
+      "assets": {
+        "binding": "ASSETS",
+        "directory": "assets",
+        "run_worker_first": [
+          "/*"
+        ],
+        "not_found_handling": "none"
+      },
+      "vars": {
+        "APP_ENV": "production",
+        "HO_PRODUCTION_ADMISSION": "enabled",
+        "HO_PRODUCTION_ACCESS_READS": "users-roles-audit-read-v1",
+        "HO_PRODUCTION_NATIVE_BE": "m11-native-be-v1",
+        "BO_PRODUCTION_NATIVE_BE": "m11-native-be-v1",
+        "TEAM_M11_SHELL_ONLY": "ho-bo-tos-shell-v1",
+        "TOS_PRODUCTION_ADMISSION": "m11-shell-only-v1",
+        "TOS_PRODUCTION_NATIVE_BE": "m11-native-shift-v1",
+        "TOS_PRODUCTION_RECEPTION_BE": "m11-native-reception-v1",
+        "TOS_PRODUCTION_PASS_WRITE": "disabled",
+        "TOS_PRODUCTION_CONTEXT_READS": "m11-context-reads-v1",
+        "TOS_PRODUCTION_STATION_READS": "m11-station-read-v1",
+        "TOS_PRODUCTION_CLASSROOM_READS": "m11-classroom-read-v1",
+        "BO_PRODUCTION_NATIVE_READS": "disabled",
+        "PAP2715_HO_PRODUCTION_COMPATIBILITY": "disabled",
+        "FOUNDER_EMAIL": "qa-pap2724-founder@example.invalid",
+        "HO_PRODUCTION_FOUNDER_USER_IDS": "019d0000-0001-7000-8000-000000000001"
+      },
+      "services": [
+        {
+          "binding": "PINO_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "FounderControlPlane"
+        },
+        {
+          "binding": "PINO_WORKFORCE_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "WorkforceControlPlane"
+        },
+        {
+          "binding": "PINO_BO_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "BoAccessControlPlane"
+        },
+        {
+          "binding": "PINO_STAFF_REGISTRATION_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "StaffRegistrationControlPlane"
+        },
+        {
+          "binding": "PINO_TOS_LEARNING_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "TosLearningControlPlane"
+        },
+        {
+          "binding": "PINO_STAFF_PASSWORD_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "StaffPasswordControlPlane"
+        },
+        {
+          "binding": "PINO_PINORIA_TV_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "PinoriaTvControlPlane"
+        },
+        {
+          "binding": "PINO_TV_RUNTIME_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "DisplayRuntimeControlPlane"
+        },
+        {
+          "binding": "PINO_HO_EDITORIAL_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "HoEditorialControlPlane"
+        },
+        {
+          "binding": "PINO_HO_ITEM_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "HoPinoriaItemControlPlane"
+        },
+        {
+          "binding": "PINO_HO_WORLD_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "HoWorldControlPlane"
+        },
+        {
+          "binding": "PINO_WORKFORCE_NETWORK_CORE",
+          "service": "pino-qa-m12-1-core",
+          "entrypoint": "WorkforceNetworkPresenceControlPlane"
+        }
+      ]
+    },
+    "core": {
+      "workers_dev": false,
+      "preview_urls": false,
+      "keep_vars": false,
+      "name": "pino-qa-m12-1-core",
+      "main": "index.js",
+      "compatibility_date": "2026-08-13",
+      "compatibility_flags": [
+        "nodejs_compat"
+      ],
+      "vars": {
+        "APP_ENV": "production",
+        "PINO_GREENFIELD_INGRESS_MODE": "OPEN",
+        "MEMBER_MEDIA_BUCKET_IDENTITY": "pino-member-media-cutover-pap1017"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "pino-qa-m12-1-d1",
+          "database_id": null
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "MEDIA",
+          "bucket_name": "pino-qa-m12-1-media"
+        },
+        {
+          "binding": "STAFF_DOCUMENTS",
+          "bucket_name": "pino-qa-m12-1-staff-docs"
+        },
+        {
+          "binding": "MEMBER_MEDIA",
+          "bucket_name": "pino-qa-m12-1-member-media"
+        }
+      ]
+    },
+    "caller": {
+      "workers_dev": false,
+      "preview_urls": false,
+      "keep_vars": false,
+      "name": "pino-qa-m12-1-caller",
+      "main": "private-caller.mjs",
+      "compatibility_date": "2026-08-13",
+      "services": [
+        {
+          "binding": "TARGET",
+          "service": "pino-qa-m12-1-team"
+        }
+      ]
+    }
+  },
+  "requiresEphemeralSecrets": [
+    "STAFF_PASSWORD_PEPPER",
+    "PINO_BOOTSTRAP_FOUNDER_PASSWORD",
+    "STAFF_REGISTRATION_PII_KEY"
+  ],
+  "excludedLiveBindings": [
+    "PINO_ACCESS_SYNC",
+    "PINO_STAFF_PASSWORD_EMAIL",
+    "NOTION_TOKEN",
+    "SCHEDULE_E2E_SECRET"
+  ],
+  "unresolved": [
+    "PROTECTED_HOSTED_CORE_PACKAGE_BYTES_AND_MIGRATION_ORDER",
+    "FRESH_PROVIDER_BASELINE_AND_INDEPENDENT_CLEANUP_AUTHORITY",
+    "ACTUAL_RUN_OWNED_RESOURCE_ABSENCE_AND_D1_ID",
+    "EXACT_NATIVE_SYNTHETIC_FIXTURE_IMPORT_AND_READBACK",
+    "ALL_ENABLED_ACTION_AND_EVALUATOR_DEPENDENCY_DISPOSITION",
+    "HOSTED_PRIVATE_CALLER_ROLE_ASSET_AND_CLEANUP_EVIDENCE"
+  ],
+  "syntheticOnly": true,
+  "liveData": false,
+  "publicIngress": false,
+  "providerMutation": false,
+  "hostedAuthorized": false,
+  "releaseAuthorized": false,
+  "sendable": false
+}

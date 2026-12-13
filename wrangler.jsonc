@@ -1,15 +1,15 @@
 {
   "$schema":"node_modules/wrangler/config-schema.json",
   "name":"pino-team-os",
-  "main":".open-next/worker.js",
+  "main":"worker.ho-production.mjs",
   "compatibility_date":"2026-08-11",
   "compatibility_flags":["nodejs_compat"],
-  "assets":{"binding":"ASSETS","directory":".open-next/assets"},
+  "assets":{"binding":"ASSETS","directory":".open-next/assets","run_worker_first":["/*"],"not_found_handling":"none"},
   "observability":{"enabled":true},
   "send_email":[{"name":"PINO_STAFF_PASSWORD_EMAIL"}],
   // CF_ACCESS_BO_AUD is environment-specific deployment configuration and is intentionally not committed.
   // Production ingress is a separate gated operation; source deploys must not attach TOS/BO custom domains implicitly.
-  "vars":{"FOUNDER_EMAIL":"minhtri.van42@gmail.com,chuthhang@gmail.com","STAFF_PASSWORD_RESET_FROM_EMAIL":"no-reply@pinohouse.art"},
+  "vars":{"FOUNDER_EMAIL":"minhtri.van42@gmail.com,chuthhang@gmail.com","STAFF_PASSWORD_RESET_FROM_EMAIL":"no-reply@pinohouse.art","HO_PRODUCTION_ADMISSION":"disabled","HO_PRODUCTION_FOUNDER_USER_IDS":""},
   "services":[
     {"binding":"PINO_CORE","service":"pino-core","entrypoint":"FounderControlPlane"},
     {"binding":"PINO_WORKFORCE_CORE","service":"pino-core","entrypoint":"WorkforceControlPlane"},

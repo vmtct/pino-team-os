@@ -10,7 +10,11 @@ const B = "0199f001-0000-7000-8000-000000000002";
 test("PAP-1327: central manifest adopts only audited Center read contracts", () => {
   for (const key of BO_CENTER_READ_WAVE1) assert.equal(boCenterModuleScope(key), "CENTER");
   for (const key of ["subscriptions", "parents"]) assert.equal(boCenterModuleScope(key), "MIXED");
-  for (const key of ["staffs", "missions", "audits", "unknown"]) assert.equal(boCenterModuleScope(key), "UNVERIFIED");
+  for (const key of ["staffs", "missions", "unknown"]) assert.equal(boCenterModuleScope(key), "UNVERIFIED");
+  // PAP-1545: existing Core access.audit.view is GLOBAL, never a Center-derived grant.
+  assert.equal(boCenterModuleScope("audits"), "GLOBAL");
+  assert.equal(boScopedModuleHref("/bo?module=audits", "audits", A, [A]), "/bo?module=audits");
+  assert.throws(() => scopedBoReadFetcher("audits", fetch, A));
   assert.equal(boScopedModuleHref("/bo?module=classes&record=old#detail", "classes", A, [A]), "/bo?module=classes&centerId=" + A);
   assert.equal(boScopedModuleHref("/bo?module=subscriptions", "subscriptions", A, [A]), "/bo?module=subscriptions");
   assert.equal(boScopedModuleHref("/bo?module=classes", "classes", B, [A]), "/bo?module=classes");
@@ -31,7 +35,7 @@ test("PAP-1327: URL precedence denies forged/deauthorized hints; stored selectio
 
 test("PAP-1327: one authenticated global BO provider, not per-module switcher instances", () => {
   const src = readFileSync("app/bo/components/registration/BoRuntimeBoundary.tsx", "utf8");
-  assert.match(src, /RuntimeContext.Provider value=\{currentUser\}><BoCenterSelectionProvider>\{children\}<\/BoCenterSelectionProvider>/);
+  assert.match(src, /RuntimeContext.Provider value=\{staging \? currentUser : null\}><BoCenterSelectionProvider>\{children\}<\/BoCenterSelectionProvider>/);
   assert.equal((src.match(/<BoCenterSelectionProvider>/g) ?? []).length, 1);
   assert.match(src, /boCenterModuleScope\(moduleKey\) === "CENTER"/);
   assert.match(src, /scopedBoReadFetcher\(key, fetcher, selected\)/);

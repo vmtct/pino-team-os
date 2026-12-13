@@ -28,6 +28,7 @@ function isScopedTosCanonicalPath(pathname:string):boolean{
 }
 import {HO_BILLS_API,isHoBillsRequest} from "./ho-bills-contract";
 import { HO_PAGE_PATHS, HO_HOME_PATH } from "./ho-routes";
+import { targetsHoProductionHost } from "./ho-production-admission";
 import { GLOBAL_TERMS_API, isGlobalTermsRequest } from "./ho-global-terms-contract";
 export const HO_STAGING_HOSTNAME = "ho.staging.pinohouse.art";
 export const TOS_HOSTNAME = "tos.pinohouse.art";
@@ -48,6 +49,9 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  // PAP-1017: an unmounted HO Production host must never use the generic BO fallback.
+  // Keep this deny until the independently reviewed exact request gate is wired.
+  if (targetsHoProductionHost(host)) return { action: "not_found" };
   if (/^\/api\/bo\/workforce\/staff-records\/[^/]*\/current-bank-(?:profile|correction)(?:\/|$)/i.test(pathname)) {
     const bank=matchStaffBankPath(pathname.slice("/api/bo/".length));
     return {action: hostname===BO_STAGING_HOSTNAME && bank && method===(bank.operation==="read"?"GET":"POST")?"next":"not_found"};
@@ -384,8 +388,6 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   }
 
   if (hostname === HO_STAGING_HOSTNAME) {
-    // PAP-2490: exact presentation-only Founder review; Worker and server layout independently authenticate.
-    if (pathname === "/staff/register") return {action:method==="GET"||method==="HEAD"?"next":"not_found"};
     const p = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
     // PAP-1669 / PLT-ATTR FSG2: exact HO Founder-only Custom Attributes routes.
     const attributeBase = p === "/api/ho/custom-attributes/definitions";

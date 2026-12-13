@@ -5,6 +5,7 @@ import { BoProperties } from "@/app/bo/components/BoProperties";
 import { BoApiError } from "@/lib/bo-api-error";
 import { formatPinoDateOnly, formatPinoDateTime } from "@/lib/pino-datetime";
 import { readNativeStaffDossier } from "@/lib/staff-directory-native-read";
+import { staffGenderLabel } from "@/lib/staff-registration-gender";
 import type { ApprovedRegistrationEvidence, SelectedRegistrationDossier } from "@/lib/staff-registration-evidence-read";
 import { surfaceSession, type CenterSource, type SurfaceSession } from "@/lib/workspace-adapters/session";
 
@@ -31,7 +32,7 @@ function OriginalEvidence({ evidence }: { evidence: ApprovedRegistrationEvidence
       { key: "email", label: "Email cá nhân", value: row.email },
       { key: "mobile", label: "Số điện thoại", value: row.mobile },
       { key: "dateOfBirth", label: "Ngày sinh", value: formatPinoDateOnly(row.dateOfBirth) },
-      { key: "gender", label: "Giới tính", value: "Chưa có dữ liệu gốc" },
+      { key: "gender", label: "Giới tính", value: row.gender === null ? "Chưa có dữ liệu gốc" : staffGenderLabel(row.gender) },
       { key: "currentAddress", label: "Địa chỉ hiện tại khi đăng ký", value: row.currentAddress },
     ]}/>
     <div className="v24-section-heading"><h4>Xác minh CCCD đã gửi</h4></div>

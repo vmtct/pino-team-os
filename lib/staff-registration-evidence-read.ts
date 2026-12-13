@@ -1,4 +1,5 @@
 import { adapterError, type SurfaceSession } from "./workspace-adapters/session";
+import { isStaffGender, type StaffGender } from "./staff-registration-gender";
 
 /** PAP-2488/PAP-2444. Exact Core original-evidence contract. No route or fixture admission. */
 export type RegistrationEvidenceSelection = Readonly<{
@@ -8,7 +9,7 @@ export type RegistrationEvidenceSelection = Readonly<{
 }>;
 type OriginalEvidence = {
   legalName: string; email: string; mobile: string | null;
-  dateOfBirth: string | null; gender: null; currentAddress: string | null;
+  dateOfBirth: string | null; gender: StaffGender; currentAddress: string | null;
   governmentIdNumber: string | null; bankName: string | null;
   bankAccountNumber: string | null; bankAccountHolder: string | null; bankBranch: string | null;
 };
@@ -54,9 +55,9 @@ function integer(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): nu
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) fail();
   return value;
 }
-function unknownEvidence(value: unknown): null {
-  if (value !== null) fail();
-  return null;
+function originalGender(value: unknown): StaffGender {
+  if (!isStaffGender(value)) fail();
+  return value;
 }
 function affirmativeConsent(value: unknown): true | null {
   if (value === true || value === null) return value;
@@ -88,7 +89,7 @@ export function decodeApprovedRegistrationEvidence(value: unknown, selection: Re
     original: {
       legalName: requiredText(original.legalName), email: requiredText(original.email),
       mobile: optionalText(original.mobile), dateOfBirth: optionalText(original.dateOfBirth),
-      gender: unknownEvidence(original.gender), currentAddress: optionalText(original.currentAddress),
+      gender: originalGender(original.gender), currentAddress: optionalText(original.currentAddress),
       governmentIdNumber: optionalText(original.governmentIdNumber), bankName: optionalText(original.bankName),
       bankAccountNumber: optionalText(original.bankAccountNumber), bankAccountHolder: optionalText(original.bankAccountHolder),
       bankBranch: optionalText(original.bankBranch),

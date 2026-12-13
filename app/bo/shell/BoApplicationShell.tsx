@@ -13,6 +13,7 @@ import { unifiedBoWorkspaceSource } from "../architecture/bo-unified-workspace-s
 import { boNavigation } from "../navigation";
 import {openingEvidenceBoModule} from "@/lib/opening-evidence-host-contract";
 import { nativePayrollModule } from "@/lib/bo-native-payroll-route";
+import { boProductionNativeReadPath, isBoProductionNativeReadModule } from "@/lib/bo-production-native-read";
 
 // Keep Production's existing destinations and content dispatch. Staging-only
 // adapters and aliases are not enabled by adopting the shared presentation.
@@ -47,9 +48,10 @@ const stagingSource: BoWorkspaceSource = {
 };
 
 /** One BO chrome owner for content-only and workspace-owning routes on both hosts. */
-export function BoApplicationShell({ currentUser, staging, children }: {
+export function BoApplicationShell({ currentUser, staging, productionNativeReads = false, children }: {
   currentUser: Pick<BoShellContext, "displayName" | "email">;
   staging: boolean;
+  productionNativeReads?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -113,6 +115,15 @@ export function BoApplicationShell({ currentUser, staging, children }: {
       : boScopedModuleHref(stagingSource.routeForModule!(key), key,
         center?.selected ?? "", center?.centers.map(item => item.id) ?? []),
   }), [center?.selected, center?.centers, centerId, showAccounts, showPosts, showGuests, showWorkshop]);
+  const productionScopedSource = useMemo<BoWorkspaceSource>(() => ({
+    ...productionSource,
+    routeForModule: key => {
+      const href = productionSource.routeForModule!(key);
+      return productionNativeReads && isBoProductionNativeReadModule(key) && !center?.loading && !center?.error
+        ? boScopedModuleHref(href, key, center?.selected ?? "", center?.centers.map(c => c.id) ?? [])
+        : href;
+    },
+  }), [productionNativeReads, center?.loading, center?.error, center?.selected, center?.centers]);
   const productionDestination = destinations.find(item => item.href === pathname)
     ?? destinations.filter(item => item.href !== "/bo" && pathname.startsWith(item.href + "/"))
       .sort((left, right) => right.href.length - left.href.length)[0];
@@ -122,6 +133,6 @@ export function BoApplicationShell({ currentUser, staging, children }: {
     : pathname==="/bo/running-classes"?"classes":pathname==="/bo/workforce/staffs"?"staffs":nativePayrollModule(pathname) ?? openingEvidenceBoModule(pathname) ?? pathname.slice("/bo/".length);
   return <BoRegistrationWorkspace shellOnly currentUser={currentUser}
     moduleKey={staging ? stagingKey : productionKey}
-    source={staging ? scopedSource : productionSource}
-    content={<BoContentCenterBoundary staging={staging}>{children}</BoContentCenterBoundary>} />;
+    source={staging ? scopedSource : productionScopedSource}
+    content={<BoContentCenterBoundary staging={staging} productionNativeRead={productionNativeReads && boProductionNativeReadPath(pathname)}>{children}</BoContentCenterBoundary>} />;
 }

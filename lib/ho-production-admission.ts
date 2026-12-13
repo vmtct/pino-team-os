@@ -1,0 +1,108 @@
+export const HO_PRODUCTION_HOSTNAME = "ho.pinohouse.art";
+
+export interface HoProductionAdmissionEnv {
+  APP_ENV?: string;
+  HO_PRODUCTION_ADMISSION?: string;
+  HO_PRODUCTION_FOUNDER_USER_IDS?: string;
+}
+
+export function isHoProductionHost(host: string): boolean {
+  return host.toLowerCase() === HO_PRODUCTION_HOSTNAME;
+}
+
+/** Recognize malformed aliases only to deny them; never treat them as admission. */
+export function targetsHoProductionHost(host: string): boolean {
+  return host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "") === HO_PRODUCTION_HOSTNAME;
+}
+
+export function hoProductionFounderCohort(
+  host: string,
+  env: HoProductionAdmissionEnv,
+): string[] | null {
+  if (!isHoProductionHost(host) || env.APP_ENV !== "production" || env.HO_PRODUCTION_ADMISSION !== "enabled") {
+    return null;
+  }
+
+  const ids = (env.HO_PRODUCTION_FOUNDER_USER_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean);
+  return ids.length > 0 ? ids : null;
+}
+
+// First rollout contract for the separately reviewed ingress. Business-data writes
+// stay out of this allowlist. Session endpoints use the existing Staff flow.
+const readPages = new Set(["/", "/ho", "/ho/centers", "/staff-login", "/staff-password/change"]);
+const readApis = new Set(["/api/staff-auth/status", "/api/bo/context", "/api/bo/centers"]);
+const sessionCommands = new Set(["/api/staff-auth/login", "/api/staff-auth/logout", "/api/staff-auth/change-password"]);
+
+export function hoProductionRouteAllowed(pathname: string, method: string): boolean {
+  if (method === "GET") return readPages.has(pathname) || readApis.has(pathname);
+  if (method === "HEAD") return readPages.has(pathname);
+  return method === "POST" && sessionCommands.has(pathname);
+}
+
+export const HO_PRODUCTION_ORIGIN = "https://" + HO_PRODUCTION_HOSTNAME;
+const centerRecordPattern = /^[A-Za-z0-9_-]{1,100}$/;
+
+/** Same-origin, exact Centers continuation. This is navigation, never authorization. */
+export function safeHoProductionReturnTo(raw: string | null | undefined): string | null {
+  if (!raw || raw.length > 512 || !raw.startsWith("/") || raw.startsWith("//") || /[\\\x00-\x20\x7f#]/.test(raw)) return null;
+  const path = raw.split("?")[0];
+  if (path !== "/ho" && path !== "/ho/centers") return null;
+  try {
+    const parsed = new URL(raw, HO_PRODUCTION_ORIGIN);
+    if (parsed.origin !== HO_PRODUCTION_ORIGIN || parsed.pathname !== path || parsed.hash) return null;
+    const entries = [...parsed.searchParams.entries()];
+    if (entries.length === 0) return path;
+    if (path !== "/ho/centers" || entries.length !== 1 || entries[0]![0] !== "record" || !centerRecordPattern.test(entries[0]![1])) return null;
+    return path + "?record=" + encodeURIComponent(entries[0]![1]);
+  } catch { return null; }
+}
+
+export function hoProductionReturnFromSearch(search: string): string | null {
+  const values = new URLSearchParams(search).getAll("returnTo");
+  return values.length === 1 ? safeHoProductionReturnTo(values[0]) : null;
+}
+
+export function hoProductionAuthContinuation(path: "/staff-login" | "/staff-password/change", search: string): string {
+  const ret = hoProductionReturnFromSearch(search);
+  return ret ? path + "?" + new URLSearchParams({returnTo:ret}).toString() : path;
+}
+
+export function isHoProductionCentersRead(path: string, method: string): boolean {
+  return method === "GET" && (path === "/api/bo/context" || path === "/api/bo/centers");
+}
+
+export type HoProductionIngressDecision = "not_targeted" | "deny" | "redirect_centers" | "application" | "framework_static";
+
+/** Pure ingress contract. The trusted Worker/middleware will supply env; the
+ * authenticated layout and BFF still independently enforce canonical Founder proof.
+ * No activation is performed here. Never send protected HO CSS through ASSETS. */
+export function decideHoProductionIngress(request: Request, env: HoProductionAdmissionEnv): HoProductionIngressDecision {
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? "";
+  if (!targetsHoProductionHost(host) && !targetsHoProductionHost(url.host)) return "not_targeted";
+  if (url.origin !== HO_PRODUCTION_ORIGIN || !isHoProductionHost(host) || url.username || url.password || url.hash || !hoProductionFounderCohort(host, env)) return "deny";
+  const { pathname } = url;
+  const method = request.method;
+  const read = method === "GET" || method === "HEAD";
+  if (read && pathname.startsWith("/_next/static/")) {
+    const segments = pathname.slice("/_next/static/".length).split("/");
+    return !url.search && segments.length >= 2 && segments.every(part => /^[A-Za-z0-9._-]+$/.test(part) && part !== "." && part !== "..") ? "framework_static" : "deny";
+  }
+  if (read && pathname === "/bo-skeleton/ho-scoped.css") return url.search ? "deny" : "application";
+  if (!hoProductionRouteAllowed(pathname, method)) return "deny";
+  if (method === "POST") return !url.search && request.headers.get("origin") === HO_PRODUCTION_ORIGIN ? "application" : "deny";
+  if (readApis.has(pathname)) return url.search ? "deny" : "application";
+  const params = new URLSearchParams(url.searchParams);
+  if (params.has("_rsc")) {
+    const keys = params.getAll("_rsc");
+    if (request.headers.get("rsc") !== "1" || keys.length !== 1 || !/^[A-Za-z0-9_-]{1,128}$/.test(keys[0]!)) return "deny";
+    params.delete("_rsc");
+  }
+  if (pathname === "/") return params.size === 0 ? "redirect_centers" : "deny";
+  if (pathname === "/ho" || pathname === "/ho/centers") {
+    const continuation = pathname + (params.size ? "?" + params.toString() : "");
+    return safeHoProductionReturnTo(continuation) ? "application" : "deny";
+  }
+  if (params.size === 0) return "application";
+  return params.size === 1 && params.has("returnTo") && safeHoProductionReturnTo(params.get("returnTo")) ? "application" : "deny";
+}

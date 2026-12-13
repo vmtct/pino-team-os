@@ -2,12 +2,13 @@
 import { FormEvent, useEffect, useState } from "react";
 import styles from "./staff-login.module.css";
 import { hoStagingReturnFromSearch, HO_HOME_PATH } from "@/lib/ho-routes";
+import { isHoProductionHost, hoProductionReturnFromSearch, hoProductionAuthContinuation } from "@/lib/ho-production-admission";
 import { BO_STAGING_RETURN_HOST, boStagingReturnFromSearch, boStagingAuthContinuation } from "@/lib/bo-staging-return-to";
 import { TOS_STAGING_RETURN_HOST, tosStagingReturnFromSearch, tosStagingAuthContinuation } from "@/lib/tos-staging-return-to";
 
-function homePath() { if (window.location.hostname === TOS_STAGING_RETURN_HOST) return tosStagingReturnFromSearch(window.location.search) ?? "/tos-v4"; if (window.location.hostname === "ho.staging.pinohouse.art") return hoStagingReturnFromSearch(window.location.search) ?? HO_HOME_PATH; if (window.location.hostname === BO_STAGING_RETURN_HOST) return boStagingReturnFromSearch(window.location.search) ?? "/bo"; return window.location.hostname === "bo.pinohouse.art" ? "/bo" : "/dashboard"; }
+function homePath() { if (isHoProductionHost(window.location.hostname)) return hoProductionReturnFromSearch(window.location.search) ?? HO_HOME_PATH; if (window.location.hostname === TOS_STAGING_RETURN_HOST) return tosStagingReturnFromSearch(window.location.search) ?? "/tos-v4"; if (window.location.hostname === "ho.staging.pinohouse.art") return hoStagingReturnFromSearch(window.location.search) ?? HO_HOME_PATH; if (window.location.hostname === BO_STAGING_RETURN_HOST) return boStagingReturnFromSearch(window.location.search) ?? "/bo"; return window.location.hostname === "bo.pinohouse.art" ? "/bo" : "/dashboard"; }
 
-function passwordChangePath() { if (window.location.hostname === TOS_STAGING_RETURN_HOST) return tosStagingAuthContinuation("/staff-password/change",window.location.search); if (window.location.hostname === BO_STAGING_RETURN_HOST) return boStagingAuthContinuation("/staff-password/change",window.location.search); const ret = window.location.hostname === "ho.staging.pinohouse.art" ? hoStagingReturnFromSearch(window.location.search) : null; return "/staff-password/change" + (ret ? "?returnTo=" + encodeURIComponent(ret) : ""); }
+function passwordChangePath() { if (isHoProductionHost(window.location.hostname)) return hoProductionAuthContinuation("/staff-password/change", window.location.search); if (window.location.hostname === TOS_STAGING_RETURN_HOST) return tosStagingAuthContinuation("/staff-password/change",window.location.search); if (window.location.hostname === BO_STAGING_RETURN_HOST) return boStagingAuthContinuation("/staff-password/change",window.location.search); const ret = window.location.hostname === "ho.staging.pinohouse.art" ? hoStagingReturnFromSearch(window.location.search) : null; return "/staff-password/change" + (ret ? "?returnTo=" + encodeURIComponent(ret) : ""); }
 
 export default function StaffLogin() {
   const [email, setEmail] = useState("");
