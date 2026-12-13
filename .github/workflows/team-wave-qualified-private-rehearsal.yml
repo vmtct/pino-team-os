@@ -9,6 +9,27 @@ permissions:
   issues: write
   pull-requests: read
 jobs:
+  m12-source-review:
+    if: github.event.issue.title == '[GPT] Team M12 protected source review' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    permissions:
+      contents: read
+      actions: read
+    environment: g5-team-private-rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Verify exact M12 candidate source package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/team-m12-protected-source-review.mjs
+
   rehearsal:
     if: github.event.issue.title == '[GPT] Team wave qualified private rehearsal' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main'
     concurrency:
