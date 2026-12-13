@@ -26,6 +26,23 @@ test("PAP-2764 Manager preview removes the misleading intake card without deleti
   const native=readFileSync("app/bo/staff/StaffRegistrationSection.tsx","utf8");
   assert.doesNotMatch(manager,/<StaffRegistrationIntakeToggle\b/);
   assert.match(manager,/registration=\{<CenterReview\b/);
-  assert.match(native,/if\(mode==="founder"\)return <><StaffRegistrationIntakeToggle\/><StaffRegistrationReviewQueue\/><\/>/);
-  assert.match(native,/toolbarActions=\{<>\{shareUrl\?<StaffRegistrationShareAction/);
+  assert.match(native,/if\(mode==="founder"\)return <FounderStaffRegistrationReview\/>/);
+  assert.match(native,/if\(!shareUrl\)return <><StaffRegistrationIntakeToggle\/><StaffRegistrationReviewQueue\/><\/>/);
+  assert.match(native,/<StaffRegistrationReviewQueue toolbarActions=\{<><StaffRegistrationIntakeToggle compact\/>/);
+  assert.match(manager,/localIntakePreviewService=\{localSharePreview\?service:undefined\}/);
+  assert.match(native,/shareUrl&&localSharePreview&&localIntakePreviewService\?<StaffRegistrationIntakeToggle compact preview/);
+  assert.match(native,/return <CenterReview key=\{center.id\} centerId=\{center.id\} centerName=\{center.displayName\} embedded=\{embedded\}\/>/);
+  assert.match(native,/\{shareUrl\?<StaffRegistrationShareAction/);
+});
+test("PAP-2764 compact intake presentation uses existing authority and fail-closed readback",()=>{
+  const s=readFileSync("app/bo/staff/StaffRegistrationIntakeToggle.tsx","utf8");
+  const start=s.indexOf("if (compact) return (");
+  const compact=s.slice(start,s.indexOf("<section className={styles.intakePanel}",start));
+  assert.match(compact,/role="switch"/);
+  assert.doesNotMatch(compact,/join\.pinohouse\.art|updatedAt|Self-registration link/);
+  assert.match(s,/await service\.setStaffRegistrationIntake\(nextEnabled\)/);
+  assert.match(s,/next\.enabled !== nextEnabled/);
+  assert.match(s,/if \(compact\) setState\(null\)/);
+  assert.match(s,/inFlight\.current/);
+  assert.match(compact,/onClick=\{\(\)=>setRefresh\(n=>n\+1\)\}/);
 });

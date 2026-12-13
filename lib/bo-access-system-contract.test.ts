@@ -29,7 +29,9 @@ test("BO Staff surface renders the pending registration review queue", () => {
   const source = fs.readFileSync(path.join(process.cwd(), "app/bo/staff/page.tsx"), "utf8");
   assert.match(source, /<StaffRegistrationSection \/>/);
   const section = fs.readFileSync(path.join(process.cwd(), "app/bo/staff/StaffRegistrationSection.tsx"), "utf8");
-  assert.match(section, /if\(mode==="founder"\)return <><StaffRegistrationIntakeToggle\/><StaffRegistrationReviewQueue\/><\/>/);
+  assert.match(section, /if\(mode==="founder"\)return <FounderStaffRegistrationReview\/>/);
+  assert.match(section, /if\(!shareUrl\)return <><StaffRegistrationIntakeToggle\/><StaffRegistrationReviewQueue\/><\/>/);
+  assert.match(section, /<StaffRegistrationReviewQueue toolbarActions=\{<><StaffRegistrationIntakeToggle compact\/>/);
   assert.match(section, /return <StaffCenterRegistrationReview embedded=\{embedded\}\/>/);
   const runtime = fs.readFileSync(path.join(process.cwd(), "app/bo/components/registration/BoRuntimeBoundary.tsx"), "utf8");
   const directory = fs.readFileSync(path.join(process.cwd(), "app/bo/workforce/staffs/StaffDirectoryWorkspace.tsx"), "utf8");

@@ -4,7 +4,7 @@ import {BoDataGrid,BoDataGridBadge,BoDrawer,type BoDataGridColumn} from "@/app/b
 import {BoProperties} from "@/app/bo/components/BoProperties";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import {StaffRegistrationReviewQueue} from "./StaffRegistrationReviewQueue";
-import {StaffRegistrationIntakeToggle} from "./StaffRegistrationIntakeToggle";
+import {StaffRegistrationIntakeToggle,type StaffRegistrationIntakeService} from "./StaffRegistrationIntakeToggle";
 import {StaffRegistrationShareAction,StaffRegistrationShareFeedback} from "./StaffRegistrationShareAction";
 import {staffRegistrationShareUrl} from "./staff-registration-share";
 import {boApi,BoApiError} from "@/lib/bo-api";
@@ -62,8 +62,15 @@ export function StaffRegistrationSection({embedded=false}:{embedded?:boolean}){
   },[]);
   if(mode==="loading")return <p role="status">Đang xác minh quyền duyệt hồ sơ…</p>;
   if(mode==="error")return <p role="alert">{error}</p>;
-  if(mode==="founder")return <><StaffRegistrationIntakeToggle/><StaffRegistrationReviewQueue/></>;
+  if(mode==="founder")return <FounderStaffRegistrationReview/>;
   return <StaffCenterRegistrationReview embedded={embedded}/>;
+}
+function FounderStaffRegistrationReview(){
+  const [shareResult,setShareResult]=useState<"copied"|"manual"|"preview"|null>(null);
+  const shareUrl=typeof window!=="undefined"?staffRegistrationShareUrl(window.location.origin):null;
+  // Preserve other environments; this compact control is admitted only on BO Staging.
+  if(!shareUrl)return <><StaffRegistrationIntakeToggle/><StaffRegistrationReviewQueue/></>;
+  return <StaffRegistrationReviewQueue toolbarActions={<><StaffRegistrationIntakeToggle compact/><StaffRegistrationShareAction url={shareUrl} onResult={setShareResult}/></>} toolbarFeedback={<StaffRegistrationShareFeedback url={shareUrl} result={shareResult}/>}/>;
 }
 function StaffCenterRegistrationReview({embedded}:{embedded:boolean}){
   const scope=useBoCenterSelection();
@@ -72,7 +79,7 @@ function StaffCenterRegistrationReview({embedded}:{embedded:boolean}){
   if(scope.error||!center)return <p role="alert">Chọn cơ sở được cấp quyền.</p>;
   return <CenterReview key={center.id} centerId={center.id} centerName={center.displayName} embedded={embedded}/>;
 }
-export function CenterReview({centerId,centerName,embedded,service=liveCenterReviewService,newKey=()=>crypto.randomUUID(),dossierContent,localSharePreview=false}:{centerId:string;centerName:string;embedded:boolean;service?:StaffCenterReviewService;newKey?:()=>string;localSharePreview?:boolean;dossierContent?:(row:RequestRow,onLabelChanged:(label:string)=>void)=>ReactNode}){
+export function CenterReview({centerId,centerName,embedded,service=liveCenterReviewService,newKey=()=>crypto.randomUUID(),dossierContent,localSharePreview=false,localIntakePreviewService}:{centerId:string;centerName:string;embedded:boolean;service?:StaffCenterReviewService;newKey?:()=>string;localSharePreview?:boolean;localIntakePreviewService?:StaffRegistrationIntakeService;dossierContent?:(row:RequestRow,onLabelChanged:(label:string)=>void)=>ReactNode}){
   const [rows,setRows]=useState<RequestRow[]>([]);
   const [roles,setRoles]=useState<RoleOption[]>([]);
   const [loading,setLoading]=useState(true);
@@ -137,7 +144,7 @@ export function CenterReview({centerId,centerName,embedded,service=liveCenterRev
       stateMessage={error} search={search} onSearchChange={setSearch} searchPlaceholder="Tìm tên nhân viên"
       onRowOpen={r=>{if(canClose()){setSelected(r);setRoleId("");setReason("");setError("")}}} quickViewOpener
       emptyTitle="Chưa có hồ sơ" emptyMessage="Không có hồ sơ chờ duyệt trong cơ sở này." resultLabel={rows.length+" hồ sơ"}
-      toolbarActions={<>{shareUrl?<StaffRegistrationShareAction key={shareUrl} url={shareUrl} localPreview={localSharePreview} onResult={setShareResult} disabled={busy}/>:null}<button type="button" onClick={()=>{if(canClose()){close();setError("");setReviewError("");setReviewReady(false);setLoading(true);refresh(v=>v+1)}}} disabled={busy}>Tải lại</button></>}/>
+      toolbarActions={<>{shareUrl&&localSharePreview&&localIntakePreviewService?<StaffRegistrationIntakeToggle compact preview service={localIntakePreviewService}/>:null}{shareUrl?<StaffRegistrationShareAction key={shareUrl} url={shareUrl} localPreview={localSharePreview} onResult={setShareResult} disabled={busy}/>:null}<button type="button" onClick={()=>{if(canClose()){close();setError("");setReviewError("");setReviewReady(false);setLoading(true);refresh(v=>v+1)}}} disabled={busy}>Tải lại</button></>}/>
     {selected?<BoDrawer title={selected.displayLabel} eyebrow="Hồ sơ chờ duyệt" mode="view" busy={busy} canClose={canClose} onClose={close}
       footer={<button className={styles.secondaryButton} type="button" disabled={busy} onClick={requestClose}>Đóng</button>}>
       {dossierView??(<BoProperties compact items={[{key:"center",label:"Cơ sở",value:centerName},{key:"date",label:"Ngày gửi",value:time(selected.submittedAt)}]}/>)}
