@@ -1,5 +1,5 @@
 name: Team wave qualified private rehearsal
-run-name: "${{ github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 protected source review' && format('Team M12 protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && format('Team wave qualified private rehearsal #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave qualified private rehearsal' }}"
+run-name: "${{ github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 Greenfield protected source review' && format('Team M12 Greenfield protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 protected source review' && format('Team M12 protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && format('Team wave qualified private rehearsal #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave qualified private rehearsal' }}"
 on:
   issues:
     types: [opened]
