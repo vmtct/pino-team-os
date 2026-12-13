@@ -7,7 +7,7 @@ import { M12_CORE_CONTROL_SOURCE } from './team-m12-core-control-chain.mjs';
 
 const REPOSITORY = 'vmtct/pino-team-os';
 const REPOSITORY_ID = 1330753990;
-const TITLE = '[GPT] Team M12 protected source review';
+const TITLE = 'Team M12 protected source review';
 const SCOPE = 'ho-bo-tos-mvp-v1';
 const CANDIDATE = Object.freeze({
   source: 'ce922500bf1a3643056724ec532de23beb2a26e7',

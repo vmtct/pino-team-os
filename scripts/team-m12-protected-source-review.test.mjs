@@ -16,7 +16,7 @@ const body = [
 ].join('\n');
 const event = {
   action: 'opened', repository: repo, sender: founder,
-  issue: { number: 1, user: founder, state: 'open', title: '[GPT] Team M12 protected source review', body },
+  issue: { number: 1, user: founder, state: 'open', title: 'Team M12 protected source review', body },
 };
 const runtime = {
   event: 'issues', actor: 'vmtct', triggeringActor: 'vmtct',
@@ -35,6 +35,7 @@ test('source review rejects pilot authority, hosted approval claims and non-nati
     { sender: { login: 'different-actor' } },
     { repository: { ...repo, id: repo.id + 1 } },
     { issue: { ...event.issue, title: '[GPT] Team wave qualified private rehearsal' } },
+    { issue: { ...event.issue, title: '[GPT] Team M12 protected source review' } },
     { issue: { ...event.issue, body: body.replace('ho-bo-tos-mvp-v1', 'workforce-read-v1') } },
     { issue: { ...event.issue, body: body.replace('source-review-only', 'hosted') } },
     { issue: { ...event.issue, body: `${body}\nrelease-authorized: true` } },
