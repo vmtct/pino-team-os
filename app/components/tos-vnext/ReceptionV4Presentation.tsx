@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {useTosCanonicalTab} from "./useTosCanonicalTab";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faCamera, faCheck, faChevronRight, faDoorOpen, faHeart, faHouse, faMagnifyingGlass, faShieldHalved, faStar, faUserCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { OpsFrame, type OpsTab } from "./OpsV4Body";
@@ -19,7 +20,7 @@ const TABS: OpsTab[] = [
   { id:"pinoria", label:"Pinoria", icon:faStar },
 ];
 const labels:Record<ArrivalStatus,string>={EXPECTED:"Chưa đến",ARRIVED:"Đang ở PINO",LEFT:"Đã về"};
-export default function ReceptionV4Presentation({centerName,profileLabel,workDate,shiftTime,visitLookup,slots,model=unavailableOpsReadModel(),initialTab="overview",initialReadOnly=false,compactArrivalIntro=false,activityLoaded=model.loaded,expectedComplete=true,wishSupportedCount=null,showDayList=false,wishCandidates,wishEnabled=false,renderWish,renderHandover,overviewScope}:{centerName:string;profileLabel:string;workDate:string;shiftTime:string;visitLookup?:ReactNode;slots?:readonly ReceptionReadySlot[];model?:OpsReadModel;initialTab?:Tab;initialReadOnly?:boolean;compactArrivalIntro?:boolean;activityLoaded?:boolean;expectedComplete?:boolean;wishSupportedCount?:number|null;showDayList?:boolean;wishCandidates?:readonly {learnerId:string;visitId:string}[];wishEnabled?:boolean;renderWish?:(guest:OpsGuest,visitId:string)=>ReactNode;renderHandover?:(guest:OpsGuest,onDone:()=>void)=>ReactNode;overviewScope?:ReceptionShiftScope|null}){
+export default function ReceptionV4Presentation({centerName,profileLabel,workDate,shiftTime,visitLookup,slots,model=unavailableOpsReadModel(),initialTab="overview",canonicalCenterId,initialReadOnly=false,compactArrivalIntro=false,activityLoaded=model.loaded,expectedComplete=true,wishSupportedCount=null,showDayList=false,wishCandidates,wishEnabled=false,renderWish,renderHandover,overviewScope}:{centerName:string;profileLabel:string;workDate:string;shiftTime:string;visitLookup?:ReactNode;slots?:readonly ReceptionReadySlot[];model?:OpsReadModel;initialTab?:Tab;canonicalCenterId?:string;initialReadOnly?:boolean;compactArrivalIntro?:boolean;activityLoaded?:boolean;expectedComplete?:boolean;wishSupportedCount?:number|null;showDayList?:boolean;wishCandidates?:readonly {learnerId:string;visitId:string}[];wishEnabled?:boolean;renderWish?:(guest:OpsGuest,visitId:string)=>ReactNode;renderHandover?:(guest:OpsGuest,onDone:()=>void)=>ReactNode;overviewScope?:ReceptionShiftScope|null}){
   const state=model,guests=model.guests;
   const [readOnly,setReadOnly]=useState(initialReadOnly);
   const [readyReceipt,setReadyReceipt]=useState<ReceptionReadyReceipt|null>(null);
@@ -37,7 +38,7 @@ export default function ReceptionV4Presentation({centerName,profileLabel,workDat
   },[readOnly,selectedCenter,selectedDate,selectedTemplate,selectedKey]);
   const current=verified?.key===selectedKey?verified.state:null;
   const correction=current?.state==="READY"?receptionCorrectionNotice(current.history):null;
-  const [tab,setTab]=useState<Tab>(initialTab);
+  const [tab,setTab]=useTosCanonicalTab("reception",initialTab,canonicalCenterId);
   const [filter,setFilter]=useState<"ALL"|ArrivalStatus>("ALL");
   const [query,setQuery]=useState("");
   const [shiftDrilldown,setShiftDrilldown]=useState(false);

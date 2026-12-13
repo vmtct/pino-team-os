@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import {useTosCanonicalTab} from "./useTosCanonicalTab";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt, faChevronRight, faDesktop, faGear, faShieldHalved, faStar, faTabletScreenButton, faTv, faUsers, faVolumeHigh, faWandMagicSparkles, faWifi } from "@fortawesome/free-solid-svg-icons";
 import StationDesktopFrame from "./StationV4Frame";
@@ -15,9 +16,9 @@ type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
-export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview"}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab}){
+export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",canonicalCenterId}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;canonicalCenterId?:string}){
  const state=model,guests=model.guests,assetNames=model.assetNames,outfits=model.outfits;
- const [tab,setTab]=useState<Tab>(initialTab);
+ const [tab,setTab]=useTosCanonicalTab("station",initialTab,canonicalCenterId);
  const [studentId,setStudentId]=useState<string|null>(model.guests[0]?.id??null);
  const [query,setQuery]=useState("");
  const [tvRead,setTvRead]=useState<{

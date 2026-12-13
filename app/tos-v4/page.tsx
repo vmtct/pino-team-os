@@ -3,7 +3,6 @@ import {headers} from "next/headers";
 import {notFound,redirect,forbidden} from "next/navigation";
 import {authorizeTosV4Staging,TosV4GateError,type TosV4GateEnv} from "@/lib/tos-v4-staging-gate";
 import {TeamAuthError} from "@/lib/team-auth";
-import TosVNextIntegrationClient from "../prototype/tos-vnext-integration/TosVNextIntegrationClient";
 export const dynamic="force-dynamic";
 /** Founder-approved staging presentation; original prototype route remains hard-off. */
 export default async function TosV4StagingPage(){
@@ -16,5 +15,6 @@ export default async function TosV4StagingPage(){
   if(error instanceof TosV4GateError&&error.code==="ACCESS_STAFF_PASSWORD_CHANGE_REQUIRED")redirect("/staff-password/change");
   forbidden();
  }
- return <TosVNextIntegrationClient progressiveHome/>;
+ // PAP-2450: preserve the authenticated legacy entrance, then use the single canonical Home.
+ redirect("/tos");
 }

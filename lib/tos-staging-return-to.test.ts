@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {safeTosStagingReturnTo as safe,tosStagingReturnFromSearch as fromSearch,tosStagingAuthPath as auth,tosStagingAuthContinuation as continuation} from "./tos-staging-return-to";
 const center="01a208c1-8909-7aee-891b-109558e986f9";
 test("PAP-2450 exact Home and Ca Lam paths preserve bounded Center through auth",()=>{
- for(const path of ["/tos","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income"]){
+ for(const path of ["/tos","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/reception/overview","/tos/reception/arrivals","/tos/reception/pinoria","/tos/station/overview","/tos/station/pinoria","/tos/station/students","/tos/station/devices","/tos/station/tv","/tos/shift-lead","/tos/training/progress","/tos/training/certificates"]){
   const href=path+"?centerId="+center;
   assert.equal(safe(href),href);
   const login=auth("/staff-login",href);
