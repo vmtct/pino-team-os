@@ -56,7 +56,7 @@ function CameraCheckout({session,onLock,onClosed}:{session:TimekeepingSession;on
  const done=!!result&&result.status!=="AUDIT_PENDING";
  return <>
   <p>Core kiểm tra nhiệm vụ trước khi xác nhận kết thúc ca {session.workDate}.</p>
-  {!choice&&<FrontCameraEvidenceContent key={generation} showConfirmation phase="CHECK_OUT" onChoice={choose}/>}
+  {!choice&&<FrontCameraEvidenceContent key={generation} showConfirmation allowDesktopUsbCamera phase="CHECK_OUT" onChoice={choose}/>}
   {choice&&!result&&!sent&&<p role="status">{choice==="photo"?"Ảnh đã được xác nhận.":"Sẽ ghi nhận thiếu ảnh và lý do; có thể bổ sung sau."}</p>}
   {error&&<p role="alert">{error}</p>}
   {busy&&<p role="status">Đang xác minh Check-out và bằng chứng từ Core…</p>}
