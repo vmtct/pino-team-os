@@ -27,6 +27,9 @@ test("Student relation filters foreign subscription IDs while including historic
   assert.deepEqual(rows.map(x => x.id), ["a1", "a2"]);
   assert.equal(rows[1].status, "CANCELLED");
   assert.equal(rows[0].name, "Học viên A");
+  assert.equal(Object.hasOwn(rows[0], "remaining"), false);
+  assert.equal(rows[0].weekly, 2);
+  assert.equal(rows[0].start, "2026-10-01");
 });
 
 test("Student relation rejects a mismatched lifecycle identity", () => {

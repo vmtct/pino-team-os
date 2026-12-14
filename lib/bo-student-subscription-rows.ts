@@ -16,7 +16,6 @@ export function studentSubscriptionRows(data: BoLearnerLifecycle, studentId: str
         path: subscription.pathDisplayName,
         status: subscription.lifecycle,
         weekly: subscription.weeklyCommitment,
-        remaining: subscription.effectiveAvailableUnits,
         start: subscription.serviceStartsOn,
         end: subscription.contractualEndsOn,
         reference: subscription.commercialReference,

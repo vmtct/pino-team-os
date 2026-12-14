@@ -36,11 +36,14 @@ test("PAP-1334 uses only immutable Owner Directory URL, never legacy affiliation
 
 test("PAP-1334 Center Directory does not display technical IDs, emits real names and audit time fallbacks",()=>{
  const shown=nativeSubscriptionModule.fields.map(f=>f.key);
- for(const key of ["id","centerId","studentProfileId","pathProgramId"])
+ for(const key of ["id","centerId","studentProfileId","pathProgramId","effectiveAvailableUnits"])
   assert.equal(shown.includes(key),false,key);
  const record=subscriptionRecord(row);
  assert.equal(record.name,row.studentDisplayName);
  assert.equal(record.path,row.pathDisplayName);
+ assert.equal(Object.hasOwn(record,"effectiveAvailableUnits"),false);
+ assert.equal(record.end,row.contractualEndsOn);
+ assert.equal(record.weeklyCommitment,row.weeklyCommitment);
  assert.equal(record.createdBy,"—");
  assert.equal(record.updatedBy,"—");
  assert.throws(()=>subscriptionRecord({...row,studentDisplayName:" "}));

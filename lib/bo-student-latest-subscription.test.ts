@@ -34,7 +34,8 @@ test("latest Subscription is chosen by service start, not ACTIVE preference", ()
   ]), "student-1");
   assert.equal(result?.id, "new-draft");
   assert.equal(result?.status, "DRAFT");
-  assert.equal(result?.remaining, 0);
+  assert.equal(Object.hasOwn(result ?? {}, "remaining"), false);
+  assert.equal(result?.weekly, 2);
   assert.equal(result?.end, "2027-01-24");
 });
 
