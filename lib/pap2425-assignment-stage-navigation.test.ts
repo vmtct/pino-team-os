@@ -10,7 +10,7 @@ const detail={kind:"detail",recordId:"ASSIGNMENT-MOCK-001",tab:"history",query:e
 test("PAP-2425 staging navigation retains exact Center and canonical synthetic state",()=>{
  for(const state of [table,detail]){
   const url=new URL(assignmentStageHref(center,state),origin);
-  assert.equal(url.pathname,"/bo/missions");assert.equal(url.searchParams.get("centerId"),center);
+  assert.equal(url.pathname,"/bo/missions");assert.equal(url.searchParams.get("centerId"),center);assert.equal(url.searchParams.get("assignmentReview"),"subject-aware");
   assert.deepEqual(assignmentStageState(url,center),state);
   assert.throws(()=>assignmentStageState(url,foreign));
  }

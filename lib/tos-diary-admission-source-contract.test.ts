@@ -10,7 +10,10 @@ test("PAP-1400 explicit Skip opening is Diary-only entry, not a local photo or C
  const workflow=readFileSync(resolve(process.cwd(),".github/workflows/candidate-staging-deploy.yml"),"utf8");
  assert.match(core,/export const V18B_WRITE_ADMITTED=false;/,"default/Production singleton stays OFF");
  assert.match(ui,/isConfirmedSkipDiaryEntry\(model,classroom,confirmedSkipClassId\)/);
- assert.match(ui,/writeAdmitted=stagingHostAdmitted&&skipEntryConfirmed/);
+ assert.match(ui,/writeAdmitted=stagingHostAdmitted&&\(skipEntryConfirmed\|\|checklistEntryConfirmed\)/);
+ assert.match(ui,/openingRequest.admitted&&openingProof\?\.request===openingRequest&&isVerifiedChecklistDiaryEntry\(model,classroom,openingProof.snapshot\)/);
+ assert.match(ui,/readClassOpeningForPresentation\(scope,controller.signal\)/);
+ assert.match(ui,/if\(!controller.signal.aborted\)setOpeningProof/);
  assert.match(ui,/isDiaryStagingWriterHost\(/);
  assert.match(ui,/NEXT_PUBLIC_PINO_DIARY_STAGING_WRITE==="true"/);
  assert.match(ui,/createV18bApiTransport\(stagingHostAdmitted\)/);

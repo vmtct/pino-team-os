@@ -5,6 +5,8 @@
 import { surfaceSession, type CenterSource } from "@/lib/workspace-adapters/session";
 import { assignmentUuid, parseMissionAssignment } from "@/lib/bo-mission-assignments";
 import { ASSIGNMENT_M1_ID, ASSIGNMENT_M1_ROUTE } from "./assignment-m1-fixture";
+export const ASSIGNMENT_STAGE_REVIEW_PARAM="assignmentReview";
+export const ASSIGNMENT_STAGE_REVIEW_VALUE="subject-aware";
 const origin = "https://bo.staging.pinohouse.art";
 const read = "student.mission_assignment.view";
 const manage = "student.mission_assignment.manage";
@@ -12,7 +14,8 @@ export function parseAssignmentStageReview(url: URL) {
   const q = url.searchParams;
   const centerId = q.get("centerId"), record = q.get("record"), surface = q.get("surface"), tab = q.get("tab");
   if (url.origin !== origin || url.pathname !== ASSIGNMENT_M1_ROUTE || url.username || url.password || url.hash ||
-      [...q.keys()].some(k => !["centerId","record","surface","tab"].includes(k) || q.getAll(k).length !== 1) ||
+      [...q.keys()].some(k => !["centerId","record","surface","tab",ASSIGNMENT_STAGE_REVIEW_PARAM].includes(k) || q.getAll(k).length !== 1) ||
+      q.get(ASSIGNMENT_STAGE_REVIEW_PARAM)!==ASSIGNMENT_STAGE_REVIEW_VALUE ||
       !centerId || !assignmentUuid.test(centerId) ||
       (record !== null && record !== ASSIGNMENT_M1_ID) ||
       (surface !== null && (surface !== "detail" || record !== ASSIGNMENT_M1_ID)) ||

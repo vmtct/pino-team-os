@@ -8,7 +8,7 @@ import type {AdapterNavigation} from "@/lib/workspace-adapters/navigation";
 import type {CenterSource} from "@/lib/workspace-adapters/session";
 import type {ExpandedAssignmentFields} from "./assignment-expanded-schema";
 import {MissionAssignmentM1Content} from "./MissionAssignmentM1";
-import {verifyAssignmentStageReview} from "./assignment-stage-admission";
+import {verifyAssignmentStageReview,ASSIGNMENT_STAGE_REVIEW_PARAM,ASSIGNMENT_STAGE_REVIEW_VALUE} from "./assignment-stage-admission";
 import {ASSIGNMENT_STAGE_ORIGIN} from "./assignment-stage-route";
 import {ASSIGNMENT_M1_ROUTE} from "./assignment-m1-fixture";
 import {assignmentUuid} from "@/lib/bo-mission-assignments";
@@ -51,9 +51,9 @@ export function MissionAssignmentStageEntry({expectedActorId,admission}:{expecte
  useEffect(()=>{
   if(!selected||!assignmentUuid.test(selected)||!actorMatches||scopeMatches||(candidate!==null&&candidate!==selected))return;
   const current=new URL(location.href);
-  if(current.origin!==ASSIGNMENT_STAGE_ORIGIN||current.pathname!==ASSIGNMENT_M1_ROUTE||current.searchParams.getAll("centerId").length>1||current.searchParams.get("centerId")!==candidate)return;
+  if(current.origin!==ASSIGNMENT_STAGE_ORIGIN||current.pathname!==ASSIGNMENT_M1_ROUTE||current.searchParams.getAll(ASSIGNMENT_STAGE_REVIEW_PARAM).length!==1||current.searchParams.get(ASSIGNMENT_STAGE_REVIEW_PARAM)!==ASSIGNMENT_STAGE_REVIEW_VALUE||current.searchParams.getAll("centerId").length>1||current.searchParams.get("centerId")!==candidate)return;
   // A Center change starts at the table; stale Drawer/Detail state cannot follow it.
-  location.replace(ASSIGNMENT_M1_ROUTE+"?"+new URLSearchParams({centerId:selected}).toString());
+  location.replace(ASSIGNMENT_M1_ROUTE+"?"+new URLSearchParams({centerId:selected,[ASSIGNMENT_STAGE_REVIEW_PARAM]:ASSIGNMENT_STAGE_REVIEW_VALUE}).toString());
  },[selected,candidate,actorMatches,scopeMatches]);
  if(!center)return <p role="alert">Không tìm thấy Center context của BO.</p>;
  if(center.loading)return <p role="status">Đang xác thực cơ sở được cấp quyền…</p>;
