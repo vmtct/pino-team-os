@@ -8,7 +8,8 @@ import {ReceptionHouseCheckIn} from "@/app/components/tos-vnext/ReceptionHouseCh
 import {ReceptionHandoverPanel} from "@/app/components/tos-vnext/ReceptionHandoverPanel";
 import {unavailableOpsReadModel,type OpsReadModel} from "@/lib/tos-ops-v4-view-model";
 import {GIFT_REVIEW_CENTER,GIFT_REVIEW_VISIT} from "@/lib/pap2768-student-house-gift-review";
-import type {GiftJourney} from "@/lib/pap2768-student-house-journey-review";
+import {localGiftPresence,type LocalGiftState} from "@/lib/pap2768-student-house-local-async-port";
+import type {GiftReviewPhase} from "@/lib/pap2768-student-house-async-review";
 import type {ReceptionLearner,ReceptionHouseCheckIn as CheckInResult,ReceptionHouseCheckOut as CheckOutResult,ReceptionHouseCheckOutInput,PickupScope,PickupOption} from "@/lib/tos-reception-house-api";
 
 export const LOCAL_GIFT_STUDENT="00000000-0000-7000-8000-000000000086";
@@ -18,7 +19,7 @@ export type LocalReceptionRequest=
  | {kind:"CHECK_IN";input:{centerId:string;studentProfileId:string;checkedInAt:string};key:string}
  | {kind:"PICKUP_OPTIONS";scope:PickupScope}
  | {kind:"CHECK_OUT";input:ReceptionHouseCheckOutInput;key:string};
-type LocalPort=Window&{__PAP2768_QA_READ__?:()=>Promise<GiftJourney>;__PAP2768_QA_RECEPTION__?:(request:LocalReceptionRequest)=>Promise<unknown>};
+type LocalPort=Window&{__PAP2768_QA_ASYNC_STATE__?:()=>Promise<LocalGiftState>;__PAP2768_QA_RECEPTION__?:(request:LocalReceptionRequest)=>Promise<unknown>};
 const localKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
 const localDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const request=async<T,>(q:LocalReceptionRequest):Promise<T>=>{
@@ -54,12 +55,12 @@ const api={
  }
 };
 export function StudentHouseLocalReception(){
- const [phase,setPhase]=useState<GiftJourney["phase"]>("WAITING");
+ const [phase,setPhase]=useState<GiftReviewPhase>("WAITING");
  const [revision,setRevision]=useState(0);
  const refresh=useCallback(()=>setRevision(x=>x+1),[]);
  useEffect(()=>{
   let live=true,flight=false;
-  const poll=async()=>{const port=window as LocalPort;if(flight||!port.__PAP2768_QA_READ__)return;flight=true;try{const s=await port.__PAP2768_QA_READ__();if(live&&s.turn.centerId===GIFT_REVIEW_CENTER&&s.turn.visitId===GIFT_REVIEW_VISIT)setPhase(s.phase);}catch{}finally{flight=false;}};
+  const poll=async()=>{const port=window as LocalPort;if(flight||!port.__PAP2768_QA_ASYNC_STATE__)return;flight=true;try{const phase=localGiftPresence(await port.__PAP2768_QA_ASYNC_STATE__());if(live&&phase)setPhase(phase);}catch{}finally{flight=false;}};
   void poll();const timer=window.setInterval(()=>void poll(),180);
   return()=>{live=false;window.clearInterval(timer);};
  },[]);

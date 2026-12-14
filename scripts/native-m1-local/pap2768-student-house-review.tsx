@@ -54,58 +54,49 @@ export function StudentHouseDressingReview({state,viewerAllowed}:{state:GiftJour
  return viewerAllowed&&dressing?<DressingAvatarScene {...dressing}/>:null;
 }
 
-/** Revised M1A: external QA fixture input only, no simulation controls in native UI.
- * This port is installed by the isolated local QA harness, not by Staging or a query.
- * Unavailable or invalid fixture input leaves Station empty and TV Ambient. */
-type LocalFixtureWindow=Window&{
- __PAP2768_QA_READ__?:()=>Promise<GiftJourney>;
- __PAP2768_QA_SUBMIT__?:(intent:GiftIntent)=>Promise<void>;
+/** Async local native host. No fallback to the retired mock gift journey. */
+import {StudentHouseAsyncStation,StudentHouseAsyncTv} from "@/app/components/tos-vnext/StudentHouseAsyncReview";
+import {StudentHouseWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
+import {admitLocalAsyncGift,projectLocalAsyncGift,type LocalGiftInit,type LocalGiftState,type AdmittedLocalGift} from "@/lib/pap2768-student-house-local-async-port";
+import {GIFT_REVIEW_VISIT} from "@/lib/pap2768-student-house-gift-review";
+import type {AsyncGiftReview} from "@/lib/pap2768-student-house-async-review";
+type AsyncLocalPort=Window&{
+ __PAP2768_QA_ASYNC_INIT__?:()=>Promise<LocalGiftInit>;
+ __PAP2768_QA_ASYNC_STATE__?:()=>Promise<LocalGiftState>;
+ __PAP2768_QA_ASYNC_SUBMIT__?:(intent:GiftIntent)=>Promise<void>;
 };
-function validLocalFixture(raw:GiftJourney):boolean{
- const expected=createGiftJourney(raw?.turn?.items?.length??-1).turn;
- if(!raw||!raw.turn||!["WAITING","HELLO","CHOICE","CONFIRMED","AMBIENT","FAREWELL","DONE"].includes(raw.phase))return false;
- const t=raw.turn;
- if(t.centerId!==expected.centerId||t.visitId!==expected.visitId||t.learnerName!==expected.learnerName||
-  t.offerRevision!==expected.offerRevision||JSON.stringify(t.items)!==JSON.stringify(expected.items))return false;
- if(t.status==="GRANTED"&&!t.items.some(i=>i.itemId===t.awardedItemId))return false;
- if(t.status!=="GRANTED"&&t.awardedItemId!==null)return false;
- if(raw.phase==="CONFIRMED")return t.status==="GRANTED";
- if(raw.phase==="AMBIENT")return t.status==="GRANTED"||t.status==="SKIPPED";
- if(raw.phase==="FAREWELL"||raw.phase==="DONE")return t.status==="CLOSED";
- return t.status==="OPEN";
-}
 export function StudentHouseNativeFixturePresentation({surface,onHome}:{surface:"STATION"|"TV";onHome:()=>void}){
- const [state,setState]=useState<GiftJourney>(()=>createGiftJourney(0));
+ const [view,setView]=useState<{review:AsyncGiftReview;admission:AdmittedLocalGift}|null>(null);
  const [desktop,setDesktop]=useState(false);
- const port=window as LocalFixtureWindow;
+ const port=window as AsyncLocalPort;
  useEffect(()=>{
-  let alive=true,flight=false;
+  let alive=true,flight=false,admission:AdmittedLocalGift|null=null;
   const refresh=async()=>{
-   if(!alive||flight||!port.__PAP2768_QA_READ__)return;
+   if(!alive||flight||self.origin!=="null"||!port.__PAP2768_QA_ASYNC_INIT__||!port.__PAP2768_QA_ASYNC_STATE__)return;
    flight=true;
-   try{const next=await port.__PAP2768_QA_READ__();if(alive)setState(validLocalFixture(next)?next:createGiftJourney(0));}
-   catch{if(alive)setState(createGiftJourney(0));}
-   finally{flight=false;}
+   try{
+    admission??=admitLocalAsyncGift(await port.__PAP2768_QA_ASYNC_INIT__());
+    const review=admission?projectLocalAsyncGift(admission,await port.__PAP2768_QA_ASYNC_STATE__()):null;
+    if(alive)setView(review&&admission?{review,admission}:null);
+   }catch{if(alive)setView(null);}finally{flight=false;}
   };
-  const resize=()=>setDesktop(innerWidth>=900);resize();
-  window.addEventListener("resize",resize);
-  void refresh();const timer=window.setInterval(()=>void refresh(),180);
+  const resize=()=>setDesktop(innerWidth>=900);resize();window.addEventListener("resize",resize);
+  void refresh();const timer=window.setInterval(()=>void refresh(),250);
   return()=>{alive=false;window.clearInterval(timer);window.removeEventListener("resize",resize);};
  },[port]);
  const submit=async(intent:GiftIntent)=>{
-  if(surface!=="STATION"||!port.__PAP2768_QA_SUBMIT__)throw Error("Local fixture unavailable");
-  await port.__PAP2768_QA_SUBMIT__(intent);
+  if(surface!=="STATION"||self.origin!=="null"||!port.__PAP2768_QA_ASYNC_SUBMIT__)throw Error("Local fixture unavailable");
+  await port.__PAP2768_QA_ASYNC_SUBMIT__(intent);
  };
- const phase=state.phase;
- const turn=reviewStationTurn(state);
- const model:OpsReadModel={...unavailableOpsReadModel(),loaded:true,guests:[{id:"PAP2768-STUDENT-MOCK",name:"Học viên mẫu",initials:"HV",className:"Mỹ thuật mẫu",classTime:"16:00",room:"Phòng mẫu",guardian:"Người giám hộ mẫu"}],attendance:{"PAP2768-STUDENT-MOCK":phase==="WAITING"?"EXPECTED":phase==="FAREWELL"||phase==="DONE"?"LEFT":"ARRIVED"}};
- if(surface==="STATION")return <TosVNextStation onHome={onHome} desktop={desktop} centerName="QA" centerId={GIFT_REVIEW_CENTER}
-  authorizedCenterIds={[GIFT_REVIEW_CENTER]} model={model} initialTab="overview" localReview
-  giftAdapter={turn?{turn,canChoose:true,submit}:undefined}/>;
+ const phase=view?.review.phase??"WAITING";
+ const model:OpsReadModel={...unavailableOpsReadModel(),loaded:true,guests:[{id:"PAP2768-STUDENT-MOCK",name:"Học viên mẫu",initials:"HV",className:"Mỹ thuật mẫu",classTime:"16:00",room:"Phòng mẫu",guardian:"Người đón mẫu"}],attendance:{"PAP2768-STUDENT-MOCK":phase==="WAITING"?"EXPECTED":phase==="FAREWELL"||phase==="DONE"?"LEFT":"ARRIVED"}};
+ const host={onHome,desktop,centerName:"QA",centerId:GIFT_REVIEW_CENTER,authorizedCenterIds:[GIFT_REVIEW_CENTER],model,initialTab:"overview" as const,localReview:true};
+ if(surface==="STATION")return view?<StudentHouseAsyncStation host={host} review={view.review} operatorAllowed submit={submit}/>:<TosVNextStation {...host}/>;
  return <main data-tos-system className="pap2768-tv-only" aria-label="TV House Ambient">
-  {phase==="CHOICE"||phase==="CONFIRMED"?<StudentHouseDressingReview state={state} viewerAllowed/>:<>
-   <AmbientHouseRuntime actors={[]} showText={false}/>
-   {(phase==="HELLO"||phase==="FAREWELL")&&<div className="pap2768-phase" data-gift-local-phase={phase}>{phase==="HELLO"?"Chào học viên mẫu!":"Hẹn gặp lại học viên mẫu!"}</div>}
-  </>}
+ {view?<StudentHouseAsyncTv review={view.review} viewer={{canView:true,centerId:GIFT_REVIEW_CENTER,visitId:GIFT_REVIEW_VISIT}}
+ renderAmbient={wearing=><AmbientHouseRuntime actors={wearing?[{id:wearing.selfId,actorType:"LEARNER",name:view.review.fixture.learnerName,config:null}]:[]} showText={false}
+ renderCharacter={(_actor,className)=><StudentHouseWearingSprite wearing={wearing} media={view.admission.media} className={className}/>}/>}
+ renderPresence={phase=><><AmbientHouseRuntime actors={[]} showText={false}/><div className="pap2768-phase" data-gift-local-phase={phase}>{phase==="HELLO"?"Chào học viên mẫu!":"Hẹn gặp lại học viên mẫu!"}</div></>}/>
+ :<AmbientHouseRuntime actors={[]} showText={false}/>}
  </main>;
 }
