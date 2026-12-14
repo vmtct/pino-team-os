@@ -40,7 +40,7 @@
 .actionTile strong{font-size:var(--tos-text-caption)}.actionTile small{font-size:var(--tos-text-caption);color:var(--tos-color-soft)}
 .input{width:100%;min-height:43px;border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-control);background:var(--tos-color-surface);color:var(--tos-color-ink);padding:var(--tos-space-2) var(--tos-space-3);font-size:var(--tos-text-caption);outline-color:var(--tone)}
 textarea.input{min-height:95px;resize:vertical;line-height:1.5}
-.search{position:relative}.search svg{position:absolute;top:14px;left:13px;color:var(--tos-color-soft);font-size:var(--tos-text-secondary)}.search input{padding-left:var(--tos-space-8)}
+.search{position:relative}.search svg{position:absolute;top:14px;left:13px;color:var(--tos-color-soft);font-size:var(--tos-text-secondary)}.search input{padding-left:var(--tos-space-8)}.receptionSearch input{box-sizing:border-box;min-width:0}
 .filters{display:flex;gap:var(--tos-space-2);flex-wrap:wrap}
 .filter{border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-pill);background:var(--tos-color-surface);color:var(--tos-color-soft);padding:var(--tos-space-2) var(--tos-space-3);font-size:var(--tos-text-caption);font-weight:var(--tos-weight-medium);cursor:pointer}
 .filter[aria-pressed=true]{background:var(--toneLight);border-color:var(--tone);color:var(--tone)}
