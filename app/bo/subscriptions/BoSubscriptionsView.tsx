@@ -3,7 +3,7 @@ import { LocalizedModuleTitle } from "@/lib/pino-nav-locale-context";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { boApi, BoApiError } from "@/lib/bo-api";
-import type { BoLearnerDirectoryItem, BoLearnerLifecycle, BoPathProgram, BoRunningClass, BoSubscriptionProjectedCompletion } from "@/lib/bo-model";
+import type { BoLearnerDirectoryItem, BoLearnerLifecycle, BoPathProgram, BoRunningClass } from "@/lib/bo-model";
 import { LatestRequestFence, collectPagedDirectory } from "@/lib/bo-school-students-state";
 import { SubscriptionHistoryGrid } from "./SubscriptionHistoryGrid";
 import { BoFullDetail } from "@/app/bo/components/registration/BoFullDetail";
@@ -202,42 +202,6 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
     await runCommand(`place:${subscriptionId}`, (idempotencyKey) => boApi.placeEnrollment(body, idempotencyKey), "Đã xếp lớp; capacity/commitment được Core kiểm tra.");
   }
 
-  async function renew(subscription: BoLearnerLifecycle["subscriptions"][number]["subscription"]) {
-    const unitsText = window.prompt("Số Service Units cho renewal", "24");
-    if (unitsText === null) return;
-    const start = window.prompt("Ngày bắt đầu gia hạn (YYYY-MM-DD)", today());
-    if(!start?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(start.trim())) return;
-    const contractualEndsOn = window.prompt("Contractual end date (YYYY-MM-DD)", subscription.contractualEndsOn ?? "");
-    if (!contractualEndsOn?.trim() || contractualEndsOn.trim()<start.trim()) return;
-    const ref = window.prompt("Commercial reference (tuỳ chọn)", subscription.commercialReference ?? "") ?? "";
-    const body = { contractualEndsOn: contractualEndsOn.trim(), weeklyCommitment: subscription.weeklyCommitment, purchasedUnits: Number(unitsText), ...(start.trim() ? { serviceStartsOn: start.trim() } : {}), ...(ref.trim() ? { commercialReference: ref.trim() } : {}) };
-    await runCommand(`renew:${subscription.id}`, (idempotencyKey) => boApi.renewSubscription(subscription.id, body, idempotencyKey), "Đã tạo renewal successor; predecessor không bị supersede sớm.");
-  }
-
-  async function finishRenewal(subscription: BoLearnerLifecycle["subscriptions"][number]["subscription"]) {
-    const serviceStartsOn=subscription.serviceStartsOn ?? subscription.contractualStartsOn;
-    if(!subscription.predecessorSubscriptionId || !serviceStartsOn){
-      setCommandState({busy:null,notice:null,error:"Gia hạn chưa có ngày bắt đầu hợp lệ."});
-      return;
-    }
-    try{
-      const placement=await boApi.subscriptionPlacement(subscription.id,serviceStartsOn);
-      if(placement.placementState!=="PLACED"||placement.effectiveEnrollmentCount!==placement.weeklySessionCommitment){
-        setCommandState({busy:null,notice:null,error:"Gắn đủ lớp cho gia hạn tại ngày bắt đầu trước khi hoàn tất."});
-        return;
-      }
-    }catch(error){setCommandState({busy:null,notice:null,error:message(error)});return;}
-    await runCommand("finish-renewal:"+subscription.id,async(idempotencyKey)=>{
-      const live=await boApi.subscriptionById(subscription.id);
-      if(live.lifecycle==="ACTIVE")return live;
-      if(live.lifecycle!=="DRAFT"||!live.predecessorSubscriptionId)throw new Error("Renewal is not a pending Draft.");
-      await boApi.activateSubscription(subscription.id,{serviceStartsOn,expectedVersion:live.version},idempotencyKey);
-      const verified=await boApi.subscriptionById(subscription.id);
-      if(verified.lifecycle!=="ACTIVE")throw new Error("Renewal activation is not confirmed by Core.");
-      return verified;
-    },"Core đã hoàn tất gia hạn.");
-  }
-
   async function neutralize(subscription: BoLearnerLifecycle["subscriptions"][number]["subscription"]) {
     const releaseLocalDate = window.prompt("Ngày giải phóng Enrollment/capacity (YYYY-MM-DD)", today());
     if (!releaseLocalDate?.trim()) return;
@@ -286,7 +250,7 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
       <section className={styles.detail}>
         {selectedId ? <CommercialWorkspace load={lifecycle} catalog={catalog.data}
           placementClass={placementClass} setPlacementClass={setPlacementClass} placementDate={placementDate} setPlacementDate={setPlacementDate}
-          place={place} renew={renew} finishRenewal={finishRenewal} neutralize={neutralize} endEnrollment={endEnrollment} busy={commandState.busy}
+          place={place} neutralize={neutralize} endEnrollment={endEnrollment} busy={commandState.busy}
           blocked={Boolean(commandState.busy || pendingAttempt || billingReplay.busy || billingReplay.pending)}
           billingReplay={billingReplay} setBillingReplay={setBillingReplay} onChanged={refreshSelected} /> : <State text="Chọn Student để bắt đầu." />}
       </section>
@@ -324,8 +288,7 @@ function CommercialWorkspace(props: {
   load: Load<BoLearnerLifecycle> | null; catalog: Catalog;
   placementClass: Record<string, string>; setPlacementClass: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   placementDate: Record<string, string>; setPlacementDate: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-  place: (subscriptionId: string) => Promise<void>; renew: (subscription: BoLearnerLifecycle["subscriptions"][number]["subscription"]) => Promise<void>;
-  finishRenewal: (subscription: BoLearnerLifecycle["subscriptions"][number]["subscription"]) => Promise<void>;
+  place: (subscriptionId: string) => Promise<void>;
   neutralize: (subscription: BoLearnerLifecycle["subscriptions"][number]["subscription"]) => Promise<void>;
   endEnrollment: (enrollment: BoLearnerLifecycle["subscriptions"][number]["enrollments"][number]) => Promise<void>; busy: string | null; blocked: boolean;
   billingReplay: BillingReplayState; setBillingReplay: React.Dispatch<React.SetStateAction<BillingReplayState>>;
@@ -337,7 +300,7 @@ function CommercialWorkspace(props: {
   const active = data.subscriptions.filter((entry) => entry.subscription.lifecycle === "ACTIVE");
   return <>
     <section className={styles.hero}>
-      <div><span>Selected Student</span><h2>{data.student.displayName}</h2><p>{active.length} active Subscription · {active.reduce((sum, entry) => sum + entry.subscription.effectiveAvailableUnits, 0)} Service Units khả dụng</p></div>
+      <div><span>Selected Student</span><h2>{data.student.displayName}</h2><p>{active.length} active Subscription</p></div>
       <a href={`/bo/learners?studentId=${encodeURIComponent(data.student.id)}`}>Mở Student 360</a>
     </section>
 
@@ -347,7 +310,7 @@ function CommercialWorkspace(props: {
     <SpecialtyWorkspace lifecycle={data} paths={props.catalog.paths} blocked={props.blocked} onChanged={props.onChanged} />
 
     <section className={styles.section}>
-      <div className={styles.sectionHead}><div><span>Canonical lifecycle</span><h3>Subscriptions</h3></div><small>Không có client-side unit decrement</small></div>
+      <div className={styles.sectionHead}><div><span>Canonical lifecycle</span><h3>Subscriptions</h3></div><small>Theo ngày hợp đồng</small></div>
       {data.subscriptions.length ? <div className={styles.cards}>{data.subscriptions.map((entry) => {
         const sub = entry.subscription;
         const eligibleClasses = props.catalog.classes.filter((item) => item.status === "ACTIVE" && item.pathProgramId === sub.pathProgramId);
@@ -355,10 +318,8 @@ function CommercialWorkspace(props: {
         return <article className={styles.subscription} key={sub.id}>
           <div className={styles.subHead}>
             <div><span>{sub.lifecycle}</span><strong>{sub.pathDisplayName}</strong><small>{sub.weeklyCommitment} buổi/tuần · v{sub.version}</small></div>
-            <div className={styles.balance}><strong>{sub.effectiveAvailableUnits}</strong><span>units</span></div>
           </div>
           <div className={styles.facts}><span>Service starts <b>{sub.serviceStartsOn ?? "—"}</b></span><span>Contract starts <b>{sub.contractualStartsOn ?? "—"}</b></span><span>Contract ends <b>{sub.contractualEndsOn ?? "—"}</b></span><span>Ref <b>{sub.commercialReference ?? "—"}</b></span></div>
-          <SubscriptionForecast entry={entry} />
           <div className={styles.enrollments}><strong>Enrollment hiện tại</strong>
             {current.length ? current.map((enrollment) => <div key={enrollment.id}><span>{enrollment.runningClassName}</span><small>{enrollment.effectiveFromLocalDate}</small><button type="button" disabled={props.blocked} onClick={() => void props.endEnrollment(enrollment)}>Kết thúc</button></div>) : <p>Chưa có placement hiệu lực.</p>}
           </div>
@@ -369,35 +330,13 @@ function CommercialWorkspace(props: {
             <input disabled={props.blocked} type="date" value={props.placementDate[sub.id] ?? today()} onChange={(event) => props.setPlacementDate((state) => ({ ...state, [sub.id]: event.target.value }))} />
             <button type="button" disabled={props.blocked} onClick={() => void props.place(sub.id)}>Xếp lớp</button>
           </div> : null}
-          <div className={styles.actions}><button type="button" disabled={props.blocked} onClick={() => void props.renew(sub)}>Renew</button>
-            {sub.lifecycle==="DRAFT" && sub.predecessorSubscriptionId ? <button type="button" disabled={props.blocked} onClick={()=>void props.finishRenewal(sub)}>Hoàn tất gia hạn</button> : null}
+          <div className={styles.actions}>
             {sub.lifecycle === "ACTIVE" ? <button className={styles.danger} type="button" disabled={props.blocked} onClick={() => void props.neutralize(sub)}>Huỷ & giải phóng placement</button> : null}
           </div>
         </article>;
       })}</div> : <p className={styles.empty}>Student chưa có Subscription. Tạo lifecycle đầu tiên ở form phía trên.</p>}
     </section>
   </>;
-}
-
-function SubscriptionForecast({ entry }: { entry: BoLearnerLifecycle["subscriptions"][number] }) {
-  const sub = entry.subscription;
-  const enrollmentSignature = entry.enrollments.map((item) => `${item.id}:${item.version}:${item.effectiveFromLocalDate}:${item.effectiveUntilExclusiveLocalDate ?? ""}`).join("|");
-  const [load, setLoad] = useState<Load<BoSubscriptionProjectedCompletion> | null>(null);
-  useEffect(() => {
-    if (sub.lifecycle !== "ACTIVE") { setLoad(null); return; }
-    let active = true;
-    setLoad({ state: "loading" });
-    void boApi.subscriptionProjectedCompletion(sub.id, new Date().toISOString())
-      .then((data) => { if (active) setLoad({ state: "ready", data }); })
-      .catch((error: unknown) => { if (active) setLoad({ state: "error", message: message(error) }); });
-    return () => { active = false; };
-  }, [sub.id, sub.lifecycle, sub.version, sub.effectiveAvailableUnits, enrollmentSignature]);
-  const label = sub.lifecycle === "COMPLETED"
-    ? sub.completedAt ?? "—"
-    : load?.state === "ready"
-      ? load.data.status === "PROJECTED" ? load.data.projectedCompletionLocalDate : load.data.status === "ACTUAL" ? load.data.completedAt : `Chưa dự báo · ${load.data.reason}`
-      : load?.state === "error" ? "Không tải được forecast" : sub.lifecycle === "ACTIVE" ? "Đang tính…" : "—";
-  return <div className={styles.facts}><span>Forecast ends <b>{label}</b></span><span>Nguồn <b>{sub.lifecycle === "ACTIVE" ? "Core cadence + calendar" : "Actual lifecycle"}</b></span></div>;
 }
 
 function isCurrentEnrollment(enrollment: BoLearnerLifecycle["subscriptions"][number]["enrollments"][number]) {

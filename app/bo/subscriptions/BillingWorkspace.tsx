@@ -357,7 +357,7 @@ export function BillingWorkspace({ lifecycle, paths, classes, onChanged, replayS
       <div className={styles.billGrid}>
         {plans.map(plan => <article key={plan.id} className={styles.billCard}>
           <strong>{productPlanLookupLabel(plan, plans)}</strong>
-          <small>{plan.purchasedUnits} buổi · {plan.badge} · {plan.enabled ? "Đang bán" : "Ngừng bán"}</small>
+          <small>{plan.cadence} buổi/tuần · {plan.termWeeks} tuần · {plan.badge} · {plan.enabled ? "Đang bán" : "Ngừng bán"}</small>
         </article>)}
       </div>
     </section> : null}
@@ -391,7 +391,7 @@ export function BillingWorkspace({ lifecycle, paths, classes, onChanged, replayS
         <label>Campaign<input className={createOnly ? "edit-input" : undefined} disabled={Boolean(busy || pending || commercialLocked)} value={campaign} onChange={(event) => setCampaign(event.target.value)} placeholder="Tuỳ chọn" /></label>
       </div>
       {selectedPlan ? <>
-        <p className={styles.hint}>Core plan: {selectedPlan.cadence} buổi/tuần · {selectedPlan.termWeeks} tuần · {selectedPlan.purchasedUnits} units. {createOnly ? "Ngày kết thúc được gợi ý theo Chủ nhật, có thể sửa tay; Core nhận ngày HĐ đã chọn." : "Core xác nhận giá, thời hạn và units."}</p>
+        <p className={styles.hint}>Core plan: {selectedPlan.cadence} buổi/tuần · {selectedPlan.termWeeks} tuần · {selectedPlan.cadence * selectedPlan.termWeeks} buổi dự kiến. {createOnly ? "Ngày kết thúc được gợi ý theo Chủ nhật, có thể sửa tay; Core nhận ngày HĐ đã chọn." : "Core xác nhận giá và thời hạn."}</p>
         {createOnly ? <div className={styles.createPreview} aria-live="polite">
           <span>Giá niêm yết <strong>{formatVnd(quoted.gross)}</strong></span>
           <span>Giảm giá SP <strong>−{formatVnd(Number(itemDiscount))}</strong></span>
@@ -431,11 +431,11 @@ export function BillingWorkspace({ lifecycle, paths, classes, onChanged, replayS
         </div>
       </> : null}
       {latestSale && !registrationComplete ? <p className={styles.registrationPending}>Subscription {latestSale.subscriptionId.slice(0,8)}… đã tạo nhưng placement chưa hoàn tất. Có thể đổi Running Classes rồi retry placement; không tạo sale thứ hai.</p> : null}
-      {registrationComplete && latestSale ? <p className={styles.registrationSuccess}>Registration complete · Enrollment {latestSale.productPlan.cadence}/{latestSale.productPlan.cadence} · Bill {latestSale.bill.bill.id.slice(0,8)}… · {latestSale.purchasedUnits} units.</p> : null}
+      {registrationComplete && latestSale ? <p className={styles.registrationSuccess}>Registration complete · Enrollment {latestSale.productPlan.cadence}/{latestSale.productPlan.cadence} · Bill {latestSale.bill.bill.id.slice(0,8)}….</p> : null}
       {latestSale && !registrationComplete
         ? <button className={createOnly ? "primary-btn" : styles.primary} disabled={Boolean(busy || pending || !placementsReady)} type="button" onClick={() => void retryPlacement()}>{busy?.startsWith("placement:") ? "Đang preflight/placement…" : `Hoàn tất placement ${selectedPlacementCount}/${selectedPlan?.cadence ?? 0}`}</button>
         : <button className={createOnly ? "primary-btn" : styles.primary} disabled={Boolean(busy || pending || !placementsReady || registrationComplete)} type="submit">{busy === "registration" ? "Đang tạo + preflight + placement…" : registrationComplete ? "Đăng ký hoàn tất" : `Confirm registration ${selectedPlacementCount}/${selectedPlan?.cadence ?? 0}`}</button>}
-      {latestSale ? <p className={styles.saleResult}>Bill {latestSale.bill.bill.id.slice(0,8)}… · {latestSale.purchasedUnits} units · contract {latestSale.contractualStartsOn} → {latestSale.contractualEndsOn}</p> : null}
+      {latestSale ? <p className={styles.saleResult}>Bill {latestSale.bill.bill.id.slice(0,8)}… · contract {latestSale.contractualStartsOn} → {latestSale.contractualEndsOn}</p> : null}
     </form> : null}
 
     {!createOnly && billIds.length ? <section className={styles.section}>

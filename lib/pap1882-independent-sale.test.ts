@@ -90,7 +90,10 @@ test("PAP-1882 Create shares DS frame/property rows; feature-scoped Center reade
   assert.match(runtime,/content=\{<SubscriptionDirectoryDsa \/>\}/);
   assert.match(native,/<SubscriptionCreateDrawer/,"new drawer must mount in actual BO native DSA");
   assert.match(native,/onClick=\{\(\)=>void openCreate\(\)\}/);
-  assert.match(native,/boApi\.scopeCatalog\(\)/);
+  assert.match(native,/loadSubscriptionCreatePaths\(centerId,ctl\.signal\)/);
+  assert.doesNotMatch(native,/boApi\.scopeCatalog\(/);
+  assert.match(native,/ctl\.signal\.aborted\|\|createController\.current!==ctl/);
+  assert.match(native,/useEffect\(\(\)=>\(\)=>createController\.current\?\.abort\(\),\[centerId\]\)/);
   assert.doesNotMatch(native,/boApi\.createBillingSale\(/,"native read-only Table must not gain inline writers");
   const oldBilling=readFileSync("app/bo/subscriptions/BillingWorkspace.tsx","utf8");
   assert.match(oldBilling,/\{createOnly \? <form/,"old placement-gated Sale is hidden outside the retired Create-only mode");

@@ -397,7 +397,6 @@ function LearnerDetail({ load, catalog, onNeutralize }: { load: Load<BoLearnerLi
   if (load.state === "error") return <State text={load.message} error />;
   const data = load.data;
   const active = data.subscriptions.filter((entry) => entry.subscription.lifecycle === "ACTIVE");
-  const units = active.reduce((sum, entry) => sum + entry.subscription.effectiveAvailableUnits, 0);
   return <>
     <StudentHero lifecycle={data} activeCount={active.length} onNeutralize={() => onNeutralize(data)} />
     <AttentionCard lifecycle={data} />
@@ -405,7 +404,7 @@ function LearnerDetail({ load, catalog, onNeutralize }: { load: Load<BoLearnerLi
     <StudentPinoriaPanel studentId={data.student.id} />
     <section className={styles.lowerGrid}>
       <GuardianPanel lifecycle={data} />
-      <MembershipPanel lifecycle={data} units={units} />
+      <MembershipPanel lifecycle={data} />
     </section>
     <SystemDetails lifecycle={data} />
   </>;
@@ -431,8 +430,6 @@ function AttentionCard({ lifecycle }: { lifecycle: BoLearnerLifecycle }) {
   const active = lifecycle.subscriptions.filter((entry) => entry.subscription.lifecycle === "ACTIVE");
   const alerts: string[] = [];
   if (!active.length) alerts.push("Chưa có chương trình đang học — cần tạo Subscription trước khi xếp lớp.");
-  const low = active.filter((entry) => entry.subscription.effectiveAvailableUnits <= 4);
-  if (low.length) alerts.push(`${low.map((entry) => entry.subscription.pathDisplayName).join(", ")} còn ≤ 4 buổi — nên xử lý renewal sớm.`);
   const unplaced = active.filter((entry) => !entry.enrollments.some(isCurrentEnrollment));
   if (unplaced.length) alerts.push(`${unplaced.map((entry) => entry.subscription.pathDisplayName).join(", ")} chưa có lớp đang hiệu lực.`);
   if (!lifecycle.guardians.length) alerts.push("Chưa có Guardian active trên hồ sơ.");
@@ -454,14 +451,13 @@ function LearningSection({ lifecycle, catalog }: { lifecycle: BoLearnerLifecycle
 function LearningCard({ entry, catalog }: { entry: BoLearnerLifecycle["subscriptions"][number]; catalog: Catalog }) {
   const subscription = entry.subscription;
   const current = entry.enrollments.filter(isCurrentEnrollment);
-  const low = subscription.effectiveAvailableUnits <= Math.max(4, subscription.weeklyCommitment * 2);
-  return <article className={`${styles.learningCard} ${low ? styles.learningCardLow : ""}`}>
+  return <article className={styles.learningCard}>
     <div className={styles.learningCardHead}>
       <div><span>ACTIVE SUBSCRIPTION</span><strong>{subscription.pathDisplayName}</strong><small>{subscription.weeklyCommitment} buổi / tuần</small></div>
-      <div className={`${styles.balance} ${low ? styles.balanceLow : ""}`}><strong>{subscription.effectiveAvailableUnits}</strong><span>buổi còn lại</span><small>~ {weeksLeft(subscription.effectiveAvailableUnits, subscription.weeklyCommitment)}</small></div>
     </div>
     <div className={styles.learningFacts}>
       <div><span>Bắt đầu</span><strong>{subscription.serviceStartsOn ?? "—"}</strong></div>
+      <div><span>Kết thúc hợp đồng</span><strong>{subscription.contractualEndsOn ?? "—"}</strong></div>
       <div><span>Commercial ref</span><strong>{subscription.commercialReference ?? "—"}</strong></div>
     </div>
     <div className={styles.classList}>
@@ -485,7 +481,7 @@ function GuardianPanel({ lifecycle }: { lifecycle: BoLearnerLifecycle }) {
   </section>;
 }
 
-function MembershipPanel({ lifecycle, units }: { lifecycle: BoLearnerLifecycle; units: number }) {
+function MembershipPanel({ lifecycle }: { lifecycle: BoLearnerLifecycle }) {
   const member = Boolean(lifecycle.houseMembership);
   const active = lifecycle.subscriptions.filter((entry) => entry.subscription.lifecycle === "ACTIVE").length;
   return <section className={styles.sectionCard}>
@@ -494,7 +490,7 @@ function MembershipPanel({ lifecycle, units }: { lifecycle: BoLearnerLifecycle; 
       <span className={member ? styles.memberMark : styles.memberMarkMuted}>{member ? "P" : "—"}</span>
       <div><strong>{member ? "House Member" : "Chưa là House Member"}</strong><span>{member ? `Canonical membership · từ ${shortDate(lifecycle.houseMembership!.joinedAt)}` : "Membership được tạo theo canonical promotion flow"}</span></div>
     </div>
-    <div className={styles.miniFacts}><div><span>Active paths</span><strong>{active}</strong></div><div><span>Units hiện có</span><strong>{units}</strong></div></div>
+    <div className={styles.miniFacts}><div><span>Active paths</span><strong>{active}</strong></div></div>
   </section>;
 }
 
@@ -539,7 +535,6 @@ function scheduleLabel(item: BoRunningClass) {
 }
 function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toUpperCase(); }
 function ageLabel(year: number | null) { return year ? `${year} · ~${Math.max(0, new Date().getFullYear() - year)} tuổi` : "Chưa có năm sinh"; }
-function weeksLeft(units: number, weekly: number) { if (!weekly) return "—"; const weeks = units / weekly; return weeks < 1 ? "< 1 tuần" : `${weeks.toFixed(weeks < 3 ? 1 : 0)} tuần`; }
 function today() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
 function shortDate(value: string) { return new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "medium" }).format(new Date(value)); }
 function State({ text, error = false }: { text: string; error?: boolean }) { return <div className={`${styles.emptyState} ${error ? styles.errorState : ""}`}><strong>{error ? "Không thể tải" : "PINO BO"}</strong><span>{text}</span></div>; }

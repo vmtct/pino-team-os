@@ -36,7 +36,6 @@ export function BoStudentLatestSubscription({ studentId }: { studentId: string }
     ["start", "Ngày bắt đầu"],
     ["end", "Ngày kết thúc"],
     ["weekly", "Buổi / tuần"],
-    ["remaining", "Buổi còn lại"],
     ["id", "Subscription ID"],
   ] as const;
 

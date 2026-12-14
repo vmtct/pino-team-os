@@ -24,7 +24,6 @@ const FIELDS: readonly BoFilterField[] = [
   { key: "weeklyCommitment", type: "number", filterable: false },
   { key: "serviceStartsOn", type: "date", filterable: false },
   { key: "contractualEndsOn", type: "date", filterable: false },
-  { key: "effectiveAvailableUnits", type: "number", filterable: false },
   { key: "finalAmountMinor", type: "number", filterable: false },
 ];
 const KEYS=FIELDS.map(f=>f.key);
@@ -37,13 +36,12 @@ const COLUMNS: readonly BoDataGridColumn<BoSubscriptionDirectoryItem>[]=[
   {key:"weeklyCommitment",header:"Buổi/tuần",width:100,render:r=>r.weeklyCommitment},
   {key:"serviceStartsOn",header:"Ngày bắt đầu",width:148,render:r=>r.serviceStartsOn||"—"},
   {key:"contractualEndsOn",header:"Ngày kết thúc",width:148,render:r=>r.contractualEndsOn||"—"},
-  {key:"effectiveAvailableUnits",header:"Buổi còn",width:95,render:r=>r.effectiveAvailableUnits},
   {key:"finalAmountMinor",header:"Thành tiền",width:142,render:r=>r.finalAmountMinor==null?"—":r.finalAmountMinor.toLocaleString("vi-VN")+" ₫"}
 ];
 function asDetailRecord(r:BoSubscriptionDirectoryItem): BoRecord {
   return {
     id:r.id,name:r.studentDisplayName,path:r.pathDisplayName,status:r.lifecycle,
-    weekly:r.weeklyCommitment,remaining:r.effectiveAvailableUnits,start:r.serviceStartsOn,
+    weekly:r.weeklyCommitment,start:r.serviceStartsOn,
     end:r.contractualEndsOn,reference:r.commercialReference
   };
 }
