@@ -30,6 +30,11 @@ import { eligibleTvEvent, readSafeTvPolicy, displayNameForSharedTv, defaultShare
 import { DressingAvatarScene } from "./dressing-avatar-scene";
 import { dressingReadUrl, parseDressingProjection, type DressingItem } from "@/lib/pinoria-tv-dressing-read";
 import styles from "./reception-tv.module.css";
+import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncTvReview";
+import {useNativeGiftStageTv} from "@/app/components/tos-vnext/useNativeGiftStage";
+import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
+import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
+import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 
 
 type Scene = {
@@ -52,7 +57,7 @@ const DRESSING_MS = 8000;
 const DEPARTURE_TRANSITION_MS = 1200;
 const DEPARTURE_PERFORMANCE_MS = 5200;
 
-export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approvedHouseAreas, runtimeIdentity, staffPolicyRef, staffPolicy }: { fixedCenterId?: string; apiBase?: string; approvedHouseAreas?: readonly AmbientHouseArea[]; staffPolicyRef?: string; staffPolicy?: ReturnType<typeof defaultSharedTvPolicy>; runtimeIdentity?: {displayId:string;sessionId:string;deviceId:string|null} } = {}) {
+export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approvedHouseAreas, runtimeIdentity, staffPolicyRef, staffPolicy, nativeGiftReview:admittedGiftMount, nativeGiftProof }: { nativeGiftReview?:NativeAsyncTvMount; nativeGiftProof?:NativeGiftStageProof; fixedCenterId?: string; apiBase?: string; approvedHouseAreas?: readonly AmbientHouseArea[]; staffPolicyRef?: string; staffPolicy?: ReturnType<typeof defaultSharedTvPolicy>; runtimeIdentity?: {displayId:string;sessionId:string;deviceId:string|null} } = {}) {
   const [revoked, setRevoked] = useState(false);
   const [centerId, setCenterId] = useState("");
   const [spatial,setSpatial]=useState<HouseSpatialRefresh>({active:null,pending:null});
@@ -673,6 +678,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
 
   const ambientActors = useMemo(() => inside.map((actor) => ({ id: actor.pinoriaSelfId, actorType: actor.actorType, name: displayNameForSharedTv(policy,actor.displayName), config: actor.character, wardRender: actor.wardRender, experience: actor.experience })), [inside,policy]);
   const wardLearner = useMemo(() => { const newest = [...inside].reverse(); return newest.find((actor) => actor.wardSession?.status === "OPEN") ?? newest.find((actor) => actor.wardSession) ?? null; }, [inside]);
+  // PAP-2768: opt-in only for a pinned, authenticated Staging QA viewer.
+  // Real viewer presence and cursor still own actor lifecycle.
+  const stageGiftMount=useNativeGiftStageTv(nativeGiftProof,centerId,staffPolicyRef,inside,connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId);
+  const nativeGiftReview=stageGiftMount??admittedGiftMount;
+  const giftConfigured=!!nativeGiftReview&&!runtimeIdentity&&fixedCenterId===centerId&&nativeGiftMountScope(nativeGiftReview.admission,centerId,staffPolicyRef);
+  const rawGiftView=useNativeAsyncTvReview(nativeGiftReview,giftConfigured&&!revoked);
+  const giftView=giftConfigured&&nativeGiftReview?selectNativeGiftTvView(nativeGiftReview.admission,rawGiftView,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked,cursor:cursor.current,inside,scene}):null;
+  const giftScene=!!nativeGiftReview&&giftConfigured&&isPinnedGiftScene(nativeGiftReview.admission,scene);
+  const giftArrival=giftScene&&scene?.kind==="arrival";
+  const giftDressing=giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival)?giftView:null;
+  const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
   if (revoked) return <main className={styles.setup} role="alert">TV unavailable</main>;
   if (!centerId) {
     return <main className={styles.setup}>
@@ -686,8 +702,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     </main>;
   }
 
-  const visualScene = !onboardingPreview && scene && eligibleTvEvent(policy,scene.kind==="arrival"?"ARRIVAL":"DEPARTURE",scene.occurredAt,new Date()) && (scene.phase === "performance" || (scene.kind === "arrival" && scene.phase === "handoff")) ? scene : null;
-  const arrivalActorIds = scenes.filter((queued) => queued.kind === "arrival").map((queued) => queued.pinoriaSelfId);
+  const visualScene = !(giftArrival&&(giftAmbient||giftDressing)) && !onboardingPreview && scene && eligibleTvEvent(policy,scene.kind==="arrival"?"ARRIVAL":"DEPARTURE",scene.occurredAt,new Date()) && (scene.phase === "performance" || (scene.kind === "arrival" && scene.phase === "handoff")) ? scene : null;
+  const arrivalActorIds = [...new Set([...scenes.filter((queued) => queued.kind === "arrival"&&!(giftAmbient&&nativeGiftReview&&isPinnedGiftScene(nativeGiftReview.admission,queued))).map((queued) => queued.pinoriaSelfId),...(giftDressing?[giftDressing.selfId]:[])])];
   const departingId = scene?.kind === "departure" && scene.phase === "transition"
     && inside.some((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId && actorHasSource(actor, scene.sourceType, scene.sourceId))
     ? scene.pinoriaSelfId
@@ -704,14 +720,14 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     "--arrival-target-height": arrivalHandoffTarget.height,
   } as CSSProperties) : undefined;
   const visiblePresentation = presentation && eligibleTvEvent(policy,presentation.kind,presentation.claimedAt,new Date()) ? presentation : null;
-  const visibleDressing = scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
-  const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing);
+  const visibleDressing = !giftArrival && scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
+  const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing || giftDressing);
   const arrivalActive = visualScene?.kind === "arrival";
   return <main ref={stageRef} onErrorCapture={(event) => { if (event.target instanceof HTMLImageElement || event.target instanceof HTMLVideoElement) setAssetEvidence(previous => recordAssetFailure(previous, "renderer-media")); }} data-tv-asset-evidence={observedAssetStatus} data-tv-build-manifest-provenance={manifestDigest ? "VALID" : "UNKNOWN"} data-tv-connection-state={connected ? "online" : "offline"} className={`${styles.stage} ${active ? styles.active : ""} ${arrivalActive ? styles.arrivalActive : ""}`}>
     <div className={styles.sky} />
     <div className={styles.orbOne} />
     <div className={styles.orbTwo} />
-    <AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} />
+    <AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient?(actor,className)=>actor.id===giftAmbient.selfId?<StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className}/>:<LayeredCharacter className={className} config={actor.config??{}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>:undefined} />
 
     {visualScene ? <section
       key={visualScene.id}
@@ -729,9 +745,10 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       {visualScene.kind === "arrival" ? <div className={styles.arrivalBackdrop} aria-hidden="true"><div className={styles.arrivalHouseLayers}><span style={{ backgroundImage: `url("${HOUSE_ASSETS.back}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.mid}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.front}")` }} /></div></div> : null}
       <div className={styles.aura}><img src="https://assets.pinohouse.art/draft/AuraLv3.png" onError={() => setAssetEvidence(previous=>recordAssetFailure(previous,"scene-aura"))} alt="" /></div>
       {visualScene.kind === "arrival" ? <><div className={styles.heroLight} /><div className={styles.footShadow} /><div className={styles.contactShadow} /><div className={styles.radiance} /></> : null}
-      <LayeredCharacter className={styles.character} config={visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />
+      {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:<LayeredCharacter className={styles.character} config={visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
       {visibleArrivalCompanionAsset ? <><div className={styles.moriShadow} /><img className={styles.mori} src={visibleArrivalCompanionAsset} onError={() => { setFailedArrivalCompanionIdentity(arrivalCompanionIdentity);setAssetEvidence(previous=>recordAssetFailure(previous,"arrival-companion")); }} alt="" /></> : null}
     </section> : null}
+    {giftDressing?<DressingAvatarScene key={giftDressing.visitId} name={giftDressing.name} items={giftDressing.offers}/>:null}
     {visibleDressing && scene ? <DressingAvatarScene key={visibleDressing.key} name={scene.name} items={visibleDressing.items} /> : null}
     {visiblePresentation?.kind === "WISH_REVEAL" ? <WishRevealScene key={replaySceneKey && replayedPresentationId === visiblePresentation.id ? replaySceneKey : visiblePresentation.id} reveal={visiblePresentation.projection} /> : null}
     {visiblePresentation?.kind === "EGG_HATCH" ? <EggHatchScene key={replaySceneKey && replayedPresentationId === visiblePresentation.id ? replaySceneKey : visiblePresentation.id} hatch={visiblePresentation.projection} /> : null}

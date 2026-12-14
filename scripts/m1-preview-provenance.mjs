@@ -13,6 +13,7 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 
 export const TOS_CANONICAL_PREVIEW_PATHS=Object.freeze(["/tos","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/classroom"]);
 const studentHouseRoutes=Object.freeze({
+  "tos-reception":{path:"/tos/reception/overview",route:"app/tos/[[...segments]]/page.tsx",renderer:"app/components/tos-vnext/ReceptionHouseCheckIn.tsx"},
   tos:{path:"/tos/station/overview",route:"app/tos/[[...segments]]/page.tsx",renderer:"app/components/tos-vnext/TosVNextStation.tsx"},
   "pinoria-tv":{path:"/tv/house-ambient/tvp2-house-ambient-pap2768-mock-001",route:"app/tv/house-ambient/[policyRef]/page.tsx",renderer:"app/pinoria-tv/dressing-avatar-scene.tsx"}
 });
@@ -30,7 +31,7 @@ export function createRegistration(spec, revision, readSource, assets) {
   if (url.origin !== "http://desktop-isrdren:8800" || url.username || url.password || url.hash || url.search ||
       !(studentHouse?spec.reviewUrl==="http://desktop-isrdren:8800"+studentHouseRoutes[spec.surface].path:staffReview?spec.reviewUrl==="http://desktop-isrdren:8800/staff/register":sharedTos?TOS_CANONICAL_PREVIEW_PATHS.includes(url.pathname)&&spec.reviewUrl==="http://desktop-isrdren:8800"+url.pathname:/^\/(?:bo|ho)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+$/.test(url.pathname)&&url.pathname.startsWith("/" + spec.surface + "/")) || /(?:^|\/)(?:api|auth|login|logout|admin|server)(?:\/|$)/.test(url.pathname)) throw new Error("Noncanonical review route");
   const sourceFiles = {};
-  const exactHouseFiles=studentHouse?{route:studentHouseRoutes[spec.surface].route,renderer:studentHouseRoutes[spec.surface].renderer,...studentHouseFiles}:null;
+  const exactHouseFiles=studentHouse?{route:studentHouseRoutes[spec.surface].route,renderer:studentHouseRoutes[spec.surface].renderer,...studentHouseFiles,...(spec.surface==="tos-reception"?{reception:"scripts/native-m1-local/pap2768-student-house-reception.tsx",handover:"app/components/tos-vnext/ReceptionHandoverPanel.tsx",presentation:"app/components/tos-vnext/ReceptionV4Presentation.tsx"}:{})}:null;
   for (const role of exactHouseFiles?Object.keys(exactHouseFiles):["route","renderer","schema","fixture"]) {
     const path = spec.sourceFiles?.[role];
     const exactTosRoute=sharedTos&&role==="route"&&path==="app/tos/[[...segments]]/page.tsx";

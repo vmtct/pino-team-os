@@ -19,6 +19,8 @@ import {configuredStudentHouseStage,studentHouseStageRoute,STUDENT_HOUSE_STAGE_H
 import {studentHouseStageUrl} from "@/lib/pap2768-student-house-stage-ingress";
 import {authorizeStudentHouseStage,type StudentHouseAdmissionEnv} from "@/lib/pap2768-student-house-stage-admission.server";
 import {StudentHouseStageReview} from "@/app/components/tos-vnext/StudentHouseStageReview";
+import {configuredNativeGiftStage,nativeGiftStageSurface,type NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
+import {authorizeNativeGiftStage} from "@/lib/pap2768-student-house-stage-admission.server";
 
 export const dynamic="force-dynamic";
 /** PAP-2450 first canonical entry; the existing Core gate remains authoritative. */
@@ -48,12 +50,21 @@ export default async function TosCanonicalPage({params,searchParams}:{
  let checklistProof:Awaited<ReturnType<typeof authorizeTosChecklistStage>>|null=null;
  let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;
  let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
+ let giftProof:NativeGiftStageProof|undefined;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]};
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv};
 
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
   if("view" in entry.route&&(actor.founderMode===true||typeof actor.staffMemberId!=="string"||!actor.staffMemberId||typeof actor.userId!=="string"||!actor.userId))forbidden();
+  const giftConfig=configuredNativeGiftStage(env);
+  if(giftConfig&&pathname==="/tos"&&actor.userId===giftConfig.actorId&&entry.centerId===giftConfig.centerId&&incoming.get("host")===STUDENT_HOUSE_STAGE_HOST){
+   const url=studentHouseStageUrl(pathname,query);
+   if(nativeGiftStageSurface(url,giftConfig)==="STATION"){
+    // An unavailable optional review must not take down ordinary TOS Home.
+    try{giftProof=await authorizeNativeGiftStage(url,incoming,env);}catch{giftProof=undefined;}
+   }
+  }
   const checklist=configuredChecklistStage(env);
   if(checklist&&entry.route.app==="classroom"&&"view" in entry.route&&entry.route.view==="opening"&&entry.centerId===checklist.centerId&&actor.userId===checklist.tosActorId&&incoming.get("host")===CHECKLIST_STAGE_HOST.TOS){
    checklistProof=await authorizeTosChecklistStage({centerId:entry.centerId,runningClassId:entry.route.runningClassId,localDate:entry.route.localDate},incoming,env);
@@ -76,5 +87,5 @@ export default async function TosCanonicalPage({params,searchParams}:{
  if(pathname!==entry.route.path)redirect(tosVNextScopedHref(entry.route.path,entry.centerId));
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
- return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof}/>;
+ return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof} nativeGiftProof={giftProof}/>;
 }

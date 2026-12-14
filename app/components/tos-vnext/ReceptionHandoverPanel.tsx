@@ -5,28 +5,30 @@ import {faCheck,faShieldHalved} from "@fortawesome/free-solid-svg-icons";
 import {tosReceptionHouseApi,pickupProof,type PickupScope,type PickupOption,type ReceptionHouseCheckOutInput} from "@/lib/tos-reception-house-api";
 import css from "./ops.module.css";
 
+type HouseHandoverApi=Pick<typeof tosReceptionHouseApi,"pickupOptions"|"checkOut">;
+const defaultCommandKey=()=>crypto.randomUUID();
 type Intent={input:ReceptionHouseCheckOutInput;key:string};
-export function ReceptionHandoverPanel({scope,onDone}:{scope:PickupScope;onDone:()=>void}){
+export function ReceptionHandoverPanel({scope,onDone,houseApi=tosReceptionHouseApi,newCommandKey=defaultCommandKey}:{scope:PickupScope;onDone:()=>void;houseApi?:HouseHandoverApi;newCommandKey?:()=>string}){
  const key=JSON.stringify(scope);
- return <Handover key={key} scope={scope} onDone={onDone}/>;
+ return <Handover key={key} scope={scope} onDone={onDone} houseApi={houseApi} newCommandKey={newCommandKey}/>;
 }
-function Handover({scope,onDone}:{scope:PickupScope;onDone:()=>void}){
+function Handover({scope,onDone,houseApi,newCommandKey}:{scope:PickupScope;onDone:()=>void;houseApi:HouseHandoverApi;newCommandKey:()=>string}){
  const [options,setOptions]=useState<PickupOption[]|null>(null),[selected,setSelected]=useState(""),[verified,setVerified]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[epoch,setEpoch]=useState(0),[locked,setLocked]=useState(false);
  const intent=useRef<Intent|null>(null),flight=useRef(false),mounted=useRef(false);
  const {centerId,studentProfileId,expectedVisitId,expectedVersion}=scope;
  useEffect(()=>{
   mounted.current=true;const c=new AbortController();
-  void tosReceptionHouseApi.pickupOptions({centerId,studentProfileId,expectedVisitId,expectedVersion},c.signal).then(x=>{if(!c.signal.aborted)setOptions(x);}).catch(()=>{if(!c.signal.aborted)setError("Chưa xác minh được người đón.");});
+  void houseApi.pickupOptions({centerId,studentProfileId,expectedVisitId,expectedVersion},c.signal).then(x=>{if(!c.signal.aborted)setOptions(x);}).catch(()=>{if(!c.signal.aborted)setError("Chưa xác minh được người đón.");});
   return()=>{mounted.current=false;c.abort();};
- },[centerId,studentProfileId,expectedVisitId,expectedVersion,epoch]);
+ },[centerId,studentProfileId,expectedVisitId,expectedVersion,epoch,houseApi]);
  const chosen=options?.find(x=>x.relationshipId===selected);
  async function submit(){
   if(flight.current||!chosen||!verified)return;
   flight.current=true;setBusy(true);setError("");
   try{
-   const command=intent.current??{input:{...scope,pickupProof:pickupProof(chosen),checkedOutAt:new Date().toISOString(),reason:"Guardian handover"},key:crypto.randomUUID()};
+   const command=intent.current??{input:{...scope,pickupProof:pickupProof(chosen),checkedOutAt:new Date().toISOString(),reason:"Guardian handover"},key:newCommandKey()};
    intent.current=command;setLocked(true);
-   await tosReceptionHouseApi.checkOut(command.input,command.key);
+   await houseApi.checkOut(command.input,command.key);
    if(mounted.current)onDone();
   }catch{if(mounted.current)setError("Chưa xác minh được bàn giao. Kiểm tra lại trạng thái trước khi tiếp tục.");}
   finally{flight.current=false;if(mounted.current)setBusy(false);}
