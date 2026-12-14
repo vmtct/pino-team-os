@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {NextRequest} from "next/server";
@@ -17,7 +17,7 @@ const headers={cookie:"pino_staff_password_session=fixture-only"};
 const alias="/bo/learners?centerId="+center;
 const canonical="/bo?module=students&centerId="+center;
 
-test("PAP-2799: exact Staging Student alias retains Center, drops old navigation, canonicalizes before auth",()=>{
+test("PAP-2799: exact Staging Student alias retains Center, drops old navigation, keeps the existing auth presence gate",()=>{
   assert.equal(safeBoStagingReturnTo(alias+"&student="+uid(4)+"&detail="+uid(5)+"&utm_source=fixture"),canonical);
   for(const name of [host,BO_SKELETON_HOST]){
     for(const path of [alias,alias.replace("/learners?","/learners/?")]){
@@ -28,11 +28,18 @@ test("PAP-2799: exact Staging Student alias retains Center, drops old navigation
       assert.equal(target.hostname,name);
     }
   }
-  const first=middleware(new NextRequest(origin+alias));
-  assert.equal(first.status,307);
-  const login=middleware(new NextRequest(first.headers.get("location")!));
+  const login=middleware(new NextRequest(origin+alias));
   assert.equal(login.status,307);
-  assert.equal(boStagingReturnFromSearch(new URL(login.headers.get("location")!).search),canonical);
+  const loginUrl=new URL(login.headers.get("location")!);
+  assert.equal(loginUrl.pathname,"/staff-login");
+  assert.equal(boStagingReturnFromSearch(loginUrl.search),canonical);
+  for(const name of [host,BO_SKELETON_HOST]){
+    const bare=middleware(new NextRequest("https://"+name+"/bo/learners"));
+    assert.equal(bare.headers.get("location"),"https://"+name+"/staff-login");
+    assert.equal(bare.body,null);
+  }
+  const workerLogin=middleware(new NextRequest("https://"+BO_SKELETON_HOST+alias));
+  assert.equal(workerLogin.headers.get("location"),"https://"+BO_SKELETON_HOST+"/staff-login");
   const admitted=middleware(new NextRequest(origin+canonical,{headers}));
   assert.equal(admitted.headers.get("x-middleware-request-"+BO_RETURN_HEADER),canonical);
   const prod=middleware(new NextRequest("https://bo.pinohouse.art"+alias,{headers}));

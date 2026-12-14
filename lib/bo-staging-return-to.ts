@@ -42,7 +42,8 @@ export function safeBoStagingReturnTo(raw:string|null|undefined,checklistSyntax=
  if(path==="/bo/subscriptions"){if(moduleKey!==null&&moduleKey!=="subscriptions")return null;path="/bo";moduleKey="subscriptions";p.set("module",moduleKey);}
  // PAP-2799: retire the old Student directory route without losing the explicit Center.
  if(path==="/bo/learners"){
-  if(moduleKey!==null&&moduleKey!=="students")return null;
+  // Keep the established anonymous bare-alias login behavior unchanged.
+  if(!p.has("centerId")||(moduleKey!==null&&moduleKey!=="students"))return null;
   path="/bo";moduleKey="students";
   for(const k of [...p.keys()])if(k!=="centerId")p.delete(k);
   p.set("module",moduleKey);
