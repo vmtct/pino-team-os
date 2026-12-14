@@ -40,6 +40,14 @@ export function safeBoStagingReturnTo(raw:string|null|undefined,checklistSyntax=
  if(path.startsWith("/bo/opening-evidence/")&&[CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS].some(id=>path.endsWith("/"+id)))return checklistSyntax&&(path===CHECKLIST_STAGE_PATH.receipt||path===CHECKLIST_STAGE_PATH.bypass)?checklistBoReturnTo(path,p):null;
  if(path===RC_REVIEW_PATH||(path==="/bo"&&moduleKey==="classes"))return parseRunningClassStageQuery(p,path==="/bo");
  if(path==="/bo/subscriptions"){if(moduleKey!==null&&moduleKey!=="subscriptions")return null;path="/bo";moduleKey="subscriptions";p.set("module",moduleKey);}
+ // PAP-2799: retire the old Student directory route without losing the explicit Center.
+ if(path==="/bo/learners"){
+  // Keep the established anonymous bare-alias login behavior unchanged.
+  if(!p.has("centerId")||(moduleKey!==null&&moduleKey!=="students"))return null;
+  path="/bo";moduleKey="students";
+  for(const k of [...p.keys()])if(k!=="centerId")p.delete(k);
+  p.set("module",moduleKey);
+ }
  if(path==="/bo/registrations"){if(moduleKey!==null)return null;path="/bo/enrollments";p.delete("record");p.delete("sessionId");}
  if(path==="/bo/mytime-guests"){if(moduleKey!==null)return null;path="/bo/guests";}
  if(path==="/bo/open-studio"){if(p.size)return null;path="/bo/open-studio-passes";}
