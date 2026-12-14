@@ -3,7 +3,7 @@
  * explicit, never inferred from a name/phone. M1-B uses the actual Core contract.
  */
 export const PERSON_ACCOUNT_REVIEW_CENTER = "ACCOUNT-PII-MOCK-CENTER";
-export const PERSON_ACCOUNT_REVIEW_SEED = "PAP2816-PERSON-ACCOUNT-M1-001";
+export const PERSON_ACCOUNT_REVIEW_SEED = "PAP2816-PERSON-ACCOUNT-MOCK-001";
 export type Role = "Student" | "Parent" | "Guest" | "Staff";
 export type AccountStatus = "ACTIVE" | "SUSPENDED" | "DISABLED";
 export type PersonCandidate = {
