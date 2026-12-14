@@ -2,7 +2,7 @@
  * Do not reuse legacy learners, lifecycle, generic by-ID or Sale/renewal writers.
  */
 import {BoApiError} from "./bo-api-error";
-import type {BoLearnerSubscription,BoSubscriptionDirectoryItem,BoSubscriptionDirectoryPage} from "./bo-model";
+import type {BoLearnerSubscription,BoPathProgram,BoSubscriptionDirectoryItem,BoSubscriptionDirectoryPage} from "./bo-model";
 import type {BoModule,BoRecord} from "./bo-registration";
 import {recoverInvalidStaffPasswordSession} from "./staff-session-recovery";
 
@@ -124,4 +124,40 @@ export async function loadCenterSubscriptionDirectory(
     cursor=page.nextCursor;
   }
   throw new Error("Subscription directory exceeded safe page limit");
+}
+
+/** PAP-2789: explicit selected-Center catalog, never the legacy GLOBAL/single-Center fallback. */
+export async function loadSubscriptionCreatePaths(
+  centerId:string,signal:AbortSignal,transport:typeof fetch=fetch,
+):Promise<BoPathProgram[]> {
+  if(!subscriptionUuid.test(centerId))throw new RangeError("Cơ sở không hợp lệ");
+  if(signal.aborted)throw new Error("Center changed");
+  const response=await transport("/api/bo/delivery/bootstrap-state?centerId="+encodeURIComponent(centerId),{
+    method:"GET",cache:"no-store",signal,
+  });
+  if(signal.aborted)throw new Error("Center changed during catalog read");
+  const raw=await response.text();
+  if(signal.aborted)throw new Error("Center changed during catalog read");
+  let payload:{data?:{centers?:unknown;paths?:unknown;runningClasses?:unknown};error?:{message?:string;requestId?:string}};
+  try{payload=JSON.parse(raw) as typeof payload;}catch{
+    throw new BoApiError(response.status,"Phản hồi danh mục Path không hợp lệ.",response.headers.get("x-request-id"),false);
+  }
+  if(!response.ok||!payload?.data){
+    if(response.status===401&&typeof window!=="undefined")void recoverInvalidStaffPasswordSession();
+    throw new BoApiError(response.status,payload?.error?.message||"Không thể tải danh mục Path theo cơ sở.",
+      response.headers.get("x-request-id")??payload?.error?.requestId??null,Boolean(payload?.error?.message));
+  }
+  const {centers,paths,runningClasses}=payload.data;
+  if(!Array.isArray(centers)||centers.length!==1||centers[0]?.id!==centerId||
+     !Array.isArray(runningClasses)||runningClasses.some(row=>row?.centerId!==centerId))
+    throw new Error("Danh mục không thuộc cơ sở đã chọn.");
+  if(!Array.isArray(paths)||!paths.length)throw new Error("Không có danh mục Path được cấp quyền.");
+  const seen=new Set<string>();
+  return paths.map(path=>{
+    if(!path||typeof path.id!=="string"||!subscriptionUuid.test(path.id)||seen.has(path.id)||
+       typeof path.code!=="string"||!path.code.trim()||typeof path.displayName!=="string"||!path.displayName.trim()||
+       typeof path.status!=="string"||!path.status.trim())throw new Error("Danh mục Path không hợp lệ.");
+    seen.add(path.id);
+    return {id:path.id,code:path.code,displayName:path.displayName,status:path.status};
+  });
 }

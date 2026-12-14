@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import type {BoLearnerSubscription} from "./bo-model";
 import {
-  assertCenterDetail,centerDirectoryUrl,loadCenterSubscriptionDirectory,
+  assertCenterDetail,centerDirectoryUrl,loadCenterSubscriptionDirectory,loadSubscriptionCreatePaths,
   nativeSubscriptionModule,subscriptionRecord,
   type OwnedSubscriptionItem,type OwnedSubscriptionPage,
 } from "./pap1334-native-subscription-read";
@@ -95,4 +95,38 @@ test("PAP-1334 Drawer/Detail opens ONLY after canonical immutable owner attestat
   assert.throws(()=>assertCenterDetail(altered as unknown as BoLearnerSubscription,sub,center,row));
  }
  assert.throws(()=>assertCenterDetail(canonical,sub,center,{...row,centerId:wrongCenter}));
+});
+
+const catalogPath={id:pathId,code:"AC",displayName:"Art",status:"ACTIVE"};
+const catalog=(centerId:string)=>({centers:[{id:centerId}],paths:[catalogPath],runningClasses:[{centerId}]});
+const catalogResponse=(data:unknown,status=200)=>new Response(JSON.stringify({data}),{status});
+test("PAP-2789 selected-Center catalog: exact one authorized request for each selected Center",async()=>{
+ for(const selected of [center,wrongCenter]){
+  const calls:string[]=[];const ctrl=new AbortController();
+  const paths=await loadSubscriptionCreatePaths(selected,ctrl.signal,async(input,init)=>{
+   calls.push(String(input));assert.equal(init?.method,"GET");assert.equal(init?.cache,"no-store");assert.equal(init?.signal,ctrl.signal);
+   return catalogResponse(catalog(selected));
+  });
+  assert.deepEqual(calls,["/api/bo/delivery/bootstrap-state?centerId="+selected]);assert.deepEqual(paths,[catalogPath]);
+ }
+});
+test("PAP-2789 catalog rejects missing/foreign/mixed Centers and invalid paths, no fallback",async()=>{
+ const bad=[{...catalog(center),centers:[]},catalog(wrongCenter),{...catalog(center),centers:[{id:center},{id:wrongCenter}]},
+  {...catalog(center),runningClasses:[{centerId:wrongCenter}]},{...catalog(center),paths:[]},
+  {...catalog(center),paths:[catalogPath,catalogPath]},{...catalog(center),paths:[{...catalogPath,id:"bad"}]},
+  {...catalog(center),paths:[{...catalogPath,code:""}]}];
+ for(const payload of bad){let count=0;await assert.rejects(loadSubscriptionCreatePaths(center,new AbortController().signal,async()=>{count++;return catalogResponse(payload);}));assert.equal(count,1);}
+ let calls=0;await assert.rejects(loadSubscriptionCreatePaths("",new AbortController().signal,async()=>{calls++;return catalogResponse(catalog(center));}),RangeError);assert.equal(calls,0);
+});
+test("PAP-2789 unauthorized Center fails closed and never falls back to GLOBAL or another Center",async()=>{
+ const calls:string[]=[];await assert.rejects(loadSubscriptionCreatePaths(center,new AbortController().signal,async input=>{calls.push(String(input));return new Response(JSON.stringify({error:{message:"ACCESS_PERMISSION_DENIED"}}),{status:403});}),/ACCESS_PERMISSION_DENIED/);
+ assert.deepEqual(calls,["/api/bo/delivery/bootstrap-state?centerId="+center]);
+});
+test("PAP-2789 aborted or late prior-Center catalog is rejected",async()=>{
+ const first=new AbortController();first.abort();let count=0;
+ await assert.rejects(loadSubscriptionCreatePaths(center,first.signal,async()=>{count++;return catalogResponse(catalog(center));}));assert.equal(count,0);
+ const late=new AbortController();await assert.rejects(loadSubscriptionCreatePaths(center,late.signal,async()=>{late.abort();return catalogResponse(catalog(center));}));
+ const bodyLate=new AbortController();await assert.rejects(loadSubscriptionCreatePaths(center,bodyLate.signal,async()=>{
+  const response=catalogResponse(catalog(center));const read=response.text.bind(response);response.text=async()=>{const raw=await read();bodyLate.abort();return raw;};return response;
+ }));
 });
