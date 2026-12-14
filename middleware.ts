@@ -142,6 +142,13 @@ export function middleware(request: NextRequest) {
       }
       return NextResponse.redirect(login, 307);
     }
+    // PAP-2799: preserve an explicit Center hint only after the existing page session presence gate.
+    // The canonical BO shell and Core independently authorize the requested Center.
+    if(isBoStagingHost(host)&&["/bo/learners","/bo/learners/"].includes(request.nextUrl.pathname)&&request.nextUrl.searchParams.has("centerId")&&["GET","HEAD"].includes(request.method)){
+      const target=safeBoStagingReturnTo(request.nextUrl.pathname+request.nextUrl.search);
+      if(!target)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
+      return NextResponse.redirect(new URL(target,request.url),307);
+    }
     if (isBoStagingHost(host) && request.nextUrl.pathname===RC_REVIEW_PATH && ["GET","HEAD"].includes(request.method)) {
       const params=new URLSearchParams(request.nextUrl.searchParams);if(request.headers.get("rsc")==="1")params.delete("_rsc");
       if(parseRunningClassStageQuery(params)===null&&!checklistSyntax)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
