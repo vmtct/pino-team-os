@@ -259,7 +259,8 @@ export function BillingWorkspace({ lifecycle, paths, classes, onChanged, replayS
         subscriptionId: sub.id,
         contractualStartsOn: sub.contractualStartsOn,
         contractualEndsOn: sub.contractualEndsOn,
-        purchasedUnits: plan.purchasedUnits,
+        // Recovery is not an original Sale receipt; never fabricate unit history from the current plan.
+        purchasedUnits: null,
       });
       setRegistrationComplete(false);
       setNotice(`Đã khôi phục Subscription ${sub.id.slice(0,8)}…; chọn đủ ${plan.cadence} Running Classes để hoàn tất placement.`);

@@ -360,9 +360,14 @@ export interface BoLearnerSubscription {
   historicalBalance: number;
   effectiveAvailableUnits: number;
 }
-export type BoSubscriptionProjectedCompletion =
-  | { status: "PROJECTED"; subscriptionId: string; remainingUnits: number; projectedCompletionLocalDate: string; calculatedAt: string }
+/** Compatibility wire union during coordinated Core/Team rollout. Legacy projection
+ * is read-only historical compatibility, never a contractual end-date authority. */
+export type BoSubscriptionContractualCompletion =
+  | { status: "CONTRACTUAL"; subscriptionId: string; contractualEndsOn: string; calculatedAt: string; provenance: "SUBSCRIPTION_CONTRACTUAL_END" }
   | { status: "ACTUAL"; subscriptionId: string; completedAt: string }
+  | { status: "UNAVAILABLE"; subscriptionId: string; reason: "SUBSCRIPTION_NOT_ACTIVE" | "CONTRACTUAL_END_UNKNOWN"; calculatedAt: string };
+export type BoSubscriptionProjectedCompletion = BoSubscriptionContractualCompletion
+  | { status: "PROJECTED"; subscriptionId: string; remainingUnits: number; projectedCompletionLocalDate: string; calculatedAt: string }
   | { status: "UNAVAILABLE"; subscriptionId: string; reason: string; remainingUnits: number; placementState: string | null; calculatedAt: string };
 
 export type BoProductPlanBadge = "ENTRY" | "HERO" | "STANDARD";
@@ -374,7 +379,11 @@ export interface BoBillItem { id: string; billId: string; productPlanId: string;
 export interface BoSpecialtyBillItem { id: string; billId: string; specialtyPurchaseId: string; specialtyOfferId: string; studentProfileId: string; quantity: number; unitPriceMinor: number; discountAmountMinor: number; descriptionSnapshot: string; createdAt: string }
 export interface BoPaymentTransaction { id: string; billId: string; transactionKind: BoPaymentTransactionKind; amountMinor: number; occurredAt: string; method: BoPaymentMethod; reference: string | null; note: string | null; status: "CONFIRMED" | "VOID"; createdAt: string; updatedAt: string; version: number }
 export interface BoBillSummary { bill: BoBill; items: BoBillItem[]; specialtyItems: BoSpecialtyBillItem[]; transactions: BoPaymentTransaction[]; grossAmountMinor: number; itemDiscountMinor: number; netAmountMinor: number; collectedAmountMinor: number; balanceMinor: number; paymentState: "OPEN" | "PARTIALLY_PAID" | "PAID" | "VOID"; isOverdue: boolean }
-export interface BoSaleResult { productPlan: BoProductPlan; bill: BoBillSummary; billItem: BoBillItem; subscriptionId: string; contractualStartsOn: string; contractualEndsOn: string | null; purchasedUnits: number }
+export interface BoSaleContractSnapshot { cadence: number; termWeeks: 12 | 24 | 48; plannedSessions: number; contractualStartsOn: string; contractualEndsOn: string | null }
+/** saleContract is optional only for the pre-cutover supplier and legacy registration
+ * recovery, which has no authoritative original Sale receipt. Never derive it from a
+ * mutable Product Plan. purchasedUnits is historical provenance, not an entitlement. */
+export interface BoSaleResult { productPlan: BoProductPlan; bill: BoBillSummary; billItem: BoBillItem; subscriptionId: string; contractualStartsOn: string; contractualEndsOn: string | null; purchasedUnits: number | null; saleContract?: BoSaleContractSnapshot }
 
 export interface BoSpecialtyFamily { id:string; pathProgramId:string; code:string; displayName:string; sortOrder:number; status:string; version:number; createdAt:string; updatedAt:string }
 export interface BoSpecialtyModule { id:string; familyId:string; pathProgramId:string; code:string; displayName:string; level:number; sortOrder:number; status:string; version:number; createdAt:string; updatedAt:string }
