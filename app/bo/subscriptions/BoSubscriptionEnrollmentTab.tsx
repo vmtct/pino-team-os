@@ -1,9 +1,9 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from "react";
-import {boApi,BoApiError} from "@/lib/bo-api";
+import {BoApiError} from "@/lib/bo-api";
 import {scopedEnrollmentClient} from "@/lib/bo-subscription-enrollment-client";
 import {readSubscriptionCenterDetail} from "@/lib/bo-subscription-center-detail-client";
-import {assertCenterDetail} from "@/lib/pap1334-native-subscription-read";
+import {assertCenterDetail,loadSubscriptionEnrollmentCatalog} from "@/lib/pap1334-native-subscription-read";
 import type {BoLearnerSubscription,BoRunningClass,BoCenter} from "@/lib/bo-model";
 import {BoDataGrid,BoDataGridCanonicalId,BoDataGridStatus,type BoDataGridColumn} from "@/app/bo/components/data-grid";
 import {useBoDialog} from "@/app/bo/components/registration/useBoDialog";
@@ -36,7 +36,7 @@ function ScopedEnrollmentTab({subscriptionId,centerId,onChanged}:{subscriptionId
  useEffect(()=>{const ctl=new AbortController();
  const setLoad=(load:Load)=>{if(!ctl.signal.aborted)setLoadResult({tick,load});};void Promise.all([
    readSubscriptionCenterDetail(subscriptionId,centerId,ctl.signal),client.list(ctl.signal),
-   client.placement(asOf,ctl.signal),boApi.scopeCatalog()
+   client.placement(asOf,ctl.signal),loadSubscriptionEnrollmentCatalog(centerId,ctl.signal)
  ]).then(([subscription,enrollments,placement,scope])=>{
    if(ctl.signal.aborted)return;
    const canonical=assertCenterDetail(subscription,subscriptionId,centerId);

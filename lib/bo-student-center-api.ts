@@ -60,3 +60,12 @@ export const studentCenterApi={
     );
   },
 };
+
+/** PAP-2799: exact Center and identity fence for Student subscription presentation. */
+export async function readStudentRelationLifecycle(studentId:string,centerId:string,signal:AbortSignal,transport:typeof fetch=fetch):Promise<BoLearnerLifecycle>{
+ signal.throwIfAborted();
+ const result=await studentCenterApi.learnerLifecycle(studentId,centerId,(input,init)=>transport(input,{...init,signal}));
+ signal.throwIfAborted();
+ if(result?.student?.id!==studentId||!Array.isArray(result.subscriptions))throw new Error("Student lifecycle identity mismatch");
+ return result;
+}
