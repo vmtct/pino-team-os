@@ -29,7 +29,7 @@ import {assertCenterDetail,loadCenterSubscriptionDirectory,loadSubscriptionCreat
 
 const initial=():BoTableState=>({...defaultTable(nativeSubscriptionModule.fields),pageSize:15});
 const detailSections=[
-  {id:"service",label:"Thông tin gói học",fields:["name","path","status","start","end","weeklyCommitment"]},
+  {id:"service",label:"Thông tin gói học",fields:["name","path","status","start","end","weeklyCommitment","termWeeks"]},
   {id:"history",label:"Lịch sử",fields:["createdAt","createdBy","updatedAt","updatedBy","commercialReference"]},
 ] as const;
 // PAP-1907: preserve the four authorized prototype Detail tabs without reviving legacy writers.
@@ -154,6 +154,7 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
         start:canonical.serviceStartsOn||"",
         end:canonical.contractualEndsOn||"",
         weeklyCommitment:canonical.weeklyCommitment,
+        termWeeks:canonical.termWeeks??null,
         commercialReference:canonical.commercialReference||"",
         centerId:canonical.centerId,
       };

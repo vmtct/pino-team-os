@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { boApi } from "@/lib/bo-api";
-import { type BoRecord, type BoTableState } from "@/lib/bo-registration";
+import { type BoModule, type BoRecord, type BoTableState } from "@/lib/bo-registration";
 import { studentSubscriptionRows, studentSubscriptionTableState } from "@/lib/bo-student-subscription-rows";
 import school from "@/public/bo-authority-source/school-adapters.js";
 import { BoDataTable } from "./BoDataTable";
@@ -14,10 +14,11 @@ type Load =
   | { state: "error"; message: string }
   | { state: "ready"; rows: BoRecord[] };
 
-export const subscriptionModule = {
+export const subscriptionModule: BoModule = {
   ...school.modules.subscriptions,
-  fields: school.modules.subscriptions.fields.filter(field => field.key !== "remaining").map(field =>
-    field.key === "start" ? { ...field, label: "Ngày bắt đầu" } : field),
+  fields: school.modules.subscriptions.fields.filter(field => field.key !== "remaining").flatMap(field =>
+    field.key === "weekly" ? [field, { key: "termWeeks", label: "Kỳ hạn (tuần)", type: "number" as const, icon: "#", w: 125 }] :
+    [field.key === "start" ? { ...field, label: "Ngày bắt đầu" } : field]),
 };
 
 /** Native V2.5 grid/drawer reused inside the active /bo Student Full Detail. Read-only. */

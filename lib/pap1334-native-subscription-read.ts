@@ -23,6 +23,7 @@ export const nativeSubscriptionModule:BoModule={
     {key:"start",label:"Ngày bắt đầu",type:"date",icon:"▦",w:148},
     {key:"end",label:"Ngày kết thúc",type:"date",icon:"▦",w:148},
     {key:"weeklyCommitment",label:"Buổi / tuần",type:"number",icon:"#",w:118},
+    {key:"termWeeks",label:"Kỳ hạn (tuần)",type:"number",icon:"#",w:125},
     {key:"commercialReference",label:"Tham chiếu",type:"text",icon:"Aa",w:210},
     {key:"createdAt",label:"Ngày tạo",type:"datetime",icon:"▦",w:170},
     {key:"updatedAt",label:"Cập nhật cuối",type:"datetime",icon:"▦",w:170},
@@ -52,7 +53,7 @@ export function subscriptionRecord(row:OwnedSubscriptionItem):BoRecord {
   return {
     id:row.id,name:row.studentDisplayName,
     path:row.pathDisplayName,status:row.lifecycle,start:row.serviceStartsOn||"",
-    end:row.contractualEndsOn||"",weeklyCommitment:row.weeklyCommitment,
+    end:row.contractualEndsOn||"",weeklyCommitment:row.weeklyCommitment,termWeeks:row.termWeeks??null,
     commercialReference:row.commercialReference||"",studentProfileId:row.studentProfileId,
     pathProgramId:row.pathProgramId,createdAt:row.createdAt||"",
     updatedAt:row.updatedAt||"",createdBy:"—",updatedBy:"—",

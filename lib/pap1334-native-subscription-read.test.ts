@@ -44,6 +44,10 @@ test("PAP-1334 Center Directory does not display technical IDs, emits real names
  assert.equal(Object.hasOwn(record,"effectiveAvailableUnits"),false);
  assert.equal(record.end,row.contractualEndsOn);
  assert.equal(record.weeklyCommitment,row.weeklyCommitment);
+ assert.equal(shown.includes("termWeeks"),true);
+ assert.equal(record.termWeeks,4);
+ assert.equal(subscriptionRecord({...row,termWeeks:24}).termWeeks,24);
+ assert.equal(subscriptionRecord({...row,termWeeks:null}).termWeeks,null);
  assert.equal(record.createdBy,"—");
  assert.equal(record.updatedBy,"—");
  assert.throws(()=>subscriptionRecord({...row,studentDisplayName:" "}));

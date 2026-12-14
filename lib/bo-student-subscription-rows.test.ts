@@ -4,13 +4,13 @@ import type { BoLearnerLifecycle } from "./bo-model";
 import { studentSubscriptionRows, studentSubscriptionTableState } from "./bo-student-subscription-rows";
 import { tableRows, type BoField } from "./bo-registration";
 
-function fixture(items: { id: string; owner: string; lifecycle?: string }[]): BoLearnerLifecycle {
+function fixture(items: { id: string; owner: string; lifecycle?: string; termWeeks?: 12 | 24 | 48 | null }[]): BoLearnerLifecycle {
   return {
     student: { id: "student-A", displayName: "Học viên A" },
-    subscriptions: items.map(({ id, owner, lifecycle }) => ({
+    subscriptions: items.map(({ id, owner, lifecycle, termWeeks }) => ({
       subscription: {
         id, studentProfileId: owner, pathDisplayName: "ART " + id,
-        lifecycle: lifecycle ?? "ACTIVE", weeklyCommitment: 2, effectiveAvailableUnits: 12,
+        lifecycle: lifecycle ?? "ACTIVE", weeklyCommitment: 2, termWeeks: termWeeks ?? null, effectiveAvailableUnits: 12,
         serviceStartsOn: "2026-10-01", contractualEndsOn: null, commercialReference: null,
       },
       enrollments: [],
@@ -20,7 +20,7 @@ function fixture(items: { id: string; owner: string; lifecycle?: string }[]): Bo
 
 test("Student relation filters foreign subscription IDs while including historical records", () => {
   const rows = studentSubscriptionRows(fixture([
-    { id: "a1", owner: "student-A" },
+    { id: "a1", owner: "student-A", termWeeks: 24 },
     { id: "b1", owner: "student-B" },
     { id: "a2", owner: "student-A", lifecycle: "CANCELLED" },
   ]), "student-A");
@@ -29,6 +29,8 @@ test("Student relation filters foreign subscription IDs while including historic
   assert.equal(rows[0].name, "Học viên A");
   assert.equal(Object.hasOwn(rows[0], "remaining"), false);
   assert.equal(rows[0].weekly, 2);
+  assert.equal(rows[0].termWeeks, 24);
+  assert.equal(rows[1].termWeeks, null);
   assert.equal(rows[0].start, "2026-10-01");
 });
 
