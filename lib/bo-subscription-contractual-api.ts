@@ -1,0 +1,42 @@
+/** PAP-1351/PAP-1352 scoped native clients; no unscoped fallback. */
+import {BoApiError} from "./bo-api-error";
+import {recoverInvalidStaffPasswordSession} from "./staff-session-recovery";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const validDay=(value:unknown):value is string=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+const validCount=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>=0;
+export type DiaryConsumption=
+ |{status:"AVAILABLE";subscriptionId:string;consumedSessions:number;unallocated:number;ambiguous:number;provenance:"PATH_DIARY_HISTORICAL_ENROLLMENT"}
+ |{status:"UNAVAILABLE";subscriptionId:string;reason:"SERVICE_START_UNKNOWN"};
+export interface ContractEndEdit {contractualEndsOn:string;expectedVersion:number;reason:string;}
+export interface ContractEndReceipt {subscriptionId:string;centerId:string;previousContractualEndsOn:string;contractualEndsOn:string;version:number;editedAt:string;}
+function url(subscriptionId:string,centerId:string,action:"diary-consumption"|"contractual-end"){
+ if(!uuid.test(subscriptionId)||!uuid.test(centerId))throw new RangeError("Invalid Subscription or Center");
+ return "/api/bo/subscriptions/"+subscriptionId+"/"+action+"?"+new URLSearchParams({centerId});
+}
+async function data(response:Response){
+ let payload:{data?:unknown;error?:{message?:string;requestId?:string}};
+ try{payload=await response.json() as typeof payload;}catch{
+  throw new BoApiError(response.status,"Invalid Subscription contract response",response.headers.get("x-request-id"),false);
+ }
+ if(response.status===401&&typeof window!=="undefined")void recoverInvalidStaffPasswordSession();
+ if(!response.ok||!payload||typeof payload!=="object"||!payload.data||typeof payload.data!=="object"||Array.isArray(payload.data))
+  throw new BoApiError(response.status,payload?.error?.message||"Subscription contract request failed",response.headers.get("x-request-id")??payload?.error?.requestId??null,Boolean(payload?.error?.message));
+ return payload.data as Record<string,unknown>;
+}
+export async function readSubscriptionDiaryConsumption(subscriptionId:string,centerId:string,signal:AbortSignal,transport:typeof fetch=fetch):Promise<DiaryConsumption>{
+ if(signal.aborted)throw new Error("Center changed");
+ const row=await data(await transport(url(subscriptionId,centerId,"diary-consumption"),{method:"GET",cache:"no-store",signal}));
+ if(signal.aborted)throw new Error("Center changed");
+ if(row.subscriptionId!==subscriptionId)throw new Error("Unexpected Subscription receipt");
+ if(row.status==="UNAVAILABLE"&&row.reason==="SERVICE_START_UNKNOWN")return{status:"UNAVAILABLE",subscriptionId,reason:row.reason};
+ if(row.status!=="AVAILABLE"||row.provenance!=="PATH_DIARY_HISTORICAL_ENROLLMENT"||!validCount(row.consumedSessions)||!validCount(row.unallocated)||!validCount(row.ambiguous))throw new Error("Invalid Diary consumption projection");
+ return{status:"AVAILABLE",subscriptionId,consumedSessions:Number(row.consumedSessions),unallocated:Number(row.unallocated),ambiguous:Number(row.ambiguous),provenance:row.provenance};
+}
+// The return value is the original command receipt (possibly replayed), not a
+// current-state projection. Caller reloads authorized Detail after success.
+export async function editSubscriptionContractEnd(subscriptionId:string,centerId:string,body:ContractEndEdit,idempotencyKey:string,transport:typeof fetch=fetch):Promise<ContractEndReceipt>{
+ if(!validDay(body.contractualEndsOn)||!Number.isSafeInteger(body.expectedVersion)||body.expectedVersion<1||body.expectedVersion>=Number.MAX_SAFE_INTEGER||!body.reason.trim()||body.reason.length>500||idempotencyKey.length<8||idempotencyKey.length>128)throw new RangeError("Invalid contractual edit");
+ const row=await data(await transport(url(subscriptionId,centerId,"contractual-end"),{method:"PATCH",headers:{"content-type":"application/json","idempotency-key":idempotencyKey},body:JSON.stringify({contractualEndsOn:body.contractualEndsOn,expectedVersion:body.expectedVersion,reason:body.reason})}));
+ if(row.subscriptionId!==subscriptionId||row.centerId!==centerId||row.contractualEndsOn!==body.contractualEndsOn||row.version!==body.expectedVersion+1||!validDay(row.previousContractualEndsOn)||typeof row.editedAt!=="string"||!Number.isFinite(Date.parse(row.editedAt)))throw new Error("Invalid contract edit receipt");
+ return{subscriptionId,centerId,previousContractualEndsOn:row.previousContractualEndsOn,contractualEndsOn:body.contractualEndsOn,version:body.expectedVersion+1,editedAt:row.editedAt};
+}
