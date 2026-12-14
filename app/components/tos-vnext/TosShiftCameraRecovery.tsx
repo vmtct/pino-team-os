@@ -36,7 +36,7 @@ export function TosShiftCameraRecovery({session,onLock,phase="CHECK_IN"}:{sessio
   {loading?<p role="status">Đang kiểm tra bằng chứng ảnh…</p>:state?<p role="status">{state.photoEvidenceStatus==="BOUND"?"Ảnh đã được xác minh.":state.photoEvidenceStatus==="DELETED"?"Ảnh đã hết thời hạn lưu trữ.":"Thiếu bằng chứng ảnh."}</p>:<><p role="alert">{error}</p><AppButton variant="secondary" disabled={open||busy||pending} onClick={refresh}>Kiểm tra lại</AppButton></>}
   {state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&!open&&<AppButton variant="secondary" onClick={()=>{setError("");setOpen(true);}}>Bổ sung ảnh{phase==="CHECK_OUT"?" Check-out":""}</AppButton>}
   {open&&<AppSheet title={"Chụp bằng chứng "+label} onClose={close}>
-   {!started&&state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&<FrontCameraEvidenceContent showConfirmation allowFallback={false} phase={phase} onChoice={choice=>void submit(choice)}/>}
+   {!started&&state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&<FrontCameraEvidenceContent showConfirmation allowDesktopUsbCamera allowFallback={false} phase={phase} onChoice={choice=>void submit(choice)}/>}
    {busy&&<p role="status">Đang xác minh bằng chứng từ Core…</p>}
    {error&&<p role="alert">{error}</p>}
    {started&&!busy&&hasAttempt&&(pending||state?.photoEvidenceStatus==="MISSING_EVIDENCE")&&<AppButton onClick={()=>void submit()}>Thử lại ảnh hiện tại</AppButton>}

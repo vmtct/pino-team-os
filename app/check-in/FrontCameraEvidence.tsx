@@ -1,18 +1,20 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createCameraStreamLease } from "@/lib/pap1612-camera-stream";
+import { recoverDesktopUsbCamera } from "@/lib/pap1431-desktop-camera";
 import styles from "./front-camera-evidence.module.css";
 import type {CameraChoice,CameraMissingReason} from "@/lib/workforce-camera-checkin-attempt";
 import {cameraReviewTransition,isTosCameraLocalReview,type CameraReviewAction,type CameraReviewStep} from "@/lib/pap1612-tos-camera-review";
 
 type CameraChoiceCallback=(choice:CameraChoice)=>void;
-function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allowFallback=true,phase="CHECK_IN" }: { showConfirmation?: boolean;onChoice?:CameraChoiceCallback;allowFallback?:boolean;phase?:"CHECK_IN"|"CHECK_OUT" }) {
+function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allowFallback=true,allowDesktopUsbCamera=false,phase="CHECK_IN" }: { showConfirmation?: boolean;onChoice?:CameraChoiceCallback;allowFallback?:boolean;allowDesktopUsbCamera?:boolean;phase?:"CHECK_IN"|"CHECK_OUT" }) {
   const video = useRef<HTMLVideoElement>(null);
   const [lease] = useState(() => createCameraStreamLease<MediaStream>());
   const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
   const [reason,setReason]=useState<Exclude<CameraMissingReason,"UPLOAD_FAILED">>("CAPTURE_CANCELLED");
   const chosen=useRef(false);
+  const desktopCompat=allowDesktopUsbCamera&&!!onChoice;
   const stop = useCallback(() => { lease.release(); if (video.current) video.current.srcObject = null; }, [lease]);
   const start = useCallback(async () => {
     stop(); const token = lease.begin();
@@ -24,13 +26,18 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allo
       return;
     }
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" } }, audio: false });
+      let media:MediaStream;
+      try { media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" } }, audio: false }); }
+      catch (failure) {
+        const hints=(navigator as Navigator & {userAgentData?:{mobile?:boolean;platform?:string}}).userAgentData;
+        media=await recoverDesktopUsbCamera(failure,{enabled:desktopCompat,origin:location.origin,secure:isSecureContext,mobile:hints?.mobile,platform:hints?.platform,maxTouchPoints:navigator.maxTouchPoints},navigator.mediaDevices,()=>lease.isCurrent(token));
+      }
       if (!lease.accept(token, media)) return;
       if (!video.current) { stop(); return; }
       video.current.srcObject = media;
       await video.current.play();
     } catch (failure) { if (lease.isCurrent(token)) { stop();setReason(failure instanceof DOMException&&failure.name==="NotAllowedError"?"CAMERA_DENIED":"CAMERA_UNAVAILABLE"); setError("Không thể mở camera trước. Kiểm tra quyền camera và thử lại."); } }
-  }, [lease, stop]);
+  }, [lease, stop, desktopCompat]);
   useEffect(() => { let live = true; queueMicrotask(() => { if (live) void start(); }); return () => { live = false; stop(); }; }, [start, stop]);
   function capture() {
     if (!video.current?.srcObject || !video.current.videoWidth || !video.current.videoHeight) { setError("Camera chưa sẵn sàng."); return; }
@@ -87,8 +94,8 @@ function LocalFrontCameraEvidence({onConfirm}:{onConfirm?:()=>void}){
  if(typeof window==="undefined"||!isTosCameraLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash))throw Error("Local camera review only");
  return <CameraReviewContent onConfirm={onConfirm}/>;
 }
-export function FrontCameraEvidenceContent({showConfirmation=false,localReview,onChoice,allowFallback=true,phase="CHECK_IN"}:{showConfirmation?:boolean;localReview?:{onConfirm?:()=>void};onChoice?:CameraChoiceCallback;allowFallback?:boolean;phase?:"CHECK_IN"|"CHECK_OUT"}){
- return localReview?<LocalFrontCameraEvidence onConfirm={localReview.onConfirm}/>:<LiveFrontCameraEvidenceContent showConfirmation={showConfirmation} onChoice={onChoice} allowFallback={allowFallback} phase={phase}/>;
+export function FrontCameraEvidenceContent({showConfirmation=false,localReview,onChoice,allowFallback=true,allowDesktopUsbCamera=false,phase="CHECK_IN"}:{showConfirmation?:boolean;localReview?:{onConfirm?:()=>void};onChoice?:CameraChoiceCallback;allowFallback?:boolean;allowDesktopUsbCamera?:boolean;phase?:"CHECK_IN"|"CHECK_OUT"}){
+ return localReview?<LocalFrontCameraEvidence onConfirm={localReview.onConfirm}/>:<LiveFrontCameraEvidenceContent showConfirmation={showConfirmation} onChoice={onChoice} allowFallback={allowFallback} allowDesktopUsbCamera={allowDesktopUsbCamera} phase={phase}/>;
 }
 export default function FrontCameraEvidence({ onClose }: { onClose: () => void }) {
   return <div role="dialog" aria-modal="true" aria-label="Ảnh bằng chứng Check-in" className={styles.backdrop}>
