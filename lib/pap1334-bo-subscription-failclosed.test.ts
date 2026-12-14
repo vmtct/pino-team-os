@@ -34,7 +34,7 @@ test("PAP-1334: new DSA owns Center selection and Core-attested Table/Drawer/Det
 });
 
 test("PAP-1334: legacy code remains for audit and is NEVER mounted as an active BO Subscription UI",()=>{
- assert.match(legacy,/renewSubscription\(/);
+ assert.doesNotMatch(legacy,/renewSubscription\(|finishRenewal|Hoàn tất gia hạn/); // PAP-2793: retired action; never remount the legacy writer.
  assert.match(legacy,/endEnrollment\(/);
  assert.match(runtime,/PAP-1350 must first land an independently authorized Center writer/);
 });
