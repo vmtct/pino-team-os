@@ -8,6 +8,7 @@ import { BoApplicationShellContext } from "@/app/bo/shell/BoApplicationShellCont
 import { BoDataTable } from "@/app/bo/components/registration/BoDataTable";
 import { useBoStagingUser } from "@/app/bo/components/registration/BoRuntimeBoundary";
 import { AfterschoolHistory } from "./AfterschoolHistory";
+import {PersonAccountWorkspace} from "./PersonAccountWorkspace";
 import {accountPhoneLabel} from "./account-contact-display";
 import { AfterschoolPinDrawer } from "./AfterschoolPinDrawer";
 import { PersonActivationDrawer } from "./PersonActivationDrawer";
@@ -96,7 +97,7 @@ const overview = [{ id: "account", label: "Thông tin tài khoản", fields: dir
 
 export function AfterschoolAccounts({localPiiReview=false,stagePiiReview}:{localPiiReview?:boolean;stagePiiReview?:AccountPiiStageScope}={}) {
   const selection = useBoCenterSelection();
-  if(localPiiReview){if(typeof window==="undefined"||!isLocalAccountPiiReview(location.origin,location.pathname,location.search,location.hash,self.origin)||selection?.selected!==ACCOUNT_MOCK_CENTER)throw Error("Local synthetic account review only");return <ScopedAccounts key={ACCOUNT_MOCK_CENTER} centerId={ACCOUNT_MOCK_CENTER} localPiiReview/>;}
+  if(localPiiReview){if(typeof window==="undefined"||!isLocalAccountPiiReview(location.origin,location.pathname,location.search,location.hash,self.origin)||selection?.selected!==ACCOUNT_MOCK_CENTER)throw Error("Local synthetic account review only");return <PersonAccountWorkspace key={ACCOUNT_MOCK_CENTER} centerId={ACCOUNT_MOCK_CENTER}/>;}
   if(stagePiiReview){if(typeof window==="undefined"||stagePiiReview.centerId!==selection?.selected||!selection.centers.some(c=>c.id===stagePiiReview.centerId)||!isAccountPiiStageLocation(location.origin,location.pathname,location.search,location.hash,stagePiiReview.centerId))throw Error("Scoped Staging account review only");return <ScopedAccounts key={stagePiiReview.centerId+":"+stagePiiReview.canOpenPicker} centerId={stagePiiReview.centerId} stagePiiReview={stagePiiReview}/>;}
   if (selection?.error) return <p role="alert">{selection.error}</p>;
   if (selection?.loading) return <p role="status">Đang xác thực cơ sở…</p>;
