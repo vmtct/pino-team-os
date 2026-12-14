@@ -31,6 +31,8 @@ import { DressingAvatarScene } from "./dressing-avatar-scene";
 import { dressingReadUrl, parseDressingProjection, type DressingItem } from "@/lib/pinoria-tv-dressing-read";
 import styles from "./reception-tv.module.css";
 import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncTvReview";
+import {useNativeGiftStageTv} from "@/app/components/tos-vnext/useNativeGiftStage";
+import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 
@@ -55,7 +57,7 @@ const DRESSING_MS = 8000;
 const DEPARTURE_TRANSITION_MS = 1200;
 const DEPARTURE_PERFORMANCE_MS = 5200;
 
-export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approvedHouseAreas, runtimeIdentity, staffPolicyRef, staffPolicy, nativeGiftReview }: { nativeGiftReview?:NativeAsyncTvMount; fixedCenterId?: string; apiBase?: string; approvedHouseAreas?: readonly AmbientHouseArea[]; staffPolicyRef?: string; staffPolicy?: ReturnType<typeof defaultSharedTvPolicy>; runtimeIdentity?: {displayId:string;sessionId:string;deviceId:string|null} } = {}) {
+export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approvedHouseAreas, runtimeIdentity, staffPolicyRef, staffPolicy, nativeGiftReview:admittedGiftMount, nativeGiftProof }: { nativeGiftReview?:NativeAsyncTvMount; nativeGiftProof?:NativeGiftStageProof; fixedCenterId?: string; apiBase?: string; approvedHouseAreas?: readonly AmbientHouseArea[]; staffPolicyRef?: string; staffPolicy?: ReturnType<typeof defaultSharedTvPolicy>; runtimeIdentity?: {displayId:string;sessionId:string;deviceId:string|null} } = {}) {
   const [revoked, setRevoked] = useState(false);
   const [centerId, setCenterId] = useState("");
   const [spatial,setSpatial]=useState<HouseSpatialRefresh>({active:null,pending:null});
@@ -678,6 +680,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const wardLearner = useMemo(() => { const newest = [...inside].reverse(); return newest.find((actor) => actor.wardSession?.status === "OPEN") ?? newest.find((actor) => actor.wardSession) ?? null; }, [inside]);
   // PAP-2768: opt-in only for a pinned, authenticated Staging QA viewer.
   // Real viewer presence and cursor still own actor lifecycle.
+  const stageGiftMount=useNativeGiftStageTv(nativeGiftProof,centerId,staffPolicyRef,inside,connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId);
+  const nativeGiftReview=stageGiftMount??admittedGiftMount;
   const giftConfigured=!!nativeGiftReview&&!runtimeIdentity&&fixedCenterId===centerId&&nativeGiftMountScope(nativeGiftReview.admission,centerId,staffPolicyRef);
   const rawGiftView=useNativeAsyncTvReview(nativeGiftReview,giftConfigured&&!revoked);
   const giftView=giftConfigured&&nativeGiftReview?selectNativeGiftTvView(nativeGiftReview.admission,rawGiftView,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked,cursor:cursor.current,inside,scene}):null;

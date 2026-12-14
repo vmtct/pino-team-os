@@ -116,6 +116,8 @@ jobs:
           STUDENT_HOUSE_M1_REVIEW: ${{ secrets.STUDENT_HOUSE_M1_REVIEW }}
           STUDENT_HOUSE_M1_REVIEW_ACTOR_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_ACTOR_ID }}
           STUDENT_HOUSE_M1_REVIEW_CENTER_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_CENTER_ID }}
+          STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID }}
+          STUDENT_HOUSE_M1_REVIEW_SELF_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_SELF_ID }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'NODE'
