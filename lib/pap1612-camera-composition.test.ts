@@ -85,3 +85,20 @@ test("PAP-2495 recovery after reload selects exact closed history, existing admi
  assert.match(recovery,/allowFallback=\{false\} phase=\{phase\}/);
  assert.doesNotMatch(attempt,/workforceApi\.check(In|Out)\(/);
 });
+
+test("PAP-2807 canonical history mounts only separate evidence recovery proof, not clock admission",()=>{
+ const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
+ const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");
+ const admission=readFileSync("lib/pap1431-shift-runtime-admission.ts","utf8");
+ assert(page.includes('!cameraProof&&shiftRuntimeRoute(entry)&&entry.centerId)shiftProof=await authorizeShiftRuntime'));
+ assert(admission.includes('route==="history"&&proof.historyRecoveryOnly===true)return {runtimeCheckoutRecoveryAdmission:true}'));
+ assert(shift.includes('historyCheckoutRecoveryAllowed=!!runtimeCheckoutRecoveryAdmission&&tab==="hours"&&!localCameraReview'));
+ assert(shift.includes('historyCheckoutRecovery=historyCheckoutRecoveryAllowed&&selectedCheckoutHistory'));
+ assert(shift.includes('historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})'));
+ assert(shift.includes('historyRecovery=historyCheckoutRecoveryAllowed?'));
+ const historyMount=shift.split("\n").find(line=>line.includes('{historyRecovery&&<section'));
+ assert(historyMount?.includes('<TosShiftCameraRecovery')&&historyMount.includes('phase="CHECK_OUT"'));
+ for(const line of shift.split("\n").filter(line=>line.includes("runtimeCheckoutRecoveryAdmission"))){
+  assert.doesNotMatch(line,/setCheckinScope|setCheckoutSession|workforceApi\.check(?:In|Out)\(/);
+ }
+});
