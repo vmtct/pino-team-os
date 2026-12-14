@@ -43,7 +43,7 @@ test("PAP-1756 must not write C1 until independent Diary and Assignment linkage 
 
 test("PAP-1756 preserves the PAP-945 writer path and fail-closed host gate",()=>{
  assert.match(file,/isDiaryStagingWriterHost/);
- assert.match(file,/const writeAdmitted=stagingHostAdmitted&&skipEntryConfirmed/);
+ assert.match(file,/const writeAdmitted=stagingHostAdmitted&&\(skipEntryConfirmed\|\|checklistEntryConfirmed\)/);
  assert.match(file,/stageDiaryTicket\(/);
  assert.match(file,/beginDiaryDraftWithLinks\(writerApi,/);
  assert.match(file,/resumeDiaryPartialDraft\(writerApi,plan\)/);

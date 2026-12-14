@@ -3,7 +3,7 @@ import test from "node:test";
 import {authorizeAssignmentStageReview} from "../app/bo/missions/assignment-stage-admission.server";
 import type {BoReadEnv} from "../lib/bo-read-handler";
 const center="00000000-0000-4000-8000-000000000001";
-const url=new URL("https://bo.staging.pinohouse.art/bo/missions?centerId="+center);
+const url=new URL("https://bo.staging.pinohouse.art/bo/missions?assignmentReview=subject-aware&centerId="+center);
 const keys=["team.bo.access","student.mission_assignment.view","student.mission_assignment.manage"];
 function setup(opts:{keys?:string[];noCenter?:boolean;changedActor?:boolean;scopeStatus?:number;badRow?:boolean;environment?:string;changedCenter?:boolean}={}){
  const calls:string[]=[];let contexts=0,centers=0;
