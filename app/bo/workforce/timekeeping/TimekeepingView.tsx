@@ -61,7 +61,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
   setPageRef.current = setPage;
 
   const mode: Mode = state.filters.mode === "history" ? "history" : state.filters.mode === "attention" ? "attention" : "today";
-  const centerId = state.filters.center ?? centers[0]?.id ?? "";
+  const centerId = state.filters.center ?? runtimeEvidence?.centerId ?? centers[0]?.id ?? "";
   const selectedCenter = centers.find((center) => center.id === centerId) ?? centers[0] ?? null;
   const today = review ? TIMEKEEPING_REVIEW_DATE : selectedCenter ? localDate(selectedCenter.timeZone) : "";
   const startDate = state.filters.from ?? (mode === "attention" ? dateDaysBefore(today, 30) : today);
