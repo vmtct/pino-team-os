@@ -99,7 +99,7 @@ export function StudentHouseNativeFixturePresentation({surface,onHome}:{surface:
  const phase=state.phase;
  const turn=reviewStationTurn(state);
  const model:OpsReadModel={...unavailableOpsReadModel(),loaded:true,guests:[{id:"PAP2768-STUDENT-MOCK",name:"Học viên mẫu",initials:"HV",className:"Mỹ thuật mẫu",classTime:"16:00",room:"Phòng mẫu",guardian:"Người giám hộ mẫu"}],attendance:{"PAP2768-STUDENT-MOCK":phase==="WAITING"?"EXPECTED":phase==="FAREWELL"||phase==="DONE"?"LEFT":"ARRIVED"}};
- if(surface==="STATION")return <TosVNextStation onHome={onHome} desktop={desktop} centerName="Cần Thơ · Mẫu" centerId={GIFT_REVIEW_CENTER}
+ if(surface==="STATION")return <TosVNextStation onHome={onHome} desktop={desktop} centerName="QA" centerId={GIFT_REVIEW_CENTER}
   authorizedCenterIds={[GIFT_REVIEW_CENTER]} model={model} initialTab="overview" localReview
   giftAdapter={turn?{turn,canChoose:true,submit}:undefined}/>;
  return <main data-tos-system className="pap2768-tv-only" aria-label="TV House Ambient">

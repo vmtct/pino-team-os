@@ -139,3 +139,4 @@ textarea.input{min-height:95px;resize:vertical;line-height:1.5}
 .rowCopy .selectedGuestName{font-size:var(--tos-text-body)}
 
 .avatar{background:var(--tos-avatar-bg,var(--tos-color-surface))}}
+@layer tos.controls{.receptionSearch input{padding-inline-start:var(--tos-space-8)}}
