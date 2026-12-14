@@ -20,6 +20,7 @@ export function boCenterWave1Href(
   const next = new URL(href, "https://bo.invalid");
   if (next.pathname !== "/bo" || next.origin !== "https://bo.invalid") return href;
   next.searchParams.delete("record");
+  if (moduleKey === "students") next.searchParams.delete("surface");
   next.searchParams.set("centerId", selected);
   next.hash = "";
   return next.pathname + next.search;

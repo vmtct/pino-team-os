@@ -101,7 +101,10 @@ export function BoFullDetail({
   // Student -> Subscription resolves the same addressable BO Subscription resource.
   // Legacy query alias is used until the canonical /bo/subscriptions/:id route is admitted.
   function openSubscriptionFromStudent(next:BoRecord){
-    const url=subscriptionDetailUrl(new URL("/bo?module=subscriptions",window.location.origin).href,next.id);
+    if(!centerReady || reviewOnly)return;
+    const target=new URL("/bo?module=subscriptions",window.location.origin);
+    target.searchParams.set("centerId",centerId);
+    const url=subscriptionDetailUrl(target.href,next.id);
     window.location.assign(url);
   }
 
@@ -172,7 +175,7 @@ export function BoFullDetail({
                     centerId={centerId} centerReady={centerReady} onFullDetail={openDiaryFullDetail} />
                 </Suspense>
             : activeTab === "Subscription" && moduleKey === "students" && enableStudentSubscriptions
-              ? <BoStudentSubscriptionRelation studentId={record.id} onFullDetail={openSubscriptionFromStudent} />
+              ? <BoStudentSubscriptionRelation key={record.id+":"+centerId+":"+centerReady} studentId={record.id} centerId={centerReady&&!reviewOnly?centerId:""} onFullDetail={openSubscriptionFromStudent} />
               : activeTab === "Chuyên đề" && moduleKey === "students" && enableStudentSubscriptions
               ? <Suspense fallback={<p role="status">Đang tải Chuyên đề…</p>}>
                   <BoStudentSpecialtyTab items={undefined} currentCenterLocalDate="" readOnly />
