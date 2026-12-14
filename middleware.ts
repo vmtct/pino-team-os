@@ -61,6 +61,13 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(target,307);
     }
   }
+  // PAP-2799: preserve a validated Center hint on the exact retired Student alias.
+  // The canonical BO shell and Core still authorize the requested Center independently.
+  if(isBoStagingHost(host)&&["/bo/learners","/bo/learners/"].includes(request.nextUrl.pathname)&&["GET","HEAD"].includes(request.method)){
+    const target=safeBoStagingReturnTo(request.nextUrl.pathname+request.nextUrl.search);
+    if(!target)return new NextResponse("Not Found",{status:404,headers:{"cache-control":"no-store"}});
+    return NextResponse.redirect(new URL(target,request.url),307);
+  }
   // Legacy dedicated Subscription URLs are aliases, NOT staging route admissions.
   // One canonical /bo React shell owns the module; existing bookmarks are preserved.
   if (isBoStagingHost(host) && (request.nextUrl.pathname === "/bo/subscriptions" || request.nextUrl.pathname === "/bo/subscriptions/")) {
