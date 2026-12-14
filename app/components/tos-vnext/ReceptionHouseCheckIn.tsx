@@ -11,12 +11,15 @@ import {guestHouseIntent,validGuestActor,type GuestHouseIntent,type GuestHouseRu
 import {parseGuestAttempt,reserveGuestAttempt,readGuestAttemptForRecovery} from "@/lib/reception-guest-journal";
 import styles from "./reception-house.module.css";
 
+const defaultCommandKey=()=>crypto.randomUUID();
 type Intent = { learnerId: string; centerId: string; key: string; checkedInAt: string };
 
 /** PAP-2131: optional read-only recent learner port; Core integration is a separate gate. */
-export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse }: {
+export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse, houseApi=tosReceptionHouseApi, newCommandKey=defaultCommandKey }: {
   centerId: string;
   guestHouse?: GuestHouseRuntimePort;
+  houseApi?: Pick<typeof tosReceptionHouseApi,"search"|"checkIn">;
+  newCommandKey?:()=>string;
   onVisitChanged?: () => void;
   onWishCommitted?: () => void;
   visitRevision?: number;
@@ -54,7 +57,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       try {
         const results = recent && loadRecentLearners
           ? (await loadRecentLearners(centerId, controller.signal)).filter((row, i, all) => all.findIndex(other => other.studentProfileId === row.studentProfileId) === i).slice(0, 3)
-          : await tosReceptionHouseApi.search(centerId, term, controller.signal);
+          : await houseApi.search(centerId, term, controller.signal);
         if (!controller.signal.aborted) {
           setLearners(results);
           setSelectedId(current => results.some(row => row.studentProfileId === current) ? current : null);
@@ -69,7 +72,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       } finally { if (!controller.signal.aborted) setLoading(false); }
     }, recent || refresh ? 0 : 250);
     return () => { window.clearTimeout(timeout); controller.abort(); };
-  }, [centerId, query, refresh, loadRecentLearners, visitRevision]);
+  }, [centerId, query, refresh, loadRecentLearners, visitRevision, houseApi]);
 
   const guestApi=guestHouse?.api;
   const guestActor=guestHouse?.actorId??"";
@@ -174,13 +177,13 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       && intent.current.centerId === centerId ? intent.current : {
         learnerId: selected.studentProfileId,
         centerId,
-        key: crypto.randomUUID(),
+        key: newCommandKey(),
         checkedInAt: new Date().toISOString(),
       };
     intent.current = current;
     setSubmitting(true); setError(""); setNotice("");
     try {
-      const confirmed = await tosReceptionHouseApi.checkIn({
+      const confirmed = await houseApi.checkIn({
         centerId, studentProfileId: current.learnerId, checkedInAt: current.checkedInAt,
       }, current.key);
       setLearners(rows => rows.map(row => row.studentProfileId === current.learnerId

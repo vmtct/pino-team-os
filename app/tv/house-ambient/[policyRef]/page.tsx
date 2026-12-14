@@ -8,6 +8,8 @@ import {configuredStudentHouseStage,studentHouseStageRoute,STUDENT_HOUSE_STAGE_H
 import {studentHouseStageUrl} from "@/lib/pap2768-student-house-stage-ingress";
 import {authorizeStudentHouseStage,type StudentHouseAdmissionEnv} from "@/lib/pap2768-student-house-stage-admission.server";
 import {StudentHouseStageReview} from "@/app/components/tos-vnext/StudentHouseStageReview";
+import {configuredNativeGiftStage,nativeGiftStageSurface,type NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
+import {authorizeNativeGiftStage} from "@/lib/pap2768-student-house-stage-admission.server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +30,18 @@ export default async function HouseAmbientPage({ params,searchParams }: { params
     try{proof=await authorizeStudentHouseStage(url,incoming,env)}catch{notFound();}
     return <StudentHouseStageReview key={proof.actorId+":"+proof.staffMemberId+":"+proof.centerId+":TV"} proof={proof}/>;
   }
-  const { env } = await getCloudflareContext({ async: true }) as unknown as { env: StaffPolicyViewerEnv };
+  const { env } = await getCloudflareContext({ async: true }) as unknown as { env: StaffPolicyViewerEnv&StudentHouseAdmissionEnv };
   const request = new Request("https://" + host + "/tv/p/" + encodeURIComponent(policyRef), { headers: incoming });
   const result = await readStaffPublishedViewer(request, env, policyRef);
   if (result.kind === "blocked") notFound();
-  return <ReceptionTv key={result.policy.policyRef} fixedCenterId={result.policy.selectedCenterId}
+  let giftProof:NativeGiftStageProof|undefined;
+  const giftConfig=configuredNativeGiftStage(env);
+  if(giftConfig&&host===STUDENT_HOUSE_STAGE_HOST&&result.policy.selectedCenterId===giftConfig.centerId&&policyRef==="tvp2-house-ambient-"+giftConfig.centerId){
+   const url=studentHouseStageUrl("/tv/house-ambient/"+policyRef,await searchParams);
+   if(nativeGiftStageSurface(url,giftConfig)==="TV"){
+    try{giftProof=await authorizeNativeGiftStage(url,incoming,env);}catch{giftProof=undefined;}
+   }
+  }
+  return <ReceptionTv nativeGiftProof={giftProof} key={result.policy.policyRef} fixedCenterId={result.policy.selectedCenterId}
     staffPolicyRef={result.policy.policyRef} staffPolicy={result.policy.configuration} />;
 }

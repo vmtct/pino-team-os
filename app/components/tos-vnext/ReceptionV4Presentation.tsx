@@ -85,7 +85,7 @@ export default function ReceptionV4Presentation({centerName,profileLabel,workDat
       <div className={css.intro}><span className={css.eyebrow}>ĐÓN / TRẢ · {centerName}</span><h2 className={css.title}>Danh sách hôm nay</h2>{!compactArrivalIntro&&<p className={css.lead}>Chọn học viên để ghi nhận đã đến hoặc xác nhận bàn giao.</p>}</div>
       {visitLookup}
       {(!visitLookup||showDayList)&&<>
-      <div className={css.search}><FontAwesomeIcon icon={faMagnifyingGlass}/><input className={css.input} placeholder="Tìm tên, lớp hoặc phòng…" value={query} onChange={e=>setQuery(e.target.value)}/></div>
+      <div className={css.search+" "+css.receptionSearch}><FontAwesomeIcon icon={faMagnifyingGlass}/><input className={css.input} placeholder="Tìm tên, lớp hoặc phòng…" value={query} onChange={e=>setQuery(e.target.value)}/></div>
       <div className={css.filters}>{([["ALL","Tất cả"],["EXPECTED","Chưa đến"],["ARRIVED","Đang ở PINO"],["LEFT","Đã về"]] as const).map(([value,label])=><button type="button" key={value} className={css.filter} aria-pressed={filter===value} onClick={()=>{setShiftDrilldown(false);setFilter(value);}}>{label}</button>)}</div>
       <section className={css.panel}><div className={css.panelTitle}><h3>Học viên</h3><span>{model.loaded&&drilldownKnown&&((filter!=="EXPECTED"&&filter!=="ALL")||expectedComplete)?results.length:"—"} kết quả</span></div>
         {results.length?<div className={css.list}>{results.map(g=><button type="button" className={css.listRow+" "+css.listRowButton} key={g.id} onClick={()=>openDetail(g.id)}>
