@@ -10,7 +10,7 @@
   students:{label:'Students',fields:fields([['name','Học viên'],['id','ID','id'],['paths','Path'],['birthYear','Năm sinh','number'],['status','Trạng thái hồ sơ','select'],['houseMember','House Member','boolean']])},
   parents:{label:'Parents & Guardians',fields:fields([['name','Phụ huynh'],['id','Parent ID','id'],['maskedContact','Liên hệ (đã che)'],['studentCount','Số học viên','number'],['centers','Cơ sở'],['updatedAt','Cập nhật','datetime'],['attention','Lưu ý','select']])},
   classes:{label:'Running Classes',fields:fields([['name','Running Class'],['id','ID','id'],['path','Path','relation'],['center','Cơ sở','relation'],['weekday','Thứ','number'],['window','Giờ học'],['capacity','Sức chứa','number'],['topology','Mô hình','select'],['status','Trạng thái','select']])},
-  subscriptions:{label:'Subscriptions',fields:fields([['name','Học viên'],['id','Subscription ID','id'],['path','Path','relation'],['status','Trạng thái','select'],['weekly','Buổi / tuần','number'],['start','Bắt đầu','date'],['end','Kết thúc','date'],['reference','Tham chiếu']])},
+  subscriptions:{label:'Subscriptions',fields:fields([['name','Học viên'],['id','Subscription ID','id'],['path','Path','relation'],['status','Trạng thái','select'],['weekly','Buổi / tuần','number'],['remaining','Buổi còn lại','number'],['start','Bắt đầu','date'],['end','Kết thúc','date'],['reference','Tham chiếu']])},
   enrollments:{label:'Enrollments',fields:fields([['name','Học viên'],['id','Enrollment ID','id'],['subscriptionId','Subscription ID','id'],['runningClass','Running Class','relation'],['runningClassId','Running Class ID','id'],['path','Path','relation'],['start','Hiệu lực từ','date'],['end','Kết thúc (loại trừ)','date'],['entry','Giờ vào dự kiến'],['duration','Phút dự kiến','number']])}
  };
  const definitions={
@@ -104,7 +104,7 @@
    const paths=new Map(b.paths.map(p=>[id(p.id),text(p.displayName)])),centers=new Map(b.centers.map(c=>[id(c.id),text(c.displayName)]));const timeZones=new Map(b.centers.map(c=>[id(c.id),typeof c.timeZone==="string"?c.timeZone:null]));
    return unique(b.runningClasses.map(c=>({id:id(c.id),name:text(c.operationalName),path:paths.get(id(c.pathProgramId))||c.pathProgramId,center:centers.get(id(c.centerId))||c.centerId,weekday:c.weekdayIso,window:text(c.windowStartsLocal)+' – '+text(c.windowEndsLocal),capacity:c.optimalConcurrentCapacity,topology:text(c.deliveryTopology),status:text(c.status),centerTimeZone:timeZones.get(c.centerId)||null})));
   }
-  if(key==='subscriptions')return paged('subscriptions',s=>({id:id(s.id),name:text(s.studentDisplayName),path:text(s.pathDisplayName),status:text(s.lifecycle),weekly:s.weeklyCommitment,start:s.serviceStartsOn,end:s.contractualEndsOn,reference:s.commercialReference}));
+  if(key==='subscriptions')return paged('subscriptions',s=>({id:id(s.id),name:text(s.studentDisplayName),path:text(s.pathDisplayName),status:text(s.lifecycle),weekly:s.weeklyCommitment,remaining:s.effectiveAvailableUnits,start:s.serviceStartsOn,end:s.contractualEndsOn,reference:s.commercialReference}));
   return paged('school/enrollments',e=>({id:id(e.id),name:text(e.studentDisplayName),subscriptionId:id(e.subscriptionId),runningClass:text(e.runningClassName),runningClassId:id(e.runningClassId),path:text(e.pathDisplayName),start:e.effectiveFromLocalDate,end:e.effectiveUntilExclusiveLocalDate,entry:e.plannedEntryLocalTime,duration:e.plannedDurationMinutes}));
  }
  const routeForModule=key=>key==='pinoria-avatars'?'/bo/pinoria-avatars':null;

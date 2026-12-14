@@ -16,7 +16,7 @@ type Load =
 
 export const subscriptionModule = {
   ...school.modules.subscriptions,
-  fields: school.modules.subscriptions.fields.map(field =>
+  fields: school.modules.subscriptions.fields.filter(field => field.key !== "remaining").map(field =>
     field.key === "start" ? { ...field, label: "Ngày bắt đầu" } : field),
 };
 
