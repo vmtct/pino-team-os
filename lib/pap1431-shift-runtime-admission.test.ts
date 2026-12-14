@@ -46,3 +46,37 @@ test("PAP-1431 exactly two configured Centers; selected proof remains Center-bou
  assert.equal(configuredShiftRuntimeProof({...input,url:foreign,entry:resolveTosVNextHomeShiftEntry(foreign.pathname,{centerId:other})!,actor:both,env:two}),null);
  for(const additional of ["",centerId,actorId,staffId,"00000000-0000-7000-8000-000000000002",qa+","+other])assert.equal(configuredShiftRuntimeProof({...input,actor:both,env:{...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:additional}}),null);
 });
+
+test("PAP-2807 canonical Giờ công proof is evidence-only and never substitutes for today proof",()=>{
+ const historyUrl=new URL(url.origin+"/tos/shift/history?centerId="+centerId);
+ const historyEntry=resolveTosVNextHomeShiftEntry(historyUrl.pathname,{centerId})!;
+ assert.equal(historyEntry.route.app,"shift");
+ const historyProof=configuredShiftRuntimeProof({...input,url:historyUrl,entry:historyEntry});
+ const todayProof=configuredShiftRuntimeProof(input);
+ assert.deepEqual(historyProof,{actorId,staffId,centerId,historyRecoveryOnly:true});
+ assert(Object.isFrozen(historyProof));
+ assert.deepEqual(shiftRuntimeProps(historyProof,actor,centerId,historyEntry),{runtimeCheckoutRecoveryAdmission:true});
+ assert.deepEqual(shiftRuntimeProps(historyProof,actor,centerId,entry),{});
+ assert.deepEqual(shiftRuntimeProps(todayProof,actor,centerId,historyEntry),{});
+ assert.deepEqual(shiftRuntimeProps(historyProof,actor,staffId,historyEntry),{});
+ for(const a of [{...actor,founderMode:true},{...actor,userId:staffId},{...actor,staffMemberId:null},{...actor,centers:[]},{...actor,centers:[{id:centerId},{id:centerId}]}]){
+  assert.equal(configuredShiftRuntimeProof({...input,url:historyUrl,entry:historyEntry,actor:a}),null);
+  assert.deepEqual(shiftRuntimeProps(historyProof,a,centerId,historyEntry),{});
+ }
+ for(const e of [{...env,APP_ENV:"production"},{...env,TOS_SHIFT_RUNTIME_ADMISSION:undefined},{...env,TOS_CAMERA_M1_REVIEW:"enabled"}])assert.equal(configuredShiftRuntimeProof({...input,url:historyUrl,entry:historyEntry,env:e}),null);
+ for(const u of [historyUrl.href+"&centerId="+centerId,historyUrl.href+"&runtime=1",historyUrl.href+"#x",historyUrl.href.replace("tos.staging","bo.staging"),historyUrl.origin+historyUrl.pathname,historyUrl.href.replace("https:","http:")])assert.equal(configuredShiftRuntimeProof({...input,url:new URL(u),entry:historyEntry}),null);
+ for(const path of ["/tos/shift/schedule","/tos/shift/income"]){
+  const e=resolveTosVNextHomeShiftEntry(path,{centerId})!;
+  assert.equal(configuredShiftRuntimeProof({...input,url:new URL(url.origin+path+"?centerId="+centerId),entry:e}),null);
+  assert.deepEqual(shiftRuntimeProps(historyProof,actor,centerId,e),{});
+ }
+});
+test("PAP-2807 history proof stays bound to the selected configured Center",()=>{
+ const qa="01912345-6789-7abc-8def-0123456789ae",two={...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},both={...actor,centers:[{id:centerId},{id:qa}]};
+ const u=new URL(url.origin+"/tos/shift/history?centerId="+qa),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId:qa})!;
+ const proof=configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both,env:two});
+ assert.deepEqual(proof,{actorId,staffId,centerId:qa,historyRecoveryOnly:true});
+ assert.deepEqual(shiftRuntimeProps(proof,both,qa,e),{runtimeCheckoutRecoveryAdmission:true});
+ assert.deepEqual(shiftRuntimeProps(proof,both,centerId,e),{});
+ assert.equal(configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both}),null);
+});

@@ -26,3 +26,30 @@ test("PAP-1431 additional Center pins every Core read to the selected scope and 
   const g=fixture(values);assert.equal(await authorizeShiftRuntime(u,headers,{...g.env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},e),null);
  }
 });
+
+test("PAP-2807 evidence-only history admission uses the same pinned password Staff scope and double context read",async()=>{
+ const historyUrl=new URL(url.origin+"/tos/shift/history?centerId="+centerId),historyEntry=resolveTosVNextHomeShiftEntry(historyUrl.pathname,{centerId})!;
+ const f=fixture();
+ assert.deepEqual(await authorizeShiftRuntime(historyUrl,headers,f.env,historyEntry),{actorId,staffId,centerId,historyRecoveryOnly:true});
+ assert.deepEqual(f.calls.map(c=>c.req),[{method:"GET",path:"/context"},{method:"GET",path:"/timekeeping/current",body:{centerId}},{method:"GET",path:"/context"}]);
+ assert(f.calls.every(c=>c.transport?.expectedCoreVersionId===coreVersion));
+ const qa="01912345-6789-7abc-8def-0123456789ae",both={...context,centers:[{id:centerId},{id:qa}]};
+ const u=new URL(url.origin+"/tos/shift/history?centerId="+qa),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId:qa})!;
+ const g=fixture([both,null,both]);
+ assert.deepEqual(await authorizeShiftRuntime(u,headers,{...g.env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},e),{actorId,staffId,centerId:qa,historyRecoveryOnly:true});
+ assert.deepEqual(g.calls[1].req.body,{centerId:qa});
+});
+test("PAP-2807 history denies malformed route, unauthorized actors, support, stale context and version mismatch",async()=>{
+ const u=new URL(url.origin+"/tos/shift/history?centerId="+centerId),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId})!;
+ const f=fixture();
+ for(const x of [new URL(u.href+"&centerId="+centerId),new URL(u.href+"&runtime=1"),new URL(u.href+"#x"),new URL(u.href.replace("https:","http:")),new URL(u.href.replace("tos.staging","bo.staging"))])assert.equal(await authorizeShiftRuntime(x,headers,f.env,e),null);
+ assert.equal(await authorizeShiftRuntime(u,headers,f.env,entry),null);
+ for(const env of [{...f.env,APP_ENV:"production"},{...f.env,TOS_CAMERA_M1_REVIEW:"enabled"},{...f.env,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:"invalid"}])assert.equal(await authorizeShiftRuntime(u,headers,env,e),null);
+ assert.equal(await authorizeShiftRuntime(u,new Headers({host:u.host,cookie:"pino_staff_password_session=synthetic; pino_support_session=bad"}),f.env,e),null);
+ assert.equal(await authorizeShiftRuntime(u,new Headers({host:"bo.staging.pinohouse.art",cookie:"pino_staff_password_session=synthetic"}),f.env,e),null);
+ assert.equal(f.calls.length,0);
+ const bad=fixture([],true);assert.equal(await authorizeShiftRuntime(u,headers,bad.env,e),null);
+ for(const values of [[{...context,founderMode:true},null,context],[context,{id:actorId,staffMemberId:actorId,centerId,status:"OPEN"},context],[context,null,{...context,userId:staffId}],[context,null,{...context,centers:[]}]]){
+  const g=fixture(values);assert.equal(await authorizeShiftRuntime(u,headers,g.env,e),null);
+ }
+});

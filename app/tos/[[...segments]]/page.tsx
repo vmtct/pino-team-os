@@ -9,6 +9,7 @@ import {TeamAuthError} from "@/lib/team-auth";
 import {configuredTosShiftCameraReview,CAMERA_STAGE_HOST,type CameraStageEnv} from "@/lib/pap1612-camera-stage-route";
 import {authorizeTosCameraStageReview} from "@/lib/pap1612-camera-stage-admission.server";
 import {TosCameraStageReview} from "@/app/components/tos-vnext/TosCameraStageReview";
+import {shiftRuntimeRoute} from "@/lib/pap1431-shift-runtime-admission";
 import {authorizeShiftRuntime,type ShiftServerEnv} from "@/lib/pap1431-shift-runtime-admission.server";
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import TosVNextIntegrationClient from "@/app/prototype/tos-vnext-integration/TosVNextIntegrationClient";
@@ -63,7 +64,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
     const url=new URL(tosVNextScopedHref(entry.route.path,entry.centerId),"https://"+CAMERA_STAGE_HOST.TOS);
     const review=configuredTosShiftCameraReview(url,env,actor.userId,effective);
     if(review)cameraProof=await authorizeTosCameraStageReview(review.reviewUrl,incoming,env,review.actorId);
-    if(!cameraProof&&entry.route.tab==="today"&&entry.centerId)shiftProof=await authorizeShiftRuntime(url,incoming,env,entry);
+    if(!cameraProof&&shiftRuntimeRoute(entry)&&entry.centerId)shiftProof=await authorizeShiftRuntime(url,incoming,env,entry);
    }
   }
  }catch(error){
