@@ -37,5 +37,5 @@ test("PAP-2795 legacy Specialty display does not expose regular unit balances or
   assert.match(workspace,/allocation\.remainingUnits<=0/);
   assert.match(workspace,/decision\.allowed/);
   assert.doesNotMatch(billing,/purchasedUnits:\s*plan\.purchasedUnits/);
-  assert.match(billing,/purchasedUnits: null/);
+  assert.doesNotMatch(billing,/purchasedUnits|resumePendingRegistration|createBillingSale|deferActivation/);
 });

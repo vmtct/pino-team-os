@@ -90,16 +90,13 @@ test("Projected completion is admitted through the complete BO read facade", asy
   assert.match(handler, /SUBSCRIPTION_PROJECTED_COMPLETION_READ\.test\(path\)[\s\S]*effectiveAt: url\.searchParams\.get\("effectiveAt"\)/);
 });
 
-test("New registration defers activation until Core confirms Path-compatible placement", async () => {
-  const view = await read("app/bo/subscriptions/BoSubscriptionsView.tsx");
-  const billing = await read("app/bo/subscriptions/BillingWorkspace.tsx");
-  assert.doesNotMatch(view, /props\.createSubscription/);
-  assert.match(billing, /deferActivation: true/);
-  assert.match(billing, /contractualEndsOn: contractEndsOn \|\| null/);
-  assert.match(billing, /await finalizeRegistration\(sale/);
-  assert.match(billing, /await finalizeRegistration\(latestSale/);
-  assert.match(billing, /await ensureActivation\(sale\.subscriptionId,serviceStartsOn\)/);
-  assert.match(billing, /item\.pathProgramId === pathId/);
+test("PAP-2795 independent Sale replaces deferred activation and placement", async () => {
+  const [view,billing,drawer]=await Promise.all([read("app/bo/subscriptions/BoSubscriptionsView.tsx"),read("app/bo/subscriptions/BillingWorkspace.tsx"),read("app/bo/subscriptions/SubscriptionCreateDrawer.tsx")]);
+  assert.doesNotMatch(view,/props\.createSubscription/);
+  assert.doesNotMatch(billing,/createOnly|deferActivation|finalizeRegistration|ensureActivation|createBillingSale|placeBulkEnrollments/);
+  assert.match(drawer,/buildIndependentSaleBody\(/);
+  assert.match(drawer,/boApi\.createBillingSale\(attempt\.body,attempt\.key\)/);
+  assert.doesNotMatch(drawer,/deferActivation:\s*true|placeBulkEnrollments|activateSubscription/);
 });
 
 test("PAP-623 History Grid refreshes from Core after successful BO writes", async () => {

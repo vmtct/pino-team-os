@@ -11,13 +11,14 @@ test("PAP-1100 resume uses active Core enrollment facts",()=>{
  const rows=[{runningClassId:"A",effectiveFromLocalDate:"2026-10-01",effectiveUntilExclusiveLocalDate:"2026-11-01"},{runningClassId:"B",effectiveFromLocalDate:"2026-11-01",effectiveUntilExclusiveLocalDate:null}];
  assert.deepEqual(existingRegistrationPlacements(rows,"2026-11-01",new Set(["A","B"])),["B"]);
 });
-test("PAP-1100 no manual activation in Enrollment, verified activation in Create",()=>{
+test("PAP-1100 no manual activation in Enrollment or independent Sale",()=>{
  const tab=readFileSync("app/bo/subscriptions/BoSubscriptionEnrollmentTab.tsx","utf8");
  const billing=readFileSync("app/bo/subscriptions/BillingWorkspace.tsx","utf8");
  assert.doesNotMatch(tab,/activateSubscription|Kích hoạt|action==="activate"/);
- assert.match(billing,/deferActivation: true/);
- assert.match(billing,/subscriptionPlacement\(subscriptionId,serviceStartsOn\)/);
- assert.match(billing,/finalizeRegistration/);
+ const drawer=readFileSync("app/bo/subscriptions/SubscriptionCreateDrawer.tsx","utf8");
+ assert.doesNotMatch(billing,/deferActivation|subscriptionPlacement|finalizeRegistration|activateSubscription/);
+ assert.match(drawer,/boApi\.createBillingSale\(attempt\.body,attempt\.key\)/);
+ assert.doesNotMatch(drawer,/deferActivation:\s*true|activateSubscription|placeBulkEnrollments/);
 });
 
 test("PAP-2793 retired renewal Draft cannot be completed through the legacy UI",()=>{
@@ -26,5 +27,5 @@ test("PAP-2793 retired renewal Draft cannot be completed through the legacy UI",
  const billing=readFileSync("app/bo/subscriptions/BillingWorkspace.tsx","utf8");
  assert.doesNotMatch(view,/finishRenewal|predecessorSubscriptionId|boApi\.(?:renewSubscription|activateSubscription)|Hoàn tất gia hạn/);
  assert.match(api,/renewSubscription:/); // Legacy API retained until M2 coordinated cutover.
- assert.match(billing,/await ensureActivation\(sale\.subscriptionId,serviceStartsOn\)/); // Existing Sale finalization preserved.
+ assert.doesNotMatch(billing,/ensureActivation|resumePendingRegistration|createOnly|finalizeRegistration/); // Legacy writer removed, original Core receipts remain.
 });
