@@ -2,6 +2,7 @@
 /** PAP-2768 — local-only synthetic reception adapter. Native components stay
  * identical to the operational reception; fixture commands never call Core. */
 import {useCallback,useEffect,useMemo,useState} from "react";
+import {TosVNextFrame,TosVNextAppHeader} from "@/app/components/tos-ds";
 import ReceptionV4Presentation from "@/app/components/tos-vnext/ReceptionV4Presentation";
 import {ReceptionHouseCheckIn} from "@/app/components/tos-vnext/ReceptionHouseCheckIn";
 import {ReceptionHandoverPanel} from "@/app/components/tos-vnext/ReceptionHandoverPanel";
@@ -64,9 +65,9 @@ export function StudentHouseLocalReception(){
  },[]);
  const arrived=phase!=="WAITING"&&phase!=="FAREWELL"&&phase!=="DONE";
  const model=useMemo<OpsReadModel>(()=>({...unavailableOpsReadModel(),loaded:true,guests:[{id:LOCAL_GIFT_STUDENT,name:"Học viên mẫu",initials:"HV",className:"Mỹ thuật mẫu",classTime:"16:00",room:"Phòng mẫu",guardian:"Người đón mẫu"}],attendance:{[LOCAL_GIFT_STUDENT]:arrived?"ARRIVED":phase==="WAITING"?"EXPECTED":"LEFT"}}),[arrived,phase]);
- return <ReceptionV4Presentation centerName="QA" profileLabel="Staff" workDate={localDate()} shiftTime="Ca tiếp tân"
+ return <TosVNextFrame app="reception" mode="mobile"><TosVNextAppHeader app="reception" station="QA" onHome={()=>location.assign("/tos")}/><ReceptionV4Presentation centerName="QA" profileLabel="Staff" workDate={localDate()} shiftTime="Ca tiếp tân"
   model={model} initialReadOnly initialTab="overview" showDayList activityLoaded
   overviewScope={{EXPECTED:phase==="WAITING"?[LOCAL_GIFT_STUDENT]:[],ARRIVED:arrived?[LOCAL_GIFT_STUDENT]:[],LEFT:phase==="FAREWELL"||phase==="DONE"?[LOCAL_GIFT_STUDENT]:[]}}
   visitLookup={<ReceptionHouseCheckIn centerId={GIFT_REVIEW_CENTER} houseApi={api} newCommandKey={localKey} onVisitChanged={refresh} visitRevision={revision}/>}
-  renderHandover={(_g,close)=>arrived?<ReceptionHandoverPanel scope={{centerId:GIFT_REVIEW_CENTER,studentProfileId:LOCAL_GIFT_STUDENT,expectedVisitId:GIFT_REVIEW_VISIT,expectedVersion:1}} houseApi={api} newCommandKey={localKey} onDone={()=>{refresh();close();}}/>:null}/>;
+  renderHandover={(_g,close)=>arrived?<ReceptionHandoverPanel scope={{centerId:GIFT_REVIEW_CENTER,studentProfileId:LOCAL_GIFT_STUDENT,expectedVisitId:GIFT_REVIEW_VISIT,expectedVersion:1}} houseApi={api} newCommandKey={localKey} onDone={()=>{refresh();close();}}/>:null}/></TosVNextFrame>;
 }
