@@ -70,13 +70,14 @@ export function StudentHouseNativeFixturePresentation({surface,onHome}:{surface:
  const [desktop,setDesktop]=useState(false);
  const port=window as AsyncLocalPort;
  useEffect(()=>{
-  let alive=true,flight=false,admission:AdmittedLocalGift|null=null;
+  let alive=true,flight=false,admission:AdmittedLocalGift|null=null,previous:AsyncGiftReview|null=null;
   const refresh=async()=>{
    if(!alive||flight||self.origin!=="null"||!port.__PAP2768_QA_ASYNC_INIT__||!port.__PAP2768_QA_ASYNC_STATE__)return;
    flight=true;
    try{
     admission??=admitLocalAsyncGift(await port.__PAP2768_QA_ASYNC_INIT__());
-    const review=admission?projectLocalAsyncGift(admission,await port.__PAP2768_QA_ASYNC_STATE__()):null;
+    const review=admission?projectLocalAsyncGift(admission,await port.__PAP2768_QA_ASYNC_STATE__(),previous):null;
+    if(review)previous=review;
     if(alive)setView(review&&admission?{review,admission}:null);
    }catch{if(alive)setView(null);}finally{flight=false;}
   };

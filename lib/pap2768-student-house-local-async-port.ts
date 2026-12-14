@@ -26,7 +26,7 @@ export function admitLocalAsyncGift(raw:LocalGiftInit):AdmittedLocalGift|null{
 }
 /** Only the baseline or one new admitted Item at its own slot may appear.
  * No job identity/command receipt is needed by the viewer. */
-export function projectLocalAsyncGift(admission:AdmittedLocalGift,raw:LocalGiftState):AsyncGiftReview|null{
+export function projectLocalAsyncGift(admission:AdmittedLocalGift,raw:LocalGiftState,previous?:AsyncGiftReview|null):AsyncGiftReview|null{
  try{
   const s=admission.initial,f=s.fixture;
   if(!raw||raw.centerId!==f.centerId||raw.visitId!==f.visitId||!phases.includes(raw.phase)||raw.wearing.selfId!==f.wearing.selfId||!projectGiftWearing(raw.wearing,admission.media))return null;
@@ -35,9 +35,11 @@ export function projectLocalAsyncGift(admission:AdmittedLocalGift,raw:LocalGiftS
   if(changed.length===0?raw.wearing.version!==f.wearing.version:!selected||raw.wearing.version!==f.wearing.version+1)return null;
   if(["WAITING","HELLO","CHOICE"].includes(raw.phase)&&changed.length)return null;
   if(raw.phase==="CHOICE"&&!f.catalog.length)return null;
+  if(previous&&(phases.indexOf(raw.phase)<phases.indexOf(previous.phase)||raw.wearing.version<previous.wearing.version||
+   (raw.wearing.version===previous.wearing.version&&GIFT_WEAR_SLOTS.some(slot=>raw.wearing.slots[slot]!==previous.wearing.slots[slot]))))return null;
   return {...s,phase:raw.phase,wearing:raw.wearing,owned:selected?[...s.owned,selected.itemId]:s.owned};
  }catch{return null;}
 }
-export function localGiftPresence(raw:LocalGiftState):GiftReviewPhase|null{
- return raw&&raw.centerId===GIFT_REVIEW_CENTER&&raw.visitId===GIFT_REVIEW_VISIT&&phases.includes(raw.phase)?raw.phase:null;
+export function localGiftPresence(raw:LocalGiftState,previous:GiftReviewPhase="WAITING"):GiftReviewPhase|null{
+ return raw&&raw.centerId===GIFT_REVIEW_CENTER&&raw.visitId===GIFT_REVIEW_VISIT&&phases.includes(raw.phase)&&phases.indexOf(raw.phase)>=phases.indexOf(previous)?raw.phase:null;
 }

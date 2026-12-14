@@ -23,6 +23,10 @@ test("local viewer receives Wearing only and rejects early equip, foreign scope,
  const equipped={...x,wearing:{...x.wearing,version:2,slots:{...x.wearing.slots,HEADWEAR:item.itemId}}};
  assert.equal(projectLocalAsyncGift(a,equipped)?.wearing.slots.HEADWEAR,item.itemId);
  assert.equal(projectLocalAsyncGift(a,{...equipped,phase:"CHOICE"}),null);
+ const previous=projectLocalAsyncGift(a,{...equipped,phase:"DONE"})!;
+ assert.equal(projectLocalAsyncGift(a,equipped,previous),null);
+ assert.equal(projectLocalAsyncGift(a,{...x,phase:"DONE"},previous),null);
+ assert.ok(projectLocalAsyncGift(a,{...equipped,phase:"DONE"},previous));
  assert.equal(projectLocalAsyncGift(a,{...equipped,centerId:GIFT_REVIEW_VISIT}),null);
  assert.equal(projectLocalAsyncGift(a,{...equipped,wearing:{...equipped.wearing,version:3}}),null);
  assert.equal(projectLocalAsyncGift(a,{...equipped,wearing:{...equipped.wearing,slots:{...equipped.wearing.slots,FACE:null}}}),null);

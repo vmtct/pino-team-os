@@ -60,7 +60,7 @@ export function StudentHouseLocalReception(){
  const refresh=useCallback(()=>setRevision(x=>x+1),[]);
  useEffect(()=>{
   let live=true,flight=false;
-  const poll=async()=>{const port=window as LocalPort;if(flight||!port.__PAP2768_QA_ASYNC_STATE__)return;flight=true;try{const phase=localGiftPresence(await port.__PAP2768_QA_ASYNC_STATE__());if(live&&phase)setPhase(phase);}catch{}finally{flight=false;}};
+  const poll=async()=>{const port=window as LocalPort;if(flight||!port.__PAP2768_QA_ASYNC_STATE__)return;flight=true;try{const state=await port.__PAP2768_QA_ASYNC_STATE__();if(live)setPhase(previous=>localGiftPresence(state,previous)??previous);}catch{}finally{flight=false;}};
   void poll();const timer=window.setInterval(()=>void poll(),180);
   return()=>{live=false;window.clearInterval(timer);};
  },[]);
