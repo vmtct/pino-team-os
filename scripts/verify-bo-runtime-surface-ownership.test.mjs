@@ -92,6 +92,26 @@ test("PAP-1882 sale admission is exact-task-only and cannot silently widen or re
  ];
  for(const text of poisoned)assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[native]:text}).ok,false);
 });
+test("PAP-2789 native Sale catalog cannot revert to unscoped read or remove Center and stale-read proofs",()=>{
+ const native="app/bo/subscriptions/SubscriptionDirectoryDsa.tsx",adapter="lib/pap1334-native-subscription-read.ts";
+ const ui=get(native),client=get(adapter);
+ assert.equal(verifyBoRuntimeSurfaceOwnership().ok,true);
+ for(const needle of ["loadSubscriptionCreatePaths(centerId,ctl.signal)",
+    "ctl.signal.aborted||createController.current!==ctl",
+    "useEffect(()=>()=>createController.current?.abort(),[centerId])"]){
+   assert.ok(ui.includes(needle),needle);
+   assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[native]:ui.replace(needle,"REMOVED")}).ok,false,needle);
+ }
+ assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[native]:ui+"\nboApi.scopeCatalog()"}).ok,false);
+ for(const needle of ['"/api/bo/delivery/bootstrap-state?centerId="+encodeURIComponent(centerId)',
+    "centers.length!==1||centers[0]?.id!==centerId",
+    "runningClasses.some(row=>row?.centerId!==centerId)",
+    'if(signal.aborted)throw new Error("Center changed during catalog read")',
+    "if(!response.ok||!payload?.data)","seen.has(path.id)"]){
+   assert.ok(client.includes(needle),needle);
+   assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[adapter]:client.replace(needle,"REMOVED")}).ok,false,needle);
+ }
+});
 test("PAP-1882 disallows removing exact Center/Student/Payer readback proof",()=>{
  const createPath="app/bo/subscriptions/SubscriptionCreateDrawer.tsx";
  const helperPath="lib/pap1882-independent-sale.ts";
