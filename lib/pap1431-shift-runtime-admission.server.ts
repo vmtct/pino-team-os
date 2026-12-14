@@ -1,5 +1,5 @@
 /** PAP-1431: version-pinned server admission, unmounted until canonical page integration. */
-import {configuredShiftRuntimeProof,type ShiftRuntimeEnv,type ShiftRuntimeProof} from "./pap1431-shift-runtime-admission";
+import {configuredShiftRuntimeProof,shiftRuntimeRoute,type ShiftRuntimeEnv,type ShiftRuntimeProof} from "./pap1431-shift-runtime-admission";
 import type {TosVNextHomeShiftEntry} from "./tos-vnext-canonical-entry";
 import type {TosV4GateEnv} from "./tos-v4-staging-gate";
 import {teamCredentialFromHeaders} from "./team-auth";
@@ -14,7 +14,7 @@ export async function authorizeShiftRuntime(url:URL,headers:Headers,env:ShiftSer
  if(typeof window!=="undefined"||headers.get("host")!=="tos.staging.pinohouse.art"||env.APP_ENV!=="staging"||env.TOS_SHIFT_RUNTIME_ADMISSION!=="enabled"||env.TOS_CAMERA_M1_REVIEW==="enabled")return null;
  const expected=env.TOS_SHIFT_RUNTIME_CORE_VERSION_ID;
  if(!expected||!version.test(expected)||headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session=")))return null;
- if(url.origin!=="https://tos.staging.pinohouse.art"||url.pathname!=="/tos/shift/today"||url.hash||url.username||url.password||entry.route.app!=="shift"||entry.route.path!==url.pathname||entry.route.tab!=="today"||!entry.centerId||url.searchParams.size!==1||url.searchParams.get("centerId")!==entry.centerId)return null;
+ if(url.origin!=="https://tos.staging.pinohouse.art"||url.hash||url.username||url.password||!shiftRuntimeRoute(entry)||entry.route.path!==url.pathname||!entry.centerId||url.searchParams.size!==1||url.searchParams.get("centerId")!==entry.centerId)return null;
  try{
   const credential=await teamCredentialFromHeaders(headers,env,"TOS");
   if(credential.kind!=="password")return null;
@@ -32,6 +32,6 @@ export async function authorizeShiftRuntime(url:URL,headers:Headers,env:ShiftSer
   const second=await read("/context");
   if(!object(second))return null;
   const fresh=configuredShiftRuntimeProof({url,env,entry,actor:second as Scope,providerAdmitted:true});
-  return fresh&&fresh.actorId===proof.actorId&&fresh.staffId===proof.staffId&&fresh.centerId===proof.centerId?fresh:null;
+  return fresh&&fresh.actorId===proof.actorId&&fresh.staffId===proof.staffId&&fresh.centerId===proof.centerId&&fresh.historyRecoveryOnly===proof.historyRecoveryOnly?fresh:null;
  }catch{return null;}
 }
