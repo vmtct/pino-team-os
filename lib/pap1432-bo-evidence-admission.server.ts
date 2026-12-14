@@ -4,17 +4,20 @@ import {callBoAccessCoreWithCredential} from "./bo-core";
 import {decodeEvidenceList} from "./bo-timekeeping-evidence-runtime";
 import {isoToLocalInput} from "./bo-timekeeping-local-time";
 import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,type CameraStageEnv} from "./pap1612-camera-stage-route";
-export type BoEvidenceRuntimeEnv=BoShellGateEnv&CameraStageEnv&{BO_TIMEKEEPING_EVIDENCE_RUNTIME?:string};
+import {selectCameraRuntimeCenter} from "./pap1431-camera-runtime-centers";
+export type BoEvidenceRuntimeEnv=BoShellGateEnv&CameraStageEnv&{BO_TIMEKEEPING_EVIDENCE_RUNTIME?:string;CAMERA_RUNTIME_ADDITIONAL_CENTER_ID?:string};
 export type BoEvidenceRuntimeProof=Readonly<{actorId:string;centerId:string;workDate:string}>;
 const id=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function fail():never{throw Error("Evidence runtime admission denied");}
 export async function authorizeBoEvidenceRuntime(url:URL,headers:Headers,env:BoEvidenceRuntimeEnv,now=new Date()):Promise<BoEvidenceRuntimeProof>{
- const actorId=env.BO_CAMERA_M1_REVIEW_ACTOR_ID,centerId=env.CAMERA_M1_REVIEW_CENTER_ID;
+ const actorId=env.BO_CAMERA_M1_REVIEW_ACTOR_ID;
  if(typeof window!=="undefined"||env.APP_ENV!=="staging"||env.BO_TIMEKEEPING_EVIDENCE_RUNTIME!=="enabled"||env.BO_CAMERA_M1_REVIEW!=="disabled"||
  url.origin!=="https://"+CAMERA_STAGE_HOST.BO||url.pathname!==CAMERA_STAGE_PATH.BO||headers.get("host")!==CAMERA_STAGE_HOST.BO||url.hash||url.username||url.password||
- !actorId||!centerId||!id.test(actorId)||!id.test(centerId)||headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session=")))return fail();
+ !actorId||!id.test(actorId)||headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session=")))return fail();
  const q=url.searchParams;
- if(q.size!==0&&(q.size!==1||q.getAll("centerId").length!==1||q.get("centerId")!==centerId))return fail();
+ if(q.size!==0&&(q.size!==1||q.getAll("centerId").length!==1))return fail();
+ const centerId=selectCameraRuntimeCenter(env.CAMERA_M1_REVIEW_CENTER_ID,env.CAMERA_RUNTIME_ADDITIONAL_CENTER_ID,q.size===0?env.CAMERA_M1_REVIEW_CENTER_ID:q.get("centerId"),[actorId]);
+ if(!centerId)return fail();
  const credential=await teamCredentialFromHeaders(headers,env,"BO");
  if(credential.kind!=="password")return fail();
  const actor=await authorizeBoShell(headers,env);

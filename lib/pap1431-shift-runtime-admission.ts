@@ -3,7 +3,8 @@
  * Every Core operation remains independently authenticated and authorized.
  */
 import type {TosVNextHomeShiftEntry} from "./tos-vnext-canonical-entry";
-export type ShiftRuntimeEnv={APP_ENV?:string;TOS_SHIFT_RUNTIME_ADMISSION?:string;TOS_SHIFT_RUNTIME_ACTOR_ID?:string;TOS_SHIFT_RUNTIME_STAFF_ID?:string;TOS_SHIFT_RUNTIME_CENTER_ID?:string;TOS_CAMERA_M1_REVIEW?:string};
+import {selectCameraRuntimeCenter} from "./pap1431-camera-runtime-centers";
+export type ShiftRuntimeEnv={APP_ENV?:string;TOS_SHIFT_RUNTIME_ADMISSION?:string;TOS_SHIFT_RUNTIME_ACTOR_ID?:string;TOS_SHIFT_RUNTIME_STAFF_ID?:string;TOS_SHIFT_RUNTIME_CENTER_ID?:string;CAMERA_RUNTIME_ADDITIONAL_CENTER_ID?:string;TOS_CAMERA_M1_REVIEW?:string};
 type ScopeContext={userId?:unknown;staffMemberId?:unknown;founderMode?:unknown;centers?:unknown};
 export type ShiftRuntimeProof=Readonly<{actorId:string;staffId:string;centerId:string}>;
 const canonical=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -15,9 +16,11 @@ export function configuredShiftRuntimeProof(input:{url:URL;env:ShiftRuntimeEnv;e
  const {url,env,entry,actor,providerAdmitted}=input;
  if(env.APP_ENV!=="staging"||env.TOS_SHIFT_RUNTIME_ADMISSION!=="enabled"||env.TOS_CAMERA_M1_REVIEW==="enabled"||providerAdmitted!==true)return null;
  if(url.origin!=="https://tos.staging.pinohouse.art"||url.username||url.password||url.hash||url.pathname!=="/tos/shift/today"||entry.route.app!=="shift"||entry.route.path!==url.pathname||entry.route.tab!=="today")return null;
- const actorId=env.TOS_SHIFT_RUNTIME_ACTOR_ID,staffId=env.TOS_SHIFT_RUNTIME_STAFF_ID,centerId=env.TOS_SHIFT_RUNTIME_CENTER_ID;
- if(!id(actorId)||!id(staffId)||!id(centerId))return null;
- if(entry.centerId!==centerId||url.searchParams.size!==1||url.searchParams.getAll("centerId").length!==1||url.searchParams.get("centerId")!==centerId)return null;
+ const actorId=env.TOS_SHIFT_RUNTIME_ACTOR_ID,staffId=env.TOS_SHIFT_RUNTIME_STAFF_ID;
+ if(!id(actorId)||!id(staffId))return null;
+ if(url.searchParams.size!==1||url.searchParams.getAll("centerId").length!==1||url.searchParams.get("centerId")!==entry.centerId)return null;
+ const centerId=selectCameraRuntimeCenter(env.TOS_SHIFT_RUNTIME_CENTER_ID,env.CAMERA_RUNTIME_ADDITIONAL_CENTER_ID,entry.centerId,[actorId,staffId]);
+ if(!centerId)return null;
  const proof={actorId,staffId,centerId};
  return exactContext(proof,actor,centerId)?Object.freeze(proof):null;
 }

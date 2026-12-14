@@ -15,3 +15,14 @@ function fixture(values:unknown[]=[context,null,context],fail=false){
 test("exact provider version pinned on every authenticated read",async()=>{const f=fixture();assert.deepEqual(await authorizeShiftRuntime(url,headers,f.env,entry),{actorId,staffId,centerId});assert.deepEqual(f.calls.map(c=>c.req),[{method:"GET",path:"/context"},{method:"GET",path:"/timekeeping/current",body:{centerId}},{method:"GET",path:"/context"}]);assert(f.calls.every(c=>c.transport?.expectedCoreVersionId===coreVersion));});
 test("missing version, fixture mode, support, wrong host and malformed scope fail closed",async()=>{const f=fixture();for(const e of [{...f.env,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:"invalid"},{...f.env,TOS_CAMERA_M1_REVIEW:"enabled"},{...f.env,APP_ENV:"production"}])assert.equal(await authorizeShiftRuntime(url,headers,e,entry),null);assert.equal(await authorizeShiftRuntime(url,new Headers({host:url.host,cookie:"pino_staff_password_session=synthetic; pino_support_session=bad"}),f.env,entry),null);assert.equal(await authorizeShiftRuntime(new URL(url.href+"&centerId="+centerId),headers,f.env,entry),null);assert.equal(f.calls.length,0);});
 test("version mismatch, wrong current Staff and actor drift never admit",async()=>{const mismatch=fixture([],true);assert.equal(await authorizeShiftRuntime(url,headers,mismatch.env,entry),null);for(const values of [[context,{id:actorId,staffMemberId:actorId,centerId,status:"OPEN"},context],[context,null,{...context,userId:staffId}],[context,undefined,context]]){const f=fixture(values);assert.equal(await authorizeShiftRuntime(url,headers,f.env,entry),null);}});
+
+test("PAP-1431 additional Center pins every Core read to the selected scope and rejects drift",async()=>{
+ const qa="01912345-6789-7abc-8def-0123456789ae",both={...context,centers:[{id:centerId},{id:qa}]};
+ const u=new URL(url.origin+url.pathname+"?centerId="+qa),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId:qa})!;
+ const f=fixture([both,null,both]);
+ assert.deepEqual(await authorizeShiftRuntime(u,headers,{...f.env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},e),{actorId,staffId,centerId:qa});
+ assert.deepEqual(f.calls[1].req.body,{centerId:qa});assert(f.calls.every(c=>c.transport?.expectedCoreVersionId===coreVersion));
+ for(const values of [[both,{id:actorId,staffMemberId:staffId,centerId,status:"OPEN"},both],[both,null,context],[context,null,both]]){
+  const g=fixture(values);assert.equal(await authorizeShiftRuntime(u,headers,{...g.env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},e),null);
+ }
+});

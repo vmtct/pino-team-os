@@ -30,3 +30,19 @@ test("actor Staff Center and founder mismatch deny on server and client",()=>{
  assert.deepEqual(shiftRuntimeProps(proof,actor,centerId,undefined),{});
  assert.deepEqual(shiftRuntimeProps(null,actor,centerId,entry),{});
 });
+
+test("PAP-1431 exactly two configured Centers; selected proof remains Center-bound",()=>{
+ const qa="01912345-6789-7abc-8def-0123456789ae",other="01912345-6789-7abc-8def-0123456789af";
+ const two={...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},both={...actor,centers:[{id:centerId},{id:qa},{id:other}]};
+ for(const selected of [centerId,qa]){
+  const u=new URL(url.origin+url.pathname+"?centerId="+selected),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId:selected})!;
+  const proof=configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both,env:two});
+  assert.deepEqual(proof,{actorId,staffId,centerId:selected});
+  assert.deepEqual(shiftRuntimeProps(proof,both,selected,e),{runtimeCameraAdmission:true,runtimeCheckoutAdmission:true});
+  assert.deepEqual(shiftRuntimeProps(proof,both,selected===qa?centerId:qa,e),{});
+  if(selected===qa)assert.equal(configuredShiftRuntimeProof({...input,url:u,entry:e,env:two}),null);
+ }
+ const foreign=new URL(url.origin+url.pathname+"?centerId="+other);
+ assert.equal(configuredShiftRuntimeProof({...input,url:foreign,entry:resolveTosVNextHomeShiftEntry(foreign.pathname,{centerId:other})!,actor:both,env:two}),null);
+ for(const additional of ["",centerId,actorId,staffId,"00000000-0000-7000-8000-000000000002",qa+","+other])assert.equal(configuredShiftRuntimeProof({...input,actor:both,env:{...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:additional}}),null);
+});
