@@ -102,3 +102,22 @@ test("PAP-2807 canonical history mounts only separate evidence recovery proof, n
   assert.doesNotMatch(line,/setCheckinScope|setCheckoutSession|workforceApi\.check(?:In|Out)\(/);
  }
 });
+
+test("PAP-2812 recovery retains parent refresh fence through explicit safe finish",()=>{
+ const recovery=readFileSync("app/components/tos-vnext/TosShiftCameraRecovery.tsx","utf8");
+ const host=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
+ const close=recovery.split("\n").find(line=>line.includes("function close()"));
+ const submit=recovery.slice(recovery.indexOf("async function submit"),recovery.indexOf(" return <>"));
+ assert(close?.includes("if(running.current||pending)return;"));
+ assert(close?.includes("setOpen(false);")&&close.includes("refresh();onLock(false);"));
+ assert.match(submit,/running\.current=true;[^\n]*onLock\(true\)/);
+ assert.doesNotMatch(submit,/onLock\((?:false|unresolved)\)/);
+ assert.deepEqual([...recovery.matchAll(/onLock\((true|false|unresolved)\)/g)].map(x=>x[1]),["false","true"]);
+ assert.match(recovery,/started&&!busy&&!pending&&<AppButton variant="secondary" onClick=\{close\}/);
+ assert.match(recovery,/open&&<AppSheet title=\{"Chụp bằng chứng "\+label\} onClose=\{close\}/);
+ assert.match(host,/else\{setHeldShiftDate\(null\);setClockNow\(new Date\(\)\);setScheduleRefresh\(n=>n\+1\);\}/);
+ assert.match(host,/setShiftLoading\(true\);setData\(\{\}\);setHomeSchedule\(null\)/);
+ // The parent tears down the shift tree on unlock; no early unlock may erase a settled result.
+ assert.match(submit,/setPending\(unresolved\);if\(unresolved\)/);
+ assert.match(submit,/const unresolved=attempt\.current\.mayHaveSent;setPending\(unresolved\);setError/);
+});
