@@ -83,6 +83,23 @@
       }
     },
     {
+      "file": "app/bo/afterschool-accounts/PersonAccountWorkspace.tsx",
+      "uses": 1,
+      "mode": "tabbed",
+      "jira": "PAP-2816",
+      "tabSource": "literal",
+      "tabs": [["overview","T\u1ed5ng quan"],["history","L\u1ecbch s\u1eed"]],
+      "g4": {
+        "surface": "BO",
+        "module": "personAccounts",
+        "route": "/bo/afterschool-accounts",
+        "tableSelector": "#list-screen[data-pap-task=\"PAP-2816\"] table tbody tr",
+        "detailSelector": "#detail-screen",
+        "runner": "scripts/pap2816-person-account-detail-live-cdp.mjs",
+        "qaPorts": [9342,9343,9344]
+      }
+    },
+    {
       "file": "app/bo/components/BoFullDetail.tsx",
       "uses": 1,
       "mode": "href-tabs",
