@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {admitAcademyStage,type AcademyStageEnv} from "../../../../lib/pap2821-academy-stage-admission";
+import {createAcademyM1BPort} from "./stage-review-adapter";
+const ids=["01a00000-1000-7000-8000-000000000001","01a00000-1000-7000-8000-000000000002","01a00000-1000-7000-8000-000000000003"];
+const [actorId,staffMemberId,centerId]=ids,host="tos.staging.pinohouse.art",origin="https://"+host;
+const actor={userId:actorId,staffMemberId,founderMode:false,centers:[{id:centerId}]};
+const env:AcademyStageEnv={APP_ENV:"staging",PAP2821_ACADEMY_M1B:"native-qa-review",PAP2821_ACADEMY_QA_ACTOR_ID:actorId,PAP2821_ACADEMY_QA_STAFF_ID:staffMemberId,PAP2821_ACADEMY_QA_CENTER_ID:centerId};
+const proof=admitAcademyStage(env,host,actor,centerId)!;
+test("fixture adapter denied outside exact verified staging actor/Center without touching storage",()=>{const store={getItem(){throw Error("unexpected read")},setItem(){throw Error("unexpected write")}};assert.equal(createAcademyM1BPort(undefined,actor,centerId,origin,store),undefined);assert.equal(createAcademyM1BPort(proof,actor,centerId,"https://tos.pinohouse.art",store),undefined);assert.equal(createAcademyM1BPort(proof,actor,"other",origin,store),undefined);assert.equal(createAcademyM1BPort(proof,{...actor,userId:"other"},centerId,origin,store),undefined)});
+test("same scoped fixture can resume; no independent qualification or shared persistence",async()=>{const m=new Map<string,string>();const store={getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v)}};const port=createAcademyM1BPort(proof,actor,centerId,origin,store)!;assert(port);await port.completeLesson("FND-01","purpose");const snap=await createAcademyM1BPort(proof,actor,centerId,origin,store)!.read();assert.deepEqual(snap.completed["FND-01"],["purpose"]);assert.equal(m.size,1);assert([...m.keys()][0].startsWith("PAP2821:synthetic:"+ids.join(":")+":"));assert.deepEqual(Object.keys(snap).sort(),["attempts","completed"]);});
