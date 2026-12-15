@@ -7,7 +7,7 @@ import {asyncGiftStationTurn,advanceAsyncGiftScene,observeAsyncGiftArrival} from
 import {giftIntent,type GiftIntent,type GiftTurn} from "./pap2768-student-house-gift";
 import {simulationScope,createNativeGiftSimulationPort,type NativeGiftSimulationScope} from "./pap2768-student-house-native-simulation";
 import type {NativeGiftStageProof} from "./pap2768-student-house-native-stage";
-import type {GiftRuntimeReviewAdmission} from "./pap2768-student-house-runtime-review";
+import {simulateRuntimeGiftReviewCommand,type GiftRuntimeReviewAdmission} from "./pap2768-student-house-runtime-review";
 import {STUDENT_HOUSE_STAGE_HOST} from "./pap2768-student-house-stage-contract";
 type StationPort=Readonly<{origin:string;proof:NativeGiftStageProof;verify:(signal:AbortSignal)=>Promise<NativeGiftStageProof>;fetch:typeof fetch}>;
 export type NativeGiftStationSnapshot=Readonly<{scope:NativeGiftSimulationScope;turn:GiftTurn|null}>;
@@ -22,7 +22,7 @@ export function createNativeGiftStationPort(port:StationPort,localDate:string){
  };
  const native:RuntimeGiftReadPort={origin:port.origin,fetch:port.fetch,verifyStation:check};
  const simulated=createNativeGiftSimulationPort({...port,verify:check});
- const read=async(signal:AbortSignal):Promise<NativeGiftStationSnapshot|null>=>{
+ const readNative=async(signal:AbortSignal):Promise<Readonly<{snapshot:NativeGiftStationSnapshot;version:number}>|null>=>{
   await check(signal);
   const r=await port.fetch("/api/tos-learning/arrival-desk?"+new URLSearchParams({centerId:p.centerId,localDate}),{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal});
   if(r.status!==200||signal.aborted)return deny();
@@ -38,15 +38,37 @@ export function createNativeGiftStationPort(port:StationPort,localDate:string){
   const binding=bindRuntimeAsyncGift(a,exact,mock.seed,1);
   if(!binding)return deny();
   await check(signal);
-  return {scope,turn:mock.read.phase==="CHOICE"?asyncGiftStationTurn(advanceAsyncGiftScene(observeAsyncGiftArrival(binding.review))):null};
+  return {snapshot:{scope,turn:mock.read.phase==="CHOICE"?asyncGiftStationTurn(advanceAsyncGiftScene(observeAsyncGiftArrival(binding.review))):null},version:exact.visit.version};
+ };
+ // Display snapshot is only an intent comparison baseline, never authorization.
+ // Each command re-reads exact Visit/Dressing under fresh native proof. The
+ // simulated POST independently re-admits the exact published catalog/Visit
+ // and atomically rejects resolved/duplicate requests; no mock GET is needed.
+ let reviewed:Readonly<{snapshot:NativeGiftStationSnapshot;version:number}>|null=null;
+ let generation=0,submitting=false;
+ const read=async(signal:AbortSignal):Promise<NativeGiftStationSnapshot|null>=>{
+  const cycle=++generation;
+  try{
+   const value=await readNative(signal);
+   if(cycle===generation&&!submitting)reviewed=value?.snapshot.turn?value:null;
+   return value?.snapshot??null;
+  }catch(e){if(cycle===generation&&!submitting)reviewed=null;throw e;}
  };
  const submit=async(intent:GiftIntent,signal:AbortSignal)=>{
-  const fresh=await read(signal);
-  if(!fresh?.turn)return deny();
-  const next=giftIntent(fresh.turn,{centerId:p.centerId,authorizedCenterIds:[p.centerId],canChoose:true},intent.action,intent.itemId);
+  const baseline=reviewed;
+  if(submitting||signal.aborted||!baseline?.snapshot.turn)return deny();
+  const prior=baseline.snapshot.turn,scope=baseline.snapshot.scope;
+  const next=giftIntent(prior,{centerId:p.centerId,authorizedCenterIds:[p.centerId],canChoose:true},intent.action,intent.itemId);
   if(!next||Object.keys(next).some(k=>next[k as keyof GiftIntent]!==intent[k as keyof GiftIntent]))return deny();
-  await simulated.submit(fresh.scope,next,signal);
-  return fresh.scope.visitId;
+  submitting=true;generation++;reviewed=null;
+  try{
+   const a:GiftRuntimeReviewAdmission={environment:"staging",actorId:p.actorId,centerId:p.centerId,fixtureStudentProfileId:p.studentProfileId,visitId:scope.visitId,authorizedCenterIds:[p.centerId],canChoose:true};
+   const exact=await readRuntimeGiftSnapshot(a,localDate,native,signal);
+   if(!exact||exact.visit.checkedOutAt!==null||exact.visit.checkedInAt!==scope.checkedInAt||exact.visit.version!==baseline.version)return deny();
+   if(!simulateRuntimeGiftReviewCommand(a,exact.visit,exact.projection,prior,next))return deny();
+   await simulated.submit(scope,next,signal);
+   return scope.visitId;
+  }finally{generation++;reviewed=null;submitting=false;}
  };
  return {read,submit};
 }
