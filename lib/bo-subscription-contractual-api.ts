@@ -32,6 +32,28 @@ export async function readSubscriptionDiaryConsumption(subscriptionId:string,cen
  if(row.status!=="AVAILABLE"||row.provenance!=="PATH_DIARY_HISTORICAL_ENROLLMENT"||!validCount(row.consumedSessions)||!validCount(row.unallocated)||!validCount(row.ambiguous))throw new Error("Invalid Diary consumption projection");
  return{status:"AVAILABLE",subscriptionId,consumedSessions:Number(row.consumedSessions),unallocated:Number(row.unallocated),ambiguous:Number(row.ambiguous),provenance:row.provenance};
 }
+export interface ContractEndHistoryItem {previousContractualEndsOn:string;contractualEndsOn:string;version:number;editedAt:string;actorLabel:"STAFF"|"FOUNDER"|"SYSTEM";reason:string|null;}
+export interface ContractEndState {subscriptionId:string;centerId:string;contractualEndsOn:string|null;version:number;minimumEndDate:string;canEdit:boolean;history:ContractEndHistoryItem[];historyTruncated:boolean;}
+export async function readSubscriptionContractEnd(subscriptionId:string,centerId:string,signal:AbortSignal,transport:typeof fetch=fetch):Promise<ContractEndState>{
+ if(signal.aborted)throw new Error("Center changed");
+ const row=await data(await transport(url(subscriptionId,centerId,"contractual-end"),{method:"GET",cache:"no-store",signal}));
+ if(signal.aborted)throw new Error("Center changed");
+ if(row.subscriptionId!==subscriptionId||row.centerId!==centerId||!(row.contractualEndsOn===null||validDay(row.contractualEndsOn))||
+  !Number.isSafeInteger(row.version)||Number(row.version)<1||!validDay(row.minimumEndDate)||typeof row.canEdit!=="boolean"||typeof row.historyTruncated!=="boolean"||
+  !Array.isArray(row.history)||row.history.length>50||row.canEdit&&(!validDay(row.contractualEndsOn)||row.contractualEndsOn<row.minimumEndDate))
+  throw new Error("Invalid contract edit authority");
+ const history:ContractEndHistoryItem[]=row.history.map((item:unknown)=>{
+  if(!item||typeof item!=="object"||Array.isArray(item))throw new Error("Invalid contract edit history");
+  const h=item as Record<string,unknown>;
+  if(!validDay(h.previousContractualEndsOn)||!validDay(h.contractualEndsOn)||!Number.isSafeInteger(h.version)||Number(h.version)<2||Number(h.version)>Number(row.version)||
+   typeof h.editedAt!=="string"||!Number.isFinite(Date.parse(h.editedAt))||
+   !(h.actorLabel==="STAFF"||h.actorLabel==="FOUNDER"||h.actorLabel==="SYSTEM")||
+   !(h.reason===null||typeof h.reason==="string"&&h.reason.length<=500&&Boolean(h.reason.trim())))throw new Error("Invalid contract edit history");
+  return {previousContractualEndsOn:h.previousContractualEndsOn,contractualEndsOn:h.contractualEndsOn,version:Number(h.version),editedAt:h.editedAt,actorLabel:h.actorLabel,reason:h.reason};
+ });
+ if(new Set(history.map(h=>h.version)).size!==history.length)throw new Error("Duplicate contract edit history version");
+ return {subscriptionId,centerId,contractualEndsOn:row.contractualEndsOn,version:Number(row.version),minimumEndDate:row.minimumEndDate,canEdit:row.canEdit,history,historyTruncated:row.historyTruncated};
+}
 // The return value is the original command receipt (possibly replayed), not a
 // current-state projection. Caller reloads authorized Detail after success.
 export async function editSubscriptionContractEnd(subscriptionId:string,centerId:string,body:ContractEndEdit,idempotencyKey:string,transport:typeof fetch=fetch):Promise<ContractEndReceipt>{

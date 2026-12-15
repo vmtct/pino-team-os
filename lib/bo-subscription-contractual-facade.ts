@@ -16,10 +16,8 @@ export async function planBoSubscriptionContractualRequest(request:Request,path:
  const centerId=url.searchParams.get("centerId");
  if(!centerId||!id.test(centerId)||[...url.searchParams.keys()].length!==1)throw new RangeError("Exactly one selected Center is required");
  const resource={centerId};
- if(matched[2]==="diary-consumption"){
-  if(request.method!=="GET")throw new RangeError("Invalid Diary read method");
-  return{method:"GET",path,resource};
- }
+ if(request.method==="GET")return{method:"GET",path,resource};
+ if(matched[2]==="diary-consumption")throw new RangeError("Invalid Diary read method");
  if(request.method!=="PATCH")throw new RangeError("Invalid contractual edit method");
  const key=request.headers.get("idempotency-key")?.trim();
  if(!key||key.length<8||key.length>128||!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))throw new RangeError("Idempotency-Key and JSON required");

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {planBoSubscriptionContractualRequest} from "./bo-subscription-contractual-facade";
-import {editSubscriptionContractEnd,readSubscriptionDiaryConsumption} from "./bo-subscription-contractual-api";
+import {editSubscriptionContractEnd,readSubscriptionDiaryConsumption,readSubscriptionContractEnd} from "./bo-subscription-contractual-api";
 import {BO_STAGING_HOSTNAME,BO_HOSTNAME,HO_STAGING_HOSTNAME,decideHostBoundary} from "./host-boundary";
 const sub="01999999-9999-7999-8999-999999999999",center="01999999-9999-7999-8999-999999999998",other="01999999-9999-7999-8999-999999999997";
 const read="subscriptions/"+sub+"/diary-consumption",patch="subscriptions/"+sub+"/contractual-end",query="?centerId="+center;
@@ -13,7 +13,7 @@ function request(path:string,method="GET",suffix=query,payload:unknown=body,head
  return new Request(base+path+suffix,{method,headers,...(method==="GET"?{}:{body:JSON.stringify(payload)})});
 }
 test("PAP-1351/PAP-1352 only exact BO Staging routes and methods are admitted",async()=>{
- for(const [path,method] of [[read,"GET"],[patch,"PATCH"]] as const){
+ for(const [path,method] of [[read,"GET"],[patch,"GET"],[patch,"PATCH"]] as const){
   assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,"/api/bo/"+path,method),{action:"next"});
   for(const host of [BO_HOSTNAME,HO_STAGING_HOSTNAME,"tos.staging.pinohouse.art"])assert.deepEqual(decideHostBoundary(host,"/api/bo/"+path,method),{action:"not_found"});
   assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,"/api/bo/"+path+"/extra",method),{action:"not_found"});
@@ -25,6 +25,7 @@ test("PAP-1351/PAP-1352 only exact BO Staging routes and methods are admitted",a
 });
 test("PAP-1351/PAP-1352 facade passes exact immutable scope, input and replay key only",async()=>{
  assert.deepEqual(await planBoSubscriptionContractualRequest(request(read),read),{method:"GET",path:read,resource:{centerId:center}});
+ assert.deepEqual(await planBoSubscriptionContractualRequest(request(patch),patch),{method:"GET",path:patch,resource:{centerId:center}});
  assert.deepEqual(await planBoSubscriptionContractualRequest(request(patch,"PATCH"),patch),{method:"PATCH",path:patch,resource:{centerId:center},body,idempotencyKey:key});
  for(const q of ["","?centerId="+center+"&centerId="+other,query+"&pathId="+other,"?centerId=bad"])await assert.rejects(planBoSubscriptionContractualRequest(request(read,"GET",q),read),RangeError);
  await assert.rejects(planBoSubscriptionContractualRequest(request(patch,"POST"),patch),RangeError);
@@ -67,4 +68,14 @@ test("PAP-1351 native Detail uses read-only Diary projection, separate from the 
  assert.match(progress,/<PropertySections/);
  assert.match(progress,/canEdit=\{\(\)=>false\}/);
  assert.doesNotMatch(progress,/historicalBalance|effectiveAvailableUnits|remainingUnits|consumedSessions\s*\?\?\s*0|editSubscriptionContractEnd/);
+});
+
+test("PAP-1352 contract state is authorized by Core, with bounded typed history and no raw audit payload",async()=>{
+ const ctl=new AbortController(),history=[{previousContractualEndsOn:"2027-02-28",contractualEndsOn:"2027-03-14",version:3,editedAt:"2026-12-15T01:00:00.000Z",actorLabel:"STAFF",reason:"Agreed date"}];
+ const state={subscriptionId:sub,centerId:center,contractualEndsOn:"2027-03-14",version:3,minimumEndDate:"2026-12-15",canEdit:true,history,historyTruncated:false};
+ const call=async(payload:unknown)=>readSubscriptionContractEnd(sub,center,ctl.signal,async(input,init)=>{assert.equal(String(input),"/api/bo/"+patch+query);assert.equal(init?.method,"GET");assert.equal(init?.cache,"no-store");return Response.json({data:payload});});
+ assert.deepEqual(await call({...state,actorId:"must not project"}),state);
+ const readOnly={...state,canEdit:false,history:[{...history[0],reason:null}]};assert.deepEqual(await call(readOnly),readOnly);
+ for(const invalid of [{...state,centerId:other},{...state,version:0},{...state,minimumEndDate:"2027-04-01"},{...state,history:[...history,...history]},{...state,history:[{...history[0],version:4}]},{...state,history:[{...history[0],previousContractualEndsOn:"2027-02-31"}]}])await assert.rejects(call(invalid),/contract edit/);
+ ctl.abort();await assert.rejects(call(state),/Center changed/);
 });
