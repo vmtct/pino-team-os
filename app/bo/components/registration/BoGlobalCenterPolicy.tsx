@@ -4,6 +4,7 @@
  */
 import { parentCenterUrl } from "../../parents/navigation";
 import { STAFF_DIRECTORY_ROUTE } from "../../workforce/staffs/staff-directory-route";
+import { isLiveStudentQuery } from "@/lib/bo-student-detail-route";
 import { boCenterWave1Href, isBoCenterReadWave1 } from "./BoCenterWave1";
 import { scopedClassesFetcher } from "./BoScopedClassRead";
 import { scopedLearnerFetcher } from "./BoScopedLearnerRead";
@@ -79,7 +80,7 @@ export function restoreBoAuthorizedCenter(
 export function boCenterSwitchHref(currentUrl: URL, centerId: string): string {
   const url = new URL(currentUrl);
   url.searchParams.delete("record");
-  if (url.pathname === STAFF_DIRECTORY_ROUTE) {
+  if (url.pathname === STAFF_DIRECTORY_ROUTE || isLiveStudentQuery(url)) {
     url.searchParams.delete("surface");
   }
   url.hash = "";

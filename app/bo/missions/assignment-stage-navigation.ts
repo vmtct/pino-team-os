@@ -2,7 +2,7 @@
 import type {AdapterLocation,AdapterNavigation} from "@/lib/workspace-adapters/navigation";
 import {expandedAssignmentQuery,type ExpandedAssignmentFields} from "./assignment-expanded-schema";
 import {assignmentLocalHref} from "./assignment-m1-navigation";
-import {parseAssignmentStageReview} from "./assignment-stage-admission";
+import {parseAssignmentStageReview,ASSIGNMENT_STAGE_REVIEW_PARAM,ASSIGNMENT_STAGE_REVIEW_VALUE} from "./assignment-stage-admission";
 import {ASSIGNMENT_M1_ROUTE} from "./assignment-m1-fixture";
 import {assignmentUuid} from "@/lib/bo-mission-assignments";
 type F=ExpandedAssignmentFields;
@@ -17,6 +17,7 @@ export function assignmentStageHref(centerId:string,next:AdapterLocation<F>){
  if(!assignmentUuid.test(centerId))throw Error("Invalid review Center");
  const url=new URL(assignmentLocalHref(next),"https://bo.staging.pinohouse.art");
  url.searchParams.set("centerId",centerId);
+ url.searchParams.set(ASSIGNMENT_STAGE_REVIEW_PARAM,ASSIGNMENT_STAGE_REVIEW_VALUE);
  return ASSIGNMENT_M1_ROUTE+"?"+url.searchParams.toString();
 }
 export function createAssignmentStageNavigation(centerId:string,onInvalid:()=>void):AdapterNavigation<F>{

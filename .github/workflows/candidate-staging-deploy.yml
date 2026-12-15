@@ -105,6 +105,7 @@ jobs:
           TOS_SHIFT_RUNTIME_ACTOR_ID: ${{ secrets.TOS_SHIFT_RUNTIME_ACTOR_ID }}
           TOS_SHIFT_RUNTIME_STAFF_ID: ${{ secrets.TOS_SHIFT_RUNTIME_STAFF_ID }}
           TOS_SHIFT_RUNTIME_CENTER_ID: ${{ secrets.TOS_SHIFT_RUNTIME_CENTER_ID }}
+          CAMERA_RUNTIME_ADDITIONAL_CENTER_ID: ${{ secrets.CAMERA_RUNTIME_ADDITIONAL_CENTER_ID }}
           TOS_SHIFT_RUNTIME_CORE_VERSION_ID: ${{ secrets.TOS_SHIFT_RUNTIME_CORE_VERSION_ID }}
           BO_TIMEKEEPING_EVIDENCE_RUNTIME: ${{ secrets.BO_TIMEKEEPING_EVIDENCE_RUNTIME }}
           BO_POST_DIRECT_M1_REVIEW: ${{ secrets.BO_POST_DIRECT_M1_REVIEW }}
@@ -115,6 +116,8 @@ jobs:
           STUDENT_HOUSE_M1_REVIEW: ${{ secrets.STUDENT_HOUSE_M1_REVIEW }}
           STUDENT_HOUSE_M1_REVIEW_ACTOR_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_ACTOR_ID }}
           STUDENT_HOUSE_M1_REVIEW_CENTER_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_CENTER_ID }}
+          STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID }}
+          STUDENT_HOUSE_M1_REVIEW_SELF_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_SELF_ID }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'NODE'
@@ -179,6 +182,7 @@ jobs:
           PREVIOUS="$(active "$WORKER")"
           CORE_VERSION="$(active pino-core-staging)"
           node --input-type=module -e 'import fs from "node:fs";import {assertChecklistSupplierVersion} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";assertChecklistSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
+          node --input-type=module -e 'import fs from "node:fs";import {assertDualCameraSupplierVersion} from "./scripts/pap1431-shift-guarded-inputs.mjs";assertDualCameraSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$WORKER/versions/$PREVIOUS" > previous-version.json
           # PAP-1568: exact supplier metadata, before any Worker mutation.
           guest_mode="$(node --input-type=module -e 'import fs from "node:fs";import {guestMode} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";const v=JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")).vars[guestMode];if(v!==undefined&&v!=="GUEST_V1")throw Error("Invalid Guest mode");process.stdout.write(v??"");')"
@@ -214,6 +218,7 @@ jobs:
           # require exact version ID, then retain the complete existing binding/ACL jq guard.
           node scripts/pap1475-staging-version-readback.mjs "$ACCOUNT" "$WORKER" "$deployed" version.json
           node --input-type=module -e 'import fs from "node:fs";import {verifyChecklistDeployment} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";verifyChecklistDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
+          node --input-type=module -e 'import fs from "node:fs";import {verifyDualCameraDeployment} from "./scripts/pap1431-shift-guarded-inputs.mjs";verifyDualCameraDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyGuestDeployment} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";verifyGuestDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1],JSON.parse(fs.readFileSync("version.json","utf8")));' "$deployed"
           jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
           origin='https://pino-team-os-staging.minhtri-van42.workers.dev'

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import graphData from "./ambient-house-motion-graph.saved.json";
 import { LayeredCharacter, type PinoriaCharacterConfig, type PinoriaWardRender } from "./layered-character";
@@ -35,7 +35,7 @@ export const HOUSE_ASSETS = {
   mid: "https://assets.pinohouse.art/draft/HouseMid.png",
   front: "https://assets.pinohouse.art/draft/HouseFront.png",
 } as const;
-export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionGraph, emergencePins = [], departingId = null, suppressedIds = [], frozenIds = [], publishedDialogue = null, showText = true }: { actors: readonly AmbientHouseActor[]; areas?: readonly AmbientHouseArea[]; motionGraph?: AmbientMotionGraph | null; emergencePins?: readonly {id:string;areaId?:string;laneId:string;x:number;y:number}[]; departingId?: string | null; suppressedIds?: readonly string[]; frozenIds?: readonly string[]; publishedDialogue?: unknown; showText?: boolean }) {
+export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionGraph, emergencePins = [], departingId = null, suppressedIds = [], frozenIds = [], publishedDialogue = null, showText = true, renderCharacter }: { actors: readonly AmbientHouseActor[]; areas?: readonly AmbientHouseArea[]; motionGraph?: AmbientMotionGraph | null; emergencePins?: readonly {id:string;areaId?:string;laneId:string;x:number;y:number}[]; departingId?: string | null; suppressedIds?: readonly string[]; frozenIds?: readonly string[]; publishedDialogue?: unknown; showText?: boolean; renderCharacter?: (actor:AmbientHouseActor,className:string)=>ReactNode }) {
   const GRAPH = motionGraph ?? SAVED_GRAPH;
   const idsKey = actors.map((actor) => actor.id).sort().join("|");
   const byId = useMemo(() => new Map(actors.map((actor) => [actor.id, actor])), [actors]);
@@ -126,7 +126,7 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
       "--agent-scale": `${scale}`,
     } as CSSProperties;
     return <div key={agent.id} className={styles.agent} style={style} data-pinoria-effect={effect?.key ?? ""} data-effect-speed={effect?.speedMultiplier ?? 1} data-ambient-runtime-character={agent.id} data-ambient-runtime-self={agent.id} data-ambient-runtime-actor-type={actor.actorType} data-suppressed={suppressed.has(agent.id) ? "true" : "false"} data-lane={agent.laneId} data-motion-state={agent.motionState} data-connector={agent.connectorId ?? ""} data-departing={departing.has(agent.id) ? "true" : "false"}>
-      <LayeredCharacter className={styles.character} config={actor.config ?? {}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI" />
+      {renderCharacter?renderCharacter(actor,styles.character):<LayeredCharacter className={styles.character} config={actor.config ?? {}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI" />}
       {showText ? <span>{actor.name}</span> : null}
       {showText && dialogues.filter((dialogue) => visibleDialogueLine(dialogue, agent.id, Date.now()) !== null).map((dialogue) => (
         <span key={`${dialogue.actorA}-${dialogue.actorB}`} role="status" aria-live="off" data-social-dialogue={dialogue.zoneId} style={{ display: "block", maxWidth: 180, padding: "4px 8px", background: "white", borderRadius: 12, color: "#222" }}>

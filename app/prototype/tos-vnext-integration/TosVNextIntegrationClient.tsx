@@ -13,6 +13,8 @@ import {TosVNextTraining} from "@/app/components/tos-vnext/TosVNextTraining";
 import {TosVNextClassroom} from "@/app/components/tos-vnext/TosVNextClassroom";
 import {TosVNextReception} from "@/app/components/tos-vnext/TosVNextReception";
 import {TosVNextStation} from "@/app/components/tos-vnext/TosVNextStation";
+import {useNativeGiftStageStation} from "@/app/components/tos-vnext/useNativeGiftStage";
+import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {TosVNextShiftLead} from "@/app/components/tos-vnext/TosVNextShiftLead";
 import {canOpenVNextApp} from "@/lib/tos-vnext-active-access";
 import {nextConfirmedAssignment} from "@/lib/tos-vnext-next-assignment";
@@ -40,7 +42,7 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
-export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null}={}){
+export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,nativeGiftProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof}={}){
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
  const [homeNotice,setHomeNotice]=useState("");
@@ -69,6 +71,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
  const center=ctx?.centers.find(c=>c.id===centerId);
  const zone=center?.timeZone||"Asia/Ho_Chi_Minh";
  const fromDate=heldShiftDate??today(zone);
+ const giftAdapter=useNativeGiftStageStation(nativeGiftProof,!!nativeGiftProof&&app==="station"&&desktop&&!loading&&ctx?.founderMode===false&&ctx.userId===nativeGiftProof.actorId&&ctx.staffMemberId===nativeGiftProof.staffMemberId&&centerId===nativeGiftProof.centerId&&!!center,fromDate);
  function holdShiftInteraction(held:boolean){
   if(interactionHeld.current===held)return;
   interactionHeld.current=held;
@@ -315,7 +318,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   notice={homeNotice||error}/>;
  if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation desktop={desktop} centerName={center?.displayName||""}
    centerId={center?.id??null} authorizedCenterIds={ctx?.founderMode?[]:ctx?.centers.map(c=>c.id)??[]}
-   onHome={()=>void choose("home")}/></TosVNextFrame>;
+   giftAdapter={giftAdapter} onHome={()=>void choose("home")}/></TosVNextFrame>;
  return <TosVNextFrame app={app} mode="mobile">
   {(app!=="classroom"||!classDetailOpen)&&<TosVNextAppHeader app={app} station={center?.displayName} onHome={()=>void choose("home")}/> }
   {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}><TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current)return;const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate}/></div>:<TosVNextContent>

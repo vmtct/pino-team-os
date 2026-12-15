@@ -1,6 +1,6 @@
 "use client";
 /** PAP-945 / PAP-1400 — authenticated V18b Diary capture.
- * Explicit skip-opening entry + guarded Staging-only writer; Production OFF.
+ * Explicit skip or verified Checklist opening + guarded Staging-only writer; Production OFF.
  * No fake opening, MissionResult, media receipt or local-only Diary truth.
  */
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -13,7 +13,8 @@ import {diaryUiReceipt,canRetryDiary} from "@/lib/tos-diary-ui-receipt";
 import {inspectDiaryAfterReload,type ReloadReceipt} from "@/lib/tos-diary-reload-inspection";
 import {reconcileUnknownDiaryRegister,type LostAckResult} from "@/lib/tos-diary-register-receipt-recovery";
 import {readDiaryTicket,stageDiaryTicket,clearVerifiedDiaryTicket,type DiaryTicketState} from "@/lib/tos-diary-register-ticket";
-import {isConfirmedSkipDiaryEntry} from "@/lib/tos-diary-skip-opening";
+import {hasScopedDiaryClassroom,isConfirmedSkipDiaryEntry,isVerifiedChecklistDiaryEntry} from "@/lib/tos-diary-skip-opening";
+import {readClassOpeningForPresentation,type ClassOpeningSnapshot} from "@/lib/tos-class-opening-client";
 import {isDiaryStagingWriterHost} from "@/lib/tos-diary-stage-admission";
 import {diaryWriteView} from "@/lib/tos-diary-stage-status";
 import {diaryComposerLocks,diaryDraftPhaseForScope} from "@/lib/tos-diary-composer-state";
@@ -63,6 +64,7 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}
  const [recovering,setRecovering]=useState(false);
  const [busy,setBusy]=useState(false);
  const [stagingHostAdmitted,setStagingHostAdmitted]=useState(false);
+ const [openingProof,setOpeningProof]=useState<{request:object;snapshot:ClassOpeningSnapshot}|null>(null);
  const [runtimeError,setRuntimeError]=useState("");
  const [knownDiaryId,setKnownDiaryId]=useState("");
  const [reloadReceipt,setReloadReceipt]=useState<ReloadReceipt|null>(null);
@@ -72,10 +74,26 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}
  // a Diary, NOT an opening/photo/timekeeping event. Core independently checks Staff,
  // Center, occurrence, actual roster and Mission; local confirmation grants no ACL.
  const skipEntryConfirmed=isConfirmedSkipDiaryEntry(model,classroom,confirmedSkipClassId);
+ const scopedClass=hasScopedDiaryClassroom(model,classroom);
+ const openingRequest=useMemo(()=>({
+  scope:{centerId:model.centerId,runningClassId:classroom.runningClassId,localDate:model.today},
+  admitted:stagingHostAdmitted&&!skipEntryConfirmed&&scopedClass,
+ }),[model.centerId,classroom.runningClassId,model.today,stagingHostAdmitted,skipEntryConfirmed,scopedClass]);
+ const checklistEntryConfirmed=openingRequest.admitted&&openingProof?.request===openingRequest&&isVerifiedChecklistDiaryEntry(model,classroom,openingProof.snapshot);
+ // PAP-2773: scope or admission changes invalidate the request identity immediately.
+ // An obsolete response cannot enable a new class or restore a revoked admission.
+ useEffect(()=>{
+  if(!openingRequest.admitted)return;
+  const scope=openingRequest.scope,controller=new AbortController();
+  void readClassOpeningForPresentation(scope,controller.signal).then(snapshot=>{
+   if(!controller.signal.aborted)setOpeningProof({request:openingRequest,snapshot});
+  }).catch(()=>{if(!controller.signal.aborted)setOpeningProof(null);});
+  return()=>controller.abort();
+ },[openingRequest]);
  const writerApi=useMemo(()=>createV18bApiTransport(stagingHostAdmitted),[stagingHostAdmitted]);
  const readCatalog=useCallback((scope:V18bEligibleMissionsInput)=>readDiarySpecialtyCatalog(scope,classroom.pathProgramId),[classroom.pathProgramId]);
  const recoveryApi=useMemo(()=>({...writerApi,eligibleMissions:readCatalog}),[writerApi,readCatalog]);
- const writeAdmitted=stagingHostAdmitted&&skipEntryConfirmed;
+ const writeAdmitted=stagingHostAdmitted&&(skipEntryConfirmed||checklistEntryConfirmed);
  const receiptView=diaryUiReceipt(receipt);
  const writeView=diaryWriteView({
   admitted:writeAdmitted,busy,checking:recovering||reloadBusy,

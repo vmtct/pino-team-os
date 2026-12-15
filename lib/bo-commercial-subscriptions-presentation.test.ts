@@ -8,11 +8,11 @@ const read = (path: string) => readFile(path, "utf8");
 
 test("Subscriptions owner surface composes canonical commercial facades only", async () => {
   const view = await read("app/bo/subscriptions/BoSubscriptionsView.tsx");
-  for (const command of ["renewSubscription", "neutralizeSubscription", "placeEnrollment", "endEnrollment"]) {
+  for (const command of ["neutralizeSubscription", "placeEnrollment", "endEnrollment"]) {
     assert.match(view, new RegExp(`boApi\\.${command}`));
   }
   assert.match(view, /boApi\.learnerLifecycle/);
-  assert.match(view, /boApi\.subscriptionProjectedCompletion/);
+  assert.doesNotMatch(view, /boApi\.(?:renewSubscription|subscriptionProjectedCompletion|activateSubscription)/);
   assert.match(view, /boApi\.scopeCatalog/);
   assert.match(view, /collectPagedDirectory/);
   assert.doesNotMatch(view, /serviceUnit.*(?:--|-=)|effectiveAvailableUnits\s*[-+]=|set.*effectiveAvailableUnits/i);
@@ -28,9 +28,9 @@ test("Subscriptions owner surface keeps Core policy and scope authoritative", as
   assert.doesNotMatch(view, /boApi\.createSubscription/);
   assert.match(view, /SubscriptionHistoryGrid/);
   assert.match(view, /Contract ends/);
-  assert.match(view, /Forecast ends/);
+  assert.doesNotMatch(view, /Forecast ends|Service Units khả dụng|effectiveAvailableUnits|Hoàn tất gia hạn/);
   assert.match(view, /contractualEndsOn/);
-  assert.match(view, /Core cadence \+ calendar/);
+  assert.doesNotMatch(view, /Core cadence \+ calendar|SubscriptionForecast/);
   assert.doesNotMatch(view, /effectiveAvailableUnits\s*\/\s*subscription\.weeklyCommitment|weeksLeft/);
   assert.doesNotMatch(view, /price|invoice|discount|refund/i);
 });

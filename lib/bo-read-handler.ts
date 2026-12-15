@@ -825,11 +825,18 @@ export function readQueryBody(path: string, url: URL): Record<string, unknown> |
     ...(url.searchParams.get("query") ? { query: url.searchParams.get("query")! } : {}),
     ...(url.searchParams.get("limit") ? { limit: Number(url.searchParams.get("limit")) } : {}),
   };
-  if (path === "learners" || path === "open-studio/learners") return {
-    ...(url.searchParams.get("query") ? { query: url.searchParams.get("query")! } : {}),
-    ...(url.searchParams.get("limit") ? { limit: Number(url.searchParams.get("limit")) } : {}),
-    ...(url.searchParams.get("offset") ? { offset: Number(url.searchParams.get("offset")) } : {}),
-  };
+  if (path === "learners" || path === "open-studio/learners") {
+    // PAP-2799: the Student directory is descending keyset-paged by Core.
+    // Do not extend the separate Open Studio lookup contract.
+    const cursors=path==="learners"?url.searchParams.getAll("beforeStudentId"):[];
+    if(cursors.length>1||(cursors.length===1&&(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursors[0]!)||url.searchParams.has("offset"))))throw new RangeError("Invalid Student directory cursor");
+    return {
+      ...(url.searchParams.get("query") ? { query: url.searchParams.get("query")! } : {}),
+      ...(url.searchParams.get("limit") ? { limit: Number(url.searchParams.get("limit")) } : {}),
+      ...(url.searchParams.get("offset") ? { offset: Number(url.searchParams.get("offset")) } : {}),
+      ...(cursors.length ? {beforeStudentId:cursors[0]!} : {}),
+    };
+  }
   if (SUBSCRIPTION_PROJECTED_COMPLETION_READ.test(path)) return { effectiveAt: url.searchParams.get("effectiveAt") };
   if (path === "open-studio/operations") return url.searchParams.get("centerId") ? { centerId: url.searchParams.get("centerId")! } : undefined;
   if (path === "open-studio/listing-catalog") return { ...(url.searchParams.get("centerId") ? { centerId: url.searchParams.get("centerId")! } : {}), ...(url.searchParams.get("effectiveAt") ? { effectiveAt: url.searchParams.get("effectiveAt")! } : {}) };

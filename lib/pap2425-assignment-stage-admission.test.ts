@@ -3,13 +3,13 @@ import test from "node:test";
 import {parseAssignmentStageReview,verifyAssignmentStageReview} from "../app/bo/missions/assignment-stage-admission";
 const center="00000000-0000-4000-8000-000000000001";
 const actor="review-actor";
-const base="https://bo.staging.pinohouse.art/bo/missions?centerId="+center;
+const base="https://bo.staging.pinohouse.art/bo/missions?assignmentReview=subject-aware&centerId="+center;
 const grants=["team.bo.access","student.mission_assignment.view","student.mission_assignment.manage"];
 test("PAP-2425 staging exact scoped synthetic route",()=>{
  assert.equal(parseAssignmentStageReview(new URL(base))?.kind,"table");
  assert.equal(parseAssignmentStageReview(new URL(base+"&record=ASSIGNMENT-MOCK-001"))?.kind,"drawer");
  assert.equal(parseAssignmentStageReview(new URL(base+"&record=ASSIGNMENT-MOCK-001&surface=detail&tab=history"))?.tab,"history");
- for(const url of [base+"&centerId="+center,base+"&record=real",base+"&surface=detail",base+"&tab=history",base+"&m1Preview=1",base+"#x",base.replace("bo.staging","bo"),base.replace("centerId="+center,"centerId=bad")]) assert.equal(parseAssignmentStageReview(new URL(url)),null,url);
+ for(const url of [base.replace("assignmentReview=subject-aware&",""),base+"&assignmentReview=subject-aware",base.replace("assignmentReview=subject-aware","assignmentReview=wrong"),base+"&centerId="+center,base+"&record=real",base+"&surface=detail",base+"&tab=history",base+"&m1Preview=1",base+"#x",base.replace("bo.staging","bo"),base.replace("centerId="+center,"centerId=bad")]) assert.equal(parseAssignmentStageReview(new URL(url)),null,url);
 });
 function transport(opts:{keys?:string[];actor?:string;centers?:string[];status?:number;rows?:unknown[];changedActor?:boolean}={}){
  let contextCalls=0;

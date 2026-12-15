@@ -14,7 +14,8 @@ export function TosShiftCameraRecovery({session,onLock,phase="CHECK_IN"}:{sessio
  const [hasAttempt,setHasAttempt]=useState(false);
  useEffect(()=>{let live=true;void readCameraPhotoState(session.id,fetch,phase==="CHECK_OUT"?phase:undefined).then(value=>{if(live){setState(value);setError("");}}).catch(()=>{if(live){setState(null);setError("Chưa xác minh được bằng chứng ảnh.");}}).finally(()=>{if(live)setLoading(false);});return()=>{live=false};},[session.id,epoch,phase]);
  function refresh(){setState(null);setLoading(true);setEpoch(v=>v+1);}
- function close(){if(running.current||pending)return;setOpen(false);setStarted(false);setHasAttempt(false);attempt.current=null;refresh();}
+ // Release the parent refresh fence only after the user explicitly closes a settled sheet.
+ function close(){if(running.current||pending)return;setOpen(false);setStarted(false);setHasAttempt(false);attempt.current=null;refresh();onLock(false);}
  async function submit(choice?:CameraChoice){
   if(running.current)return;
   if(!attempt.current){
@@ -28,15 +29,15 @@ export function TosShiftCameraRecovery({session,onLock,phase="CHECK_IN"}:{sessio
    }catch{setStarted(true);setError("Không thể chuẩn bị ảnh. Đóng rồi mở lại để chụp.");return;}
   }
   running.current=true;setHasAttempt(true);setStarted(true);setBusy(true);setError("");onLock(true);
-  try{const result=await attempt.current.submit();setState(result.state);const unresolved=result.outcome==="AUDIT_PENDING";setPending(unresolved);onLock(unresolved);if(unresolved)setError("Chưa xác minh được audit. Thử lại cùng yêu cầu.");}
-  catch{const unresolved=attempt.current.mayHaveSent;setPending(unresolved);onLock(unresolved);setError(unresolved?"Chưa xác minh được kết quả. Thử lại cùng yêu cầu.":"Chưa xác minh được phiên chấm công. Đóng và kiểm tra lại ca.");}
+  try{const result=await attempt.current.submit();setState(result.state);const unresolved=result.outcome==="AUDIT_PENDING";setPending(unresolved);if(unresolved)setError("Chưa xác minh được audit. Thử lại cùng yêu cầu.");}
+  catch{const unresolved=attempt.current.mayHaveSent;setPending(unresolved);setError(unresolved?"Chưa xác minh được kết quả. Thử lại cùng yêu cầu.":"Chưa xác minh được phiên chấm công. Đóng và kiểm tra lại ca.");}
   finally{running.current=false;setBusy(false);}
  }
  return <>
   {loading?<p role="status">Đang kiểm tra bằng chứng ảnh…</p>:state?<p role="status">{state.photoEvidenceStatus==="BOUND"?"Ảnh đã được xác minh.":state.photoEvidenceStatus==="DELETED"?"Ảnh đã hết thời hạn lưu trữ.":"Thiếu bằng chứng ảnh."}</p>:<><p role="alert">{error}</p><AppButton variant="secondary" disabled={open||busy||pending} onClick={refresh}>Kiểm tra lại</AppButton></>}
   {state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&!open&&<AppButton variant="secondary" onClick={()=>{setError("");setOpen(true);}}>Bổ sung ảnh{phase==="CHECK_OUT"?" Check-out":""}</AppButton>}
   {open&&<AppSheet title={"Chụp bằng chứng "+label} onClose={close}>
-   {!started&&state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&<FrontCameraEvidenceContent showConfirmation allowFallback={false} phase={phase} onChoice={choice=>void submit(choice)}/>}
+   {!started&&state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&<FrontCameraEvidenceContent showConfirmation allowDesktopUsbCamera allowFallback={false} phase={phase} onChoice={choice=>void submit(choice)}/>}
    {busy&&<p role="status">Đang xác minh bằng chứng từ Core…</p>}
    {error&&<p role="alert">{error}</p>}
    {started&&!busy&&hasAttempt&&(pending||state?.photoEvidenceStatus==="MISSING_EVIDENCE")&&<AppButton onClick={()=>void submit()}>Thử lại ảnh hiện tại</AppButton>}

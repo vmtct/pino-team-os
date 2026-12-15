@@ -20,7 +20,7 @@ export function TosShiftCameraCheckin({scope,onReadback,onLock,onFinish}:{scope:
  }
  const done=!!result?.current&&result.evidence.status!=="AUDIT_PENDING";
  return <>
-  {!selected?<FrontCameraEvidenceContent showConfirmation onChoice={choice=>void submit(choice)}/>:null}
+  {!selected?<FrontCameraEvidenceContent showConfirmation allowDesktopUsbCamera onChoice={choice=>void submit(choice)}/>:null}
   {busy&&<p role="status">Đang xác minh giờ công và bằng chứng từ Core…</p>}
   {error&&<p role="alert">{error}</p>}
   {result&&<><p role="status">{result.current?"Core đã xác nhận Check-in.":"Đã nhận biên nhận; chưa xác minh phiên hiện tại."}</p><p role="status">{result.evidence.status==="BOUND"?"Ảnh đã được xác minh.":result.evidence.status==="MISSING_EVIDENCE"?"Đã ghi nhận thiếu bằng chứng.":"Audit bằng chứng chưa xác nhận; cần thử lại."}</p></>}

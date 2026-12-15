@@ -85,3 +85,39 @@ test("PAP-2495 recovery after reload selects exact closed history, existing admi
  assert.match(recovery,/allowFallback=\{false\} phase=\{phase\}/);
  assert.doesNotMatch(attempt,/workforceApi\.check(In|Out)\(/);
 });
+
+test("PAP-2807 canonical history mounts only separate evidence recovery proof, not clock admission",()=>{
+ const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
+ const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");
+ const admission=readFileSync("lib/pap1431-shift-runtime-admission.ts","utf8");
+ assert(page.includes('!cameraProof&&shiftRuntimeRoute(entry)&&entry.centerId)shiftProof=await authorizeShiftRuntime'));
+ assert(admission.includes('route==="history"&&proof.historyRecoveryOnly===true)return {runtimeCheckoutRecoveryAdmission:true}'));
+ assert(shift.includes('historyCheckoutRecoveryAllowed=!!runtimeCheckoutRecoveryAdmission&&tab==="hours"&&!localCameraReview'));
+ assert(shift.includes('historyCheckoutRecovery=historyCheckoutRecoveryAllowed&&selectedCheckoutHistory'));
+ assert(shift.includes('historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})'));
+ assert(shift.includes('historyRecovery=historyCheckoutRecoveryAllowed?'));
+ const historyMount=shift.split("\n").find(line=>line.includes('{historyRecovery&&<section'));
+ assert(historyMount?.includes('<TosShiftCameraRecovery')&&historyMount.includes('phase="CHECK_OUT"'));
+ for(const line of shift.split("\n").filter(line=>line.includes("runtimeCheckoutRecoveryAdmission"))){
+  assert.doesNotMatch(line,/setCheckinScope|setCheckoutSession|workforceApi\.check(?:In|Out)\(/);
+ }
+});
+
+test("PAP-2812 recovery retains parent refresh fence through explicit safe finish",()=>{
+ const recovery=readFileSync("app/components/tos-vnext/TosShiftCameraRecovery.tsx","utf8");
+ const host=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
+ const close=recovery.split("\n").find(line=>line.includes("function close()"));
+ const submit=recovery.slice(recovery.indexOf("async function submit"),recovery.indexOf(" return <>"));
+ assert(close?.includes("if(running.current||pending)return;"));
+ assert(close?.includes("setOpen(false);")&&close.includes("refresh();onLock(false);"));
+ assert.match(submit,/running\.current=true;[^\n]*onLock\(true\)/);
+ assert.doesNotMatch(submit,/onLock\((?:false|unresolved)\)/);
+ assert.deepEqual([...recovery.matchAll(/onLock\((true|false|unresolved)\)/g)].map(x=>x[1]),["false","true"]);
+ assert.match(recovery,/started&&!busy&&!pending&&<AppButton variant="secondary" onClick=\{close\}/);
+ assert.match(recovery,/open&&<AppSheet title=\{"Chụp bằng chứng "\+label\} onClose=\{close\}/);
+ assert.match(host,/else\{setHeldShiftDate\(null\);setClockNow\(new Date\(\)\);setScheduleRefresh\(n=>n\+1\);\}/);
+ assert.match(host,/setShiftLoading\(true\);setData\(\{\}\);setHomeSchedule\(null\)/);
+ // The parent tears down the shift tree on unlock; no early unlock may erase a settled result.
+ assert.match(submit,/setPending\(unresolved\);if\(unresolved\)/);
+ assert.match(submit,/const unresolved=attempt\.current\.mayHaveSent;setPending\(unresolved\);setError/);
+});

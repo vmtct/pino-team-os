@@ -6,15 +6,17 @@ import type {BoReadEnv} from "@/lib/bo-read-handler";
 import {BoMissionsTdd} from "./BoMissionsTdd";
 import {MissionAssignmentStageEntry} from "./MissionAssignmentStageReview";
 import {authorizeAssignmentStageReview} from "./assignment-stage-admission.server";
-import {assignmentStageReviewEnabled,assignmentStageSearchParams,assignmentStageReviewUrl,hasAssignmentStageReviewPermissions,type AssignmentStageReviewEnv} from "./assignment-stage-route";
+import {assignmentStageReviewEnabled,assignmentStageReviewRequested,assignmentStageSearchParams,assignmentStageReviewUrl,hasAssignmentStageReviewPermissions,type AssignmentStageReviewEnv} from "./assignment-stage-route";
 
 export const dynamic="force-dynamic";
 /** PAP-2425: existing native workspace; isolated review only after server-owned proof. */
 export default async function MissionsPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const incoming=new Headers(await headers());
  const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&AssignmentStageReviewEnv};
- if(!assignmentStageReviewEnabled(env,incoming.get("host")??""))return <BoMissionsTdd/>;
- const url=assignmentStageReviewUrl(assignmentStageSearchParams(await searchParams));
+ const query=assignmentStageSearchParams(await searchParams);
+ if(!assignmentStageReviewRequested(query))return <BoMissionsTdd/>;
+ if(!assignmentStageReviewEnabled(env,incoming.get("host")??""))notFound();
+ const url=assignmentStageReviewUrl(query);
  if(!url)notFound();
  const actor=await authorizeBoShell(incoming,env).catch(()=>forbidden());
  if(!actor.entitled||!hasAssignmentStageReviewPermissions(actor.permissionKeys))forbidden();

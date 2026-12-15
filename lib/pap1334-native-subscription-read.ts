@@ -2,7 +2,7 @@
  * Do not reuse legacy learners, lifecycle, generic by-ID or Sale/renewal writers.
  */
 import {BoApiError} from "./bo-api-error";
-import type {BoLearnerSubscription,BoSubscriptionDirectoryItem,BoSubscriptionDirectoryPage} from "./bo-model";
+import type {BoCenter,BoRunningClass,BoLearnerSubscription,BoPathProgram,BoSubscriptionDirectoryItem,BoSubscriptionDirectoryPage} from "./bo-model";
 import type {BoModule,BoRecord} from "./bo-registration";
 import {recoverInvalidStaffPasswordSession} from "./staff-session-recovery";
 
@@ -23,7 +23,7 @@ export const nativeSubscriptionModule:BoModule={
     {key:"start",label:"Ngày bắt đầu",type:"date",icon:"▦",w:148},
     {key:"end",label:"Ngày kết thúc",type:"date",icon:"▦",w:148},
     {key:"weeklyCommitment",label:"Buổi / tuần",type:"number",icon:"#",w:118},
-    {key:"effectiveAvailableUnits",label:"Buổi còn",type:"number",icon:"#",w:112},
+    {key:"termWeeks",label:"Kỳ hạn (tuần)",type:"number",icon:"#",w:125},
     {key:"commercialReference",label:"Tham chiếu",type:"text",icon:"Aa",w:210},
     {key:"createdAt",label:"Ngày tạo",type:"datetime",icon:"▦",w:170},
     {key:"updatedAt",label:"Cập nhật cuối",type:"datetime",icon:"▦",w:170},
@@ -53,8 +53,7 @@ export function subscriptionRecord(row:OwnedSubscriptionItem):BoRecord {
   return {
     id:row.id,name:row.studentDisplayName,
     path:row.pathDisplayName,status:row.lifecycle,start:row.serviceStartsOn||"",
-    end:row.contractualEndsOn||"",weeklyCommitment:row.weeklyCommitment,
-    effectiveAvailableUnits:row.effectiveAvailableUnits,
+    end:row.contractualEndsOn||"",weeklyCommitment:row.weeklyCommitment,termWeeks:row.termWeeks??null,
     commercialReference:row.commercialReference||"",studentProfileId:row.studentProfileId,
     pathProgramId:row.pathProgramId,createdAt:row.createdAt||"",
     updatedAt:row.updatedAt||"",createdBy:"—",updatedBy:"—",
@@ -126,4 +125,69 @@ export async function loadCenterSubscriptionDirectory(
     cursor=page.nextCursor;
   }
   throw new Error("Subscription directory exceeded safe page limit");
+}
+
+/** PAP-2789/PAP-2800: one explicit selected-Center catalog request. No global fallback. */
+async function readSelectedCenterCatalog(centerId:string,signal:AbortSignal,transport:typeof fetch){
+  if(!subscriptionUuid.test(centerId))throw new RangeError("Cơ sở không hợp lệ");
+  if(signal.aborted)throw new Error("Center changed");
+  const response=await transport("/api/bo/delivery/bootstrap-state?centerId="+encodeURIComponent(centerId),{
+    method:"GET",cache:"no-store",signal,
+  });
+  if(signal.aborted)throw new Error("Center changed during catalog read");
+  const raw=await response.text();
+  if(signal.aborted)throw new Error("Center changed during catalog read");
+  let payload:{data?:{centers?:unknown;paths?:unknown;runningClasses?:unknown};error?:{message?:string;requestId?:string}};
+  try{payload=JSON.parse(raw) as typeof payload;}catch{
+    throw new BoApiError(response.status,"Phản hồi danh mục Path không hợp lệ.",response.headers.get("x-request-id"),false);
+  }
+  if(!response.ok||!payload?.data){
+    if(response.status===401&&typeof window!=="undefined")void recoverInvalidStaffPasswordSession();
+    throw new BoApiError(response.status,payload?.error?.message||"Không thể tải danh mục Path theo cơ sở.",
+      response.headers.get("x-request-id")??payload?.error?.requestId??null,Boolean(payload?.error?.message));
+  }
+  const {centers,paths,runningClasses}=payload.data;
+  if(!Array.isArray(centers)||centers.length!==1||centers[0]?.id!==centerId||
+     !Array.isArray(runningClasses)||runningClasses.some(row=>row?.centerId!==centerId))
+    throw new Error("Danh mục không thuộc cơ sở đã chọn.");
+  return {centers,paths,runningClasses};
+}
+function validatedPaths(paths:unknown):BoPathProgram[]{
+  if(!Array.isArray(paths)||!paths.length)throw new Error("Không có danh mục Path được cấp quyền.");
+  const seen=new Set<string>();
+  return paths.map(path=>{
+    if(!path||typeof path.id!=="string"||!subscriptionUuid.test(path.id)||seen.has(path.id)||
+       typeof path.code!=="string"||!path.code.trim()||typeof path.displayName!=="string"||!path.displayName.trim()||
+       typeof path.status!=="string"||!path.status.trim())throw new Error("Danh mục Path không hợp lệ.");
+    seen.add(path.id);
+    return {id:path.id,code:path.code,displayName:path.displayName,status:path.status};
+  });
+}
+
+export async function loadSubscriptionCreatePaths(centerId:string,signal:AbortSignal,transport:typeof fetch=fetch):Promise<BoPathProgram[]> {
+ const {paths}=await readSelectedCenterCatalog(centerId,signal,transport);
+ return validatedPaths(paths);
+}
+/** PAP-2800: scope Enrollment to the exact selected Center before presenting classes. */
+export async function loadSubscriptionEnrollmentCatalog(centerId:string,signal:AbortSignal,transport:typeof fetch=fetch):Promise<{centers:BoCenter[];paths:BoPathProgram[];classes:BoRunningClass[]}>{
+ const state=await readSelectedCenterCatalog(centerId,signal,transport);
+ const paths=validatedPaths(state.paths);
+ const center=state.centers[0];
+ const nonempty=(value:unknown):value is string=>typeof value==="string"&&Boolean(value.trim());
+ if(!center||!nonempty(center.centerKey)||!nonempty(center.displayName)||!nonempty(center.timeZone)||!nonempty(center.status))throw new Error("Invalid Center catalog");
+ const centers:BoCenter[]=[{id:centerId,key:center.centerKey,displayName:center.displayName,timeZone:center.timeZone,status:center.status}];
+ const seen=new Set<string>();
+ const classes:BoRunningClass[]=state.runningClasses.map(cls=>{
+  if(!cls||!subscriptionUuid.test(cls.id)||seen.has(cls.id)||cls.centerId!==centerId||!subscriptionUuid.test(cls.pathProgramId)||
+     !nonempty(cls.operationalName)||!nonempty(cls.status)||!Number.isInteger(cls.weekdayIso)||cls.weekdayIso<1||cls.weekdayIso>7||
+     !nonempty(cls.windowStartsLocal)||!nonempty(cls.windowEndsLocal)||
+     !["FIXED_COHORT","FLEXIBLE_STUDIO","OVERLAPPING_COHORT"].includes(cls.deliveryTopology)||
+     !Number.isFinite(cls.optimalConcurrentCapacity)||cls.optimalConcurrentCapacity<0||
+     !(cls.defaultParticipationMinutes===null||(Number.isInteger(cls.defaultParticipationMinutes)&&cls.defaultParticipationMinutes>0)))
+   throw new Error("Invalid scoped Running Class catalog");
+  seen.add(cls.id);
+  return {id:cls.id,centerId,name:cls.operationalName,pathProgramId:cls.pathProgramId,timezone:center.timeZone,recurrenceWeekdays:[cls.weekdayIso],startLocalTime:cls.windowStartsLocal,endLocalTime:cls.windowEndsLocal,defaultCapacity:cls.optimalConcurrentCapacity,deliveryTopology:cls.deliveryTopology,defaultParticipationMinutes:cls.defaultParticipationMinutes,status:cls.status};
+ });
+ signal.throwIfAborted();
+ return {centers,paths,classes};
 }

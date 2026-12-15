@@ -94,7 +94,10 @@ export function verifyBoRuntimeSurfaceOwnership(root=ROOT,overrides={}) {
     const createMounts=(ui.match(/<SubscriptionCreateDrawer\b/g)||[]).length;
     const admittedCreate=Boolean(saleAdmission && createMounts===1 &&
       ui.includes('import {SubscriptionCreateDrawer} from "./SubscriptionCreateDrawer"') &&
-      ui.includes("boApi.scopeCatalog()") && ui.includes("onChanged={()=>{setRevision("));
+      ui.includes("loadSubscriptionCreatePaths(centerId,ctl.signal)") &&
+      ui.includes("ctl.signal.aborted||createController.current!==ctl") &&
+      ui.includes("useEffect(()=>()=>createController.current?.abort(),[centerId])") &&
+      !ui.includes("boApi.scopeCatalog(") && ui.includes("onChanged={()=>{setRevision("));
     if(ui.includes("BoSubscriptionsView")||ui.includes("renewSubscription(")||
       ui.includes("createSubscription(")||ui.includes("endEnrollment(")||
       ui.includes("cancelSubscription(")||ui.includes("boApi.createBillingSale(")||
@@ -164,6 +167,25 @@ export function verifyBoRuntimeSurfaceOwnership(root=ROOT,overrides={}) {
         !adapter.includes("row.centerId!==centerId")||
         adapter.includes('return "/api/bo/subscriptions?"'))
         issues.push("PAP-1853 native Subscription model lacks persisted Center attestation");
+      // PAP-2789: replace the retired unscoped catalog admission with the exact
+      // selected-Center transport, response identity proof and stale-read fence.
+      if(saleAdmission){
+        const requiredCatalog=[
+          "export async function loadSubscriptionCreatePaths(",
+          "if(!subscriptionUuid.test(centerId))",
+          '"/api/bo/delivery/bootstrap-state?centerId="+encodeURIComponent(centerId)',
+          'method:"GET",cache:"no-store",signal',
+          "if(!response.ok||!payload?.data)",
+          "centers.length!==1||centers[0]?.id!==centerId",
+          "runningClasses.some(row=>row?.centerId!==centerId)",
+          "seen.has(path.id)",
+          'if(signal.aborted)throw new Error("Center changed during catalog read")'
+        ];
+        if(requiredCatalog.some(x=>!adapter.includes(x))||
+           (adapter.match(/if\(signal\.aborted\)throw new Error\("Center changed during catalog read"\)/g)||[]).length!==2||
+           adapter.includes('"/api/bo/delivery/bootstrap-state"')||adapter.includes("scopeCatalog("))
+          issues.push("PAP-2789 exact selected-Center catalog and cancellation proof missing or unsafe");
+      }
     }
     if(!entry.includes('if (moduleKey === "subscriptions") return <BoRegistrationWorkspace')||
       !entry.includes('content={<SubscriptionDirectoryDsa />}')||

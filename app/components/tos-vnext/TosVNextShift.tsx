@@ -15,13 +15,13 @@ import {AppBottomNav,AppCard,AppSheet,AppButton,createSlotKeys} from "../tos-ds"
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import styles from "./shift.module.css";
 import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
 const slot=createSlotKeys(styles);
 export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;warnings:TosVNextShiftReadWarnings};
-type TosVNextShiftProps={data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
+type TosVNextShiftProps={data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;runtimeCheckoutRecoveryAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
 export function TosVNextShift(props:TosVNextShiftProps){
  const {localCameraReview=false}=props;
  if(localCameraReview&&(typeof window==="undefined"||!isTosCameraLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash)))throw Error("Local camera review only");
@@ -31,7 +31,7 @@ export function TosVNextShift(props:TosVNextShiftProps){
 export function TosCameraReviewContent(props:Omit<TosVNextShiftProps,"localCameraReview">){
  return <TosVNextShiftBody {...props} localCameraReview/>;
 }
-function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,runtimeCameraAdmission,runtimeCheckoutAdmission,onTabChange,onInteractionChange}:TosVNextShiftProps){
+function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,runtimeCameraAdmission,runtimeCheckoutAdmission,runtimeCheckoutRecoveryAdmission,onTabChange,onInteractionChange}:TosVNextShiftProps){
  const [tab,setTab]=useState<string>(initialTab),[selected,setSelected]=useState(localDate),[weekAnchor,setWeekAnchor]=useState(localDate);
  const [sheet,setSheet]=useState<"camera"|"checkout"|"history"|"adjust"|null>(null);
  const [mockSession,setMockSession]=useState<TimekeepingSession|null>(null);
@@ -54,9 +54,10 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const recoverySession=lockedRecovery??(runtimeCameraAdmission&&!localCameraReview&&!data.warnings.timekeeping&&current?.status==="OPEN"&&current.centerId===centerId&&current.workDate===localDate&&current.assignmentId&&sheet!=="camera"&&sheet!=="checkout"?current:null);
  const closedRecoveryRows=data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history;
  const checkoutRecoveryAllowed=!!runtimeCameraAdmission&&!localCameraReview&&!data.warnings.history&&!data.warnings.timekeeping&&sheet===null;
+ const historyCheckoutRecoveryAllowed=!!runtimeCheckoutRecoveryAdmission&&tab==="hours"&&!localCameraReview&&!data.warnings.history&&!data.warnings.timekeeping&&sheet===null;
  const todayCheckoutRecovery=checkoutRecoveryAllowed&&!current&&!lockedRecovery?selectCheckoutRecovery(closedRecoveryRows,centerId,{workDate:localDate}):null;
- const historyCheckoutRecovery=checkoutRecoveryAllowed&&selectedCheckoutHistory?selectCheckoutRecovery(closedRecoveryRows,centerId,{id:selectedCheckoutHistory}):null;
- const historyRecovery=lockedRecovery?.status==="CLOSED"?lockedRecovery:historyCheckoutRecovery;
+ const historyCheckoutRecovery=historyCheckoutRecoveryAllowed&&selectedCheckoutHistory?selectCheckoutRecovery(closedRecoveryRows,centerId,{id:selectedCheckoutHistory}):null;
+ const historyRecovery=historyCheckoutRecoveryAllowed?(lockedRecovery?.status==="CLOSED"?lockedRecovery:historyCheckoutRecovery):null;
  const todayRecovery=recoverySession??todayCheckoutRecovery;
  const track=useRef<HTMLDivElement>(null);
  const [weekResult,setWeekResult]=useState<{centerId:string;start:string;assignments:Assignment[]}|null>(null);
@@ -69,8 +70,8 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const activeToday=data.assignments.filter(x=>x.centerId===centerId&&x.workDate===localDate&&x.status==="ACTIVE");
  const ambiguousAssignment=!!scopedCamera&&!current&&activeToday.length>1;
  const currentAssignment=data.assignments.find(x=>x.id===current?.assignmentId)??(scopedCamera?uniqueCameraAssignment(data.assignments,centerId,localDate)??undefined:activeToday[0]);
- const latest=data.income?.data[0];
- const paidMinutes=latest?.paidMinutes;
+ const latest=currentIncomePeriod(data.income?.data,localDate);
+ const paidMinutes=data.income?.data[0]?.paidMinutes;
  const monthHistory=monthToDateHistory(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
  function closeSheet(){if(!cameraLocked){setSheet(null);setCheckoutSession(null);setCheckinScope(null);if(checkinScope||checkoutSession)onInteractionChange?.(false)}}
  function finishMockClock(phase:"CHECK_IN"|"CHECK_OUT",outcome:ReviewCameraOutcome){
@@ -135,7 +136,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
    {tab==="hours"&&<>
     <div className={styles.intro}><span>GIỜ CÔNG</span><h2>Lịch sử chấm công</h2><p>Từ đầu tháng đến hiện tại · {monthHistory.seconds===null?"Chưa đủ dữ liệu tổng giờ công":formatHistoryHours(monthHistory.seconds)}</p></div>
     <AppCard className={styles.card}><h3>Ca gần đây</h3>{data.warnings.history&&<p role="alert">{data.warnings.history}</p>}
-     {monthHistory.rows?.map(row=><div key={row.id}><div className={styles.history}><div><strong>{row.workDate}</strong><p>{row.effective?.checkInAt??row.checkInAt} – {row.effective?.checkOutAt??row.checkOutAt??"Chưa check-out"}</p></div><span className={styles.smallStatus}>{row.status==="OPEN"?"Đang trong ca":formatHistoryHours(effectiveHistorySeconds(row))}{row.corrected?" · Đã điều chỉnh":""}</span></div>{checkoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton>}</div>)}
+     {monthHistory.rows?.map(row=><div key={row.id}><div className={styles.history}><div><strong>{row.workDate}</strong><p>{row.effective?.checkInAt??row.checkInAt} – {row.effective?.checkOutAt??row.checkOutAt??"Chưa check-out"}</p></div><span className={styles.smallStatus}>{row.status==="OPEN"?"Đang trong ca":formatHistoryHours(effectiveHistorySeconds(row))}{row.corrected?" · Đã điều chỉnh":""}</span></div>{historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton>}</div>)}
      {historyRecovery&&<section aria-label={"Bằng chứng Check-out "+historyRecovery.workDate}><TosShiftCameraRecovery key={historyRecovery.id+":CHECK_OUT"} session={historyRecovery} phase="CHECK_OUT" onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?historyRecovery:null);setCameraLocked(locked)}}/></section>}
      {monthHistory.rows?.length===0&&<p>Chưa có phiên chấm công trong khoảng này.</p>}
     </AppCard><AppCard className={styles.card}><h3>Có sai lệch giờ công?</h3><button type="button" className={styles.secondary} onClick={()=>setSheet("adjust")}>Yêu cầu điều chỉnh</button></AppCard>
@@ -144,7 +145,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
     <div className={styles.intro}><span>THU NHẬP</span><h2>{latest?.name??"Thu nhập của tôi"}</h2><p>Theo dõi thu nhập và lịch sử thanh toán.</p></div>
     <section className={styles.hero}><span className={styles.pill}>{latest?.status??"Chưa có kỳ thu nhập"}</span><p>Thu nhập</p><div className={styles.money}>{formatIncome(latest?.amountMinor)}</div><small>{latest?.startDate} {latest?"–":""} {latest?.endDate}</small></section>
     {data.warnings.income&&<p role="alert">{data.warnings.income}</p>}
-    <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
+    <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{!latest&&<p>Chưa có dữ liệu kỳ lương hiện tại.</p>}{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
      ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId,!!onTabChange)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
      :<div className={styles.moneyRow} key={label}><span>{label}</span><strong>{formatIncome(value)}</strong></div>)}<div className={styles.moneyRow}><span>Trạng thái</span><strong>{latest?.status??"—"}</strong></div>{latest?.warnings.map(w=><p key={w}>{w}</p>)}
      <p>Thu nhập theo ngày · Tháng {localDate.slice(0,7)}</p>

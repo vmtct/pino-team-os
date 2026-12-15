@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { boApi } from "@/lib/bo-api";
+import { readStudentRelationLifecycle } from "@/lib/bo-student-center-api";
 import { latestStudentSubscription } from "@/lib/bo-student-latest-subscription";
 import type { BoRecord } from "@/lib/bo-registration";
 import { BoValue } from "./BoValue";
@@ -13,22 +13,24 @@ type Load =
   | { state: "error"; message: string };
 
 /** BO-only, read-only extension of the existing Student Quick View Drawer. */
-export function BoStudentLatestSubscription({ studentId }: { studentId: string }) {
+export function BoStudentLatestSubscription({ studentId, centerId }: { studentId: string; centerId: string }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let current = true;
-    void boApi.learnerLifecycle(studentId).then(lifecycle => {
-      if (current) setLoad({ state: "ready", subscription: latestStudentSubscription(lifecycle, studentId) });
+    const controller=new AbortController();
+    setLoad({ state:"loading" });
+    if(!centerId){setLoad({state:"error",message:"C\u01a1 s\u1edf ch\u01b0a \u0111\u01b0\u1ee3c x\u00e1c th\u1ef1c."});return;}
+    void readStudentRelationLifecycle(studentId,centerId,controller.signal).then(lifecycle => {
+      if (!controller.signal.aborted) setLoad({ state: "ready", subscription: latestStudentSubscription(lifecycle, studentId) });
     }).catch((error: unknown) => {
-      if (current) setLoad({
+      if (!controller.signal.aborted) setLoad({
         state: "error",
         message: error instanceof Error ? error.message : "Không thể tải Subscription.",
       });
     });
-    return () => { current = false; };
-  }, [studentId, retry]);
+    return () => controller.abort();
+  }, [studentId, centerId, retry]);
 
   const properties = [
     ["path", "Path"],
@@ -36,7 +38,6 @@ export function BoStudentLatestSubscription({ studentId }: { studentId: string }
     ["start", "Ngày bắt đầu"],
     ["end", "Ngày kết thúc"],
     ["weekly", "Buổi / tuần"],
-    ["remaining", "Buổi còn lại"],
     ["id", "Subscription ID"],
   ] as const;
 

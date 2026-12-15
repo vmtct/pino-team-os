@@ -20,11 +20,11 @@ test("PAP-1100 no manual activation in Enrollment, verified activation in Create
  assert.match(billing,/finalizeRegistration/);
 });
 
-test("PAP-1100 renewal Draft has a safe completion path outside Enrollment",()=>{
+test("PAP-2793 retired renewal Draft cannot be completed through the legacy UI",()=>{
  const view=readFileSync("app/bo/subscriptions/BoSubscriptionsView.tsx","utf8");
- assert.match(view,/async function finishRenewal/);
- assert.match(view,/subscription\.predecessorSubscriptionId/);
- assert.match(view,/boApi\.subscriptionPlacement\(subscription\.id,serviceStartsOn\)/);
- assert.match(view,/boApi\.activateSubscription\(subscription\.id/);
- assert.match(view,/Hoàn tất gia hạn/);
+ const api=readFileSync("lib/bo-api.ts","utf8");
+ const billing=readFileSync("app/bo/subscriptions/BillingWorkspace.tsx","utf8");
+ assert.doesNotMatch(view,/finishRenewal|predecessorSubscriptionId|boApi\.(?:renewSubscription|activateSubscription)|Hoàn tất gia hạn/);
+ assert.match(api,/renewSubscription:/); // Legacy API retained until M2 coordinated cutover.
+ assert.match(billing,/await ensureActivation\(sale\.subscriptionId,serviceStartsOn\)/); // Existing Sale finalization preserved.
 });

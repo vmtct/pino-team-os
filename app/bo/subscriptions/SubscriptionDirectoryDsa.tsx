@@ -14,7 +14,6 @@ import {BoApplicationShellContext} from "@/app/bo/shell/BoApplicationShellContex
 import {DetailFrame} from "@/app/components/workspace-renderer/DetailFrame";
 import {PropertySections} from "@/app/components/workspace-renderer/Properties";
 import {defaultTable,type BoRecord,type BoTableState} from "@/lib/bo-registration";
-import {boApi} from "@/lib/bo-api";
 import type {BoPathProgram} from "@/lib/bo-model";
 import {SubscriptionCreateDrawer} from "./SubscriptionCreateDrawer";
 import {BoSubscriptionEnrollmentTab} from "./BoSubscriptionEnrollmentTab";
@@ -25,12 +24,12 @@ import type {DirectoryCenterSource} from "../pinoria-avatars/centers";
 import type {OwnedSubscriptionItem} from "@/lib/pap1334-native-subscription-read";
 import {readSubscriptionCenterDetail} from "@/lib/bo-subscription-center-detail-client";
 import {readSubscriptionDetailRoute,subscriptionDetailUrl,linkedSpecialtyDetailUrl,readLinkedSpecialtyRoute,type SubscriptionDetailTab} from "@/lib/bo-subscription-detail-url";
-import {assertCenterDetail,loadCenterSubscriptionDirectory,nativeSubscriptionModule,
+import {assertCenterDetail,loadCenterSubscriptionDirectory,loadSubscriptionCreatePaths,nativeSubscriptionModule,
   subscriptionRecord,subscriptionUuid} from "@/lib/pap1334-native-subscription-read";
 
 const initial=():BoTableState=>({...defaultTable(nativeSubscriptionModule.fields),pageSize:15});
 const detailSections=[
-  {id:"service",label:"Thông tin gói học",fields:["name","path","status","start","end","weeklyCommitment","effectiveAvailableUnits"]},
+  {id:"service",label:"Thông tin gói học",fields:["name","path","status","start","end","weeklyCommitment","termWeeks"]},
   {id:"history",label:"Lịch sử",fields:["createdAt","createdBy","updatedAt","updatedBy","commercialReference"]},
 ] as const;
 // PAP-1907: preserve the four authorized prototype Detail tabs without reviving legacy writers.
@@ -118,6 +117,8 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
   const [creating,setCreating]=useState(false);
   const [createBusy,setCreateBusy]=useState(false);
   const [createPaths,setCreatePaths]=useState<BoPathProgram[]|null>(null);
+  const createController=useRef<AbortController|null>(null);
+  useEffect(()=>()=>createController.current?.abort(),[centerId]);
 
   const changeTable=useCallback((patch:Partial<BoTableState>)=>{
     setTable(current=>({...current,...patch}));setPage(1);setActiveView(null);
@@ -153,7 +154,7 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
         start:canonical.serviceStartsOn||"",
         end:canonical.contractualEndsOn||"",
         weeklyCommitment:canonical.weeklyCommitment,
-        effectiveAvailableUnits:canonical.effectiveAvailableUnits,
+        termWeeks:canonical.termWeeks??null,
         commercialReference:canonical.commercialReference||"",
         centerId:canonical.centerId,
       };
@@ -221,15 +222,16 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
     window.history.pushState(null,"",scopedHref(detail.id,tab));
   };
   const openCreate=async()=>{
-    if(status!=="ready"||creating||createBusy||busy||detail||drawer)return;
+    if(status!=="ready"||creating||createBusy||busy||detail||drawer||createController.current)return;
     invoker.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    setCreateBusy(true);setError("");
+    const ctl=new AbortController();createController.current=ctl;
+    setCreateBusy(true);setError("");setCreatePaths(null);
     try{
-      const scope=await boApi.scopeCatalog();
-      if(!Array.isArray(scope.paths)||!scope.paths.length)throw new Error("Không có danh mục Path được cấp quyền.");
-      setCreatePaths(scope.paths);setCreating(true);
-    }catch(cause){setError(failure(cause));}
-    finally{setCreateBusy(false);}
+      const paths=await loadSubscriptionCreatePaths(centerId,ctl.signal);
+      if(ctl.signal.aborted||createController.current!==ctl)return;
+      setCreatePaths(paths);setCreating(true);
+    }catch(cause){if(!ctl.signal.aborted&&createController.current===ctl)setError(failure(cause));}
+    finally{if(createController.current===ctl){createController.current=null;if(!ctl.signal.aborted)setCreateBusy(false);}}
   };
   const closeCreate=()=>{
     setCreating(false);setCreatePaths(null);

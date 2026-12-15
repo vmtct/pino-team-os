@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { boApi } from "@/lib/bo-api";
-import { type BoRecord, type BoTableState } from "@/lib/bo-registration";
+import { readStudentRelationLifecycle } from "@/lib/bo-student-center-api";
+import { type BoModule, type BoRecord, type BoTableState } from "@/lib/bo-registration";
 import { studentSubscriptionRows, studentSubscriptionTableState } from "@/lib/bo-student-subscription-rows";
 import school from "@/public/bo-authority-source/school-adapters.js";
 import { BoDataTable } from "./BoDataTable";
@@ -14,17 +14,19 @@ type Load =
   | { state: "error"; message: string }
   | { state: "ready"; rows: BoRecord[] };
 
-export const subscriptionModule = {
+export const subscriptionModule: BoModule = {
   ...school.modules.subscriptions,
-  fields: school.modules.subscriptions.fields.map(field =>
-    field.key === "start" ? { ...field, label: "Ngày bắt đầu" } : field),
+  fields: school.modules.subscriptions.fields.filter(field => field.key !== "remaining").flatMap(field =>
+    field.key === "weekly" ? [field, { key: "termWeeks", label: "Kỳ hạn (tuần)", type: "number" as const, icon: "#", w: 125 }] :
+    [field.key === "start" ? { ...field, label: "Ngày bắt đầu" } : field]),
 };
 
 /** Native V2.5 grid/drawer reused inside the active /bo Student Full Detail. Read-only. */
 export function BoStudentSubscriptionRelation({
-  studentId, onFullDetail,
+  studentId, centerId, onFullDetail,
 }: {
   studentId: string;
+  centerId: string;
   onFullDetail: (record: BoRecord) => void;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -37,16 +39,17 @@ export function BoStudentSubscriptionRelation({
   const [activeView, setActiveView] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
+    const controller=new AbortController();
     setLoad({ state: "loading" });
     setDrawer(null);
-    void boApi.learnerLifecycle(studentId).then(data => {
-      if (active) setLoad({ state: "ready", rows: studentSubscriptionRows(data, studentId) });
+    if(!centerId){setLoad({state:"error",message:"C\u01a1 s\u1edf ch\u01b0a \u0111\u01b0\u1ee3c x\u00e1c th\u1ef1c."});return;}
+    void readStudentRelationLifecycle(studentId,centerId,controller.signal).then(data => {
+      if (!controller.signal.aborted) setLoad({ state: "ready", rows: studentSubscriptionRows(data, studentId) });
     }).catch((err: unknown) => {
-      if (active) setLoad({ state: "error", message: err instanceof Error ? err.message : "Không thể tải Subscription." });
+      if (!controller.signal.aborted) setLoad({ state: "error", message: err instanceof Error ? err.message : "Không thể tải Subscription." });
     });
-    return () => { active = false; };
-  }, [studentId]);
+    return () => controller.abort();
+  }, [studentId,centerId]);
 
   const update = (patch: Partial<BoTableState>) => {
     setTable(current => ({ ...current, ...patch }));

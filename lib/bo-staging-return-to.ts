@@ -40,6 +40,14 @@ export function safeBoStagingReturnTo(raw:string|null|undefined,checklistSyntax=
  if(path.startsWith("/bo/opening-evidence/")&&[CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS].some(id=>path.endsWith("/"+id)))return checklistSyntax&&(path===CHECKLIST_STAGE_PATH.receipt||path===CHECKLIST_STAGE_PATH.bypass)?checklistBoReturnTo(path,p):null;
  if(path===RC_REVIEW_PATH||(path==="/bo"&&moduleKey==="classes"))return parseRunningClassStageQuery(p,path==="/bo");
  if(path==="/bo/subscriptions"){if(moduleKey!==null&&moduleKey!=="subscriptions")return null;path="/bo";moduleKey="subscriptions";p.set("module",moduleKey);}
+ // PAP-2799: retire the old Student directory route without losing the explicit Center.
+ if(path==="/bo/learners"){
+  // Keep the established anonymous bare-alias login behavior unchanged.
+  if(!p.has("centerId")||(moduleKey!==null&&moduleKey!=="students"))return null;
+  path="/bo";moduleKey="students";
+  for(const k of [...p.keys()])if(k!=="centerId")p.delete(k);
+  p.set("module",moduleKey);
+ }
  if(path==="/bo/registrations"){if(moduleKey!==null)return null;path="/bo/enrollments";p.delete("record");p.delete("sessionId");}
  if(path==="/bo/mytime-guests"){if(moduleKey!==null)return null;path="/bo/guests";}
  if(path==="/bo/open-studio"){if(p.size)return null;path="/bo/open-studio-passes";}
@@ -60,13 +68,15 @@ export function safeBoStagingReturnTo(raw:string|null|undefined,checklistSyntax=
  if(p.has("m1Preview"))return null;
  const key=path==="/bo"?moduleKey??"students":path.split("/")[2]!;
  const sub=key==="subscriptions",period=key==="payroll-periods",event=key==="pinoria-wish-events";
+ const studentDetail=path==="/bo"&&key==="students"&&p.has("surface");
+ if(studentDetail&&(p.get("surface")!=="detail"||!uuid.test(p.get("record")??"")||!uuid.test(p.get("centerId")??"")))return null;
  for(const k of p.keys()){
   const v=p.get(k)!;
   if(k==="module"&&path==="/bo")continue;
   // The shared grid URL writer uses q/dir/size/f_<field>; these are bounded presentation hints.
   const grid=k==="q"||k==="dir"||k==="size"||(/^f_[A-Za-z][A-Za-z0-9_]{0,63}$/.test(k)&&!["f_constructor","f_prototype"].includes(k));
   const leadIntent=path==="/bo/sales/leads"&&k==="leadIntent";
-  if(!general.has(k)&&!grid&&!leadIntent&&!(sub&&["specialtyRecord","studentId"].includes(k))&&!(period&&payroll.has(k))&&!(event&&wish.has(k)))return null;
+  if(!general.has(k)&&!grid&&!leadIntent&&!(studentDetail&&k==="surface")&&!(sub&&["specialtyRecord","studentId"].includes(k))&&!(period&&payroll.has(k))&&!(event&&wish.has(k)))return null;
   if(k==="dir"&&v!=="asc"&&v!=="desc")return null;
   if(k==="size"&&(!/^[1-9]\d{0,2}$/.test(v)||Number(v)>100))return null;
   if(leadIntent&&!uuid.test(v))return null;
