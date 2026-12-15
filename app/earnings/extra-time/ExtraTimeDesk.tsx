@@ -7,7 +7,7 @@ import {TOS_SHIFT_FOOTER} from "@/app/components/tos-shell/navigation";
 import {workforceApi,type WorkforceContext} from "@/lib/workforce-api";
 import {
   availableExtraTimeWindows,createExtraTimePayload,extraTimeApi,
-  ExtraTimeApiError,formatVietnamTime,scopedExtraTimeCenter,caLamIncomeHref,isCanonicalCaLamExtraTimeSearch,type EligibleTimeWindow,type OwnExtraTimeRequest,
+  ExtraTimeApiError,formatVietnamTime,scopedExtraTimeCenter,extraTimeReturnHref,isCanonicalCaLamExtraTimeSearch,type EligibleTimeWindow,type OwnExtraTimeRequest,
 } from "@/lib/tos-payroll-extra-time-api";
 import styles from "./extra-time.module.css";
 
@@ -62,7 +62,7 @@ export default function ExtraTimeDesk(){
   const [centerId,setCenterId]=useState("");
   const [fromCaLam,setFromCaLam]=useState(false);
   const [canonicalReturn,setCanonicalReturn]=useState(false);
-  const backHref=fromCaLam?(centerId?caLamIncomeHref(centerId,canonicalReturn):"/tos-v4"):"/earnings";
+  const backHref=extraTimeReturnHref(centerId,fromCaLam,canonicalReturn);
   const [windows,setWindows]=useState<EligibleTimeWindow[]>([]);
   const [selectedKey,setSelectedKey]=useState("");
   const [requests,setRequests]=useState<OwnExtraTimeRequest[]>([]);
@@ -145,7 +145,7 @@ export default function ExtraTimeDesk(){
     finally{setSaving(false);}
   }
   return <TosShell title="Ca làm" theme="shift" footerItems={TOS_SHIFT_FOOTER}
-    activeFooterId="income" compactAppHeader backHref={backHref}
+    activeFooterId="income" compactAppHeader backHref={backHref??"/tos"}
     appIconSrc="https://pub-892fa79b018d4d2f9b0808189dd2ce46.r2.dev/AppIcon/shift.png">
     <main className={styles.stack}>
       <header className={styles.intro}>
@@ -221,7 +221,7 @@ export default function ExtraTimeDesk(){
             + Tạo yêu cầu mới
           </button>
         </section>}
-      <Link href={backHref} className={styles.back}>← Trở lại Thu nhập</Link>
+      {backHref?<Link href={backHref} className={styles.back}>← Trở lại Thu nhập</Link>:<span className={styles.back} aria-disabled="true">← Trở lại Thu nhập</span>}
     </main>
   </TosShell>;
 }
