@@ -7,6 +7,7 @@ import { callBoAccessCoreWithCredential, type BoAccessRequest } from "./bo-core"
 import { teamCredential, TeamAuthError } from "./team-auth";
 import { AFTERSCHOOL_HISTORY_READ, afterschoolHistoryCoreRequest, validateAfterschoolHistoryPage } from "./bo-afterschool-history";
 import { boPublicViewCoreRoute } from "./bo-public-view-route-guard";
+import {isRetiredBoWorldInstancePath} from "./bo-world-legacy-boundary";
 
 export type BoReadEnv = HoEnv;
 
@@ -81,6 +82,7 @@ export async function handleBoOperationalReadRequest(
 ): Promise<Response> {
   try {
     if (request.method !== "GET") return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
+    if (isRetiredBoWorldInstancePath(path)) return json({error:{code:"ACCESS_PERMISSION_DENIED",message:"Legacy BO WorldInstance access is retired"}},403);
     if (!isOperationalReadPath(path)) return json({ error: { code: "PLATFORM_NOT_FOUND", message: "BO operation not found" } }, 404);
     const url = new URL(request.url);
     if (targetsHoProduction(request, url)) {
@@ -235,11 +237,6 @@ export function isOperationalReadPath(path: string): boolean {
     || /^pinoria\/ward\/learners\/[0-9a-f-]{36}(?:\/accessories)?$/.test(path)
     || path === "pinoria/ward/set-webm-assets"
     || path === "pinoria/worlds"
-    || path === "pinoria/worlds/instances"
-    || path === "pinoria/worlds/learners"
-    || /^pinoria\/worlds\/learners\/[0-9a-f-]{36}$/.test(path)
-    || /^pinoria\/worlds\/instances\/[0-9a-f-]{36}$/.test(path)
-    || /^pinoria\/worlds\/students\/[0-9a-f-]{36}\/live$/.test(path)
     || path === "pinoria/onboarding/sets"
     || /^pinoria\/onboarding\/(students|staff)\/[0-9a-f-]{36}$/.test(path)
     || path === "web-cms/slots"
@@ -715,28 +712,6 @@ export function readQueryBody(path: string, url: URL): Record<string, unknown> |
     return body;
   }
   if (path === "subscriptions") { const result:Record<string,unknown>={}; for(const key of ["query","lifecycle","pathProgramId","centerId","beforeCreatedAt","beforeSubscriptionId"]){ const value=url.searchParams.get(key); if(value!==null&&value!=="")result[key]=value; } const limit=url.searchParams.get("limit"); if(limit!==null&&/^\d+$/.test(limit))result.limit=Number(limit); return result; }
-  if (path === "pinoria/worlds/instances") {
-    const permitted=["query","worldId","status","limit","offset","sortKey","sortDirection"];
-    for(const key of url.searchParams.keys()) if(!permitted.includes(key)) throw new RangeError("Invalid World instance directory query key");
-    const body:Record<string,unknown>={};
-    for(const key of ["query","worldId","status","sortKey","sortDirection"]) {
-      const value=url.searchParams.get(key);
-      if(value!==null && value!=="") body[key]=value;
-    }
-    for(const key of ["limit","offset"]) {
-      const value=url.searchParams.get(key);
-      if(value!==null) {
-        if(!/^(?:0|[1-9][0-9]*)$/.test(value)) throw new RangeError("Invalid directory page");
-        body[key]=Number(value);
-      }
-    }
-    if(body.limit!==undefined && ((body.limit as number)<1||(body.limit as number)>100)) throw new RangeError("Invalid directory limit");
-    if(body.status && !["LIVE","INACTIVE","REVOKED"].includes(String(body.status))) throw new RangeError("Invalid directory status");
-    if(body.sortKey && !["grantedAt","studentName","worldName","status","label"].includes(String(body.sortKey))) throw new RangeError("Invalid directory sort key");
-    if(body.sortDirection && !["ASC","DESC"].includes(String(body.sortDirection))) throw new RangeError("Invalid directory sort direction");
-    return body;
-  }
-
   if (path === "student-visits" || STUDENT_VISIT_DETAIL_READ.test(path)) {
     const body: Record<string, unknown> = {};
     for (const key of ["centerId", "studentProfileId", "query", "status", "startAt", "endBefore", "sort", "order"] as const) {

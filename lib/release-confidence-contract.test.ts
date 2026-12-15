@@ -50,3 +50,8 @@ test("PAP-2164 Workshop navigation is admitted only on BO Staging",()=>{
  assert.ok(checkPageContract(root,BO_HOSTNAME,route).includes("host_denied"));
  assert.ok(checkPageContract(root,TOS_HOSTNAME,route).includes("host_denied"));
 });
+test("PAP-2838 release confidence tracks selected-Center World on Staging, not GLOBAL instance directory",()=>{
+ const path="/api/bo/pinoria/avatars/01999999-9999-7999-8999-999999999999/world";
+ assert.deepEqual(checkApiContract(process.cwd(),path,"lib/bo-avatar-world-handler.ts","isBoAvatarWorldPath","bo.staging.pinohouse.art"),[]);
+ assert.ok(checkApiContract(process.cwd(),path,"lib/bo-avatar-world-handler.ts","isBoAvatarWorldPath").includes("bo_host_denied"));
+});

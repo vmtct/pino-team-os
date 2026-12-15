@@ -6,6 +6,7 @@ import {readFileSync} from "node:fs";
 import {ChecklistCorrectionForm} from "../app/components/tos-vnext/ChecklistCorrectionForm";
 import {newCorrectionDraft,beginCorrectionPhoto,finishCorrectionPhoto,removeCorrectionPhoto,correctionDraftPhotos,correctionDraftView,correctionPresentationMode} from "./tos-checklist-runtime-presentation";
 import type {OriginalChecklist} from "./tos-checklist-opening-contract";
+import {classroomEntryWithoutOpening} from "./tos-classroom-mission-entry";
 const id=(n:number)=>"00000000-0000-7000-8000-"+String(n).padStart(12,"0");
 const scope={centerId:id(1),runningClassId:id(2),localDate:"2026-11-30"},at="2026-11-30T01:00:00.000Z";
 const a={itemId:id(3),itemVersion:2,label:"Bàn học",mode:"CHECK" as const,checked:true as const,privateAssetId:null};
@@ -48,7 +49,15 @@ test("PAP-2439 correction form preserves native slots, item labels and admission
  for(const patch of [{draft:initial},{draft:pending},{busy:true},{admitted:false}])assert.equal(disabled(render(patch)),true);
  const parent=readFileSync("app/components/tos-vnext/ClassroomV4Presentation.tsx","utf8");
  assert.match(parent,/await appendChecklistClassOpening\(scope,\{\.\.\.prior,\.\.\.contract\},photos,key,draftNote\)/);
- assert.match(parent,/!entryAdmission.snapshot\|\|entryAdmission.snapshot.checklistContract/);
+ // Opening and correction authority stay independent of the Mission-only navigation.
+ assert.match(parent,/const correctionAdmitted=correctionMode==="CHECKLIST"&&!!correctionDraft/);
+ assert.match(parent,/const canWriteExistingDiary=diaryHostAdmitted&&skipConfirmed&&!readOnly/);
+ assert.match(parent,/mode==="MISSION_ONLY"\)\{setConfirmedSkipClassId\(""\);setConfirmedMissionEntryClassId\(opening\);\}/);
+ const checklist={opening:null,canConfirm:true,checklistContract:{requirements:null,checklist:null}};
+ assert.equal(classroomEntryWithoutOpening(checklist,false),"MISSION_ONLY");
+ assert.equal(classroomEntryWithoutOpening(null,false),"MISSION_ONLY");
+ assert.equal(classroomEntryWithoutOpening(checklist,true),"UNAVAILABLE");
+ assert.equal(classroomEntryWithoutOpening({opening:null,canConfirm:true},false),"LEGACY_SKIP");
  assert.match(parent,/correctionDraft&&correctionDraftView\(correctionDraft\).dirty/);
 });
 

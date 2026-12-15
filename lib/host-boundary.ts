@@ -1,3 +1,4 @@
+import {globalTagDefinitionHostDecision} from "./global-tag-host-contract";
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
 import {matchStaffCurrentProfilePath} from "./staff-current-profile-path";
 import {matchStaffContactCorrectionPath} from "./staff-current-contact-correction";
@@ -50,6 +51,8 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  const globalTag = globalTagDefinitionHostDecision(host, pathname, method);
+  if (globalTag) return { action: globalTag };
   const studentHouse=studentHouseIngress(hostname,pathname,method);
   if(studentHouse)return {action:studentHouse};
   // PAP-1017: an unmounted HO Production host must never use the generic BO fallback.
@@ -193,6 +196,10 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     return { action: allowed ? "next" : "not_found" };
   }
 
+  // PAP-2838: retired GLOBAL BO WorldInstance paths must never reach a generic host fallback.
+  if (/^\/api\/bo\/pinoria\/worlds\/(?:instances|learners|students)(?:\/|$)/i.test(pathname))
+    return {action:"not_found"};
+
   // PAP-1914 / PAP-1705 PNR-AVATAR-CRUD: exact Nickname PATCH ingress on BO Staging.
   // Fence all other hosts, verbs and malformed child IDs before generic host fallthrough.
   // BFF and Core independently enforce selected-Center ACL, CAS and actor audit.
@@ -200,9 +207,9 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"?"next":"not_found"};
   if (pathname.startsWith("/api/bo/pinoria/avatars/")) {
     const exactAvatar = /^\/api\/bo\/pinoria\/avatars\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pathname);
-    // PAP-2153 / PNR-WORLD: only the two approved selected-Center management endpoints.
-    const exactWorld = /^\/api\/bo\/pinoria\/avatars\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/world(\/commands)?$/.exec(pathname);
-    const worldMethod = exactWorld && method === (exactWorld[1] ? "POST" : "GET");
+    // PAP-2153 / PAP-2186 / PNR-WORLD: selected-Center management and exact revision-bound preview GETs.
+    const exactWorld = /^\/api\/bo\/pinoria\/avatars\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/world(\/commands|\/preview(?:\/media)?)?$/.exec(pathname);
+    const worldMethod = exactWorld && method === (exactWorld[1] === "/commands" ? "POST" : "GET");
     return hostname === BO_STAGING_HOSTNAME && ((method === "PATCH" && exactAvatar) || worldMethod)
       ? { action: "next" } : { action: "not_found" };
   }
@@ -599,9 +606,7 @@ function isApprovedBoPinoriaOperationalPath(normalized: string): boolean {
   const id = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
   return normalized === "/api/bo/pinoria/worlds"
     || normalized === "/api/bo/pinoria/worlds/media"
-    || normalized === "/api/bo/pinoria/worlds/learners"
-    || new RegExp(`^/api/bo/pinoria/worlds/(?:${id}|${id}/scenes|learners/${id}|learners/${id}/instances|scenes/${id}|scenes/${id}/layers|layers/${id}|instances/${id}|instances/${id}/(?:set-live|revoke|reactivate)|instances/${id}/scenes/${id}|instances/${id}/layers/${id}|students/${id}/live)$`).test(normalized)
-    || normalized === "/api/bo/pinoria/worlds/instances"
+    || new RegExp(`^/api/bo/pinoria/worlds/(?:${id}|${id}/scenes|scenes/${id}|scenes/${id}/layers|layers/${id})$`).test(normalized)
     || normalized === "/api/bo/pinoria/onboarding/sets"
     || new RegExp(`^/api/bo/pinoria/onboarding/(?:sets/${id}|(?:students|staff)/${id}(?:/grant)?)$`).test(normalized);
 }
