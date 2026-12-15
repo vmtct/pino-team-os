@@ -8,11 +8,11 @@ export type Role = "Student" | "Parent" | "Guest" | "Staff";
 export type AccountStatus = "ACTIVE" | "SUSPENDED" | "DISABLED";
 export type PersonCandidate = {
   personId: string; personVersion: number; fullName: string; age: number | null;
-  mobileDisplay: string | null; roles: readonly Role[];
+  mobileDisplay: string | null; mobileLastFour?: string | null; roles: readonly Role[];
 };
 export type PersonAccount = PersonCandidate & {
   status: AccountStatus; loginReadiness: { mobileVerified: boolean; credentialReady: boolean; ready: boolean };
-  createdAt: string; createdBy: string;
+  createdAt: string | null; createdBy: string | null; simulated?: true;
 };
 export type ReviewState = { centerId: string; candidates: readonly PersonCandidate[]; accounts: readonly PersonAccount[] };
 export type CreateRequest = { personId: string; expectedPersonVersion: number };
@@ -60,7 +60,7 @@ export function createReviewAccount(state: ReviewState, centerId: string, reques
 export function loginReadinessLabel(a: PersonAccount): string {
   if (a.status !== "ACTIVE") return "Không khả dụng";
   if (a.loginReadiness.ready) return "Sẵn sàng";
-  if (!a.loginReadiness.mobileVerified) return a.mobileDisplay ? "Chưa xác minh điện thoại" : "Thiếu điện thoại";
+  if (!a.loginReadiness.mobileVerified) return a.mobileDisplay || a.mobileLastFour ? "Chưa xác minh điện thoại" : "Thiếu điện thoại";
   return "Chưa có credential";
 }
 export function pickerLabel(p: PersonCandidate): string {
