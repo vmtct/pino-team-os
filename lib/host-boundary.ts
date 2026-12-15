@@ -193,6 +193,10 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     return { action: allowed ? "next" : "not_found" };
   }
 
+  // PAP-2838: retired GLOBAL BO WorldInstance paths must never reach a generic host fallback.
+  if (/^\/api\/bo\/pinoria\/worlds\/(?:instances|learners|students)(?:\/|$)/i.test(pathname))
+    return {action:"not_found"};
+
   // PAP-1914 / PAP-1705 PNR-AVATAR-CRUD: exact Nickname PATCH ingress on BO Staging.
   // Fence all other hosts, verbs and malformed child IDs before generic host fallthrough.
   // BFF and Core independently enforce selected-Center ACL, CAS and actor audit.
@@ -599,9 +603,7 @@ function isApprovedBoPinoriaOperationalPath(normalized: string): boolean {
   const id = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
   return normalized === "/api/bo/pinoria/worlds"
     || normalized === "/api/bo/pinoria/worlds/media"
-    || normalized === "/api/bo/pinoria/worlds/learners"
-    || new RegExp(`^/api/bo/pinoria/worlds/(?:${id}|${id}/scenes|learners/${id}|learners/${id}/instances|scenes/${id}|scenes/${id}/layers|layers/${id}|instances/${id}|instances/${id}/(?:set-live|revoke|reactivate)|instances/${id}/scenes/${id}|instances/${id}/layers/${id}|students/${id}/live)$`).test(normalized)
-    || normalized === "/api/bo/pinoria/worlds/instances"
+    || new RegExp(`^/api/bo/pinoria/worlds/(?:${id}|${id}/scenes|scenes/${id}|scenes/${id}/layers|layers/${id})$`).test(normalized)
     || normalized === "/api/bo/pinoria/onboarding/sets"
     || new RegExp(`^/api/bo/pinoria/onboarding/(?:sets/${id}|(?:students|staff)/${id}(?:/grant)?)$`).test(normalized);
 }
