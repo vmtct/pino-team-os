@@ -31,3 +31,11 @@ test("PAP-1966 existing native entry controls, exact occurrence, and independent
  assert.match(ui,/Thông tin này sẽ được gửi đến Quản lý/);
  assert.doesNotMatch(ui,/localStorage|sessionStorage|recordClassBypass/);
 });
+
+test("PAP-1966 confirmation focus and scroll remain inside the existing native entry",()=>{
+ const ui=readFileSync("app/components/tos-vnext/ClassroomV4Presentation.tsx","utf8");
+ assert.ok(ui.includes('panel?.scrollIntoView({block:"nearest",inline:"nearest"})'));
+ assert.ok(ui.includes('panel?.querySelector<HTMLButtonElement>("button")?.focus({preventScroll:true})'));
+ assert.ok(ui.includes("bypassTriggerRef.current?.focus()"));
+ assert.ok(ui.includes('event.key==="Escape"'));
+});
