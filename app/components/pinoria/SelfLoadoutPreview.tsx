@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "./SelfLoadoutPreview.module.css";
+import {finishAtomicSelfFrame,type AtomicSelfFrame} from "./atomic-self-preview-plan";
 
 const SLOTS=["AURA_GROUND","AURA_BACK","BACK","OUTFIT","HAIR","FACE","HEADWEAR","PATH_MARK"] as const;
 type Slot=typeof SLOTS[number];
@@ -189,4 +190,54 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
       {mediaWarnings.unchecked.length>0&&<p role="alert">Không kiểm tra được độ trong suốt của Item media: {mediaWarnings.unchecked.join(", ")}. Đã bỏ qua hình trong preview; trang bị đã lưu không thay đổi.</p>}
     </figcaption>
   </figure>;
+}
+
+/** PAP-2186: reuse the exact calibrated Self geometry, base treatment and alpha
+ * checks above. Only validated blobs may enter this mode. Never fetch an
+ * arbitrary layer URL or display a partially decoded private frame.
+ */
+export function SelfLoadoutAtomicPreview({frame,reattest}:{frame:AtomicSelfFrame;reattest:(signal:AbortSignal)=>Promise<void>}){
+ const canvas=useRef<HTMLCanvasElement|null>(null);
+ const [state,setState]=useState<"loading"|"ready"|"error">("loading");
+ useEffect(()=>{
+  const target=canvas.current;if(!target)return;
+  const ctx=target.getContext("2d"),ctl=new AbortController();
+  let active=true;
+  const render=async()=>{
+   if(!active)return;
+   setState("loading");ctx?.clearRect(0,0,WIDTH,HEIGHT);
+   try{
+    if(!ctx)throw Error("CANVAS_UNAVAILABLE");
+    const backing=new OffscreenCanvas(WIDTH,HEIGHT),painter=backing.getContext("2d");
+    if(!painter)throw Error("CANVAS_UNAVAILABLE");
+    if(frame.mode==="set"){painter.fillStyle="white";painter.fillRect(0,0,WIDTH,HEIGHT)}
+    await finishAtomicSelfFrame(frame,ctl.signal,async step=>{
+     if(step.kind==="base"){
+      const base=await imageFrom(BASE_URL,ctl.signal);ctl.signal.throwIfAborted();
+      painter.save();painter.globalAlpha=.35;painter.drawImage(base,0,0,WIDTH,HEIGHT);painter.restore();
+     }else{
+      // Created only from the already verified, bounded frame blob.
+      const url=URL.createObjectURL(step.layer.blob);
+      try{
+       const img=await imageFrom(url,ctl.signal);ctl.signal.throwIfAborted();
+       if(!img.naturalWidth||!img.naturalHeight||!safe(step.layer)||(step.checkAlpha&&opaqueForeground(img)))throw Error("MEDIA_UNAVAILABLE");
+       drawCalibratedItem(painter,img,step.layer);
+      }finally{URL.revokeObjectURL(url)}
+     }
+    },()=>reattest(ctl.signal));
+    if(!active||ctl.signal.aborted)return;
+    ctx.drawImage(backing,0,0,WIDTH,HEIGHT);
+    setState("ready");
+   }catch{
+    if(!active||ctl.signal.aborted)return;
+    ctx?.clearRect(0,0,WIDTH,HEIGHT);setState("error");
+   }
+  };
+  void Promise.resolve().then(render);
+  return ()=>{active=false;ctl.abort();ctx?.clearRect(0,0,WIDTH,HEIGHT)};
+ },[frame,reattest]);
+ return <figure aria-label="Avatar đã lưu" data-world-atomic-preview={state} className={"pds-property-section "+styles.atomicFrame}>
+  <canvas ref={canvas} className={styles.canvas+" "+styles.atomicCanvas} width={WIDTH} height={HEIGHT} aria-label="Avatar đã lưu: 9:16"/>
+  <figcaption className="pds-property-text" role={state==="error"?"alert":"status"}>{state==="ready"?"Avatar đã lưu":state==="loading"?"Đang tải Avatar…":"Không tải được Avatar. Vui lòng tải lại World."}</figcaption>
+ </figure>;
 }

@@ -84,3 +84,15 @@ export async function loadWorldPreviewFrame(scope:Scope,expectedLoadoutVersion:n
  signal.throwIfAborted();
  return Object.freeze({descriptor,media:Object.freeze(media)});
 }
+
+/** Reattest again after decoding/painting into the private backing, immediately
+ * before the canonical renderer commits its complete visible frame. */
+export async function reattestWorldPreviewFrame(scope:Scope,expectedLoadoutVersion:number,expected:WorldPreviewDescriptor,fetcher:typeof fetch,signal:AbortSignal):Promise<void>{
+ id(scope.selfId);id(scope.centerId);id(scope.studentProfileId);version(expectedLoadoutVersion);signal.throwIfAborted();
+ const path="/api/bo/pinoria/avatars/"+scope.selfId+"/world/preview?centerId="+encodeURIComponent(scope.centerId);
+ const response=await fetcher(path,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal});
+ signal.throwIfAborted();if(!response.ok)return fail();
+ const envelope=exact(await response.json(),["data"]);signal.throwIfAborted();
+ const current=parseWorldPreview(envelope.data,scope,expectedLoadoutVersion);
+ if(!current.ready||JSON.stringify(current)!==JSON.stringify(expected))return fail();
+}

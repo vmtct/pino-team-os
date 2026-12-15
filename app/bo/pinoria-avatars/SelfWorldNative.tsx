@@ -2,6 +2,7 @@
 /** PAP-2153 / PNR-WORLD: existing native Detail extension; selected-Center context remains authoritative. */
 import {useEffect,useRef,useState} from "react";
 import {SelfWorldTabContent} from "./SelfWorldTabContent";
+import {WorldAvatarPreview} from "./WorldAvatarPreview";
 import {createWorldTabController,type WorldTabSnapshot} from "./avatar-world-controller";
 import {createWorldOperationJournal,type WorldOperationJournal} from "./avatar-world-journal";
 import type {Scope} from "./avatar-world-contract";
@@ -42,6 +43,12 @@ function MountedWorld({scope,principalId,grantStamp,journals}:{scope:Scope;princ
  {snapshot.message&&<p role="status">{snapshot.message}</p>}
  {snapshot.blocked&&<button type="button" className="secondary-btn" disabled={snapshot.busy} onClick={()=>{void ctl.current?.reload()}}>Kiểm tra lại kết quả</button>}
  <SelfWorldTabContent scope={scope} state={snapshot.state} status={snapshot.status} grants={grants} instanceId={snapshot.instanceId} busy={snapshot.busy} mutationBlocked={snapshot.blocked}
+  preview={instance=>{
+   const state=snapshot.state;
+   const scene=instance.world.scenes.find(s=>instance.sceneAccess[s.id]&&s.status==="ACTIVE");
+   if(snapshot.busy||!state||instance.status==="REVOKED"||instance.world.status!=="ACTIVE"||!scene?.layers.some(l=>l.kind==="CHARACTER"&&l.enabled))return <p role="status">Avatar chưa khả dụng.</p>;
+   return <WorldAvatarPreview key={JSON.stringify([instance.id,instance.version,state.loadoutVersion])} scope={scope} loadoutVersion={state.loadoutVersion}/>;
+  }}
   onReload={()=>{void ctl.current?.reload()}} onOpen={id=>ctl.current?.open(id)} onBack={()=>ctl.current?.back()} onConfirm={intent=>{void ctl.current?.confirm(intent)}}/>
  </>;
 }
