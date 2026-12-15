@@ -46,6 +46,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.copyFileSync(new URL("./pap2472-post-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2472-post-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1568-guest-house-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1568-guest-house-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2768-student-house-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2768-student-house-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2816-person-account-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2816-person-account-guarded-inputs.mjs"));
   fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
   const output=path.join(dir,".wrangler.guarded-staging.generated.json");
   const post={BO_POST_DIRECT_M1_REVIEW:"enabled",BO_POST_DIRECT_M1_ACTOR_ID:ids[1],BO_POST_DIRECT_M1_CENTER_ID:ids[0]};
@@ -85,6 +86,12 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   const nativeGift={...gift,STUDENT_HOUSE_M1_REVIEW:"native-async",STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID:"77777777-7777-7777-8777-777777777777",STUDENT_HOUSE_M1_REVIEW_SELF_ID:"88888888-8888-7888-8888-888888888888"};
   for(const key of Object.keys(nativeGift))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const allNative=run({...combined,...nativeGift});assert.equal(allNative.status,0,allNative.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift}});fs.unlinkSync(output);
+  // PAP-2816: verify the actual CD composition with existing native Gift and all runtime bindings.
+  const account={PAP2816_PERSON_ACCOUNT_M1B:"1",PAP2816_QA_FIXTURE_PERSON_ID:"99999999-9999-7999-8999-999999999999"};
+  for(const key of Object.keys(account))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+  const accountOff=run({...combined,...nativeGift,...account,PAP2816_PERSON_ACCOUNT_M1B:""});assert.equal(accountOff.status,0,accountOff.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift}});fs.unlinkSync(output);
+  const allAccount=run({...combined,...nativeGift,...account});assert.equal(allAccount.status,0,allAccount.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift,...account}});fs.unlinkSync(output);
+  for(const bad of [{...account,PAP2816_QA_FIXTURE_PERSON_ID:""},{...account,PAP2816_PERSON_ACCOUNT_M1B:"true"},{...account,PAP2816_QA_FIXTURE_PERSON_ID:"bad"}]){assert.notEqual(run({...combined,...nativeGift,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...nativeGift,STUDENT_HOUSE_M1_REVIEW_SELF_ID:""},{...nativeGift,STUDENT_HOUSE_M1_REVIEW_SELF_ID:ids[2]}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...gift,STUDENT_HOUSE_M1_REVIEW_ACTOR_ID:""},{...gift,STUDENT_HOUSE_M1_REVIEW_CENTER_ID:ids[2]},{...gift,STUDENT_HOUSE_M1_REVIEW:"true"},{STUDENT_HOUSE_M1_REVIEW:"enabled"}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...post,BO_POST_DIRECT_M1_ACTOR_ID:""},{...post,BO_POST_DIRECT_M1_CENTER_ID:ids[1]},{...post,BO_POST_DIRECT_M1_REVIEW:"true"},{BO_POST_DIRECT_M1_ACTOR_ID:ids[1]}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
