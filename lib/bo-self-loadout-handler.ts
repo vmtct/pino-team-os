@@ -53,7 +53,7 @@ async function saveBody(request: Request) {
   if(Object.keys(slots).sort().join(",")!==[...SELF_LOADOUT_SLOTS].sort().join(",") || SELF_LOADOUT_SLOTS.some(s=>{ const item=slots[s]; return item!==null && (typeof item!=="string" || !ID.test(item)); })) throw new InvalidInput("Every canonical slot must contain Item ID or null");
   return { expectedVersion:Number(r.expectedVersion), itemIdsBySlot:slots, reason:r.reason.trim() };
 }
-function media(result: { body: unknown; status: number; requestId: string }): Response {
+export function boPrivateSelfMediaResponse(result: { body: unknown; status: number; requestId: string }): Response {
   if (result.status !== 200) return json(result.body, result.status, result.requestId);
   const envelope = result.body as { data?: { mimeType?:unknown; byteSize?:unknown; bytesBase64?:unknown } } | null;
   const data=envelope?.data;
@@ -88,7 +88,7 @@ export async function handleBoSelfLoadoutRequest(request:Request,env:BoSelfLoado
     const credential=await teamCredential(request,env,"BO",keyResolver);
     const coreRequest:BoAccessRequest={method:request.method,path,resource:{centerId},...(body?{body}:{}),...(key?{idempotencyKey:key}:{})};
     const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,coreRequest,credential);
-    return isMedia ? media(result) : json(result.body,result.status,result.requestId);
+    return isMedia ? boPrivateSelfMediaResponse(result) : json(result.body,result.status,result.requestId);
   } catch(error) {
     if(error instanceof TeamAuthError) return json({error:{code:"IDENTITY_AUTHENTICATION_FAILED",message:error.message}},error.status);
     if(error instanceof InvalidInput) return json({error:{code:"PLATFORM_INVALID_INPUT",message:error.message}},400);

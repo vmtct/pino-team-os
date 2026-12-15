@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import styles from "./SelfLoadoutPreview.module.css";
+import {finishAtomicSelfFrame,type AtomicSelfFrame} from "./atomic-self-preview-plan";
 
 const SLOTS=["AURA_GROUND","AURA_BACK","BACK","OUTFIT","HAIR","FACE","HEADWEAR","PATH_MARK"] as const;
 type Slot=typeof SLOTS[number];
@@ -20,6 +21,24 @@ function safe(item:Snapshot):boolean {
     Number.isFinite(item.positionY)&&item.positionY>=-1&&item.positionY<=1 &&
     Number.isFinite(item.scale)&&item.scale>0&&item.scale<=10 &&
     (item.rotationDegrees===null||(Number.isFinite(item.rotationDegrees)&&item.rotationDegrees>=-360&&item.rotationDegrees<=360));
+}
+function drawCalibratedItem(
+  ctx:CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D,
+  img:HTMLImageElement,
+  item:Snapshot,
+) {
+  // Match HO's centered contain and 50% 52% transform origin on the 9:16 stage.
+  const fit=Math.min(WIDTH/img.naturalWidth,HEIGHT/img.naturalHeight);
+  const width=img.naturalWidth*fit;
+  const height=img.naturalHeight*fit;
+  const originX=WIDTH/2;
+  const originY=HEIGHT*.52;
+  ctx.save();
+  ctx.translate(originX+item.positionX*WIDTH,originY+item.positionY*HEIGHT);
+  ctx.rotate(((item.rotationDegrees??0)*Math.PI)/180);
+  ctx.scale(item.scale,item.scale);
+  ctx.drawImage(img,(WIDTH-width)/2-originX,(HEIGHT-height)/2-originY,width,height);
+  ctx.restore();
 }
 function imageFrom(src:string,signal:AbortSignal):Promise<HTMLImageElement>{
   return new Promise((resolve,reject)=>{
@@ -105,12 +124,7 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
             // Set members are calibrated transparent sprites. A fully opaque
             // member would hide other members and be an unapproved full-frame asset.
             if(opaqueForeground(img))throw Error("SET_MEMBER_OPAQUE");
-            painter.save();
-            painter.translate(WIDTH/2+(member.positionX*WIDTH)/2,HEIGHT/2+(member.positionY*HEIGHT)/2);
-            painter.rotate(((member.rotationDegrees??0)*Math.PI)/180);
-            painter.scale(member.scale,member.scale);
-            painter.drawImage(img,-WIDTH/2,-HEIGHT/2,WIDTH,HEIGHT);
-            painter.restore();
+            drawCalibratedItem(painter,img,member);
           }
           if(!["HAIR","FACE","OUTFIT"].every(slot=>seen.has(slot)))throw Error("SET_INCOMPLETE");
           ctx.drawImage(backing,0,0,WIDTH,HEIGHT);
@@ -146,17 +160,14 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
               unchecked.push(layer);continue;
             }
           }
-          ctx.save();
           if(base){
+            ctx.save();
             ctx.globalAlpha=.35; // S1 confirmed CHAR_BASE treatment.
             ctx.drawImage(img,0,0,WIDTH,HEIGHT);
+            ctx.restore();
           } else if(item){
-            ctx.translate(WIDTH/2+(item.positionX*WIDTH)/2,HEIGHT/2+(item.positionY*HEIGHT)/2);
-            ctx.rotate(((item.rotationDegrees??0)*Math.PI)/180);
-            ctx.scale(item.scale,item.scale);
-            ctx.drawImage(img,-WIDTH/2,-HEIGHT/2,WIDTH,HEIGHT);
+            drawCalibratedItem(ctx,img,item);
           }
-          ctx.restore();
         }catch{
           if(ctl.signal.aborted)return;
           unavailable.push(layer);
@@ -179,4 +190,54 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
       {mediaWarnings.unchecked.length>0&&<p role="alert">Không kiểm tra được độ trong suốt của Item media: {mediaWarnings.unchecked.join(", ")}. Đã bỏ qua hình trong preview; trang bị đã lưu không thay đổi.</p>}
     </figcaption>
   </figure>;
+}
+
+/** PAP-2186: reuse the exact calibrated Self geometry, base treatment and alpha
+ * checks above. Only validated blobs may enter this mode. Never fetch an
+ * arbitrary layer URL or display a partially decoded private frame.
+ */
+export function SelfLoadoutAtomicPreview({frame,reattest}:{frame:AtomicSelfFrame;reattest:(signal:AbortSignal)=>Promise<void>}){
+ const canvas=useRef<HTMLCanvasElement|null>(null);
+ const [state,setState]=useState<"loading"|"ready"|"error">("loading");
+ useEffect(()=>{
+  const target=canvas.current;if(!target)return;
+  const ctx=target.getContext("2d"),ctl=new AbortController();
+  let active=true;
+  const render=async()=>{
+   if(!active)return;
+   setState("loading");ctx?.clearRect(0,0,WIDTH,HEIGHT);
+   try{
+    if(!ctx)throw Error("CANVAS_UNAVAILABLE");
+    const backing=new OffscreenCanvas(WIDTH,HEIGHT),painter=backing.getContext("2d");
+    if(!painter)throw Error("CANVAS_UNAVAILABLE");
+    if(frame.mode==="set"){painter.fillStyle="white";painter.fillRect(0,0,WIDTH,HEIGHT)}
+    await finishAtomicSelfFrame(frame,ctl.signal,async step=>{
+     if(step.kind==="base"){
+      const base=await imageFrom(BASE_URL,ctl.signal);ctl.signal.throwIfAborted();
+      painter.save();painter.globalAlpha=.35;painter.drawImage(base,0,0,WIDTH,HEIGHT);painter.restore();
+     }else{
+      // Created only from the already verified, bounded frame blob.
+      const url=URL.createObjectURL(step.layer.blob);
+      try{
+       const img=await imageFrom(url,ctl.signal);ctl.signal.throwIfAborted();
+       if(!img.naturalWidth||!img.naturalHeight||!safe(step.layer)||(step.checkAlpha&&opaqueForeground(img)))throw Error("MEDIA_UNAVAILABLE");
+       drawCalibratedItem(painter,img,step.layer);
+      }finally{URL.revokeObjectURL(url)}
+     }
+    },()=>reattest(ctl.signal));
+    if(!active||ctl.signal.aborted)return;
+    ctx.drawImage(backing,0,0,WIDTH,HEIGHT);
+    setState("ready");
+   }catch{
+    if(!active||ctl.signal.aborted)return;
+    ctx?.clearRect(0,0,WIDTH,HEIGHT);setState("error");
+   }
+  };
+  void Promise.resolve().then(render);
+  return ()=>{active=false;ctl.abort();ctx?.clearRect(0,0,WIDTH,HEIGHT)};
+ },[frame,reattest]);
+ return <figure aria-label="Avatar đã lưu" data-world-atomic-preview={state} className={"pds-property-section "+styles.atomicFrame}>
+  <canvas ref={canvas} className={styles.canvas+" "+styles.atomicCanvas} width={WIDTH} height={HEIGHT} aria-label="Avatar đã lưu: 9:16"/>
+  <figcaption className="pds-property-text" role={state==="error"?"alert":"status"}>{state==="ready"?"Avatar đã lưu":state==="loading"?"Đang tải Avatar…":"Không tải được Avatar. Vui lòng tải lại World."}</figcaption>
+ </figure>;
 }
