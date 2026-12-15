@@ -8,3 +8,15 @@
 .weekArrow:disabled{opacity:.35;cursor:default}
 @media (max-width:374px){.weekTrack{grid-auto-columns:calc((100% - 2 * var(--tos-space-1)) / 3)}}
 .weekArrow span{font-size:var(--tos-text-heading-xl);line-height:1}}
+
+/* PAP-2825: the fixed Ca Lam nav is outside the content scrollport.
+   Reserve its real DS height + safe area; keep one user-scrollable content region. */
+@layer tos.layout{
+ :global([data-tos-mobile-frame="shift"]) .shell > .page{
+  padding-bottom:calc(var(--tos-nav-height) + env(safe-area-inset-bottom,0px));
+ }
+ :global([data-tos-mobile-frame="shift"]) .shell > .page > .content{
+  overflow-y:auto;overscroll-behavior:contain;min-height:0;
+  flex:1 1 0%;padding-bottom:var(--tos-space-4);scroll-padding-bottom:var(--tos-space-4);
+ }
+}

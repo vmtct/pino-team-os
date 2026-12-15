@@ -37,6 +37,12 @@ export function assignmentHours(row:Assignment){
  return start&&end?`${start}–${end}`:"Chưa xác định giờ ca";
 }
 export function formatIncome(minor:number|null|undefined){return formatPayrollVnd(minor)}
+/** PAP-2824: the Staff current period is date-effective, not the first historical row. */
+export function currentIncomePeriod(periods:readonly OwnIncomePeriod[]|null|undefined,localDate:string):OwnIncomePeriod|undefined{
+ const eligible=periods?.filter(period=>["DRAFT","FINALIZED","PAID"].includes(period.status)&&period.startDate<=localDate&&localDate<=period.endDate)??[];
+ // Periods must not overlap. Do not choose arbitrary money if the Core response is ambiguous.
+ return eligible.length===1?eligible[0]:undefined;
+}
 /** PAP-2429: present the existing Core period breakdown without deriving or fabricating amounts. */
 export function incomeBreakdown(period:OwnIncomePeriod|undefined){
  return [
