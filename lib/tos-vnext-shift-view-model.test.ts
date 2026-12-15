@@ -45,3 +45,22 @@ test("PAP-2429 sums effective closed attendance, excludes future and previous-mo
  assert.equal(formatHistoryHours(9000),"2,5 giờ");
  assert.equal(formatHistoryHours(null),"—");
 });
+import {currentIncomePeriod} from "./tos-vnext-shift-view-model";
+import type {OwnIncomePeriod} from "./tos-own-income-api";
+test("PAP-2824 current income excludes future, archived and expired periods without removing history",()=>{
+ const base:OwnIncomePeriod={periodId:"current",name:"Current",startDate:"2026-12-01",endDate:"2026-12-31",status:"DRAFT",amountMinor:62400,standardMinor:62400,extraTimeMinor:0,adjustmentsMinor:0,paidMinutes:104,warnings:[],finalizedAt:null,paidAt:null,paymentDate:null,estimateAvailable:true};
+ const future:OwnIncomePeriod={...base,periodId:"future",startDate:"2027-02-01",endDate:"2027-02-07",status:"ARCHIVED_UNAVAILABLE",amountMinor:null};
+ const prior:OwnIncomePeriod={...base,periodId:"prior",startDate:"2026-11-01",endDate:"2026-11-30",status:"PAID"};
+ const rows=[future,prior,base];
+ assert.equal(currentIncomePeriod(rows,"2026-12-15"),base);
+ assert.deepEqual(rows.map(row=>row.periodId),["future","prior","current"]);
+ assert.equal(currentIncomePeriod([future,prior],"2026-12-15"),undefined);
+ assert.equal(currentIncomePeriod([{...base,status:"ARCHIVED_UNAVAILABLE"}],"2026-12-15"),undefined);
+ assert.equal(currentIncomePeriod([{...future,status:"DRAFT"}],"2026-12-15"),undefined);
+ assert.equal(currentIncomePeriod([],"2026-12-15"),undefined);
+ assert.equal(currentIncomePeriod(null,"2026-12-15"),undefined);
+ for(const status of ["DRAFT","FINALIZED","PAID"] as const){const row={...base,status};assert.equal(currentIncomePeriod([row],"2026-12-01"),row);assert.equal(currentIncomePeriod([row],"2026-12-31"),row);}
+ const cross={...base,startDate:"2026-11-27",endDate:"2026-12-03"};
+ assert.equal(currentIncomePeriod([cross],"2026-12-01"),cross);
+ assert.equal(currentIncomePeriod([base,{...base,periodId:"overlap"}],"2026-12-15"),undefined);
+});
