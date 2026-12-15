@@ -62,3 +62,12 @@ export async function editSubscriptionContractEnd(subscriptionId:string,centerId
  if(row.subscriptionId!==subscriptionId||row.centerId!==centerId||row.contractualEndsOn!==body.contractualEndsOn||row.version!==body.expectedVersion+1||!validDay(row.previousContractualEndsOn)||typeof row.editedAt!=="string"||!Number.isFinite(Date.parse(row.editedAt)))throw new Error("Invalid contract edit receipt");
  return{subscriptionId,centerId,previousContractualEndsOn:row.previousContractualEndsOn,contractualEndsOn:body.contractualEndsOn,version:body.expectedVersion+1,editedAt:row.editedAt};
 }
+
+// A success response alone is not proof of current state; verify the durable audit
+// projection for the same Center/record and exact committed version.
+export function assertContractEndReadback(state:ContractEndState,receipt:ContractEndReceipt):void{
+ if(state.subscriptionId!==receipt.subscriptionId||state.centerId!==receipt.centerId||state.version<receipt.version||
+  (state.version===receipt.version&&state.contractualEndsOn!==receipt.contractualEndsOn)||
+  !state.history.some(event=>event.version===receipt.version&&event.previousContractualEndsOn===receipt.previousContractualEndsOn&&event.contractualEndsOn===receipt.contractualEndsOn&&event.editedAt===receipt.editedAt))
+  throw new Error("Contract edit not verified by Core readback");
+}

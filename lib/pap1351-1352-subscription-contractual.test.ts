@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {planBoSubscriptionContractualRequest} from "./bo-subscription-contractual-facade";
-import {editSubscriptionContractEnd,readSubscriptionDiaryConsumption,readSubscriptionContractEnd} from "./bo-subscription-contractual-api";
+import {editSubscriptionContractEnd,readSubscriptionDiaryConsumption,readSubscriptionContractEnd,assertContractEndReadback,type ContractEndState} from "./bo-subscription-contractual-api";
 import {BO_STAGING_HOSTNAME,BO_HOSTNAME,HO_STAGING_HOSTNAME,decideHostBoundary} from "./host-boundary";
 const sub="01999999-9999-7999-8999-999999999999",center="01999999-9999-7999-8999-999999999998",other="01999999-9999-7999-8999-999999999997";
 const read="subscriptions/"+sub+"/diary-consumption",patch="subscriptions/"+sub+"/contractual-end",query="?centerId="+center;
@@ -78,4 +78,25 @@ test("PAP-1352 contract state is authorized by Core, with bounded typed history 
  const readOnly={...state,canEdit:false,history:[{...history[0],reason:null}]};assert.deepEqual(await call(readOnly),readOnly);
  for(const invalid of [{...state,centerId:other},{...state,version:0},{...state,minimumEndDate:"2027-04-01"},{...state,history:[...history,...history]},{...state,history:[{...history[0],version:4}]},{...state,history:[{...history[0],previousContractualEndsOn:"2027-02-31"}]}])await assert.rejects(call(invalid),/contract edit/);
  ctl.abort();await assert.rejects(call(state),/Center changed/);
+});
+
+test("PAP-1352 edit success requires exact durable audit and current-state readback",()=>{
+ const receipt={subscriptionId:sub,centerId:center,previousContractualEndsOn:"2027-02-28",contractualEndsOn:"2027-03-14",version:3,editedAt:"2026-12-15T01:00:00.000Z"};
+ const state:ContractEndState={subscriptionId:sub,centerId:center,contractualEndsOn:receipt.contractualEndsOn,version:3,minimumEndDate:"2026-12-15",canEdit:true,history:[{...receipt,actorLabel:"STAFF",reason:"Agreed date"}],historyTruncated:false};
+ assert.doesNotThrow(()=>assertContractEndReadback(state,receipt));
+ assert.doesNotThrow(()=>assertContractEndReadback({...state,version:4,contractualEndsOn:"2027-04-01"},receipt));
+ for(const invalid of [{...state,centerId:other},{...state,version:2},{...state,contractualEndsOn:"2027-04-01"},{...state,history:[]},{...state,history:[{...state.history[0]!,editedAt:"2026-12-15T01:01:00.000Z"}]}])assert.throws(()=>assertContractEndReadback(invalid,receipt),/not verified/);
+});
+test("PAP-1352 one DSA end field, Core-authorized same-ID editor and bounded history",async()=>{
+ const [native,panel]=await Promise.all([readFile("app/bo/subscriptions/SubscriptionDirectoryDsa.tsx","utf8"),readFile("app/bo/subscriptions/BoSubscriptionContractFields.tsx","utf8")]);
+ assert.match(native,/version:canonical.version/);
+ assert.match(native,/<BoSubscriptionContractFields key=\{detail\.id\+":"\+centerId\+":"\+detail\.row\.version\+":"\+detailTab\}/);
+ assert.match(panel,/state\.version===record\.version/);
+ assert.match(panel,/field\.key==="end"/);
+ assert.match(panel,/editSubscriptionContractEnd\(subscriptionId,centerId,exact\.body,exact\.key\)/);
+ assert.match(panel,/assertContractEndReadback\(current,receipt\)/);
+ assert.match(panel,/fence\.current\|\|!state\.canEdit/);
+ assert.match(panel,/state\.history\.map/);
+ assert.match(panel,/className="edit-popover"/);
+ assert.doesNotMatch(panel,/effectiveAvailableUnits|historicalBalance|remainingUnits|boApi\.subscriptionById/);
 });
