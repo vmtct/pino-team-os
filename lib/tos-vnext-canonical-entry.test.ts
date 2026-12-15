@@ -25,3 +25,10 @@ test("PAP-2450 URL scope is exact and requires existing authorized Center member
  assert.equal(href("/tos",null),"/tos");
  assert.throws(()=>href("/tos/shift/today","//evil.example"));
 });
+
+// PAP-2821: bounded extension of the existing canonical Training route.
+test("Academy catalogue and approved module routes require explicit Center and preserve Training tab identities",()=>{
+ for(const path of ["/tos/training/academy","/tos/training/academy/fnd-01","/tos/training/academy/fnd-03","/tos/training/academy/fnd-04"]){assert.equal(resolve(path,{centerId:center})?.route.app,"training");assert.equal(resolve(path,{centerId:center})?.route.tab,"progress");assert.equal(href(path as Parameters<typeof href>[0],center),path+"?centerId="+center);assert.equal(resolve(path,{}),null);assert.throws(()=>href(path as Parameters<typeof href>[0],null));assert.equal(resolve(path,{centerId:center,preview:"1"}),null)}
+ assert.equal(resolve("/tos/training",{})?.route.path,"/tos/training/progress");assert.equal(resolve("/tos/training/certificates",{centerId:center})?.route.tab,"certificates");
+ for(const path of ["/tos/training/academy/fnd-02","/tos/training/academy/FND-01","/tos/training/academy/fnd-01/","/tos/training/academy/%66nd-01","/tos/training/academy/fnd-01/result"])assert.equal(resolve(path,{centerId:center}),null,path);
+});

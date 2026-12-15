@@ -19,9 +19,9 @@ export function matchesAcademyScope(proof:AcademyStageProof|undefined,actor:Acad
 }
 export type AcademyRoute="catalog"|ModuleCode;
 const codes:readonly ModuleCode[]=["FND-01","FND-03","FND-04"];
-export function academyCanonicalPath(route:AcademyRoute):string{
- return "/tos/training/academy"+(route==="catalog"?"":"/"+route.toLowerCase());
-}
+export type AcademyCanonicalPath="/tos/training/academy"|"/tos/training/academy/fnd-01"|"/tos/training/academy/fnd-03"|"/tos/training/academy/fnd-04";
+const academyPaths:Record<AcademyRoute,AcademyCanonicalPath>={catalog:"/tos/training/academy","FND-01":"/tos/training/academy/fnd-01","FND-03":"/tos/training/academy/fnd-03","FND-04":"/tos/training/academy/fnd-04"};
+export function academyCanonicalPath(route:AcademyRoute):AcademyCanonicalPath{return academyPaths[route]}
 export function resolveAcademyCanonicalPath(path:string):AcademyRoute|null{
  if(path==="/tos/training/academy")return "catalog";
  return codes.find(c=>academyCanonicalPath(c)===path)??null;

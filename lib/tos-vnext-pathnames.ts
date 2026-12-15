@@ -29,6 +29,10 @@ const STATIC_ROUTES = [
   { path: "/tos/classroom", app: "classroom", tab: null },
   { path: "/tos/training/progress", app: "training", tab: "progress" },
   { path: "/tos/training/certificates", app: "training", tab: "certificates" },
+  { path: "/tos/training/academy", app: "training", tab: "progress" },
+  { path: "/tos/training/academy/fnd-01", app: "training", tab: "progress" },
+  { path: "/tos/training/academy/fnd-03", app: "training", tab: "progress" },
+  { path: "/tos/training/academy/fnd-04", app: "training", tab: "progress" },
 ] as const satisfies readonly {path: string; app: "home" | TosVNextAppId; tab: string | null}[];
 
 export type TosVNextStaticRoute = typeof STATIC_ROUTES[number];

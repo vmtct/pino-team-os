@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {resolveAcademyReviewBindings as resolve,academyFlag as F,academyIds as IDS} from "./pap2821-academy-guarded-inputs.mjs";
+const base={name:"pino-team-os-staging",main:"worker.ho-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",CHECKLIST_M1_REVIEW:"enabled",STUDENT_HOUSE_M1_REVIEW:"native-async",TOS_SHIFT_RUNTIME_ADMISSION:"existing"}};
+const input={[F]:"native-qa-review",[IDS[0]]:"01a00000-1111-7000-8000-000000000001",[IDS[1]]:"01a00000-1111-7000-8000-000000000002",[IDS[2]]:"01a00000-1111-7000-8000-000000000003"};
+test("Academy default disabled, enabled with three distinct protected QA pins preserves other bindings",()=>{assert.equal(resolve(base,{}),base);assert.deepEqual(resolve(base,input).vars,{...base.vars,...input});assert.equal(resolve(base,{...input,[F]:""}),base);assert(!Object.hasOwn(base.vars,F))});
+test("Academy protected config rejects wrong environment, tracked pins, partial/malformed/fake/duplicate inputs",()=>{for(const b of [{...base,name:"pino-team-os"},{...base,keep_vars:true},{...base,vars:{...base.vars,APP_ENV:"production"}},{...base,vars:{...base.vars,[F]:"native-qa-review"}}])assert.throws(()=>resolve(b,input));for(const i of [{[F]:"native-qa-review"},{...input,[F]:"enabled"},{...input,[IDS[1]]:input[IDS[0]]},{...input,[IDS[2]]:"00000000-0000-7000-8000-000000000001"},{...input,[IDS[1]]:""}])assert.throws(()=>resolve(base,i))});
