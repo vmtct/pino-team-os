@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  availableExtraTimeWindows,createExtraTimePayload,formatVietnamTime,caLamExtraTimeHref,caLamIncomeHref,scopedExtraTimeCenter,isCanonicalCaLamExtraTimeSearch,
+  availableExtraTimeWindows,createExtraTimePayload,formatVietnamTime,caLamExtraTimeHref,caLamIncomeHref,extraTimeReturnHref,scopedExtraTimeCenter,isCanonicalCaLamExtraTimeSearch,
   type AttendanceEvidence,type OwnShift,
 } from "./tos-payroll-extra-time-api";
 
@@ -95,4 +95,15 @@ test("PAP-2450 canonical income extra-time return is fixed, Center-scoped and fa
  assert.throws(()=>caLamIncomeHref("bad",true));
  assert.throws(()=>caLamExtraTimeHref("bad",true));
  assert.equal(isCanonicalCaLamExtraTimeSearch(new URL(caLamExtraTimeHref(center),"https://example.test").search),false);
+});
+
+test("PAP-2429 return link waits for admitted Center and never falls into legacy during loading or denial",()=>{
+ const center="01a208c1-8909-7aee-891b-109558e986f9";
+ assert.equal(extraTimeReturnHref("",false),null);
+ assert.equal(extraTimeReturnHref("",true),null);
+ assert.equal(extraTimeReturnHref("",true,true),null);
+ assert.equal(extraTimeReturnHref(center,true,true),"/tos/shift/income?centerId="+center);
+ assert.equal(extraTimeReturnHref(center,true,false),"/tos-v4?from=extra-time&centerId="+center);
+ assert.equal(extraTimeReturnHref(center,false),"/earnings");
+ assert.throws(()=>extraTimeReturnHref("bad",true,true));
 });
