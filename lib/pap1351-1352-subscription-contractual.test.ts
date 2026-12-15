@@ -55,3 +55,16 @@ test("PAP-1352 client exact replay, Center/ID/date/version attestation, no fabri
  for(const invalid of [{...receipt,centerId:other},{...receipt,subscriptionId:other},{...receipt,version:2},{...receipt,contractualEndsOn:"2027-04-01"}])await assert.rejects(editSubscriptionContractEnd(sub,center,body,key,async()=>Response.json({data:invalid})),/Invalid contract edit receipt/);
  await assert.rejects(editSubscriptionContractEnd(sub,center,body,key,async()=>Response.json({error:{message:"Stale version"}},{status:409})),{status:409});
 });
+
+test("PAP-1351 native Detail uses read-only Diary projection, separate from the table and existing four tabs",async()=>{
+ const [native,progress]=await Promise.all([readFile("app/bo/subscriptions/SubscriptionDirectoryDsa.tsx","utf8"),readFile("app/bo/subscriptions/BoSubscriptionDiaryProgress.tsx","utf8")]);
+ assert.match(native,/detailTab==="Detail"&&detail\.row\.centerId===centerId\?<BoSubscriptionDiaryProgress key=\{detail\.id\+":"\+centerId\}/);
+ assert.match(progress,/readSubscriptionDiaryConsumption\(subscriptionId,centerId,ctl\.signal\)/);
+ assert.match(progress,/record\.id!==subscriptionId\|\|record\.centerId!==centerId/);
+ assert.match(progress,/return\(\)=>ctl\.abort\(\)/);
+ assert.match(progress,/load\.value\.status==="UNAVAILABLE"/);
+ assert.match(progress,/consumedSessions:projection\.consumedSessions/);
+ assert.match(progress,/<PropertySections/);
+ assert.match(progress,/canEdit=\{\(\)=>false\}/);
+ assert.doesNotMatch(progress,/historicalBalance|effectiveAvailableUnits|remainingUnits|consumedSessions\s*\?\?\s*0|editSubscriptionContractEnd/);
+});
