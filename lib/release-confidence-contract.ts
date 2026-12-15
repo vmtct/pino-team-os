@@ -26,19 +26,20 @@ export function checkPageContract(root: string, hostname: string, href: string):
   return errors;
 }
 
-const coreApis: ReadonlyArray<{path: string; handler: string; marker: string}> = [
+const coreApis: ReadonlyArray<{path: string; handler: string; marker: string; hostname?:string}> = [
   { path: "/api/bo/learning/missions", handler: "lib/bo-read-handler.ts", marker: 'path === "learning/missions"' },
-  { path: "/api/bo/pinoria/worlds/instances", handler: "lib/bo-read-handler.ts", marker: 'path === "pinoria/worlds/instances"' },
+  { path: "/api/bo/pinoria/avatars/01999999-9999-7999-8999-999999999999/world", handler: "lib/bo-avatar-world-handler.ts", marker: "isBoAvatarWorldPath", hostname: BO_STAGING_HOSTNAME },
   { path: "/api/bo/student-visits", handler: "lib/bo-read-handler.ts", marker: 'path === "student-visits"' },
   { path: "/api/bo/workforce/payroll/periods", handler: "lib/bo-payroll-period-handler.ts", marker: 'workforce/payroll/periods' },
   { path: "/api/bo/workforce/payroll/extra-time/reviews", handler: "lib/bo-payroll-extra-review-handler.ts", marker: 'workforce/payroll/extra-time/reviews' },
   { path: "/api/bo/pinoria/tv-config/policy/head", handler: "lib/bo-read-handler.ts", marker: 'pinoria/tv-config/policy/head' },
 ];
 
-export function checkApiContract(root: string, path: string, handler: string, marker: string): string[] {
+export function checkApiContract(root: string, path: string, handler: string, marker: string, hostname=BO_HOSTNAME): string[] {
   const errors: string[] = [];
   if (!existsSync(join(root, "app/api/bo/[...path]/route.ts"))) errors.push("missing_facade");
-  if (decideHostBoundary(BO_HOSTNAME, path).action !== "next") errors.push("bo_host_denied");
+  if (decideHostBoundary(hostname, path).action !== "next") errors.push("bo_host_denied");
+  if (hostname===BO_STAGING_HOSTNAME&&decideHostBoundary(BO_HOSTNAME,path).action!=="not_found") errors.push("production_api_exposed");
   if (decideHostBoundary(TOS_HOSTNAME, path).action !== "not_found") errors.push("tos_api_exposed");
   const filename = join(root, handler);
   if (!existsSync(filename) || !readFileSync(filename, "utf8").includes(marker)) errors.push("missing_dispatch_target");
@@ -52,6 +53,6 @@ export function verifyReleaseRouteContracts(root: string): string[] {
   for (const href of boHrefs) for (const issue of checkPageContract(root, (href === "/bo/pinoria-avatars" || href === "/bo/classroom-diaries" || href === "/bo/bills" || href === "/bo/piner-posts" || href === "/bo/guests" || href === "/bo/mytime-workshops" || href === "/bo/enrollments") ? BO_STAGING_HOSTNAME : BO_HOSTNAME, href)) problems.push("bo_nav:"+href+":"+issue);
   const tosAppHrefs = [...new Set([...collectNavHrefs([...TOS_HOME_FOOTER, ...TOS_SHIFT_FOOTER, ...TOS_CLASSROOM_FOOTER, ...TOS_TASKS_FOOTER, ...TOS_PINORIA_FOOTER, ...TOS_OPEN_STUDIO_FOOTER, ...TOS_TV_FOOTER]), "/training", "/check-in"])];
   for (const href of tosAppHrefs) for (const issue of checkPageContract(root, TOS_HOSTNAME, href)) problems.push("tos_nav:"+href+":"+issue);
-  for (const api of coreApis) for (const issue of checkApiContract(root, api.path, api.handler, api.marker)) problems.push("bo_api:"+api.path+":"+issue);
+  for (const api of coreApis) for (const issue of checkApiContract(root, api.path, api.handler, api.marker, api.hostname)) problems.push("bo_api:"+api.path+":"+issue);
   return problems;
 }

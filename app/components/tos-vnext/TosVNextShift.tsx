@@ -15,7 +15,7 @@ import {AppBottomNav,AppCard,AppSheet,AppButton,createSlotKeys} from "../tos-ds"
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import styles from "./shift.module.css";
 import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
@@ -70,8 +70,8 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const activeToday=data.assignments.filter(x=>x.centerId===centerId&&x.workDate===localDate&&x.status==="ACTIVE");
  const ambiguousAssignment=!!scopedCamera&&!current&&activeToday.length>1;
  const currentAssignment=data.assignments.find(x=>x.id===current?.assignmentId)??(scopedCamera?uniqueCameraAssignment(data.assignments,centerId,localDate)??undefined:activeToday[0]);
- const latest=data.income?.data[0];
- const paidMinutes=latest?.paidMinutes;
+ const latest=currentIncomePeriod(data.income?.data,localDate);
+ const paidMinutes=data.income?.data[0]?.paidMinutes;
  const monthHistory=monthToDateHistory(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
  function closeSheet(){if(!cameraLocked){setSheet(null);setCheckoutSession(null);setCheckinScope(null);if(checkinScope||checkoutSession)onInteractionChange?.(false)}}
  function finishMockClock(phase:"CHECK_IN"|"CHECK_OUT",outcome:ReviewCameraOutcome){
@@ -145,7 +145,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
     <div className={styles.intro}><span>THU NHẬP</span><h2>{latest?.name??"Thu nhập của tôi"}</h2><p>Theo dõi thu nhập và lịch sử thanh toán.</p></div>
     <section className={styles.hero}><span className={styles.pill}>{latest?.status??"Chưa có kỳ thu nhập"}</span><p>Thu nhập</p><div className={styles.money}>{formatIncome(latest?.amountMinor)}</div><small>{latest?.startDate} {latest?"–":""} {latest?.endDate}</small></section>
     {data.warnings.income&&<p role="alert">{data.warnings.income}</p>}
-    <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
+    <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{!latest&&<p>Chưa có dữ liệu kỳ lương hiện tại.</p>}{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
      ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId,!!onTabChange)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
      :<div className={styles.moneyRow} key={label}><span>{label}</span><strong>{formatIncome(value)}</strong></div>)}<div className={styles.moneyRow}><span>Trạng thái</span><strong>{latest?.status??"—"}</strong></div>{latest?.warnings.map(w=><p key={w}>{w}</p>)}
      <p>Thu nhập theo ngày · Tháng {localDate.slice(0,7)}</p>

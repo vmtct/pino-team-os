@@ -2,6 +2,7 @@ import { callBoAccessCoreWithCredential, type BoAccessCoreBinding, type BoAccess
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
 import { BO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import {handleRunningClassCommand,runningClassCommandMethod} from "./running-class-command-handler";
+import {isRetiredBoWorldInstancePath} from "./bo-world-legacy-boundary";
 
 export interface BoWriteEnv extends TeamAccessEnv {
   PINO_BO_CORE: BoAccessCoreBinding;
@@ -129,16 +130,8 @@ const WEB_CMS_WRITE = /^web-cms\/slots\/[0-9a-f-]{36}\/(draft|publish|rollback)$
 const WARD_LEARNER_WRITE = /^pinoria\/ward\/learners\/[0-9a-f-]{36}\/(grants|revocations|loadout|accessories)$/;
 const PINORIA_ONBOARDING_SET_WRITE = /^pinoria\/onboarding\/sets\/[0-9a-f-]{36}$/;
 const PINORIA_ONBOARDING_GRANT_WRITE = /^pinoria\/onboarding\/(students|staff)\/[0-9a-f-]{36}\/grant$/;
-const PINORIA_WORLD_WRITE = /^(?:pinoria\/worlds|pinoria\/worlds\/[0-9a-f-]{36}|pinoria\/worlds\/[0-9a-f-]{36}\/scenes|pinoria\/worlds\/scenes\/[0-9a-f-]{36}|pinoria\/worlds\/scenes\/[0-9a-f-]{36}\/layers|pinoria\/worlds\/layers\/[0-9a-f-]{36}|pinoria\/worlds\/learners\/[0-9a-f-]{36}\/instances|pinoria\/worlds\/instances\/[0-9a-f-]{36}(?:\/(?:set-live|revoke|reactivate))?|pinoria\/worlds\/instances\/[0-9a-f-]{36}\/scenes\/[0-9a-f-]{36}|pinoria\/worlds\/instances\/[0-9a-f-]{36}\/layers\/[0-9a-f-]{36})$/;
+const PINORIA_WORLD_WRITE = /^(?:pinoria\/worlds|pinoria\/worlds\/[0-9a-f-]{36}|pinoria\/worlds\/[0-9a-f-]{36}\/scenes|pinoria\/worlds\/scenes\/[0-9a-f-]{36}|pinoria\/worlds\/scenes\/[0-9a-f-]{36}\/layers|pinoria\/worlds\/layers\/[0-9a-f-]{36})$/;
 const PINORIA_WORLD_MEDIA = "pinoria/worlds/media";
-
-function isAllowedPinoriaWorldMethod(method: string, path: string): boolean {
-  if (method === "POST") return /^pinoria\/worlds\/learners\/[0-9a-f-]{36}\/instances$/.test(path)
-    || /^pinoria\/worlds\/instances\/[0-9a-f-]{36}\/(?:set-live|revoke|reactivate)$/.test(path);
-  if (method === "PUT") return /^pinoria\/worlds\/instances\/[0-9a-f-]{36}\/(?:scenes|layers)\/[0-9a-f-]{36}$/.test(path);
-  if (method === "DELETE") return /^pinoria\/worlds\/instances\/[0-9a-f-]{36}$/.test(path);
-  return false;
-}
 
 export async function handleBoWriteRequest(
   request: Request,
@@ -149,8 +142,10 @@ export async function handleBoWriteRequest(
   try {
     // PAP-1043 / PAP-2225: exact scoped Staging commands, never generic legacy writes.
     if(runningClassCommandMethod(path))return handleRunningClassCommand(request,env,path);
+    // PAP-2838: no legacy GLOBAL instance command may reach Core.
+    if (isRetiredBoWorldInstancePath(path)) return json({error:{code:"ACCESS_PERMISSION_DENIED",message:"Legacy BO WorldInstance access is retired"}},403);
     // PAP-2097 / PNR-WORLD: definition writes belong to HO. Reject before body, auth or RPC.
-    if (/^pinoria\/worlds(?:\/|$)/.test(path) && !isAllowedPinoriaWorldMethod(request.method, path)) {
+    if (/^pinoria\/worlds(?:\/|$)/.test(path)) {
       return json({ error: { code: "ACCESS_PERMISSION_DENIED", message: "World definition writes are restricted to Head Office" } }, 403);
     }
     // PAP-2050: narrow private service-binding transport; Core authenticates
