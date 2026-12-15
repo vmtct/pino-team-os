@@ -2,7 +2,7 @@
 /** PAP-2816 / PLT-PERSON — native TDD Person Account experience, M1-A local only.
  * Shared renderer components, typed review adapter, no HTTP/write or credentials.
  */
-import {useContext,useState,type FormEvent} from "react";
+import {useContext,useState} from "react";
 import {BoApplicationShellContext} from "@/app/bo/shell/BoApplicationShellContext";
 import {BoDataTable} from "@/app/bo/components/registration/BoDataTable";
 import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
@@ -54,8 +54,7 @@ export function PersonAccountWorkspace({centerId}:{centerId:string}){
  const selected=candidates.find(p=>p.personId===personId)??null;
  const detail=state.accounts.find(a=>a.personId===detailId)??null;
  function closeCreate(){setCreateOpen(false);setPersonId("");setError("");}
- function createAccount(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();
+ function createAccount(){
   if(!selected)return;
   try{
    const next=createReviewAccount(state,centerId,{personId:selected.personId,expectedPersonVersion:selected.personVersion});
@@ -84,13 +83,13 @@ export function PersonAccountWorkspace({centerId}:{centerId:string}){
   <BoDataTable module={personAccountDirectory} rows={rows} loadState="ready" value={table} update={update} page={page} setPage={setPage} onOpen={setDrawer} selected={drawer?.id} onSettings={setSettings} filterOpen={filterOpen} setFilterOpen={setFilterOpen} views={views} changeViews={setViews} activeView={activeView} applyView={applyView} reset={()=>applyView(null)} undo={()=>{}} canUndo={false}/>
   {drawer&&<BoQuickView module={personAccountDirectory} record={drawer} onClose={()=>setDrawer(null)} onDetail={()=>{setDetailId(drawer.id);setDrawer(null);setTab("overview");}}/>}
   {settings&&<BoTableSettings screen={settings} setScreen={setSettings} onClose={()=>setSettings(null)} fields={personAccountDirectory.fields} rows={rows} value={table} update={update} views={views} setViews={setViews} applyView={applyView}/>}
-  {createOpen&&<DrawerFrame title="Tạo tài khoản từ Person" path="Học viên · Tài khoản" onClose={closeCreate} footer={<><button type="button" className="secondary-btn" onClick={closeCreate}>Hủy</button><button type="submit" form="person-account-create-form" className="primary-btn" disabled={!selected}>Tạo tài khoản</button></>}>
-    <form id="person-account-create-form" onSubmit={createAccount}>
+  {createOpen&&<DrawerFrame title="Tạo tài khoản từ Person" path="Học viên · Tài khoản" onClose={closeCreate} footer={<><button type="button" className="secondary-btn" onClick={closeCreate}>Hủy</button><button type="button" onClick={createAccount} className="primary-btn" disabled={!selected}>Tạo tài khoản</button></>}>
+    <div id="person-account-create-fields">
      <PropertySections variant="drawer" fields={personAccountDirectory.fields} record={candidateRecord(selected)} sections={overview} createFields={createFields}/>
      <p className="settings-hint">Tài khoản mới hoạt động ngay. Điều kiện đăng nhập và cấp PIN là nghiệp vụ riêng.</p>
      {!candidates.length&&<p role="status">Không còn Person đủ điều kiện chưa có tài khoản.</p>}
      {error&&<p role="alert">{error}</p>}
-    </form>
+    </div>
   </DrawerFrame>}
  </section>;
 }
