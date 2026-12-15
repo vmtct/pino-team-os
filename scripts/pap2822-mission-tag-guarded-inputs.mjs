@@ -27,3 +27,20 @@ export function resolveMissionTagReviewBindings(config,inputs={}){
  if(archive==="1")vars[missionTagArchiveFlag]="1";
  return {...config,vars};
 }
+
+/** Compare scoped plain-text bindings against actual served metadata. */
+export function verifyMissionTagReviewDeployment(config,versionResponse){
+ const bindings=versionResponse?.result?.resources?.bindings;
+ assert.ok(versionResponse?.success===true&&Array.isArray(bindings),"Mission Tag Worker metadata unavailable");
+ const expected=(name,value)=>{
+  const rows=bindings.filter(b=>b.name===name);
+  if(value===undefined){assert.equal(rows.length,0,"Unexpected dormant Mission Tag binding");return;}
+  assert.ok(rows.length===1&&rows[0].type==="plain_text"&&rows[0].text===value,"Mission Tag binding readback mismatch");
+ };
+ assert.equal(config?.vars?.APP_ENV,"staging");
+ const input=Object.fromEntries(missionTagReviewKeys.filter(k=>Object.hasOwn(config.vars,k)).map(k=>[k,config.vars[k]]));
+ const clean={...config,vars:Object.fromEntries(Object.entries(config.vars).filter(([k])=>!missionTagReviewKeys.includes(k)))};
+ const verified=resolveMissionTagReviewBindings(clean,input);
+ expected("APP_ENV","staging");
+ for(const k of missionTagReviewKeys){assert.equal(config.vars[k],verified.vars[k]);expected(k,verified.vars[k]);}
+}
