@@ -27,7 +27,7 @@ export function HoPersonDirectory({rows,loadState="ready",onRetry,loadDetail,cou
  const preview=Boolean(renderSupportPreview&&!loadDetail&&rows.length===1&&rows[0].id===SUPPORT_FIXTURE_ID);
  const localPls=Boolean(renderPlsReview&&!loadDetail&&!renderSupportPreview&&rows.length===PLS_REVIEW_IDS.length&&PLS_REVIEW_IDS.every(id=>rows.filter(r=>r.id===id).length===1));
  const activeRegistry=localPls?plsPreviewRegistry:preview?previewRegistry:registry;
- const activeSchema=localPls?personPlsPreviewSchema:preview?personPreviewSchema:personSchema;
+
  const context:AuthorizationContext={surface:"HO",authorize:key=>!denied&&loadState!=="denied"&&(key===READ||(preview&&key===VIEW_AS))};
  const person=loadDetail?detail?.id===selected?detail.row:null:rows.find(r=>r.id===selected);
  const status:RecordStatus=loadDetail?detail?.id===selected?detail.status:"loading":person?"ready":"not-found";
@@ -45,8 +45,8 @@ export function HoPersonDirectory({rows,loadState="ready",onRetry,loadDetail,cou
  if(denied||loadState==="denied")return <p role="alert">Bạn không có quyền xem Person.</p>;
  return <>
  {counts&&(counts.students>0||counts.staff>0||(counts.parents??0)>0)&&<p role="status">Student: {counts.students} · Staff: {counts.staff}{counts.parents!==undefined&&<> · Parent: {counts.parents}</>} chưa liên kết Person.</p>}
- <div hidden={mode==="detail"}><TddRenderer view={{kind:"table",mobileMenu:menu("menu-btn"),props:{registry:activeRegistry,schema:activeSchema,context,rows:rows.map(personProjection),query,onQueryChange:setQuery,onOpen:open,status:loadState==="ready"?"ready":loadState==="loading"?"loading":"error",onRetry}}}/></div>
- {mode==="drawer"&&selected&&<TddRenderer view={{kind:"drawer",props:{...common,schema:activeSchema,onClose:close,onDetail:full}}}/>}
- {mode==="detail"&&selected&&<TddRenderer view={{kind:"detail",props:{...common,registry:stageFixture?plsPreviewRegistry:activeRegistry,schema:stageFixture?personPlsPreviewSchema:activeSchema,subject:{type:"person",id:selected},mobileMenu:menu("detail-menu-btn"),onBack:close,returnFocus:()=>opener.current,renderApprovedExtension:stageFixture?(_record,_context,tab)=>tab===PLS_TAB?<TddPreferencePolicy.Provider value="ephemeral"><PersonPlsLogs key={stageFixture.id} result={readReviewProjection(stageFixture.state)}/></TddPreferencePolicy.Provider>:null:localPls&&person&&status==="ready"?(_record,_context,tab)=>tab===PLS_TAB?renderPlsReview?.(person):null:preview&&person&&status==="ready"?(_record,_context,tab)=><div hidden={tab!==VIEW_AS_TAB}>{renderSupportPreview?.(person)}</div>:undefined}}}/>}
+ <div hidden={mode==="detail"}><TddRenderer view={{kind:"table",mobileMenu:menu("menu-btn"),props:{registry:activeRegistry,schema:localPls?personPlsPreviewSchema:preview?personPreviewSchema:personSchema,context,rows:rows.map(personProjection),query,onQueryChange:setQuery,onOpen:open,status:loadState==="ready"?"ready":loadState==="loading"?"loading":"error",onRetry}}}/></div>
+ {mode==="drawer"&&selected&&<TddRenderer view={{kind:"drawer",props:{...common,schema:localPls?personPlsPreviewSchema:preview?personPreviewSchema:personSchema,onClose:close,onDetail:full}}}/>}
+ {mode==="detail"&&selected&&<TddRenderer view={{kind:"detail",props:{...common,registry:stageFixture?plsPreviewRegistry:activeRegistry,schema:stageFixture||localPls?personPlsPreviewSchema:preview?personPreviewSchema:personSchema,subject:{type:"person",id:selected},mobileMenu:menu("detail-menu-btn"),onBack:close,returnFocus:()=>opener.current,renderApprovedExtension:stageFixture?(_record,_context,tab)=>tab===PLS_TAB?<TddPreferencePolicy.Provider value="ephemeral"><PersonPlsLogs key={stageFixture.id} result={readReviewProjection(stageFixture.state)}/></TddPreferencePolicy.Provider>:null:localPls&&person&&status==="ready"?(_record,_context,tab)=>tab===PLS_TAB?renderPlsReview?.(person):null:preview&&person&&status==="ready"?(_record,_context,tab)=><div hidden={tab!==VIEW_AS_TAB}>{renderSupportPreview?.(person)}</div>:undefined}}}/>}
  </>;
 }
