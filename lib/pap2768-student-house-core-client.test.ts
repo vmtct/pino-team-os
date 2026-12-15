@@ -90,3 +90,15 @@ test("Viewer discovers authoritative Visit version without Station query; media 
  raw=wearing();raw.data.visitVersion=1;await assert.rejects(discoverGiftWearing(d,port,signal,p));
  denied=true;const count=requests.length;await assert.rejects(discoverGiftWearing(d,port,signal,p));assert.equal(requests.length,count);
 });
+
+import {tosLearningCoreTarget} from "./tos-completion-get-bridge";
+test("native BFF bridge forwards only exact numeric Gift scope, rejects query/body ambiguity",()=>{
+ const q=new URLSearchParams({...wire,visitVersion:"1"});
+ const url=new URL("https://tos.staging.pinohouse.art/api/tos-learning/"+GIFT_STATION+"?"+q);
+ assert.deepEqual(tosLearningCoreTarget("GET",GIFT_STATION,url,{...wire,visitVersion:"1"}),{path:"/"+GIFT_STATION,body:wire});
+ url.searchParams.append("visitVersion","2");assert.deepEqual(tosLearningCoreTarget("GET",GIFT_STATION,url,wire),{path:"/"+GIFT_STATION,body:{}});
+ assert.deepEqual(tosLearningCoreTarget("POST",GIFT_STATION,url,wire),{path:"/"+GIFT_STATION,body:{}});
+ const post=new URL("https://tos.staging.pinohouse.art/api/tos-learning/"+GIFT_STATION);
+ assert.deepEqual(tosLearningCoreTarget("POST",GIFT_STATION,post,wire),{path:"/"+GIFT_STATION,body:wire});
+ assert.deepEqual(tosLearningCoreTarget("POST",GIFT_TV_WEARING,post,wire),{path:"/"+GIFT_TV_WEARING,body:{}});
+});
