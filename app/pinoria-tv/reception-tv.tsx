@@ -32,6 +32,7 @@ import { dressingReadUrl, parseDressingProjection, type DressingItem } from "@/l
 import styles from "./reception-tv.module.css";
 import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncTvReview";
 import {useNativeGiftStageTv} from "@/app/components/tos-vnext/useNativeGiftStage";
+import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
@@ -684,7 +685,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const nativeGiftReview=stageGiftMount??admittedGiftMount;
   const giftConfigured=!!nativeGiftReview&&!runtimeIdentity&&fixedCenterId===centerId&&nativeGiftMountScope(nativeGiftReview.admission,centerId,staffPolicyRef);
   const rawGiftView=useNativeAsyncTvReview(nativeGiftReview,giftConfigured&&!revoked);
-  const giftView=giftConfigured&&nativeGiftReview?selectNativeGiftTvView(nativeGiftReview.admission,rawGiftView,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked,cursor:cursor.current,inside,scene}):null;
+  const scopedGiftView=giftConfigured&&nativeGiftReview?selectNativeGiftTvView(nativeGiftReview.admission,rawGiftView,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked,cursor:cursor.current,inside,scene}):null;
+  const giftView=nativeGiftReview&&"readLive" in nativeGiftReview?liveGiftTvScene(scopedGiftView,scene):scopedGiftView;
   const giftScene=!!nativeGiftReview&&giftConfigured&&isPinnedGiftScene(nativeGiftReview.admission,scene);
   const giftArrival=giftScene&&scene?.kind==="arrival";
   const giftDressing=giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival)?giftView:null;

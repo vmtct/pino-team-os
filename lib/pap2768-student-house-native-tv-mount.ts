@@ -11,6 +11,9 @@ export type NativeAsyncTvMount=Readonly<{
  // Host provides this simulation-only port after its own server admission.
  readReview:(signal:AbortSignal)=>Promise<Readonly<{seed:NativeAsyncTvSeed;read:NativeAsyncTvRead}>|null>;
 }>;
+/** Real M3 reader, admitted by the same native host. No review seed or mock. */
+export type NativeLiveGiftTvMount=Readonly<{admission:NativeAsyncTvReadAdmission;readLive:(signal:AbortSignal,minimumCursor:number)=>Promise<NativeAsyncTvView|null>}>;
+export type GiftTvMount=NativeAsyncTvMount|NativeLiveGiftTvMount;
 export type NativeTvSceneScope=Readonly<{kind:"arrival"|"departure";pinoriaSelfId:string;sourceType:string;sourceId:string}>;
 export function isPinnedGiftScene(scope:NativeAsyncTvScope,scene:NativeTvSceneScope|null):boolean{
  return !!scene&&scene.pinoriaSelfId===scope.selfId&&scene.sourceType==="STUDENT_VISIT"&&scene.sourceId===scope.visitId;
