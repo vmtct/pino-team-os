@@ -11,16 +11,20 @@ test("exact staging fixture admission only; ordinary mission route remains separ
 
 test("native TDD registry exposes Media only for explicit isolated review; existing Mission schema unchanged",async()=>{const {createMissionM1Boundary,MISSION_M1_ID}=await import("../app/ho/learning/missions/mission-m1-boundary");const {composeTabs}=await import("./workspace-schema");const signal=new AbortController().signal;const original=await createMissionM1Boundary().open(signal);assert.deepEqual(composeTabs(original.adapter.schema).map(t=>t.id),["overview","history"]);const b=createMissionM1Boundary(MISSION_M1_ID,undefined,true),r=await b.open(signal);assert.deepEqual(composeTabs(r.adapter.schema).map(t=>t.id),["overview","media","history"]);assert.ok(b.mediaReview);assert.ok(b.mediaReview.save(0,a,[b.mediaReview.read().hero??c]).ok);const originalRecord=await r.adapter.detail(MISSION_M1_ID,signal);assert.equal(originalRecord?.row.plsValue,30);assert.equal(originalRecord?.version,"1");assert.equal(createMissionM1Boundary().mediaReview,undefined);});
 
-test("canonical module M1-B requires no preview query and is admitted by guarded Staging config only",async()=>{
+test("PAP-2822 separates the canonical catalogue from explicit PAP-2532 Media review without changing admission",async()=>{
  const {readFileSync}=await import("node:fs");
  const actor={entitled:true,userId:"synthetic-authority-test",permissionKeys:["catalog.learning.view","learning.mission.manage"]};
  const stage=JSON.parse(readFileSync("wrangler.ho-staging.json","utf8"));
  assert.equal(stage.name,"pino-team-os-staging");assert.equal(stage.vars.APP_ENV,"staging");assert.equal(stage.vars.HO_MISSION_MEDIA_STAGE_REVIEW,"1");assert.equal(stage.keep_vars,false);
  assert.doesNotMatch(readFileSync("wrangler.staging.jsonc","utf8"),/HO_MISSION_MEDIA_STAGE_REVIEW/);
  assert.ok(readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8").includes("fs.readFileSync('./wrangler.ho-staging.json'"));
- for(const query of ["","utm_source=qa","mediaReview=1"]){const p=new URLSearchParams(query);assert.equal(isMissionMediaReviewLocation(p),true);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art",stage.vars.HO_MISSION_MEDIA_STAGE_REVIEW,p,actor),true);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art",undefined,p,actor),false);assert.equal(missionMediaReviewAllowed("production","ho.staging.pinohouse.art","1",p,actor),false);}
- for(const query of ["record=01900000-0000-7000-8000-000000000002","record=MISSION-MOCK-001","record=","mediaReview=1&record=real","mediaReview=1&mediaReview=1","tab=media"]){const p=new URLSearchParams(query);assert.equal(isMissionMediaReviewLocation(p),false);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art","1",p,actor),false);}
+ for(const query of ["mediaReview=1","mediaReview=1&utm_source=qa"]){const p=new URLSearchParams(query);assert.equal(isMissionMediaReviewLocation(p),true);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art",stage.vars.HO_MISSION_MEDIA_STAGE_REVIEW,p,actor),true);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art",undefined,p,actor),false);assert.equal(missionMediaReviewAllowed("production","ho.staging.pinohouse.art","1",p,actor),false);}
+ for(const query of ["","utm_source=qa","record=01900000-0000-7000-8000-000000000002","record=MISSION-MOCK-001","record=","mediaReview=1&record=real","mediaReview=1&mediaReview=1","tab=media"]){const p=new URLSearchParams(query);assert.equal(isMissionMediaReviewLocation(p),false);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art","1",p,actor),false);}
  const b=await import("../app/ho/learning/missions/mission-m1-boundary");
- const fixture=b.createMissionM1Boundary(undefined,undefined,true);
- const r=await fixture.open(new AbortController().signal);assert.equal(r.navigation.read().kind,"table");assert.equal((await r.adapter.list(fixture.query,new AbortController().signal)).total,1);
+ const {parseMissionIntegratedQuery}=await import("../app/ho/learning/missions/mission-m1-query");
+ for(const query of ["","utm_source=qa","record=01900000-0000-7000-8000-000000000002"])assert.notEqual(parseMissionIntegratedQuery(new URLSearchParams(query)),null);
+ assert.equal(parseMissionIntegratedQuery(new URLSearchParams("mediaReview=1")),null);
+ const fixture=b.createMissionM1Boundary(b.MISSION_M1_ID,undefined,true);
+ const r=await fixture.open(new AbortController().signal);assert.equal(r.navigation.read().kind,"detail");assert.equal(r.navigation.read().recordId,b.MISSION_M1_ID);assert.equal((await r.adapter.list(fixture.query,new AbortController().signal)).total,1);
+ r.navigation.change({kind:"table",tab:"overview",query:fixture.query});assert.equal(r.navigation.read().kind,"table");
 });
