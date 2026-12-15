@@ -105,7 +105,7 @@ export function createMissionTagAssociationReview(admission:Admission,deps:Depen
       fail(409,"REVIEW_SNAPSHOT_CHANGED");
     return Object.freeze({mode:"M1B_EPHEMERAL_ASSOCIATION",recordId:id,coreVersion:m.version,reviewRevision:current.reviewRevision,status:m.status,tags});
   }
-  async function save(captured:AssociationReviewSnapshot,ids:readonly string[],requestKey:string,signal:AbortSignal):Promise<ReviewSaveResult>{
+  async function save(captured:AssociationReviewSnapshot,ids:readonly string[],requestKey:string,signal:AbortSignal,eligible:()=>boolean=()=>true):Promise<ReviewSaveResult>{
     const denied=(reason:string):ReviewSaveResult=>({status:"denied",reason});
     const conflict=(reason:string):ReviewSaveResult=>({status:"conflict",reason});
     const error=(reason:string):ReviewSaveResult=>({status:"error",reason});
@@ -114,7 +114,9 @@ export function createMissionTagAssociationReview(admission:Admission,deps:Depen
       !Array.isArray(ids)||ids.some(x=>typeof x!=="string"||!uuid.test(x))||new Set(ids).size!==ids.length)
       return error("REVIEW_COMMAND_INVALID");
     try{
+      if(!eligible())return denied("REVIEW_ACTION_SCOPE_CHANGED");
       const m=await mission(captured.recordId,signal,true);
+      if(!eligible())return denied("REVIEW_ACTION_SCOPE_CHANGED");
       if(m.version!==captured.coreVersion)return conflict("REVIEW_CORE_VERSION_CHANGED");
       const fingerprint=JSON.stringify([m.id,captured.coreVersion,captured.reviewRevision,sorted(ids)]);
       const receiptKey=admission.actorId+":"+requestKey;
@@ -133,6 +135,7 @@ export function createMissionTagAssociationReview(admission:Admission,deps:Depen
       const finalScope=await authorize(signal,true);
       if(existing.some(t=>t.status==="ARCHIVED"&&!ids.includes(t.id)&&!deps.canDetachArchived(t.id,finalScope)))return denied("REVIEW_ARCHIVED_DETACH_DENIED");
       signal.throwIfAborted();
+      if(!eligible())return denied("REVIEW_ACTION_SCOPE_CHANGED");
       // No await between final state comparison and in-memory receipt commit.
       const replay=receipts.get(receiptKey);
       if(replay)return replay.fingerprint===fingerprint?Object.freeze({...replay.result,replayed:true}):conflict("REVIEW_REPLAY_PAYLOAD_MISMATCH");

@@ -30,6 +30,18 @@ export function missionTagNativeAdmission(input:AdmissionInput):MissionTagNative
  return Object.freeze({environment:"staging",enabled:true,actorId:actor.userId,
    emptyAssociationBaseline:Object.freeze([...MISSION_TAG_REVIEW_IDS]),allowArchivedDetach:input.allowArchivedDetach===true});
 }
+/** Trusted server config only. A missing or non-exact baseline disables
+ * review. Verify persisted associations are empty for the exact QA fixtures
+ * immediately before enabling the Staging review config.
+ */
+export function missionTagNativeAdmissionFromConfig(input:Omit<AdmissionInput,"emptyAssociationBaseline"|"allowArchivedDetach">&{
+ emptyBaseline:unknown; archivedDetachFlag?:unknown
+}):MissionTagNativeAdmission|null{
+ if(input.flag!=="1"||typeof input.emptyBaseline!=="string")return null;
+ let value:unknown;try{value=JSON.parse(input.emptyBaseline)}catch{return null}
+ if(!Array.isArray(value)||value.some(x=>typeof x!=="string"))return null;
+ return missionTagNativeAdmission({...input,emptyAssociationBaseline:value,allowArchivedDetach:input.archivedDetachFlag==="1"});
+}
 /** Structural subset of the canonical surfaceSession("HO") contract. */
 type NativeSession=Readonly<{
  origin:string;scope:Readonly<{surface:"HO"|"BO"}>;

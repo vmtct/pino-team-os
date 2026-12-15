@@ -33,7 +33,8 @@ export async function openMissionTagNativeWorkspace(admission:MissionTagNativeAd
   return Object.freeze({adapter,navigation,projection,review,admission,dispose});
  }catch(error){projection.clear();review.dispose();throw error}
 }
-type Ready=Awaited<ReturnType<typeof openMissionTagNativeWorkspace>>;
+export type MissionTagWorkspaceReady=Awaited<ReturnType<typeof openMissionTagNativeWorkspace>>;
+type Ready=MissionTagWorkspaceReady;
 type Edit={anchor:HTMLElement;snapshot:AssociationReviewSnapshot;options:readonly MissionRegistryTag[];keys:Map<string,string>};
 function matchingChoices(tags:readonly MissionRegistryTag[],query:string){
  const q=query.trim().toLocaleLowerCase("vi");
@@ -48,45 +49,51 @@ function canManage(ready:Ready,record:BoRecord,canEdit:(id:string)=>boolean){
   ready.adapter.context.authorize("global_tag.definition.view")&&ready.adapter.context.authorize("learning.mission.manage")&&
   ready.projection.snapshotFor(record)?.status==="ACTIVE"&&canEdit(record.id);
 }
-function Property({ready,record,canEdit,onSaved}:{ready:Ready;record:BoRecord;canEdit:(id:string)=>boolean;onSaved:()=>void}){
+function Property({ready,record,canEdit,acquireActionLock,onSaved}:{ready:Ready;record:BoRecord;canEdit:(id:string)=>boolean;acquireActionLock:(id:string)=>(()=>void)|null;onSaved:()=>void}){
  const snap=ready.projection.snapshotFor(record);
  const [edit,setEdit]=useState<Edit|null>(null),[query,setQuery]=useState(""),[pending,setPending]=useState(false),[error,setError]=useState("");
  const read=useRef<AbortController|null>(null);
- useEffect(()=>()=>read.current?.abort(),[ready,record.id]);
+ const actionLock=useRef<(()=>void)|null>(null);
+ const release=()=>{const unlock=actionLock.current;actionLock.current=null;unlock?.()};
+ useEffect(()=>()=>{read.current?.abort();release()},[ready,record.id]);
  const allowed=()=>canManage(ready,record,canEdit);
- const close=()=>{read.current?.abort();setEdit(null);setPending(false)};
+ const eligible=()=>actionLock.current!==null&&allowed();
+ const close=()=>{read.current?.abort();release();setEdit(null);setPending(false)};
  const open=async(anchor:HTMLElement)=>{
-  if(!allowed()||pending)return;
+  if(!allowed()||pending||actionLock.current)return;
+  const unlock=acquireActionLock(record.id);if(!unlock)return;
+  actionLock.current=unlock;
   read.current?.abort();const ctl=new AbortController();read.current=ctl;setPending(true);setError("");setQuery("");
+  let opened=false;
   try{
    const fresh=await ready.review.read(record.id,ctl.signal),options=await ready.review.choices(ctl.signal);
    ctl.signal.throwIfAborted();
-   if(!anchor.isConnected||!allowed()||fresh.coreVersion!==snap?.coreVersion||fresh.reviewRevision!==snap.reviewRevision){
+   if(!anchor.isConnected||!eligible()||fresh.coreVersion!==snap?.coreVersion||fresh.reviewRevision!==snap.reviewRevision){
     setError("Mission hoặc nhãn đã thay đổi. Mở lại bản ghi.");return;
    }
-   setEdit({anchor,snapshot:fresh,options,keys:new Map()});
+   setEdit({anchor,snapshot:fresh,options,keys:new Map()});opened=true;
   }catch{if(!ctl.signal.aborted)setError("Không tải được danh mục nhãn.")}
-  finally{if(!ctl.signal.aborted)setPending(false)}
+  finally{if(!opened&&actionLock.current===unlock)release();if(!ctl.signal.aborted)setPending(false)}
  };
- const canDetach=(id:string)=>allowed()&&ready.admission.allowArchivedDetach&&edit?.snapshot.tags.some(t=>t.id===id&&t.status==="ARCHIVED")===true;
+ const canDetach=(id:string)=>eligible()&&ready.admission.allowArchivedDetach&&edit?.snapshot.tags.some(t=>t.id===id&&t.status==="ARCHIVED")===true;
  return <>
  {allowed()?<button type="button" className="v24-prop-value writable" aria-label="Sửa Nhãn" disabled={pending} onClick={e=>void open(e.currentTarget)}><Labels snapshot={snap}/><span className="v24-edit-glyph" aria-hidden="true">✎</span></button>:<span className="v24-prop-value readonly" aria-label="Chỉ đọc Nhãn"><Labels snapshot={snap}/></span>}
  {error&&<span role="alert">{error}</span>}
  {edit&&<TagPicker anchor={edit.anchor} surface="ho" value={edit.snapshot.tags.map(t=>t.id)} selectedTags={edit.snapshot.tags}
- options={matchingChoices(edit.options,query)} query={query} onQueryChange={setQuery} canEdit={allowed} canDetachArchived={canDetach}
+ options={matchingChoices(edit.options,query)} query={query} onQueryChange={setQuery} canEdit={eligible} canDetachArchived={canDetach}
  onCommit={async(ids,{signal}):Promise<TagCommitResult>=>{
-  if(!allowed())return {status:"denied"};
+  if(!eligible())return {status:"denied"};
   const fingerprint=JSON.stringify([...ids].sort());
   let key=edit.keys.get(fingerprint);
   if(!key){key=missionTagRequestKey();edit.keys.set(fingerprint,key)}
-  const result=await ready.review.save(edit.snapshot,ids,key,signal);
+  const result=await ready.review.save(edit.snapshot,ids,key,signal,eligible);
   return result.status==="saved"?{status:"saved",value:result.value}:{status:result.status};
  }} onSaved={()=>{onSaved()}} onClose={close}/>}</>;
 }
 type PresentationProps=Omit<SurfaceWorkspaceProps<MissionTagFields>,"adapter"|"navigation"|"initialQuery"|"renderReadOnlyCell"|"readOnlyCellLabel"|"renderReadOnlyProperty"|"hasEditablePropertyPresentation"> & {
- ready:Ready;canEdit:(recordId:string)=>boolean;
+ ready:Ready;canEdit:(recordId:string)=>boolean;acquireActionLock:(recordId:string)=>(()=>void)|null;
 };
-export function MissionTagNativePresentation({ready,canEdit,tableHeaderActions,...props}:PresentationProps){
+export function MissionTagNativePresentation({ready,canEdit,acquireActionLock,tableHeaderActions,...props}:PresentationProps){
  const [filter,setFilter]=useState<readonly string[]>([]),[search,setSearch]=useState(""),[choices,setChoices]=useState<readonly MissionRegistryTag[]>([]);
  const [state,setState]=useState<"idle"|"loading"|"ready"|"error">("idle");
  const request=useRef<AbortController|null>(null);
@@ -108,5 +115,5 @@ export function MissionTagNativePresentation({ready,canEdit,tableHeaderActions,.
  renderReadOnlyCell={(r,f)=>f.key==="tagIds"?<Labels snapshot={ready.projection.snapshotFor(r)}/>:undefined}
  readOnlyCellLabel={(r,f)=>f.key==="tagIds"?missionTagLabel(ready.projection.snapshotFor(r)?.tags??null):undefined}
  hasEditablePropertyPresentation={(r,f)=>f.key==="tagIds"&&canManage(ready,r,canEdit)}
- renderReadOnlyProperty={(r,f,saved)=>f.key==="tagIds"?<Property key={r.id} ready={ready} record={r} canEdit={canEdit} onSaved={()=>{saved();void refresh()}}/>:undefined}/>;
+ renderReadOnlyProperty={(r,f,saved)=>f.key==="tagIds"?<Property key={r.id} ready={ready} record={r} canEdit={canEdit} acquireActionLock={acquireActionLock} onSaved={()=>{saved();void refresh()}}/>:undefined}/>;
 }
