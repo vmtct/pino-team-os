@@ -117,6 +117,11 @@ export function caLamIncomeHref(centerId:string,canonical=false){
  }
  return "/tos-v4?"+new URLSearchParams({from:"extra-time",centerId});
 }
+/** No return link until the Staff Center context has been admitted. */
+export function extraTimeReturnHref(centerId:string,fromCaLam:boolean,canonical=false):string|null{
+ if(!centerId)return null;
+ return fromCaLam?caLamIncomeHref(centerId,canonical):"/earnings";
+}
 export function isCanonicalCaLamExtraTimeSearch(search:string):boolean{
  const query=new URLSearchParams(search);
  return query.size===3&&query.getAll("navigation").length===1&&query.get("navigation")==="canonical"&&
