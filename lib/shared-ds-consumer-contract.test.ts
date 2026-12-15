@@ -17,6 +17,13 @@ test("PAP-1170 PINO package exact artifact",()=>{
  // PAP-2363 / PLT-LEAD: pin exact released artifact and retain every historical digest.
  const expected = [
    [
+     "0.4.5",
+     "7cd138a7ece3673d2736acdce50edc97caccc52b",
+     "e7611b25c5946fcb652ed10ca5e0f59c11350a70",
+     10,
+     "c231435681fe23eec6b918305c1b0f1101fe232d468047d159874deff5792822"
+   ],
+   [
      "0.4.4",
      "77bd9b23a85e6d9167a14bb7ea8f7385411de424",
      "577d43110b781afd954a1d3d3eb3d5dac53e4f",

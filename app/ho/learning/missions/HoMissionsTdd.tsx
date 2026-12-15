@@ -58,7 +58,7 @@ type PathState =
   | { state: "idle" | "loading" | "error"; message?: string }
   | { state: "ready"; choices: readonly MissionPathChoice[] };
 /** PAP-1207: Create/Edit/Archive use canonical TDD Action Host; no local mutation buttons. */
-export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension}:{boundary?:MissionBoundary;detailApprovedExtension?:SurfaceWorkspaceProps<F>["detailApprovedExtension"]} = {}) {
+export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension,detailOverview}:{boundary?:MissionBoundary;detailApprovedExtension?:SurfaceWorkspaceProps<F>["detailApprovedExtension"];detailOverview?:SurfaceWorkspaceProps<F>["detailOverview"]} = {}) {
   const [scopedReady, setReady] = useState<(Ready & {boundary:MissionBoundary}) | null>(null);
   const ready=scopedReady?.boundary===boundary?scopedReady:null;
   const [error, setError] = useState("");
@@ -287,7 +287,7 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     {uncertain ? <p role="alert">Lệnh ghi chưa được xác minh. Không gửi lại thao tác hoặc mở form mới trước khi đối chiếu Mission trên Core.</p> : null}
     {error ? <p role="alert">{error} <button type="button" onClick={() => { setReady(null); setError(""); setRetry(n => n + 1); }}>Thử lại</button></p> :
       ready ? <>
-        <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />
+        <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailOverview={boundary.preview&&boundary.mediaReview?detailOverview:undefined} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />
         {mode ? <TddRenderer view={{ kind: "form", props: {
           registry: ready.adapter.registry, schema: ready.adapter.schema, context: ready.adapter.context,
           mode, ...(mode === "edit" ? { recordId: editTarget?.id } : {}),
