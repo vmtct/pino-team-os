@@ -49,15 +49,16 @@ async function get(session:ReaderSession,path:string,signal:AbortSignal){
  signal.throwIfAborted();
  return res;
 }
-function decodeProjectedPage(raw:unknown,query:URLSearchParams){
+function decodeProjectedPage(raw:unknown,query:URLSearchParams):{items:PersonAccountReadRow[];next:string|null}{
  const payload=dict(raw),data=dict(payload.data);
  if(data.scopeCenterId!==center||!Array.isArray(data.items))return fail();
  // The BFF's positive projection drops the redundant compatibility label.
  // Reconstitute only deterministic validation fields, not data or authority.
  const items=data.items.map(x=>{const row=dict(x);return{...row,displayName:row.fullName,roleEligibility:Array.isArray(row.roles)&&row.roles.some(v=>v!=="Staff")?"ELIGIBLE_ACTOR_LINK":"STAFF_ONLY"};});
  const parsed=projectPersonAccountRead({data:{...data,items}},personAccountReadRequest(PERSON_ACCOUNT_PATH,new URL(origin+"/api/bo/"+PERSON_ACCOUNT_PATH+"?"+query)));
- if(!("items" in parsed.data))return fail();
- return{items:parsed.data.items,next:parsed.data.nextPersonId};
+ const result=parsed.data;
+ if(!("items" in result)||!Array.isArray(result.items)||!(result.nextPersonId===null||canonical(result.nextPersonId)))return fail();
+ return{items:result.items,next:result.nextPersonId};
 }
 async function collectAccounts(session:ReaderSession,signal:AbortSignal){
  const all:PersonAccountReadRow[]=[];let cursor:string|null=null;
@@ -78,7 +79,7 @@ async function collectPicker(session:ReaderSession,signal:AbortSignal){
   if(response.status===403&&i===0)return null;
   if(!response.ok)return fail();
   const d=dict(dict(await response.json()).data);if(d.scopeCenterId!==center)return fail();
-  const p=page(d.items,d.nextPersonId,cursor,pickerRow);all.push(...p.items);cursor=p.next;
+  const p:{items:PickerPerson[];next:string|null}=page<PickerPerson>(d.items,d.nextPersonId,cursor,pickerRow);all.push(...p.items);cursor=p.next;
   if(cursor===null)return all;
  }
  return fail();
