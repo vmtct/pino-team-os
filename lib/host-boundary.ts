@@ -406,6 +406,11 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     const attributeLifecycle = /^\/api\/ho\/custom-attributes\/definitions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/lifecycle$/.test(p);
     if (attributeLifecycle) return {action: method === "POST" ? "next" : "not_found"};
     if (attributeBase || attributeDetail) return {action: (attributeBase ? method === "GET" || method === "POST" : method === "GET" || (method === "PATCH" && !p.endsWith("/history"))) ? "next" : "not_found"};
+    // PAP-2865: exact native HO Assignment read; the facade and Core recheck Founder and Center.
+    if (pathname === "/api/ho/learning/mission-assignments" || pathname.startsWith("/api/ho/learning/mission-assignments/")) {
+      const exact = /^\/api\/ho\/learning\/mission-assignments(?:\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?$/.test(pathname);
+      return { action: exact && method === "GET" ? "next" : "not_found" };
+    }
     // PAP-1594: Founder-only Path directory GET; all non-GET verbs remain hidden.
     if (p === "/api/ho/learning/paths") return { action: method === "GET" ? "next" : "not_found" };
     // PAP-1221: HO Staging-only Diary GLOBAL read, exact collection/UUID detail.
