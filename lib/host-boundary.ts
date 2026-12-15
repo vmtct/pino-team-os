@@ -1,3 +1,4 @@
+import {globalTagDefinitionHostDecision} from "./global-tag-host-contract";
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
 import {matchStaffCurrentProfilePath} from "./staff-current-profile-path";
 import {matchStaffContactCorrectionPath} from "./staff-current-contact-correction";
@@ -50,6 +51,8 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  const globalTag = globalTagDefinitionHostDecision(host, pathname, method);
+  if (globalTag) return { action: globalTag };
   const studentHouse=studentHouseIngress(hostname,pathname,method);
   if(studentHouse)return {action:studentHouse};
   // PAP-1017: an unmounted HO Production host must never use the generic BO fallback.
