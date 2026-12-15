@@ -27,13 +27,16 @@ export type CreateDrawerField = {
   readonly control?: ReactNode;
 };
 /** Drawer uses property rows, never the viewport-driven Full Detail grid. */
-export function PropertySections({ fields, record, sections, variant, canEdit, onEdit, sectionActions, labelWidth = 160, onLabelWidthChange, createFields, directControl }: {
+export function PropertySections({ fields, record, sections, variant, canEdit, onEdit, sectionActions, labelWidth = 160, onLabelWidthChange, createFields, directControl, renderReadOnlyValue, hasEditablePresentation }: {
   readonly fields: readonly BoField[]; readonly record: BoRecord;
   readonly sections: readonly { readonly id: string; readonly label: string; readonly fields: readonly string[]; readonly collapsed?: boolean }[];
   readonly variant: "drawer" | "detail"; readonly legacyStyles?: boolean;
   readonly sectionActions?: (sectionId: string) => ReactNode;
   readonly createFields?: Readonly<Record<string, CreateDrawerField>>;
   readonly directControl?: (field: BoField) => ReactNode | undefined;
+  readonly renderReadOnlyValue?: (record: BoRecord, field: BoField) => ReactNode | undefined;
+  /** Indicates that an opted-in authorized presentation supplies its own edit action. */
+  readonly hasEditablePresentation?: (record: BoRecord, field: BoField) => boolean;
   readonly canEdit?: (field: BoField) => boolean;
   readonly onEdit?: (field: BoField, anchor: HTMLButtonElement) => void;
   readonly labelWidth?: number;
@@ -74,11 +77,12 @@ export function PropertySections({ fields, record, sections, variant, canEdit, o
     return <Shell key={section.id} className={variant === "drawer" ? "property-section" : "v24-prop-section"} data-tdd-create={createFields ? "" : undefined} data-tdd-properties={variant} data-tdd-detail-resize={variant === "detail" ? "" : undefined}
     data-tdd-collapsed={Shell === "details" ? "" : undefined}
     style={variant === "detail" ? { "--tdd-detail-label-width": String(labelWidth) + "px" } as CSSProperties : undefined}>
-    {variant === "drawer" ? section.collapsed ? <summary>{section.label}</summary> : <h3>{section.label}</h3> : <div className="v24-section-heading"><div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><h4>{section.label}</h4>{sectionActions?.(section.id)}</div>{!section.fields.some(key => { const field = fields.find(f => f.key === key); return !!(field && onEdit && canEdit?.(field)); }) && <span className="v24-lock" aria-label="Chỉ đọc">⌁</span>}</div>}
+    {variant === "drawer" ? section.collapsed ? <summary>{section.label}</summary> : <h3>{section.label}</h3> : <div className="v24-section-heading"><div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><h4>{section.label}</h4>{sectionActions?.(section.id)}</div>{!section.fields.some(key => { const field = fields.find(f => f.key === key); return !!(field && ((onEdit && canEdit?.(field)) || (field.readonly && renderReadOnlyValue && hasEditablePresentation?.(record, field)))); }) && <span className="v24-lock" aria-label="Chỉ đọc">⌁</span>}</div>}
     <div className={variant === "detail" ? "v24-prop-grid" : undefined}>{section.fields.map((key, index) => {
       const field = fields.find(f => f.key === key); if (!field) return null;
       const editable = Boolean(onEdit && canEdit?.(field));
       const direct = editable ? directControl?.(field) : undefined;
+      const readOnlyValue = !editable && field.readonly ? renderReadOnlyValue?.(record, field) : undefined;
       const creator = variant === "drawer" ? createFields?.[key] : undefined;
       return variant === "drawer" ? <div className="property-row" key={key} data-tdd-field={key}>
         {creator ? <label className="property-label" htmlFor={creator.id}><small>{field.icon}</small>{creator.label ?? field.label}</label>
@@ -89,7 +93,7 @@ export function PropertySections({ fields, record, sections, variant, canEdit, o
               aria-required={creator.required || undefined} required={creator.required} maxLength={creator.maxLength}
               autoComplete={creator.autoComplete} ref={creator.inputRef} value={creator.value} disabled={creator.disabled}
               onChange={e => creator.onChange(e.target.value)} />)
-        : direct !== undefined ? <div className="property-control" data-prop={key}>{direct}</div> : editable ? <button type="button" className="v24-prop-value writable" data-prop={key} data-detail-edit={key}
+        : readOnlyValue !== undefined ? <div className="property-control" data-prop={key}>{readOnlyValue}</div> : direct !== undefined ? <div className="property-control" data-prop={key}>{direct}</div> : editable ? <button type="button" className="v24-prop-value writable" data-prop={key} data-detail-edit={key}
             aria-label={"Sửa " + field.label} onClick={event => onEdit?.(field, event.currentTarget)}>
             <BoValue field={field} value={record[key]} full /><span className="v24-edit-glyph" aria-hidden="true">✎</span>
           </button> : <div className="v24-prop-value readonly" aria-label={"Chỉ đọc " + field.label} data-prop={key}>
@@ -108,7 +112,7 @@ export function PropertySections({ fields, record, sections, variant, canEdit, o
             onKeyDown={keyboardResize}
           /> : null}
         </div>
-        {direct !== undefined ? <div className="v24-prop-value" data-prop={key}>{direct}</div> : editable ? <button type="button" className="v24-prop-value writable" data-prop={key} data-detail-edit={key} aria-label={"Sửa " + field.label} onClick={event => onEdit?.(field, event.currentTarget)}>
+        {readOnlyValue !== undefined ? <div className="v24-prop-value" data-prop={key}>{readOnlyValue}</div> : direct !== undefined ? <div className="v24-prop-value" data-prop={key}>{direct}</div> : editable ? <button type="button" className="v24-prop-value writable" data-prop={key} data-detail-edit={key} aria-label={"Sửa " + field.label} onClick={event => onEdit?.(field, event.currentTarget)}>
           <BoValue field={field} value={record[key]} full /><span className="v24-edit-glyph" aria-hidden="true">✎</span>
         </button> : <div className="v24-prop-value readonly" aria-label={"Chỉ đọc " + field.label}>
           <BoValue field={field} value={record[key]} full /><span className="v24-lock" aria-hidden="true">⌁</span>
