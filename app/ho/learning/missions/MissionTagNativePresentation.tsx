@@ -1,0 +1,112 @@
+"use client";
+/** PAP-2822 — composable native HO Mission review presentation.
+ * Parent canonical route owns admission and existing Mission action coordination.
+ * This module never mounts a route or writes Core. Unknown associations stay unknown.
+ */
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {TagBadge,TagPicker,TagFilter,type TagCommitResult} from "@pino/design-system/react";
+import {SurfaceWorkspace,type SurfaceWorkspaceProps} from "@/app/components/workspace-adapters/SurfaceWorkspace";
+import {TddRegistry} from "@/lib/workspace-schema";
+import {surfaceSession} from "@/lib/workspace-adapters/session";
+import {bindSurface} from "@/lib/workspace-adapters/adapter";
+import {browserTddNavigation} from "@/lib/workspace-adapters/navigation";
+import type {BoRecord} from "@/lib/bo-registration";
+import {BoApiError} from "@/lib/bo-api-error";
+import {missionIntegratedProvider} from "./schema";
+import {bindMissionTagNativeReview,type MissionTagNativeAdmission} from "@/lib/mission-tag-native-review-session";
+import type {AssociationReviewSnapshot} from "@/lib/mission-tag-association-review";
+import type {MissionRegistryTag} from "@/lib/mission-global-tag-registry";
+import {createMissionTagProvider,filterMissionTagAdapter,missionTagDefinition,missionTagQuery,missionTagLabel,isMissionTagReviewRecord,type MissionTagFields} from "./mission-tag-tdd-projection";
+
+import {missionTagRequestKey} from "./mission-tag-request-key";
+export async function openMissionTagNativeWorkspace(admission:MissionTagNativeAdmission,signal:AbortSignal){
+ const session=surfaceSession("HO",undefined);
+ const review=bindMissionTagNativeReview(admission,session);
+ const projection=createMissionTagProvider(missionIntegratedProvider,review,session.context.authorize);
+ try{
+  const adapter=await bindSurface(session,{registry:new TddRegistry(),definition:missionTagDefinition,provider:projection.provider},signal);
+  if(adapter.userId!==admission.actorId||!adapter.context.authorize("global_tag.definition.view")||!adapter.context.authorize("learning.mission.manage"))throw new BoApiError(403,"Mission tag review denied.",null);
+  signal.throwIfAborted();
+  const navigation=browserTddNavigation("HO","missions",missionTagQuery);
+  let closed=false;
+  const dispose=()=>{if(!closed){closed=true;projection.clear();review.dispose();adapter.dispose()}};
+  return Object.freeze({adapter,navigation,projection,review,admission,dispose});
+ }catch(error){projection.clear();review.dispose();throw error}
+}
+type Ready=Awaited<ReturnType<typeof openMissionTagNativeWorkspace>>;
+type Edit={anchor:HTMLElement;snapshot:AssociationReviewSnapshot;options:readonly MissionRegistryTag[];keys:Map<string,string>};
+function matchingChoices(tags:readonly MissionRegistryTag[],query:string){
+ const q=query.trim().toLocaleLowerCase("vi");
+ return tags.filter(t=>t.label.toLocaleLowerCase("vi").includes(q));
+}
+function Labels({snapshot}:{snapshot:AssociationReviewSnapshot|null}){
+ if(!snapshot)return <span aria-label="Nhãn chưa có dữ liệu">—</span>;
+ return <span style={{display:"inline-flex",alignItems:"center",flexWrap:"wrap",gap:4,minWidth:0}}>{snapshot.tags.length?snapshot.tags.map(t=><TagBadge key={t.id} tag={t}/>):<span className="pds-tag-missing">Chưa gắn nhãn</span>}</span>;
+}
+function canManage(ready:Ready,record:BoRecord,canEdit:(id:string)=>boolean){
+ return isMissionTagReviewRecord(record.id)&&ready.adapter.context.authorize("catalog.learning.view")&&
+  ready.adapter.context.authorize("global_tag.definition.view")&&ready.adapter.context.authorize("learning.mission.manage")&&
+  ready.projection.snapshotFor(record)?.status==="ACTIVE"&&canEdit(record.id);
+}
+function Property({ready,record,canEdit,onSaved}:{ready:Ready;record:BoRecord;canEdit:(id:string)=>boolean;onSaved:()=>void}){
+ const snap=ready.projection.snapshotFor(record);
+ const [edit,setEdit]=useState<Edit|null>(null),[query,setQuery]=useState(""),[pending,setPending]=useState(false),[error,setError]=useState("");
+ const read=useRef<AbortController|null>(null);
+ useEffect(()=>()=>read.current?.abort(),[ready,record.id]);
+ const allowed=()=>canManage(ready,record,canEdit);
+ const close=()=>{read.current?.abort();setEdit(null);setPending(false)};
+ const open=async(anchor:HTMLElement)=>{
+  if(!allowed()||pending)return;
+  read.current?.abort();const ctl=new AbortController();read.current=ctl;setPending(true);setError("");setQuery("");
+  try{
+   const fresh=await ready.review.read(record.id,ctl.signal),options=await ready.review.choices(ctl.signal);
+   ctl.signal.throwIfAborted();
+   if(!anchor.isConnected||!allowed()||fresh.coreVersion!==snap?.coreVersion||fresh.reviewRevision!==snap.reviewRevision){
+    setError("Mission hoặc nhãn đã thay đổi. Mở lại bản ghi.");return;
+   }
+   setEdit({anchor,snapshot:fresh,options,keys:new Map()});
+  }catch{if(!ctl.signal.aborted)setError("Không tải được danh mục nhãn.")}
+  finally{if(!ctl.signal.aborted)setPending(false)}
+ };
+ const canDetach=(id:string)=>allowed()&&ready.admission.allowArchivedDetach&&edit?.snapshot.tags.some(t=>t.id===id&&t.status==="ARCHIVED")===true;
+ return <>
+ {allowed()?<button type="button" className="v24-prop-value writable" aria-label="Sửa Nhãn" disabled={pending} onClick={e=>void open(e.currentTarget)}><Labels snapshot={snap}/><span className="v24-edit-glyph" aria-hidden="true">✎</span></button>:<span className="v24-prop-value readonly" aria-label="Chỉ đọc Nhãn"><Labels snapshot={snap}/></span>}
+ {error&&<span role="alert">{error}</span>}
+ {edit&&<TagPicker anchor={edit.anchor} surface="ho" value={edit.snapshot.tags.map(t=>t.id)} selectedTags={edit.snapshot.tags}
+ options={matchingChoices(edit.options,query)} query={query} onQueryChange={setQuery} canEdit={allowed} canDetachArchived={canDetach}
+ onCommit={async(ids,{signal}):Promise<TagCommitResult>=>{
+  if(!allowed())return {status:"denied"};
+  const fingerprint=JSON.stringify([...ids].sort());
+  let key=edit.keys.get(fingerprint);
+  if(!key){key=missionTagRequestKey();edit.keys.set(fingerprint,key)}
+  const result=await ready.review.save(edit.snapshot,ids,key,signal);
+  return result.status==="saved"?{status:"saved",value:result.value}:{status:result.status};
+ }} onSaved={()=>{onSaved()}} onClose={close}/>}</>;
+}
+type PresentationProps=Omit<SurfaceWorkspaceProps<MissionTagFields>,"adapter"|"navigation"|"initialQuery"|"renderReadOnlyCell"|"readOnlyCellLabel"|"renderReadOnlyProperty"|"hasEditablePropertyPresentation"> & {
+ ready:Ready;canEdit:(recordId:string)=>boolean;
+};
+export function MissionTagNativePresentation({ready,canEdit,tableHeaderActions,...props}:PresentationProps){
+ const [filter,setFilter]=useState<readonly string[]>([]),[search,setSearch]=useState(""),[choices,setChoices]=useState<readonly MissionRegistryTag[]>([]);
+ const [state,setState]=useState<"idle"|"loading"|"ready"|"error">("idle");
+ const request=useRef<AbortController|null>(null);
+ const refresh=useCallback(async()=>{
+  request.current?.abort();const ctl=new AbortController();request.current=ctl;setState("loading");
+  try{const next=await ready.review.choices(ctl.signal);ctl.signal.throwIfAborted();setChoices(next);setFilter(ids=>ids.filter(id=>next.some(t=>t.id===id)));setState("ready")}
+  catch{if(!ctl.signal.aborted){setChoices([]);setFilter([]);setState("error")}}
+ },[ready]);
+ useEffect(()=>()=>request.current?.abort(),[ready]);
+ const adapter=useMemo(()=>filterMissionTagAdapter(ready.adapter,filter),[ready,filter]);
+ const canView=ready.adapter.context.authorize("catalog.learning.view")&&ready.adapter.context.authorize("global_tag.definition.view");
+ return <SurfaceWorkspace {...props} adapter={adapter} navigation={ready.navigation} initialQuery={missionTagQuery}
+ tableHeaderActions={<>{tableHeaderActions}{canView&&<details onToggle={e=>{if(e.currentTarget.open)void refresh()}} style={{position:"relative"}}>
+ <summary style={{cursor:"pointer",whiteSpace:"nowrap",padding:"7px 10px"}}>Lọc nhãn{filter.length?" ("+filter.length+")":""}</summary>
+ <div style={{position:"absolute",right:0,zIndex:20,width:260,padding:12,background:"var(--bg-panel,#fff)",border:"1px solid var(--border,#cbd5e1)",borderRadius:8}}>
+ <p style={{fontSize:12}}>Phạm vi nhãn M1B: hai Mission QA đã xác minh.</p>
+ {state==="error"?<p role="alert">Không tải được danh mục nhãn.</p>:<TagFilter options={matchingChoices(choices,search)} value={filter} query={search} onQueryChange={setSearch} loading={state==="loading"} disabled={state!=="ready"} onChange={ids=>setFilter(ids)}/>}
+ </div></details>}</>}
+ renderReadOnlyCell={(r,f)=>f.key==="tagIds"?<Labels snapshot={ready.projection.snapshotFor(r)}/>:undefined}
+ readOnlyCellLabel={(r,f)=>f.key==="tagIds"?missionTagLabel(ready.projection.snapshotFor(r)?.tags??null):undefined}
+ hasEditablePropertyPresentation={(r,f)=>f.key==="tagIds"&&canManage(ready,r,canEdit)}
+ renderReadOnlyProperty={(r,f,saved)=>f.key==="tagIds"?<Property key={r.id} ready={ready} record={r} canEdit={canEdit} onSaved={()=>{saved();void refresh()}}/>:undefined}/>;
+}
