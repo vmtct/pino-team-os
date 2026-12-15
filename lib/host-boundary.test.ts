@@ -615,5 +615,18 @@ test("PAP-2838 retired GLOBAL instance host boundary is fail closed without alte
  assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME,scoped,"GET").action,"next");
  assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME,scoped+"/commands","POST").action,"next");
  assert.equal(decideHostBoundary(BO_HOSTNAME,scoped,"GET").action,"not_found");
- assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME,scoped+"/preview","GET").action,"not_found");
+ assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME,scoped+"/preview","GET").action,"next"); // PAP-2186 exact approved read-only ingress
+});
+
+test("PAP-2186 exact revision-bound Avatar World preview ingress",()=>{
+ const id="0198d050-56c1-7ac5-b9ab-b0e45d912345", root="/api/bo/pinoria/avatars/"+id+"/world";
+ for(const suffix of ["/preview","/preview/media"]){
+  assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root+suffix,"GET"),{action:"next"});
+  for(const method of ["POST","PATCH","PUT","DELETE","HEAD","OPTIONS"])assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root+suffix,method),{action:"not_found"});
+  for(const host of [HO_STAGING_HOSTNAME,TOS_STAGING_HOSTNAME,BO_HOSTNAME,TOS_HOSTNAME,"ho.pinohouse.art","pino-team-os-staging.minhtri-van42.workers.dev","localhost","unknown.invalid"])assert.deepEqual(decideHostBoundary(host,root+suffix,"GET"),{action:"not_found"});
+ }
+ for(const p of [root+"/preview/",root+"/preview/media/",root+"/preview/media/extra",root+"/preview/extra",root+"/PREVIEW",root.replace(id,"bad")+"/preview",root.replace(id,"0198d050-56c1-4ac5-b9ab-b0e45d912345")+"/preview"])assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,p,"GET"),{action:"not_found"});
+ assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root,"GET"),{action:"next"});
+ assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root+"/commands","POST"),{action:"next"});
+ assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root+"/commands","GET"),{action:"not_found"});
 });

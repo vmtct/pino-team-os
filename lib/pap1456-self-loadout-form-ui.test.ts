@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { runInNewContext } from "node:vm";
+import * as atomicSelfPlan from "../app/components/pinoria/atomic-self-preview-plan";
 const editor = readFileSync(new URL("../app/bo/pinoria-avatars/SelfLoadoutDetail.tsx", import.meta.url), "utf8");
 const preview = readFileSync(new URL("../app/components/pinoria/SelfLoadoutPreview.tsx", import.meta.url), "utf8");
 
@@ -212,6 +213,7 @@ async function composite(
       };
       if(name==="react/jsx-runtime")return {jsx:()=>null,jsxs:()=>null};
       if(name==="./SelfLoadoutPreview.module.css")return {default:{canvas:"canvas"}};
+      if(name==="./atomic-self-preview-plan")return atomicSelfPlan;
       throw Error(name);
     },
   });
