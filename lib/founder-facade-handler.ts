@@ -30,9 +30,13 @@ export async function handleFounderFacadeRequest(
         };
       } else body = contentType.includes("application/json") ? await request.json() : undefined;
     }
+    const corePath = `/${path.join("/")}`;
+    // PAP-2855: preserve query semantics only for the Global Tag definition family.
+    // Core remains the sole authority for pagination, invalid queries and authorization.
+    const tagDefinitionPath = path[0] === "global-tags" && path[1] === "definitions";
     const coreRequest = {
       method: request.method,
-      path: `/${path.join("/")}`,
+      path: tagDefinitionPath ? corePath + new URL(request.url).search : corePath,
       body,
       idempotencyKey: request.headers.get("idempotency-key") ?? undefined,
     };
