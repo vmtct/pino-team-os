@@ -357,8 +357,9 @@ export interface BoLearnerSubscription {
   commercialReference: string | null;
   completedAt: string | null;
   version: number;
-  historicalBalance: number;
-  effectiveAvailableUnits: number;
+  /** Legacy wire values only; null once contractual retirement is active. Not an entitlement. */
+  historicalBalance: number | null;
+  effectiveAvailableUnits: number | null;
 }
 /** Compatibility wire union during coordinated Core/Team rollout. Legacy projection
  * is read-only historical compatibility, never a contractual end-date authority. */
@@ -765,7 +766,7 @@ export interface BoSubscriptionDirectoryItem {
   id:string; studentProfileId:string; studentDisplayName:string; pathProgramId:string; pathDisplayName:string; lifecycle:string;
   serviceStartsOn:string|null; contractualEndsOn:string|null; weeklyCommitment:number; termWeeks:number|null;
   commercialReference:string|null; productPlanId:string|null; listPriceMinor:number|null; itemDiscountMinor:number;
-  billDiscountMinor:number; finalAmountMinor:number|null; historicalBalance:number; effectiveAvailableUnits:number;
+  billDiscountMinor:number; finalAmountMinor:number|null; historicalBalance:number|null; effectiveAvailableUnits:number|null;
   createdAt:string; updatedAt:string; version:number;
 }
 export interface BoSubscriptionDirectoryPage {
