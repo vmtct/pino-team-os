@@ -162,6 +162,11 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   if (pathname === "/bo/afterschool-accounts") {
     return { action: hostname === BO_STAGING_HOSTNAME && (method === "GET" || method === "HEAD") ? "next" : "not_found" };
   }
+  // PAP-2816: exact canonical Account read ingress, authenticated Core remains authority.
+  if (pathname === "/api/bo/identity/person-accounts" || pathname.startsWith("/api/bo/identity/person-accounts/")) {
+    const exact = /^\/api\/bo\/identity\/person-accounts(?:\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?$/.test(pathname);
+    return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&exact?"next":"not_found"};
+  }
   if (pathname.startsWith("/api/bo/identity/afterschool-users/")) {
     const command = /^\/api\/bo\/identity\/afterschool-users\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/pin\/(issue-initial|reset)$/.test(pathname);
     const personActivation = /^\/api\/bo\/identity\/afterschool-users\/person\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/pin\/issue-initial$/.test(pathname);
