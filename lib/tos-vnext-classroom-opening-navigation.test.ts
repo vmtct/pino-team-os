@@ -14,8 +14,9 @@ test("PAP-2450 canonical opening navigation only from authorized current occurre
  assert.match(shell,/canonicalNavigation=\{canonicalEntry\?\.route.app==="classroom"\}/);
 });
 test("PAP-2450 opening navigation seam preserves explicit gate and legacy flow",()=>{
- assert.match(renderer,/const askOpen=\(s:ScheduledClass\)=>\{if\(openingWriteLock.current\)return;if\(onOpeningNavigate\?\.\(s.id\)\)return;setSession\(""\);setConfirmedSkipClassId\(""\)/);
- assert.match(renderer,/const enter=\(s:ScheduledClass\)=>\{if\(data.openings\[s.id\]\)/);
+ assert.match(renderer,/const askOpen=\(s:ScheduledClass\)=>\{if\(openingWriteLock.current\)return;if\(onOpeningNavigate\?\.\(s.id\)\)return;setSession\(""\);setConfirmedMissionEntryClassId\(""\);setConfirmedSkipClassId\(""\)/);
+ assert.match(renderer,/const enter=\(s:ScheduledClass\)=>\{if\(data.openings\[s.id\]\)\{setConfirmedMissionEntryClassId\(""\);setConfirmedSkipClassId\(""\)/);
+ assert.match(renderer,/setSession\(""\);setOpening\(""\);setConfirmedMissionEntryClassId\(""\);setConfirmedSkipClassId\(""\)/);
  assert.match(renderer,/const toLauncher=\(\)=>\{if\(openingWriteLock.current\|\|openingBusy\|\|appendBusy\)return;if\(onLauncherNavigate\?\.\(\)\)return/);
  assert.match(renderer,/if\(onLauncherNavigate\?\.\(\)\)return;setOpening\(""\);setOpeningImage\(""\)/);
  assert.match(adapter,/canonicalNavigation&&!readOnly&&openingRoute\?\(\)=>\{/);
