@@ -45,3 +45,16 @@ void test("PAP-1035 missing password credential cannot reach Core",async()=>{
  const env={} as Parameters<typeof handleBoScopedEnrollment>[1];
  assert.equal((await handleBoScopedEnrollment(request("list"),env,root+"list")).status,401);
 });
+
+void test("PAP-2869 same-class schedule edit retains owned scope and the paired personal interval",async()=>{
+ const update={...transfer,reason:"Personal schedule edit",plannedEntryLocalTime:"18:30",plannedDurationMinutes:75};
+ const p=await planBoScopedEnrollment(request("transfer/"+enrollment,"centerId="+center,update),root+"transfer/"+enrollment);
+ const calls:BoAccessRequest[]=[];
+ const outcome=await executeBoScopedEnrollment(p,r=>{
+  calls.push(r);
+  return Promise.resolve({status:r.method==="GET"?200:201,body:{data:r.method==="GET"?[{id:enrollment,subscriptionId:sub,runningClassId:cls}]:{}},requestId:"receipt"});
+ });
+ assert.equal(outcome.status,201);
+ assert.equal(calls.length,2);
+ assert.deepEqual(calls[1],{method:"POST",path:"enrollments/"+enrollment+"/transfer",resource:{centerId:center},body:update,idempotencyKey:key});
+});
