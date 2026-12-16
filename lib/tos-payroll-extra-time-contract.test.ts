@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  availableExtraTimeWindows,createExtraTimePayload,formatVietnamTime,caLamExtraTimeHref,caLamIncomeHref,extraTimeReturnHref,scopedExtraTimeCenter,isCanonicalCaLamExtraTimeSearch,
+  availableExtraTimeWindows,createExtraTimePayload,formatVietnamTime,presetExtraTimeClock,caLamExtraTimeHref,caLamIncomeHref,extraTimeReturnHref,scopedExtraTimeCenter,isCanonicalCaLamExtraTimeSearch,
   type AttendanceEvidence,type OwnShift,
 } from "./tos-payroll-extra-time-api";
 
@@ -106,4 +106,23 @@ test("PAP-2429 return link waits for admitted Center and never falls into legacy
  assert.equal(extraTimeReturnHref(center,true,false),"/tos-v4?from=extra-time&centerId="+center);
  assert.equal(extraTimeReturnHref(center,false),"/earnings");
  assert.throws(()=>extraTimeReturnHref("bad",true,true));
+});
+
+test("PAP-2830 excludes sessions with no representable positive whole-minute interval",()=>{
+ const row=(start:string,end:string):AttendanceEvidence=>({...attendance[0]!,checkInAt:start,checkOutAt:end});
+ const clock=(v:string)=>day+"T"+v+"+07:00";
+ for(const [start,end] of [["20:08:05","20:08:14"],["20:08:50","20:09:10"],["20:08:01","20:09:00"],["23:59:00","23:59:59"]]){
+  assert.deepEqual(availableExtraTimeWindows(assignments,[row(clock(start),clock(end))],center),[]);
+ }
+ const exact=availableExtraTimeWindows(assignments,[row(clock("20:08:00"),clock("20:09:00"))],center)[0]!;
+ assert.deepEqual(presetExtraTimeClock(exact),{from:"20:08",to:"20:09"});
+ const rounded=availableExtraTimeWindows(assignments,[row(clock("20:08:01"),clock("20:29:59"))],center)[0]!;
+ const preset=presetExtraTimeClock(rounded);assert.deepEqual(preset,{from:"20:09",to:"20:24"});
+ assert.doesNotThrow(()=>createExtraTimePayload(rounded,center,preset.from,preset.to,"Valid extra work description"));
+ const cross=availableExtraTimeWindows(assignments,[row(clock("23:58:01"),"2026-10-21T00:10:00+07:00")],center);assert.deepEqual(cross,[]);
+ const overnight=availableExtraTimeWindows(assignments,[row(clock("23:55:01"),"2026-10-21T00:10:00+07:00")],center)[0]!;
+ assert.deepEqual(presetExtraTimeClock(overnight),{from:"23:56",to:"23:59"});
+ const corrected={...row(clock("18:00:00"),clock("19:00:00")),effective:{checkInAt:clock("20:08:50"),checkOutAt:clock("20:09:10"),durationSeconds:20}};
+ assert.deepEqual(availableExtraTimeWindows(assignments,[corrected],center),[]);
+ assert.deepEqual(presetExtraTimeClock(null),{from:"",to:""});
 });
