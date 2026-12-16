@@ -32,3 +32,37 @@ test("only QA ids may dispatch mission reads",async()=>{const f=fixture();await 
 test("core version drift fails simulated CAS without modifying record",async()=>{const f=fixture(),r=await f.api.read(ids[0],signal());f.version(2);assert.equal((await f.api.save(r,[tag.id],uid(8),signal())).status,"conflict")});
 test("successful save remains ephemeral; actual transport remains GET-only",async()=>{const f=fixture(),r=await f.api.read(ids[0],signal());const result=await f.api.save(r,[tag.id],uid(8),signal());assert.equal(result.status,"saved");assert.equal((await f.api.read(ids[0],signal())).coreVersion,1);assert.ok(f.seen.every(x=>x.method==="GET"&&x.body===undefined));const g=fixture();assert.deepEqual((await g.api.read(ids[0],signal())).tags,[])});
 test("dispose clears session and review state",async()=>{const f=fixture();f.api.dispose();assert.equal(f.counts().disposed,true);await assert.rejects(f.api.read(ids[0],signal()))});
+
+test("durable HO tag approval reaches Core once and verifies the new native version",async()=>{
+ const f=fixture();
+ const route=origin+"/api/ho/learning/missions/"+ids[0]+"/tags";
+ let currentVersion=1;
+ let currentTags:unknown[]=[];
+ let mutations=0;
+ const transport:typeof fetch=async (url,options)=>{
+  assert.equal(String(url),route);
+  assert.equal(options?.credentials,"same-origin");
+  if(options?.method==="GET")return res({version:currentVersion,tags:currentTags});
+  assert.equal(options?.method,"PUT");
+  assert.equal(new Headers(options?.headers).get("idempotency-key"),uid(8));
+  assert.deepEqual(JSON.parse(String(options?.body)),{expectedVersion:1,tagIds:[tag.id]});
+  mutations++;
+  currentVersion++;
+  currentTags=[tag];
+  f.version(currentVersion);
+  return res({snapshot:{record:{kind:"learning_mission",id:ids[0]},version:2,tagIds:[tag.id]},replayed:false});
+ };
+ const api=bind(admit(input)!,f.session,transport,true);
+ const before=await api.read(ids[0],signal());
+ assert.equal(before.mode,"DURABLE_MISSION_ASSOCIATION");
+ assert.deepEqual(before.tags,[]);
+ assert.deepEqual(await api.save(before,[tag.id],uid(8),signal(),()=>true),
+  {status:"saved",value:[tag.id],coreVersion:2,reviewRevision:2,replayed:false});
+ assert.equal(mutations,1);
+ const after=await api.read(ids[0],signal());
+ assert.deepEqual(after.tags,[tag]);
+ f.revoke("learning.mission.manage");
+ assert.equal((await api.save(after,[],uid(8),signal(),()=>true)).status,"denied");
+ assert.equal(mutations,1);
+ api.dispose();
+});
