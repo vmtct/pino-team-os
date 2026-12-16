@@ -49,3 +49,13 @@ test("PAP-2889 Syllabus and Version admission remains exact HO Staging GET only"
    for(const method of methods)assert.equal(decideHostBoundary(ho,bad,method).action,"not_found");
  }
 });
+
+test("PAP-2890 Pinoria Item admission is exact HO Staging GET only",()=>{
+ const root="/api/founder/global-tags/associations/pinoria_item/";
+ const path=root+id;
+ for(const method of methods)assert.equal(decideHostBoundary(ho,path,method).action,method==="GET"?"next":"not_found");
+ for(const host of ["bo.staging.pinohouse.art","tos.staging.pinohouse.art","ho.pinohouse.art","bo.pinohouse.art","tos.pinohouse.art","evil.invalid"])
+  for(const method of methods)assert.equal(decideHostBoundary(host,path,method).action,"not_found");
+ for(const bad of [root+id.toUpperCase(),path+"/extra",path.replace("pinoria_item","pinoria_items"),path.replace("pinoria","%70inoria")])
+  for(const method of methods)assert.equal(decideHostBoundary(ho,bad,method).action,"not_found");
+});
