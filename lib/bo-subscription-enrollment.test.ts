@@ -83,3 +83,15 @@ test("PAP-1036 bootstrap Center status lowercase active is valid, inactive rejec
  assert.match(tab,/scope\.centers\.filter\(c=>c.id===centerId&&isActiveCenter\(c\)\)/);
  assert.match(tab,/if\(centers.length!==1\)throw/);
 });
+
+test("PAP-2869 Enrollment Quick View uses shared property rows and permission-gated paired controls",()=>{
+ const tab=readFileSync("app/bo/subscriptions/BoSubscriptionEnrollmentTab.tsx","utf8");
+ assert.match(tab,/<PropertySections variant="drawer"/);
+ assert.match(tab,/useBoEditPermission\("membership.subscription.manage"\)/);
+ assert.match(tab,/scheduleEligible=canManageEnrollment&&/);
+ assert.match(tab,/canEdit=\{field=>scheduleEligible&&/);
+ assert.match(tab,/directControl=\{field=>schedule\?\.rowId===active.id/);
+ assert.match(tab,/personalStart[\s\S]*type="time"/);
+ assert.match(tab,/personalEnd[\s\S]*type="time"/);
+ assert.match(tab,/action:"schedule"[\s\S]*minutes:scheduleEnd-scheduleStart/);
+});

@@ -11,11 +11,29 @@ import {BoQuickView} from "@/app/bo/components/registration/BoQuickView";
 import {subscriptionModule} from "@/app/bo/components/registration/BoStudentSubscriptionRelation";
 import {enrollmentStatus,todayInHouseTimeZone,isEligibleClass,isActiveCenter,type BoEnrollmentRecord,type BoEnrollmentPlacementState,type BoEnrollmentCapacity} from "@/lib/bo-enrollment-contract";
 import styles from "./subscription-enrollment.module.css";
+import {PropertySections} from "@/app/components/workspace-renderer/Properties";
+import {useBoEditPermission} from "@/app/bo/components/useBoEditPermission";
+import type {BoField} from "@/lib/bo-registration";
 type Ready={state:"ready";subscription:BoLearnerSubscription;enrollments:BoEnrollmentRecord[];placement:BoEnrollmentPlacementState;classes:BoRunningClass[];centers:BoCenter[]};
 type Load=Ready|{state:"loading"}|{state:"error"|"permission";message:string};
 type Action="attach"|"transfer";
 type Pending={action:Action|"schedule";rowId?:string;classId?:string;date:string;reason:string;time?:string;minutes?:number;key:string;policyEffectiveAt:string};
 const enrollmentModule={...subscriptionModule,label:"Enrollment",fields:subscriptionModule.fields.filter(f=>f.key==="id").map(f=>({...f,label:"Enrollment ID"}))};
+function enrollmentProperties(editing:boolean):BoField[]{
+ const fields:BoField[]=[
+  {key:"runningClass",label:"Running Class",type:"text",icon:"▦",w:160,readonly:true},
+  {key:"classWindow",label:"Khung giờ ca",type:"text",icon:"◷",w:160,readonly:true},
+  {key:"effectiveFrom",label:"Hiệu lực từ",type:"text",icon:"▦",w:160,readonly:true},
+  {key:"effectiveUntil",label:"Đến trước ngày",type:"text",icon:"▦",w:160,readonly:true},
+  {key:"predecessor",label:"Enrollment trước",type:"text",icon:"#",w:160,readonly:true},
+  {key:"transition",label:"Chuyển tiếp",type:"text",icon:"↗",w:160,readonly:true},
+  {key:"version",label:"Version",type:"text",icon:"#",w:160,readonly:true},
+  {key:"personalStart",label:"Giờ vào lớp",type:"text",icon:"◷",w:160},
+  {key:"personalEnd",label:"Giờ kết thúc",type:"text",icon:"◷",w:160}
+ ];
+ if(editing)fields.push({key:"scheduleEffective",label:"Áp dụng từ",type:"date",icon:"▦",w:160});
+ return fields;
+}
 function localMinute(value:string|null|undefined):number|null {
  if(!value||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return null;
  return Number(value.slice(0,2))*60+Number(value.slice(3));
@@ -79,7 +97,8 @@ function ScopedEnrollmentTab({subscriptionId,centerId,onChanged}:{subscriptionId
  const chosen=clsById.get(classId),flex=chosen?.deliveryTopology==="FLEXIBLE_STUDIO";
  const activeClass=active?clsById.get(active.runningClassId):undefined;
  const earliestScheduleDate=nextLocalDate(asOf);
- const scheduleEligible=!!active&&!!ready&&activeClass?.deliveryTopology==="FLEXIBLE_STUDIO"&&isEligibleClass(activeClass,ready.subscription.pathProgramId,centerId)&&enrollmentStatus(active,asOf)==="CURRENT"&&["DRAFT","ACTIVE"].includes(ready.subscription.lifecycle)&&(!active.effectiveUntilExclusiveLocalDate||earliestScheduleDate<active.effectiveUntilExclusiveLocalDate);
+ const canManageEnrollment=useBoEditPermission("membership.subscription.manage");
+ const scheduleEligible=canManageEnrollment&&!!active&&!!ready&&activeClass?.deliveryTopology==="FLEXIBLE_STUDIO"&&isEligibleClass(activeClass,ready.subscription.pathProgramId,centerId)&&enrollmentStatus(active,asOf)==="CURRENT"&&["DRAFT","ACTIVE"].includes(ready.subscription.lifecycle)&&(!active.effectiveUntilExclusiveLocalDate||earliestScheduleDate<active.effectiveUntilExclusiveLocalDate);
  const scheduleStart=localMinute(schedule?.start),scheduleEnd=localMinute(schedule?.end),classStart=localMinute(activeClass?.startLocalTime),classEnd=localMinute(activeClass?.endLocalTime);
  const scheduleValid=!!schedule&&scheduleEligible&&schedule.rowId===active?.id&&scheduleStart!==null&&scheduleEnd!==null&&classStart!==null&&classEnd!==null&&scheduleStart>=classStart&&scheduleEnd<=classEnd&&scheduleStart<scheduleEnd&&/^\d{4}-\d{2}-\d{2}$/.test(schedule.date)&&schedule.date>=earliestScheduleDate&&schedule.date>active.effectiveFromLocalDate&&(!active.effectiveUntilExclusiveLocalDate||schedule.date<active.effectiveUntilExclusiveLocalDate)&&(schedule.start!==active.plannedEntryLocalTime||scheduleEnd-scheduleStart!==active.plannedDurationMinutes);
  function beginSchedule(){if(!scheduleEligible||!active||busy||pending)return;const [start,end]=enrollmentTimes(active,activeClass);setSchedule({rowId:active.id,start,end,date:earliestScheduleDate});setError("");}
@@ -184,29 +203,29 @@ function ScopedEnrollmentTab({subscriptionId,centerId,onChanged}:{subscriptionId
     emptyTitle="Chưa có Enrollment" emptyMessage="Chọn Gắn lớp để chọn Running Class hợp lệ."/>
   {active&&!action?<BoQuickView module={enrollmentModule} record={{id:active.id,name:clsById.get(active.runningClassId)?.name??active.runningClassId}}
     onClose={()=>{if(!busy&&!pending){setSchedule(null);setActive(null);}}} hideDetailAction
-    extraSection={<section className="property-section"><h3>Thông tin Enrollment</h3>
-      {[
-       ["Running Class",clsById.get(active.runningClassId)?.name??active.runningClassId],
-       ["Khung giờ ca",clsById.has(active.runningClassId)?`${clsById.get(active.runningClassId)?.startLocalTime}–${clsById.get(active.runningClassId)?.endLocalTime}`:"—"],
-
-       ["Hiệu lực từ",active.effectiveFromLocalDate],
-       ["Đến trước ngày",active.effectiveUntilExclusiveLocalDate??"—"],
-       ["Enrollment trước",active.predecessorEnrollmentId??"—"],
-       ["Chuyển tiếp",active.transitionKind??"—"],["Version",String(active.version)]
-      ].map(([key,value])=><div className="property-row" key={key}><span>{key}</span><span>{value}</span></div>)}
-      {schedule?.rowId===active.id?<><div className="property-row"><label htmlFor="schedule-entry">Giờ vào lớp</label><input className="edit-input" id="schedule-entry" type="time" value={schedule.start} min={activeClass?.startLocalTime} max={activeClass?.endLocalTime} disabled={busy||!!pending} onChange={e=>setSchedule({...schedule,start:e.target.value})}/></div>
-       <div className="property-row"><label htmlFor="schedule-end">Giờ kết thúc</label><input className="edit-input" id="schedule-end" type="time" value={schedule.end} min={activeClass?.startLocalTime} max={activeClass?.endLocalTime} disabled={busy||!!pending} onChange={e=>setSchedule({...schedule,end:e.target.value})}/></div>
-       <div className="property-row"><label htmlFor="schedule-effective">Áp dụng từ</label><input className="edit-input" id="schedule-effective" type="date" min={earliestScheduleDate} value={schedule.date} disabled={busy||!!pending} onChange={e=>setSchedule({...schedule,date:e.target.value})}/></div>
-       <p role="status">Giữ nguyên lịch sử và Running Class. Giờ học mới có hiệu lực từ ngày đã chọn.</p>
-       <div className={styles.buttons}><button type="button" className="secondary-btn" disabled={busy||!!pending} onClick={()=>{setSchedule(null);setError("");}}>Hủy</button><button type="button" className="primary-btn" disabled={!scheduleValid||busy||!!pending} onClick={saveSchedule}>Lưu giờ học</button></div>
-      </>:<><div className="property-row"><span>Giờ vào lớp</span><span>{enrollmentTimes(active,activeClass)[0]}</span></div><div className="property-row"><span>Giờ kết thúc</span><span>{enrollmentTimes(active,activeClass)[1]}</span></div>{scheduleEligible?<button type="button" className="secondary-btn" disabled={busy||!!pending} onClick={beginSchedule}>Chỉnh sửa giờ học</button>:null}</>}
-      {error?<p role="alert" className={styles.alert}>{error}</p>:null}
+    extraSection={<>
+      <PropertySections variant="drawer" fields={enrollmentProperties(schedule?.rowId===active.id)} record={{
+        id:active.id,name:activeClass?.name??active.runningClassId,runningClass:activeClass?.name??active.runningClassId,
+        classWindow:activeClass?activeClass.startLocalTime+"–"+activeClass.endLocalTime:"—",
+        effectiveFrom:active.effectiveFromLocalDate,effectiveUntil:active.effectiveUntilExclusiveLocalDate??"—",
+        predecessor:active.predecessorEnrollmentId??"—",transition:active.transitionKind??"—",version:String(active.version),
+        personalStart:enrollmentTimes(active,activeClass)[0],personalEnd:enrollmentTimes(active,activeClass)[1],scheduleEffective:schedule?.date??""
+      }} sections={[{id:"enrollment",label:"Thông tin Enrollment",fields:enrollmentProperties(schedule?.rowId===active.id).map(f=>f.key)}]}
+        canEdit={field=>scheduleEligible&&(["personalStart","personalEnd"].includes(field.key)||field.key==="scheduleEffective"&&!!schedule)}
+        onEdit={()=>beginSchedule()}
+        directControl={field=>schedule?.rowId===active.id?(
+          field.key==="personalStart"?<input className="property-control edit-input" aria-label="Giờ vào lớp" type="time" value={schedule.start} min={activeClass?.startLocalTime} max={activeClass?.endLocalTime} disabled={busy||!!pending} onChange={e=>setSchedule({...schedule,start:e.target.value})}/>:
+          field.key==="personalEnd"?<input className="property-control edit-input" aria-label="Giờ kết thúc" type="time" value={schedule.end} min={activeClass?.startLocalTime} max={activeClass?.endLocalTime} disabled={busy||!!pending} onChange={e=>setSchedule({...schedule,end:e.target.value})}/>:
+          field.key==="scheduleEffective"?<input className="property-control edit-input" aria-label="Áp dụng từ" type="date" min={earliestScheduleDate} value={schedule.date} disabled={busy||!!pending} onChange={e=>setSchedule({...schedule,date:e.target.value})}/>:undefined):undefined}/>
+      <section className="property-section">
+      {schedule?.rowId===active.id&&scheduleEligible?<><p role="status">Giữ nguyên lịch sử và Running Class. Giờ học mới có hiệu lực từ ngày đã chọn.</p>
+        <div className={styles.buttons}><button type="button" className="secondary-btn" disabled={busy||!!pending} onClick={()=>{setSchedule(null);setError("");}}>Hủy</button><button type="button" className="primary-btn" disabled={!scheduleValid||busy||!!pending} onClick={saveSchedule}>Lưu giờ học</button></div></>:null}{error?<p role="alert" className={styles.alert}>{error}</p>:null}
       {pending?.action==="schedule"?<button type="button" className="secondary-btn" disabled={busy} onClick={()=>void execute(pending)}>Đọc lại Core / thử lại cùng key</button>:null}
       {enrollmentStatus(active,asOf)==="CURRENT"&&!schedule?<div className={styles.buttons}>
         <button type="button" className="secondary-btn" disabled={!!pending||busy} onClick={()=>open("transfer",active)}>Chuyển lớp</button>
       </div>:null}
-    </section>}
-   />:null}
+    </section></>}
+    />:null}
   {action?<><div className="drawer-scrim visible" aria-hidden="true" onClick={close}/>
     <aside className="drawer open" ref={panel} role="dialog" aria-modal="true" aria-labelledby="s3-title">
       <div className="drawer-top"><div className="drawer-header-copy"><span className="drawer-path">Subscription · Enrollment</span>
