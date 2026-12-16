@@ -5,7 +5,7 @@ const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12
 const detail = new RegExp("^" + GLOBAL_TAG_MANAGEMENT_ROOT + "/" + uuid + "$");
 const archive = new RegExp("^" + GLOBAL_TAG_MANAGEMENT_ROOT + "/" + uuid + "/archive$");
 const associationRoot = "/api/founder/global-tags/associations";
-const associationDetail = new RegExp("^" + associationRoot + "/(?:learning_mission|learning_specialty_v2|mytime_workshop_event|learning_syllabus|learning_syllabus_version)/" + uuid + "$");
+const associationDetail = new RegExp("^" + associationRoot + "/(?:learning_mission|learning_specialty_v2|mytime_workshop_event|learning_syllabus|learning_syllabus_version|pinoria_item)/" + uuid + "$");
 const family = /^\/api\/founder\/global-tags\/(?:definitions|associations)(?:\/|$)/i;
 export function isGlobalTagAssociationCommand(pathname: string): boolean {
   return pathname === associationRoot;
