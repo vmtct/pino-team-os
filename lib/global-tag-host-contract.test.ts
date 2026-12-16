@@ -16,3 +16,16 @@ test("PAP-2863 malformed family members remain hidden; unrelated routes retain a
  assert.equal(globalTagDefinitionHostDecision(ho,"/api/founder/ai/change-sets","GET"),null);
  assert.equal(decideHostBoundary("bo.staging.pinohouse.art","/api/bo/context","GET").action,"next");
 });
+
+test("PAP-2876 admits only bounded central commands through the HO Staging host",()=>{
+ const bulk="/api/founder/global-tags/associations";
+ const mission=bulk+"/learning_mission/"+id;
+ const specialty=bulk+"/learning_specialty_v2/"+id;
+ for(const [path,verb] of [[bulk,"POST"],[mission,"GET"],[specialty,"GET"]] as const){
+  for(const method of methods)assert.equal(decideHostBoundary(ho,path,method).action,method===verb?"next":"not_found");
+  for(const host of ["ho.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art"])
+   assert.equal(decideHostBoundary(host,path,verb).action,"not_found");
+ }
+ for(const path of [bulk+"/",bulk+"/table/"+id,bulk+"/learning_mission/"+id+"/extra",bulk.replace("associations","%61ssociations")])
+  assert.equal(decideHostBoundary(ho,path,"POST").action,"not_found");
+});
