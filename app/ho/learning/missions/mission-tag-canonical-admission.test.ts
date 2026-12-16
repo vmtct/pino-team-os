@@ -46,3 +46,18 @@ test("PAP-2822 canonical mount preserves native action host and explicit Media p
  assert.match(host,/acquireActionLock:\(\)=>\{/);
  assert.doesNotMatch(readFileSync("wrangler.ho-staging.json","utf8"),/HO_MISSION_TAG_STAGE_REVIEW|HO_MISSION_TAG_REVIEW_EMPTY_BASELINE/);
 });
+
+test("PAP-2872 render on Cancel uses updated state; action admission remains live and exclusive",()=>{
+ const staleCommitted={...idle,pending:true};
+ const releasedRender={...idle,pending:false};
+ assert.equal(missionTagActionAllowed(staleCommitted,A),false);
+ assert.equal(missionTagActionAllowed(releasedRender,A),true);
+ assert.equal(missionTagActionAllowed({...releasedRender,writing:true,tagRecordId:B},A,true),false);
+ const host=readFileSync("app/ho/learning/missions/HoMissionsTdd.tsx","utf8"),tag=readFileSync("app/ho/learning/missions/MissionTagNativePresentation.tsx","utf8");
+ assert.match(host,/const current=renderState\?\?latest.current/);
+ assert.match(host,/const tagRenderAllowed=\(id:string\)=>tagAllowed\(id,false,\{ready,boundary,mode,pending,uncertain,archivePreview\}\)/);
+ assert.match(host,/canEdit=\{tagAllowed\} canRenderEdit=\{tagRenderAllowed\}/);
+ assert.match(tag,/canManage\(ready,record,canRenderEdit\)\?<button/);
+ assert.match(tag,/const allowed=\(\)=>canManage\(ready,record,canEdit\)/);
+ assert.match(tag,/const eligible=\(\)=>actionLock.current!==null&&allowed\(\)/);
+});

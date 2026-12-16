@@ -116,14 +116,16 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     return ()=>{active=false;};
   },[ready,boundary]);
   const missionMetadata=!uncertain&&inlineScope?.ready===ready&&inlineScope.boundary===boundary?inlineScope.presentation:undefined;
-  const tagAllowed=(id:string,acquire=false)=>{
+  const tagAllowed=(id:string,acquire=false,renderState?:typeof latest.current)=>{
     if(!ready?.tagReady)return false;
-    const current=latest.current,selected=ready.navigation.read();
+    const current=renderState??latest.current,selected=ready.navigation.read();
     return missionTagActionAllowed({current:current.ready===ready&&current.boundary===boundary,
       authorized:ready.adapter.context.authorize("catalog.learning.view")&&ready.adapter.context.authorize("learning.mission.manage")&&ready.adapter.context.authorize("global_tag.definition.view"),
       selectionMatches:selected.kind==="table"||selected.recordId===id,modalOpen:current.mode!==null,archivePending:current.archivePreview!==null,
       uncertain:current.uncertain,reading:readingAction.current,pending:current.pending,writing:writing.current,tagRecordId:tagWriting.current},id,acquire);
   };
+  // PAP-2872: the committed ref is for events/async admission; current render state controls the edit affordance.
+  const tagRenderAllowed=(id:string)=>tagAllowed(id,false,{ready,boundary,mode,pending,uncertain,archivePreview});
   const acquireTagActionLock=(id:string)=>{
     if(!tagAllowed(id,true))return null;
     writing.current=true;tagWriting.current=id;setPending(true);
@@ -324,7 +326,7 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     {uncertain ? <p role="alert">Lệnh ghi chưa được xác minh. Không gửi lại thao tác hoặc mở form mới trước khi đối chiếu Mission trên Core.</p> : null}
     {error ? <p role="alert">{error} <button type="button" onClick={() => { setReady(null); setError(""); setRetry(n => n + 1); }}>Thử lại</button></p> :
       ready ? <>
-        {ready.tagReady?<MissionTagNativePresentation ready={ready.tagReady} canEdit={tagAllowed} acquireActionLock={acquireTagActionLock} actionBindings={actions} missionMetadata={missionMetadata}/>:<SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />}
+        {ready.tagReady?<MissionTagNativePresentation ready={ready.tagReady} canEdit={tagAllowed} canRenderEdit={tagRenderAllowed} acquireActionLock={acquireTagActionLock} actionBindings={actions} missionMetadata={missionMetadata}/>:<SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />}
         {ready.tagReady?renderForm(ready.tagReady.adapter):renderForm(ready.adapter)}
       </> : <p role="status">Đang xác thực HO và tải Mission từ Core…</p>}
   </section>;

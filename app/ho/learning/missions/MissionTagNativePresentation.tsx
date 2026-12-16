@@ -49,7 +49,7 @@ function canManage(ready:Ready,record:BoRecord,canEdit:(id:string)=>boolean){
   ready.adapter.context.authorize("global_tag.definition.view")&&ready.adapter.context.authorize("learning.mission.manage")&&
   ready.projection.snapshotFor(record)?.status==="ACTIVE"&&canEdit(record.id);
 }
-function Property({ready,record,canEdit,acquireActionLock,onSaved}:{ready:Ready;record:BoRecord;canEdit:(id:string)=>boolean;acquireActionLock:(id:string)=>(()=>void)|null;onSaved:()=>void}){
+function Property({ready,record,canEdit,canRenderEdit,acquireActionLock,onSaved}:{ready:Ready;record:BoRecord;canEdit:(id:string)=>boolean;canRenderEdit:(id:string)=>boolean;acquireActionLock:(id:string)=>(()=>void)|null;onSaved:()=>void}){
  const snap=ready.projection.snapshotFor(record);
  const [edit,setEdit]=useState<Edit|null>(null),[query,setQuery]=useState(""),[pending,setPending]=useState(false),[error,setError]=useState("");
  const read=useRef<AbortController|null>(null);
@@ -77,7 +77,7 @@ function Property({ready,record,canEdit,acquireActionLock,onSaved}:{ready:Ready;
  };
  const canDetach=(id:string)=>eligible()&&ready.admission.allowArchivedDetach&&edit?.snapshot.tags.some(t=>t.id===id&&t.status==="ARCHIVED")===true;
  return <>
- {allowed()?<button type="button" className="v24-prop-value writable" aria-label="Sửa Nhãn" disabled={pending} onClick={e=>void open(e.currentTarget)}><Labels snapshot={snap}/><span className="v24-edit-glyph" aria-hidden="true">✎</span></button>:<span className="v24-prop-value readonly" aria-label="Chỉ đọc Nhãn"><Labels snapshot={snap}/></span>}
+ {canManage(ready,record,canRenderEdit)?<button type="button" className="v24-prop-value writable" aria-label="Sửa Nhãn" disabled={pending} onClick={e=>void open(e.currentTarget)}><Labels snapshot={snap}/><span className="v24-edit-glyph" aria-hidden="true">✎</span></button>:<span className="v24-prop-value readonly" aria-label="Chỉ đọc Nhãn"><Labels snapshot={snap}/></span>}
  {error&&<span role="alert">{error}</span>}
  {edit&&<TagPicker anchor={edit.anchor} surface="ho" value={edit.snapshot.tags.map(t=>t.id)} selectedTags={edit.snapshot.tags}
  options={matchingChoices(edit.options,query)} query={query} onQueryChange={setQuery} canEdit={eligible} canDetachArchived={canDetach}
@@ -91,9 +91,9 @@ function Property({ready,record,canEdit,acquireActionLock,onSaved}:{ready:Ready;
  }} onSaved={()=>{onSaved()}} onClose={close}/>}</>;
 }
 type PresentationProps=Omit<SurfaceWorkspaceProps<MissionTagFields>,"adapter"|"navigation"|"initialQuery"|"renderReadOnlyCell"|"readOnlyCellLabel"|"renderReadOnlyProperty"|"hasEditablePropertyPresentation"> & {
- ready:Ready;canEdit:(recordId:string)=>boolean;acquireActionLock:(recordId:string)=>(()=>void)|null;
+ ready:Ready;canEdit:(recordId:string)=>boolean;canRenderEdit:(recordId:string)=>boolean;acquireActionLock:(recordId:string)=>(()=>void)|null;
 };
-export function MissionTagNativePresentation({ready,canEdit,acquireActionLock,tableHeaderActions,...props}:PresentationProps){
+export function MissionTagNativePresentation({ready,canEdit,canRenderEdit,acquireActionLock,tableHeaderActions,...props}:PresentationProps){
  const [filter,setFilter]=useState<readonly string[]>([]),[search,setSearch]=useState(""),[choices,setChoices]=useState<readonly MissionRegistryTag[]>([]);
  const [state,setState]=useState<"idle"|"loading"|"ready"|"error">("idle");
  const request=useRef<AbortController|null>(null);
@@ -114,6 +114,6 @@ export function MissionTagNativePresentation({ready,canEdit,acquireActionLock,ta
  </details>}</>}
  renderReadOnlyCell={(r,f)=>f.key==="tagIds"?<Labels snapshot={ready.projection.snapshotFor(r)}/>:undefined}
  readOnlyCellLabel={(r,f)=>f.key==="tagIds"?missionTagLabel(ready.projection.snapshotFor(r)?.tags??null):undefined}
- hasEditablePropertyPresentation={(r,f)=>f.key==="tagIds"&&canManage(ready,r,canEdit)}
- renderReadOnlyProperty={(r,f,saved)=>f.key==="tagIds"?<Property key={r.id} ready={ready} record={r} canEdit={canEdit} acquireActionLock={acquireActionLock} onSaved={()=>{saved();void refresh()}}/>:undefined}/>;
+ hasEditablePropertyPresentation={(r,f)=>f.key==="tagIds"&&canManage(ready,r,canRenderEdit)}
+ renderReadOnlyProperty={(r,f,saved)=>f.key==="tagIds"?<Property key={r.id} ready={ready} record={r} canEdit={canEdit} canRenderEdit={canRenderEdit} acquireActionLock={acquireActionLock} onSaved={()=>{saved();void refresh()}}/>:undefined}/>;
 }
