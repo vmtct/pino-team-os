@@ -39,6 +39,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pap2451-guarded-config-"));
  try{
   fs.mkdirSync(path.join(dir,"scripts"));
+  fs.copyFileSync(new URL("./pap2822-mission-tag-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2822-mission-tag-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2489-checklist-runtime-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2489-checklist-runtime-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
@@ -89,5 +90,10 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   for(const bad of [{...gift,STUDENT_HOUSE_M1_REVIEW_ACTOR_ID:""},{...gift,STUDENT_HOUSE_M1_REVIEW_CENTER_ID:ids[2]},{...gift,STUDENT_HOUSE_M1_REVIEW:"true"},{STUDENT_HOUSE_M1_REVIEW:"enabled"}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...post,BO_POST_DIRECT_M1_ACTOR_ID:""},{...post,BO_POST_DIRECT_M1_CENTER_ID:ids[1]},{...post,BO_POST_DIRECT_M1_REVIEW:"true"},{BO_POST_DIRECT_M1_ACTOR_ID:ids[1]}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...bo},{...camera,BO_TIMEKEEPING_EVIDENCE_RUNTIME:"true"},{...camera,...bo,BO_CAMERA_M1_REVIEW_ACTOR_ID:ids[0]},{...camera,...runtime,TOS_SHIFT_RUNTIME_ACTOR_ID:ids[1]},{...camera,...runtime,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:""},{...camera,...runtime,TOS_SHIFT_RUNTIME_ADMISSION:""},{...camera,[checklistFlag]:"enabled"},{...camera,...valid,[checklistIds[1]]:""},{...camera,...valid,[checklistFlag]:"true"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
+  // PAP-2822: exact Mission Tag fixtures compose with all existing guarded inputs.
+  const mission={HO_MISSION_TAG_STAGE_REVIEW:"1",HO_MISSION_TAG_REVIEW_EMPTY_BASELINE:JSON.stringify(["01a27008-94ea-760b-a781-02caee54fc9c","01a27aae-c88f-7570-8b48-be465bddadce"])};
+  for(const key of Object.keys(mission))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+  const allMission=run({...combined,...nativeGift,...mission});assert.equal(allMission.status,0,allMission.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift,...mission}});fs.unlinkSync(output);
+  for(const bad of [{...mission,HO_MISSION_TAG_REVIEW_EMPTY_BASELINE:"[]"},{...mission,HO_MISSION_TAG_STAGE_REVIEW:""},{HO_MISSION_TAG_STAGE_REVIEW:"1"}]){assert.notEqual(run({...combined,...nativeGift,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

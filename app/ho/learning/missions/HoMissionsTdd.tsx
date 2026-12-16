@@ -4,7 +4,7 @@ import "@pino/design-system/components.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BoActionButton, BoActionGroup } from "@pino/design-system/react";
 import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
-import type { TableQuery } from "@/lib/workspace-schema";
+import type { TableQuery, FieldSchema } from "@/lib/workspace-schema";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
 import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
 import { TddRegistry, type TddActionBindings } from "@/lib/workspace-schema";
@@ -20,9 +20,15 @@ import { MissionMetadataPropertyHost } from "./MissionMetadataPropertyHost";
 import { MISSION_METADATA_COMMAND, type MissionMetadataPresentation } from "./mission-inline-presentation";
 import { emptyMission, MissionCreateFields, validateMissionCreate } from "./MissionCreateFields";
 import { loadMissionPathChoices, validateMissionSelectedPath, type MissionPathChoice } from "./mission-path-options";
+import {MissionTagNativePresentation,openMissionTagNativeWorkspace,type MissionTagWorkspaceReady} from "./MissionTagNativePresentation";
+import {missionTagQuery} from "./mission-tag-tdd-projection";
+import type {MissionTagNativeAdmission} from "@/lib/mission-tag-native-review-session";
+import {missionTagActionAllowed} from "./mission-tag-action-guard";
 
 type F = typeof missionFields;
 type Ready = { adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F> };
+type ActiveReady=(Ready&{tagReady?:undefined})|{adapter:MissionTagWorkspaceReady["adapter"];navigation:MissionTagWorkspaceReady["navigation"];tagReady:MissionTagWorkspaceReady};
+type ScopedReady=ActiveReady&{boundary:MissionBoundary;admission:MissionTagNativeAdmission|undefined};
 type EditTarget = { id: string; version: number; status: MissionInput["status"]; originalCategory: MissionInput["category"] };
 export type MissionBoundary = {
   readonly preview: boolean;
@@ -58,9 +64,10 @@ type PathState =
   | { state: "idle" | "loading" | "error"; message?: string }
   | { state: "ready"; choices: readonly MissionPathChoice[] };
 /** PAP-1207: Create/Edit/Archive use canonical TDD Action Host; no local mutation buttons. */
-export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension}:{boundary?:MissionBoundary;detailApprovedExtension?:SurfaceWorkspaceProps<F>["detailApprovedExtension"]} = {}) {
-  const [scopedReady, setReady] = useState<(Ready & {boundary:MissionBoundary}) | null>(null);
-  const ready=scopedReady?.boundary===boundary?scopedReady:null;
+export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension,tagAdmission}:{boundary?:MissionBoundary;detailApprovedExtension?:SurfaceWorkspaceProps<F>["detailApprovedExtension"];tagAdmission?:MissionTagNativeAdmission} = {}) {
+  const admission=boundary.integratedMetadata===true&&!boundary.preview?tagAdmission:undefined;
+  const [scopedReady, setReady] = useState<ScopedReady | null>(null);
+  const ready=scopedReady?.boundary===boundary&&scopedReady.admission===admission?scopedReady:null;
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [mode, setMode] = useState<"create" | "edit" | null>(null);
@@ -77,10 +84,11 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
   const idempotency = useRef<string | null>(null);
   const writing = useRef(false);
   const inlineWriting = useRef(false);
+  const tagWriting = useRef<string|null>(null);
   const readingAction = useRef(false);
   const latest = useRef({ready,boundary,mode,pending,uncertain,archivePreview});
   useLayoutEffect(()=>{latest.current={ready,boundary,mode,pending,uncertain,archivePreview};},[ready,boundary,mode,pending,uncertain,archivePreview]);
-  const [inlineScope,setInlineScope]=useState<{ready:Ready;boundary:MissionBoundary;presentation:MissionMetadataPresentation}|null>(null);
+  const [inlineScope,setInlineScope]=useState<{ready:ActiveReady;boundary:MissionBoundary;presentation:MissionMetadataPresentation}|null>(null);
   useLayoutEffect(()=>{
     if (!ready || boundary.preview || boundary.integratedMetadata!==true) return;
     let active=true;
@@ -108,18 +116,34 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     return ()=>{active=false;};
   },[ready,boundary]);
   const missionMetadata=!uncertain&&inlineScope?.ready===ready&&inlineScope.boundary===boundary?inlineScope.presentation:undefined;
+  const tagAllowed=(id:string,acquire=false)=>{
+    if(!ready?.tagReady)return false;
+    const current=latest.current,selected=ready.navigation.read();
+    return missionTagActionAllowed({current:current.ready===ready&&current.boundary===boundary,
+      authorized:ready.adapter.context.authorize("catalog.learning.view")&&ready.adapter.context.authorize("learning.mission.manage")&&ready.adapter.context.authorize("global_tag.definition.view"),
+      selectionMatches:selected.kind==="table"||selected.recordId===id,modalOpen:current.mode!==null,archivePending:current.archivePreview!==null,
+      uncertain:current.uncertain,reading:readingAction.current,pending:current.pending,writing:writing.current,tagRecordId:tagWriting.current},id,acquire);
+  };
+  const acquireTagActionLock=(id:string)=>{
+    if(!tagAllowed(id,true))return null;
+    writing.current=true;tagWriting.current=id;setPending(true);
+    let released=false;
+    return ()=>{if(released)return;released=true;if(tagWriting.current===id){tagWriting.current=null;writing.current=false;setPending(false)}};
+  };
   useEffect(() => {
     const controller = new AbortController();
-    let bound: AuthenticatedSurfaceAdapter<F> | null = null;
-    void boundary.open(controller.signal)
-      .then(result => {
-        bound = result.adapter;
-        if (controller.signal.aborted) { bound.dispose(); return; }
-        setReady({...result,boundary});
-      })
-      .catch(() => { if (!controller.signal.aborted) setError("Không thể xác thực quyền xem Mission trên HO."); });
-    return () => { controller.abort(); bound?.dispose(); };
-  }, [retry,boundary]);
+    let dispose:(()=>void)|undefined;
+    const open=async():Promise<ActiveReady>=>{
+      if(!admission){const value=await boundary.open(controller.signal);dispose=()=>value.adapter.dispose();return value;}
+      const tagReady=await openMissionTagNativeWorkspace(admission,controller.signal);dispose=tagReady.dispose;
+      return {adapter:tagReady.adapter,navigation:tagReady.navigation,tagReady};
+    };
+    void open().then(result=>{
+      if(controller.signal.aborted){dispose?.();return;}
+      setReady({...result,boundary,admission});
+    }).catch(()=>{if(!controller.signal.aborted)setError("Không thể xác thực quyền xem Mission trên HO.");});
+    return ()=>{controller.abort();dispose?.()};
+  }, [retry,boundary,admission]);
   useEffect(() => {
     if (!ready) return;
     let active = true;
@@ -212,7 +236,8 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
         data: loaded.data, idempotencyKey: idempotency.current,
       });
       if (result.state === "verified") {
-        ready.navigation.change({ kind: "table", tab: "overview", query: boundary.query });
+        if(ready.tagReady)ready.tagReady.navigation.change({kind:"table",tab:"overview",query:missionTagQuery});
+        else ready.navigation.change({ kind: "table", tab: "overview", query: boundary.query });
         setConfirmed(boundary.preview ? "M1 · Đã lưu trữ Mission mẫu." : "Đã xác minh lưu trữ Mission " + result.record.code + " trên Core (INACTIVE).");
         setReady(null); setRetry(n => n + 1);
       } else {
@@ -276,6 +301,18 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
       Boolean(validateMissionCreate(draft,metadataEnabled,allowUnclassified) || validateMissionSelectedPath(draft, pathChoices)) ||
       !editTarget || editTarget.status !== draft.status, run: submit },
   };
+  // The form keeps the exact registered schema type of its current native workspace.
+  const renderForm=<Fields extends readonly FieldSchema[],>(adapter:AuthenticatedSurfaceAdapter<Fields>)=>mode ? <TddRenderer<Fields> view={{ kind: "form", props: {
+          registry: adapter.registry, schema: adapter.schema, context: adapter.context,
+          mode, ...(mode === "edit" ? { recordId: editTarget?.id } : {}),
+          title: mode === "create" ? "Tạo Mission" : "Sửa Mission", onClose: close, actionBindings: actions,
+          content: <>
+            <MissionCreateFields value={draft} setValue={setDraft} disabled={pending || uncertain}
+               editing={mode === "edit"} pathChoices={pathChoices} requireCategory={metadataEnabled} allowUnclassified={allowUnclassified}
+               pathState={pathState.state} pathError={pathState.state === "error" ? pathState.message : ""} />
+            {formError ? <p role="alert">{formError}</p> : null}
+          </>,
+        } }} /> : null;
   const content = <section data-testid="ho-missions-tdd" aria-label="Danh mục Mission toàn hệ thống">
     {boundary.preview ? <p role="status">M1 · Dữ liệu mô phỏng, không lưu vào hệ thống.</p> : null}
     {boundary.preview && archivePreview ? <DrawerFrame title="Xác nhận lưu trữ" path="Mission" onClose={()=>{if(!writing.current&&!pending)setArchivePreview(null);}} footer={<BoActionGroup>
@@ -287,22 +324,12 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     {uncertain ? <p role="alert">Lệnh ghi chưa được xác minh. Không gửi lại thao tác hoặc mở form mới trước khi đối chiếu Mission trên Core.</p> : null}
     {error ? <p role="alert">{error} <button type="button" onClick={() => { setReady(null); setError(""); setRetry(n => n + 1); }}>Thử lại</button></p> :
       ready ? <>
-        <SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />
-        {mode ? <TddRenderer view={{ kind: "form", props: {
-          registry: ready.adapter.registry, schema: ready.adapter.schema, context: ready.adapter.context,
-          mode, ...(mode === "edit" ? { recordId: editTarget?.id } : {}),
-          title: mode === "create" ? "Tạo Mission" : "Sửa Mission", onClose: close, actionBindings: actions,
-          content: <>
-            <MissionCreateFields value={draft} setValue={setDraft} disabled={pending || uncertain}
-               editing={mode === "edit"} pathChoices={pathChoices} requireCategory={metadataEnabled} allowUnclassified={allowUnclassified}
-               pathState={pathState.state} pathError={pathState.state === "error" ? pathState.message : ""} />
-            {formError ? <p role="alert">{formError}</p> : null}
-          </>,
-        } }} /> : null}
+        {ready.tagReady?<MissionTagNativePresentation ready={ready.tagReady} canEdit={tagAllowed} acquireActionLock={acquireTagActionLock} actionBindings={actions} missionMetadata={missionMetadata}/>:<SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />}
+        {ready.tagReady?renderForm(ready.tagReady.adapter):renderForm(ready.adapter)}
       </> : <p role="status">Đang xác thực HO và tải Mission từ Core…</p>}
   </section>;
   return content;
 }
-export function HoMissionsTdd() {
-  return <HoWorkspace module="missions" content={<HoMissionsContent boundary={integratedMissionBoundary}/>} />;
+export function HoMissionsTdd({tagAdmission}:{tagAdmission?:MissionTagNativeAdmission}={}) {
+  return <HoWorkspace module="missions" content={<HoMissionsContent boundary={integratedMissionBoundary} tagAdmission={tagAdmission}/>} />;
 }

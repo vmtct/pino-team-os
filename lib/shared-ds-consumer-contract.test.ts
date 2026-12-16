@@ -14,8 +14,24 @@ test("PAP-1170 PINO package exact artifact",()=>{
  assert.equal(createHash("sha256").update(archive).digest("hex"),config.tarballSha256);
  const manifest=JSON.parse(readFileSync(require.resolve("@pino/design-system/manifest.json"),"utf8"));
  assert.equal(manifest.version,config.version);
+ assert.equal(createHash("sha256").update(readFileSync(require.resolve("@pino/design-system/manifest.json"))).digest("hex"),config.manifestSha256);
+ const packageJson=JSON.parse(readFileSync(resolve("package.json"),"utf8"));
+ const lock=JSON.parse(readFileSync(resolve("package-lock.json"),"utf8"));
+ const pin="file:"+config.vendoredTarball;
+ assert.equal(packageJson.dependencies[config.package],pin);
+ assert.equal(lock.packages[""].dependencies[config.package],pin);
+ assert.equal(lock.packages["node_modules/"+config.package].version,config.version);
+ assert.equal(lock.packages["node_modules/"+config.package].resolved,pin);
+ assert.equal(lock.packages["node_modules/"+config.package].integrity,"sha512-"+createHash("sha512").update(archive).digest("base64"));
  // PAP-2363 / PLT-LEAD: pin exact released artifact and retain every historical digest.
  const expected = [
+   [
+     "0.4.7",
+     "d3c33b8f309c824feb01b221c1b0a6243c712009",
+     "2dcc01b872f774f5cbea99daee946c5a008a07ff",
+     12,
+     "0c54257fee4211231cb1d5961871c849358cb4d42d12fa75f53970cbc158b594"
+   ],
    [
      "0.4.4",
      "77bd9b23a85e6d9167a14bb7ea8f7385411de424",
