@@ -42,7 +42,7 @@ function matchingChoices(tags:readonly MissionRegistryTag[],query:string){
 }
 function Labels({snapshot}:{snapshot:AssociationReviewSnapshot|null}){
  if(!snapshot)return <span aria-label="Nhãn chưa có dữ liệu">—</span>;
- return <span style={{display:"inline-flex",alignItems:"center",flexWrap:"wrap",gap:4,minWidth:0}}>{snapshot.tags.length?snapshot.tags.map(t=><TagBadge key={t.id} tag={t}/>):<span className="pds-tag-missing">Chưa gắn nhãn</span>}</span>;
+ return <span className="pds-tag-list">{snapshot.tags.length?snapshot.tags.map(t=><TagBadge key={t.id} tag={t}/>):<span className="pds-tag-missing">Chưa gắn nhãn</span>}</span>;
 }
 function canManage(ready:Ready,record:BoRecord,canEdit:(id:string)=>boolean){
  return isMissionTagReviewRecord(record.id)&&ready.adapter.context.authorize("catalog.learning.view")&&
@@ -105,13 +105,13 @@ export function MissionTagNativePresentation({ready,canEdit,acquireActionLock,ta
  useEffect(()=>()=>request.current?.abort(),[ready]);
  const adapter=useMemo(()=>filterMissionTagAdapter(ready.adapter,filter),[ready,filter]);
  const canView=ready.adapter.context.authorize("catalog.learning.view")&&ready.adapter.context.authorize("global_tag.definition.view");
- return <SurfaceWorkspace {...props} adapter={adapter} navigation={ready.navigation} initialQuery={missionTagQuery}
- tableHeaderActions={<>{tableHeaderActions}{canView&&<details onToggle={e=>{if(e.currentTarget.open)void refresh()}} style={{position:"relative"}}>
- <summary style={{cursor:"pointer",whiteSpace:"nowrap",padding:"7px 10px"}}>Lọc nhãn{filter.length?" ("+filter.length+")":""}</summary>
- <div style={{position:"absolute",right:0,zIndex:20,width:260,padding:12,background:"var(--bg-panel,#fff)",border:"1px solid var(--border,#cbd5e1)",borderRadius:8}}>
- <p style={{fontSize:12}}>Phạm vi nhãn M1B: hai Mission QA đã xác minh.</p>
+ return <SurfaceWorkspace actionBindings={props.actionBindings} missionMetadata={props.missionMetadata} roleMetadata={props.roleMetadata} drawerReadOnly={props.drawerReadOnly} businessForms={props.businessForms} businessLoaders={props.businessLoaders} detailProperties={props.detailProperties} detailOverview={props.detailOverview} detailHistory={props.detailHistory} detailApprovedExtension={props.detailApprovedExtension} adapter={adapter} navigation={ready.navigation} initialQuery={missionTagQuery}
+ tableHeaderActions={<>{tableHeaderActions}{canView&&<details onToggle={e=>{if(e.currentTarget.open)void refresh()}} className="pap2822-filter">
+ <summary>Lọc nhãn{filter.length?" ("+filter.length+")":""}</summary>
+
+ <p>Phạm vi nhãn M1B: hai Mission QA đã xác minh.</p>
  {state==="error"?<p role="alert">Không tải được danh mục nhãn.</p>:<TagFilter options={matchingChoices(choices,search)} value={filter} query={search} onQueryChange={setSearch} loading={state==="loading"} disabled={state!=="ready"} onChange={ids=>setFilter(ids)}/>}
- </div></details>}</>}
+ </details>}</>}
  renderReadOnlyCell={(r,f)=>f.key==="tagIds"?<Labels snapshot={ready.projection.snapshotFor(r)}/>:undefined}
  readOnlyCellLabel={(r,f)=>f.key==="tagIds"?missionTagLabel(ready.projection.snapshotFor(r)?.tags??null):undefined}
  hasEditablePropertyPresentation={(r,f)=>f.key==="tagIds"&&canManage(ready,r,canEdit)}
