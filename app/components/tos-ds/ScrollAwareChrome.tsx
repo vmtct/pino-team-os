@@ -6,6 +6,8 @@
 import {useEffect,useRef} from "react";
 
 const navigation = '[data-tos-shared="bottom-nav"],[data-tos-slot~="nav"],[data-tos-slot~="bottomNav"],[data-tos-nav="footer"]';
+// PAP-2034: the existing coordinated header/footer remains visible through 80 CSS px.
+const NAV_VISIBLE_THROUGH=80;
 const chrome = '[data-tos-app-header],[data-tos-nav="header"]';
 
 export default function ScrollAwareChrome(){
@@ -43,13 +45,13 @@ export default function ScrollAwareChrome(){
    const y=element.scrollTop,old=previous.get(element)??0;
    previous.set(element,y);
    if(lastScroller!==element){lastScroller=element;down=0;up=0;}
-   if(y<=4){reveal();return;}
+   if(y<=NAV_VISIBLE_THROUGH){down=0;up=0;reveal();return;}
    if(performance.now()<suppressUntil)return;
    const delta=y-old;
    if(Math.abs(delta)<2||Math.abs(delta)>element.clientHeight)return;
    if(delta>0){
     up=0;down+=Math.min(delta,60);
-    if(y>20&&down>=18)setHidden(true);
+    if(y>NAV_VISIBLE_THROUGH&&down>=18)setHidden(true);
    }else{
     down=0;up+=Math.min(-delta,60);
     if(up>=12)reveal();
