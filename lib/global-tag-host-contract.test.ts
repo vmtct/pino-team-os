@@ -21,11 +21,18 @@ test("PAP-2876 admits only bounded central commands through the HO Staging host"
  const bulk="/api/founder/global-tags/associations";
  const mission=bulk+"/learning_mission/"+id;
  const specialty=bulk+"/learning_specialty_v2/"+id;
- for(const [path,verb] of [[bulk,"POST"],[mission,"GET"],[specialty,"GET"]] as const){
+ const workshop=bulk+"/mytime_workshop_event/"+id;
+ for(const [path,verb] of [[bulk,"POST"],[mission,"GET"],[specialty,"GET"],[workshop,"GET"]] as const){
   for(const method of methods)assert.equal(decideHostBoundary(ho,path,method).action,method===verb?"next":"not_found");
   for(const host of ["ho.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art"])
    assert.equal(decideHostBoundary(host,path,verb).action,"not_found");
  }
  for(const path of [bulk+"/",bulk+"/table/"+id,bulk+"/learning_mission/"+id+"/extra",bulk.replace("associations","%61ssociations")])
   assert.equal(decideHostBoundary(ho,path,"POST").action,"not_found");
+});
+
+test("PAP-2887 Workshop admission is exact and staging-only",()=>{
+ const root="/api/founder/global-tags/associations/mytime_workshop_event/";
+ for(const path of [root+id.toUpperCase(),root+id+"/extra",root.replace("workshop","%77orkshop")+id,root.replace("event/","events/")+id])
+  for(const method of methods)assert.equal(decideHostBoundary(ho,path,method).action,"not_found");
 });
