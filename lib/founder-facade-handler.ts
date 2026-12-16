@@ -2,7 +2,7 @@ import type { JWTVerifyGetKey } from "jose";
 import { BO_HOSTNAME, normalizeHostname } from "./host-boundary";
 import { authorizeHoShell, type HoEnv } from "./ho-auth";
 import { BoShellGateError } from "./bo-shell-gate";
-import { GLOBAL_TAG_HO_HOST, globalTagDefinitionHostDecision, isGlobalTagManagementNamespace } from "./global-tag-host-contract";
+import { GLOBAL_TAG_HO_HOST, globalTagDefinitionHostDecision, isGlobalTagManagementNamespace, isGlobalTagAssociationCommand } from "./global-tag-host-contract";
 import { callFounderCoreWithStaffPassword, type PinoCoreBinding } from "./founder-core";
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "./team-auth";
 
@@ -41,7 +41,29 @@ export async function handleFounderFacadeRequest(
     const contentType = request.headers.get("content-type") ?? "";
     let body: unknown = undefined;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      if (contentType.startsWith("multipart/form-data")) {
+      if (isGlobalTagAssociationCommand(facadePath)) {
+        const reader = request.body?.getReader();
+        if (!reader) return json({ error: { code: "PLATFORM_INVALID_INPUT" } }, 400);
+        const decoder = new TextDecoder();
+        let bytes = 0;
+        let raw = "";
+        try {
+          for (;;) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            bytes += chunk.value.byteLength;
+            if (bytes > 18000) {
+              await reader.cancel();
+              return json({ error: { code: "PLATFORM_INVALID_INPUT" } }, 413);
+            }
+            raw += decoder.decode(chunk.value, { stream: true });
+          }
+          body = JSON.parse(raw + decoder.decode());
+        } catch (error) {
+          if (error instanceof SyntaxError) return json({ error: { code: "PLATFORM_INVALID_INPUT" } }, 400);
+          throw error;
+        } finally { reader.releaseLock(); }
+      } else if (contentType.startsWith("multipart/form-data")) {
         const form = await request.formData();
         const file = form.get("file");
         if (!(file instanceof File)) return json({ error: { code: "PLATFORM_INVALID_INPUT", message: "An image file is required" } }, 400);
