@@ -26,7 +26,7 @@ export function MissionTagReadOnlyLabels({state}:{state:TagVisualState}){
 type Props=Omit<SurfaceWorkspaceProps<MissionTagFields>,"renderReadOnlyCell"|"readOnlyCellLabel"|"renderReadOnlyProperty"|"hasEditablePropertyPresentation"> & {readonly stateFor:(id:string,tagIds?:unknown)=>TagVisualState};
 export function MissionTagReadOnlyPresentation({stateFor,...props}:Props){
  const state=(id:string,tagIds?:unknown):TagVisualState=>props.adapter.context.authorize("catalog.learning.view")&&props.adapter.context.authorize("global_tag.definition.view")?stateFor(id,tagIds):{kind:"denied"};
- return <SurfaceWorkspace {...props}
+ return <SurfaceWorkspace adapter={props.adapter} navigation={props.navigation} initialQuery={props.initialQuery} actionBindings={props.actionBindings} missionMetadata={props.missionMetadata} roleMetadata={props.roleMetadata} tableHeaderActions={props.tableHeaderActions} drawerReadOnly={props.drawerReadOnly} businessForms={props.businessForms} businessLoaders={props.businessLoaders} detailProperties={props.detailProperties} detailOverview={props.detailOverview} detailHistory={props.detailHistory} detailApprovedExtension={props.detailApprovedExtension}
   renderReadOnlyCell={(row,field)=>field.key==="tagIds"?<MissionTagReadOnlyLabels state={state(row.id,row.tagIds)}/>:undefined}
   readOnlyCellLabel={(row,field)=>field.key==="tagIds"?missionTagVisualLabel(state(row.id,row.tagIds)):undefined}
   renderReadOnlyProperty={(row,field)=>field.key==="tagIds"?<MissionTagReadOnlyLabels state={state(row.id,row.tagIds)}/>:undefined}
