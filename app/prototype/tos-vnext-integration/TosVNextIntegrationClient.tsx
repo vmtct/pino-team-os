@@ -6,7 +6,8 @@
 import {useEffect,useRef,useState} from "react";
 import {shiftRuntimeProps,type ShiftRuntimeProof} from "@/lib/pap1431-shift-runtime-admission";
 import {workforceApi,type WorkforceContext,type FounderCenterTimekeeping,type FounderCenterDuty,type FounderCenterTraining,type FounderCenterStation} from "@/lib/workforce-api";
-import {TosVNextShift} from "@/app/components/tos-vnext/TosVNextShift";
+import {canPresentUnscheduledReview} from "@/lib/pap2906-unscheduled-stage";
+import {TosVNextShift,TosCameraReviewContent} from "@/app/components/tos-vnext/TosVNextShift";
 import frameLayout from "@/app/components/tos-ds/phone-frame.module.css";
 import {TosVNextHome} from "@/app/components/tos-vnext/TosVNextHome";
 import {TosVNextTraining} from "@/app/components/tos-vnext/TosVNextTraining";
@@ -42,7 +43,7 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
-export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,nativeGiftProof}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof}={}){
+export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,nativeGiftProof,unscheduledReview=false}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean}={}){
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
  const [homeNotice,setHomeNotice]=useState("");
@@ -321,7 +322,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    giftAdapter={giftAdapter} onHome={()=>void choose("home")}/></TosVNextFrame>;
  return <TosVNextFrame app={app} mode="mobile">
   {(app!=="classroom"||!classDetailOpen)&&<TosVNextAppHeader app={app} station={center?.displayName} onHome={()=>void choose("home")}/> }
-  {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}><TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current)return;const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate}/></div>:<TosVNextContent>
+  {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}>{canPresentUnscheduledReview(unscheduledReview,shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry).runtimeCameraAdmission,centerId,fromDate,data.shift)?<><p role="status">Bản xem mẫu · không ghi giờ công thật.</p><TosCameraReviewContent key={"pap2906:"+centerId+":"+fromDate} data={{...data.shift,history:[],income:{data:[],total:0,nextOffset:null},dailyIncome:null}} localDate={fromDate} centerId={centerId} centerName={(center?.displayName||"Center QA")+" · Mẫu"} profileLabel={profileLabel}/></>:<TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current)return;const path=tosShiftCanonicalPath(id);if(path)window.location.assign(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate}/>}</div>:<TosVNextContent>
    {app==="shift-lead"&&<TosVNextShiftLead centerId={centerId} workDate={today(zone)}/>}
    {shiftLoading&&<p role="status">Đang tải dữ liệu ca từ Core…</p>}
    {app==="shift"&&!shiftLoading&&!data.shift&&<TosVNextCard><p role="status">Lịch ca và giờ công chưa khả dụng. Trạng thái chấm công chưa được xác minh.</p></TosVNextCard>}
