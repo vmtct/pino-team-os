@@ -3,6 +3,7 @@ import "@pino/design-system/bo-tokens.css";
 import "@pino/design-system/components.css";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readMissionAssignment, readMissionLinkedDiaries, type MissionAssignment, type LinkedMissionDiary } from "@/lib/bo-mission-assignments";
+import { lessonMappingPermission, lessonPreviewUrl, normalizeLessonReference, readLessonMapping, writeLessonMapping, type LessonMapping } from "@/lib/bo-private-lesson-client";
 import { readBoMissionExecution, reopenBoMissionCompletion, type BoMissionExecution } from "@/lib/bo-mission-completion-client";
 import { createBoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
 import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
@@ -85,6 +86,10 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
   const [confirmed, setConfirmed] = useState("");
   // PAP-1210: Core-owned C1 read enables narrow Manager Reopen in Full Detail.
   const [detailExecution,setDetailExecution]=useState<BoMissionExecution|null>(null);
+  const [lessonAdmission,setLessonAdmission]=useState<{assignment:MissionAssignment;mapping:LessonMapping}|null>(null);
+  const [lessonEdit,setLessonEdit]=useState<{assignment:MissionAssignment;mapping:LessonMapping}|null>(null);
+  const [lessonInput,setLessonInput]=useState("");
+  const [lessonError,setLessonError]=useState("");
   const [reopenOpen,setReopenOpen]=useState(false);
   const [reopenVersion,setReopenVersion]=useState<number|null>(null);
   const [reopenReason,setReopenReason]=useState("");
@@ -116,11 +121,25 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
     },
     ()=>null,
   );
+  useEffect(()=>{
+    if(!ready||ready.centerId!==centerId||!detailId||!ready.adapter.context.authorize(lessonMappingPermission))return;
+    const controller=new AbortController();
+    void (async()=>{
+      const assignment=await readMissionAssignment(fetch,centerId,detailId,controller.signal);
+      const mapping=assignment?.status==="ASSIGNED"&&/^(?:\[QA\b|QA\b)/.test(assignment.missionNameSnapshot)
+        ?await readLessonMapping(fetch,centerId,assignment.missionId,controller.signal):null;
+      if(!controller.signal.aborted)setLessonAdmission(assignment&&mapping?{assignment,mapping}:null);
+    })().catch(()=>{if(!controller.signal.aborted)setLessonAdmission(null);});
+    return ()=>controller.abort();
+  },[ready,centerId,detailId]);
+  const lessonAdmitted=!!lessonAdmission&&lessonAdmission.assignment.id===detailId&&lessonAdmission.assignment.centerId===centerId&&!!ready?.adapter.context.authorize(lessonMappingPermission);
+  const lessonEditing=!!lessonEdit&&lessonEdit.assignment.id===detailId&&lessonEdit.assignment.centerId===centerId&&!!ready?.adapter.context.authorize(lessonMappingPermission);
   // Reset the child drawer before rendering a different Detail; the parent is Center-keyed.
   const [diaryDetailId,setDiaryDetailId] = useState(detailId);
   const [selectedDiary,setSelectedDiary] = useState<LinkedMissionDiary|null>(null);
   if(diaryDetailId!==detailId){
     setDiaryDetailId(detailId);
+    setLessonAdmission(null);setLessonEdit(null);setLessonError("");
     setSelectedDiary(null);
   }
   const businessLoaders = useMemo(() => missionBusinessLoaders(row => setSelectedDiary(row)), []);
@@ -140,7 +159,7 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
   // Core Completion state is independent of ASSIGNED/CANCELLED and Diary Result.
   const openReopen=async()=>{
     if(!ready || ready.centerId!==centerId || writing.current || pending || uncertain ||
-      leaseBlocked || reopenOpen || !detailId ||
+      leaseBlocked || reopenOpen || lessonEditing || !detailId ||
       detailExecution?.assignmentId!==detailId ||
       detailExecution?.executionStatus!=="COMPLETED" ||
       !ready.adapter.context.authorize("student.mission_assignment.manage"))return;
@@ -203,9 +222,42 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
       return {state:"unverified" as const};
     }finally{writing.current=false;setPending(false);}
   };
+  const openLesson=()=>{
+    if(!lessonAdmitted||!lessonAdmission||reopenOpen||lessonEditing||writing.current||pending||leaseBlocked||uncertain)return;
+    setLessonEdit(lessonAdmission);
+    setLessonInput(lessonPreviewUrl(lessonAdmission.mapping.reference)??"");
+    setLessonError("");
+  };
+  const cancelLesson=()=>{if(!writing.current&&!pending){setLessonEdit(null);setLessonError("");}};
+  const saveLesson=async()=>{
+    if(!lessonEditing||!lessonEdit||!ready||ready.centerId!==centerId||effectiveCenter.current!==centerId||
+      ready.navigation.read().kind!=="detail"||ready.navigation.read().recordId!==lessonEdit.assignment.id||
+      writing.current||pending||uncertain||leaseBlocked||!ready.adapter.context.authorize(lessonMappingPermission))return {state:"denied" as const};
+    writing.current=true;setPending(true);setWriteLease({centerId,state:"pending"});setLessonError("");
+    try{
+      const result=await writeLessonMapping(fetch,centerId,lessonEdit.mapping,lessonInput,"pap2524-lesson-"+crypto.randomUUID());
+      setWriteLease(result.state==="unverified"?{centerId,state:"unverified"}:null);
+      if(result.state==="verified"){
+        setLessonAdmission({...lessonEdit,mapping:result.mapping});setLessonEdit(null);
+        setConfirmed("Core xác minh nguồn giáo án v"+result.mapping.version+".");
+      }else{
+        setLessonError(result.message);
+        if(result.state==="unverified")setUncertain(true);
+        else{setLessonAdmission(null);setLessonEdit(null);setLoadError(result.message);}
+      }
+      return result;
+    }catch{
+      setUncertain(true);setWriteLease({centerId,state:"unverified"});setLessonError("Kết quả ghi chưa xác minh. Không gửi lại; đối chiếu Core.");
+      return {state:"unverified" as const};
+    }finally{writing.current=false;setPending(false);}
+  };
+  const proposedLesson=normalizeLessonReference(lessonInput);
   const actions: TddActionBindings = {
+    openLesson:{kind:"navigation",visible:lessonAdmitted&&!lessonEditing&&!reopenOpen,disabled:pending||uncertain||leaseBlocked,run:openLesson},
+    cancelLesson:{kind:"navigation",visible:lessonEditing,disabled:pending,run:cancelLesson},
+    confirmLesson:{kind:"mutation",visible:lessonEditing,disabled:pending||uncertain||leaseBlocked||proposedLesson===undefined||proposedLesson===lessonEdit?.mapping.reference,run:saveLesson},
     openReopen: { kind:"navigation",
-      visible: !reopenOpen && !!detailId &&
+      visible: !reopenOpen && !lessonEditing && !!detailId &&
         detailExecution?.assignmentId===detailId && detailExecution.centerId===centerId &&
         detailExecution.assignmentStatus==="ASSIGNED" && detailExecution.executionStatus==="COMPLETED",
       disabled:pending || uncertain || leaseBlocked, run:openReopen },
@@ -255,6 +307,20 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
               </div>)}</div>
           </section>
         </DrawerFrame> : null}
+        {lessonEditing && lessonEdit ? <TddRenderer view={{kind:"form",props:{
+          registry:ready.adapter.registry,schema:ready.adapter.schema,context:ready.adapter.context,
+          mode:"edit",recordId:lessonEdit.assignment.id,title:"Nguồn giáo án",onClose:cancelLesson,actionBindings:actions,
+          content:<section className={styles.reopenReason} aria-label="Nguồn giáo án">
+            <p><strong>{lessonEdit.assignment.missionNameSnapshot}</strong></p>
+            <label className="v25-form-field" htmlFor="pap2524-lesson-source"><span>Notion URL</span>
+              <input id="pap2524-lesson-source" className="edit-input" type="text" inputMode="url" maxLength={2048}
+                value={lessonInput} disabled={pending||uncertain} onChange={e=>setLessonInput(e.target.value)} placeholder="https://www.notion.so/..." />
+            </label>
+            {lessonPreviewUrl(lessonEdit.mapping.reference)?<a href={lessonPreviewUrl(lessonEdit.mapping.reference)!} target="_blank" rel="noopener noreferrer">Xem nguồn đã lưu</a>:null}
+            {proposedLesson===undefined?<p role="alert">Chỉ chấp nhận liên kết Notion hợp lệ.</p>:null}
+            {lessonError?<p role="alert">{lessonError}</p>:null}
+          </section>,
+        } }} /> : null}
         {reopenOpen && target ? <TddRenderer view={{kind:"form",props:{
           registry:ready.adapter.registry,schema:ready.adapter.schema,context:ready.adapter.context,
           mode:"edit",recordId:target.id,title:"Mở lại nhiệm vụ",
