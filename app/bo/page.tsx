@@ -1,3 +1,6 @@
+import {unscheduledBoTarget,type UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
+import {authorizeBoEvidenceRuntime,type BoEvidenceRuntimeEnv} from "@/lib/pap1432-bo-evidence-admission.server";
+import {CAMERA_STAGE_HOST} from "@/lib/pap1612-camera-stage-route";
 import { notFound, redirect } from "next/navigation";
 import { BO_SIDEBAR_MODULES } from "@/lib/bo-sidebar-routes";
 import { retiredSalaryPeriodRedirectUrl } from "@/lib/bo-url-contract";
@@ -13,6 +16,17 @@ import {assignmentStageReviewEnabled,assignmentStageReviewRequested,assignmentSt
 
 export default async function BoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
+  if(query.module==="timekeeping"&&typeof query.centerId==="string"){
+    const incoming=new Headers(await headers());
+    if(incoming.get("host")===CAMERA_STAGE_HOST.BO){
+      const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoEvidenceRuntimeEnv&UnscheduledReviewEnv};
+      const target=unscheduledBoTarget(query,env);
+      if(target){
+        const proof=await authorizeBoEvidenceRuntime(new URL(target,"https://"+CAMERA_STAGE_HOST.BO),incoming,env).catch(()=>null);
+        if(proof?.centerId===query.centerId)redirect(target);
+      }
+    }
+  }
   if(query.module==="classes"){
     const incoming=await headers();const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;BO_UI_ONLY?:string}};
     if(boSkeletonEnabled(env,incoming.get("host")??"")){const target=parseRunningClassStageQuery(runningClassSearchParams(query),true);if(!target)notFound();redirect(target);}
