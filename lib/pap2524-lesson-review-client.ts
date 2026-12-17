@@ -5,7 +5,7 @@ import type {LessonReaderSource,LessonDocument} from "../app/components/tos-vnex
 import type {MissionTabScope} from "./tos-mission-assignment-tab-read";
 const host="tos.staging.pinohouse.art",path="/api/workforce/lesson-review";
 function params(scope:MissionTabScope){return {centerId:scope.centerId,runningClassId:scope.runningClassId,localDate:scope.localDate}}
-const source:LessonReaderSource=async(ref,signal)=>{
+export const readLessonReviewDocument:LessonReaderSource=async(ref,signal)=>{
  const query=new URLSearchParams({mode:"document",...params(ref),studentId:ref.studentId,missionId:ref.missionId,...(ref.assignmentId?{assignmentId:ref.assignmentId}:{})});
  const response=await fetch(path+"?"+query,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal});
  if(response.status===403||response.status===404)return null;
@@ -27,5 +27,5 @@ export function useLessonReviewSource(scope:MissionTabScope,enabled:boolean):Les
   }).catch(()=>{});
   return ()=>{controller.abort()};
  },[enabled,key,centerId,runningClassId,localDate]);
- return enabled&&admission===key?source:undefined;
+ return enabled&&admission===key?readLessonReviewDocument:undefined;
 }
