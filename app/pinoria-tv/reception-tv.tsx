@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {parseDialogueConfig,type DialogueConfig} from "../../lib/pap657-dialogue-config";
 import { LayeredCharacter, pinoriaAssetUrl, type PinoriaCharacterConfig } from "./layered-character";
+import { useTvPresenceAvatar, TvPresenceAvatarSprite } from "./tv-presence-avatar";
 import { WardSessionTv } from "./ward-session-tv";
 import { AmbientHouseRuntime, HOUSE_ASSETS } from "./ambient-house-runtime";
 import type { AmbientHouseArea } from "./ambient-house-area";
@@ -677,6 +678,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     setCenterId(value);
   }
 
+  const tvAvatar=useTvPresenceAvatar(centerId,staffPolicyRef,inside,connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId);
+  const ambientAvatarFrame=(selfId:string)=>{const actor=inside.find(a=>a.pinoriaSelfId===selfId);const source=actor?.sources.find(s=>s.actorType===actor.actorType)??actor?.sources[0];return source?tvAvatar.frame({selfId,sourceType:source.sourceType,sourceId:source.sourceId}):undefined;};
   const ambientActors = useMemo(() => inside.map((actor) => ({ id: actor.pinoriaSelfId, actorType: actor.actorType, name: displayNameForSharedTv(policy,actor.displayName), config: actor.character, wardRender: actor.wardRender, experience: actor.experience })), [inside,policy]);
   const wardLearner = useMemo(() => { const newest = [...inside].reverse(); return newest.find((actor) => actor.wardSession?.status === "OPEN") ?? newest.find((actor) => actor.wardSession) ?? null; }, [inside]);
   // PAP-2768: opt-in only for a pinned, authenticated Staging QA viewer.
@@ -725,11 +728,12 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const visibleDressing = !giftArrival && scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
   const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing || giftDressing);
   const arrivalActive = visualScene?.kind === "arrival";
+  const arrivalAvatarFrame=visualScene?.kind==="arrival"&&sceneHasMatchingSource?tvAvatar.frame({selfId:visualScene.pinoriaSelfId,sourceType:visualScene.sourceType,sourceId:visualScene.sourceId}):undefined;
   return <main ref={stageRef} onErrorCapture={(event) => { if (event.target instanceof HTMLImageElement || event.target instanceof HTMLVideoElement) setAssetEvidence(previous => recordAssetFailure(previous, "renderer-media")); }} data-tv-asset-evidence={observedAssetStatus} data-tv-build-manifest-provenance={manifestDigest ? "VALID" : "UNKNOWN"} data-tv-connection-state={connected ? "online" : "offline"} className={`${styles.stage} ${active ? styles.active : ""} ${arrivalActive ? styles.arrivalActive : ""}`}>
     <div className={styles.sky} />
     <div className={styles.orbOne} />
     <div className={styles.orbTwo} />
-    <AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient?(actor,className)=>actor.id===giftAmbient.selfId?<StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className}/>:<LayeredCharacter className={className} config={actor.config??{}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>:undefined} />
+    <AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient||tvAvatar.enabled?(actor,className)=>{if(giftAmbient&&actor.id===giftAmbient.selfId)return <StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className}/>;const frame=ambientAvatarFrame(actor.id);return frame?<TvPresenceAvatarSprite frame={frame} className={className}/>:<LayeredCharacter className={className} config={tvAvatar.enabled?{}:actor.config??{}} wardRender={tvAvatar.enabled?null:actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>;}:undefined} />
 
     {visualScene ? <section
       key={visualScene.id}
@@ -747,7 +751,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       {visualScene.kind === "arrival" ? <div className={styles.arrivalBackdrop} aria-hidden="true"><div className={styles.arrivalHouseLayers}><span style={{ backgroundImage: `url("${HOUSE_ASSETS.back}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.mid}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.front}")` }} /></div></div> : null}
       <div className={styles.aura}><img src="https://assets.pinohouse.art/draft/AuraLv3.png" onError={() => setAssetEvidence(previous=>recordAssetFailure(previous,"scene-aura"))} alt="" /></div>
       {visualScene.kind === "arrival" ? <><div className={styles.heroLight} /><div className={styles.footShadow} /><div className={styles.contactShadow} /><div className={styles.radiance} /></> : null}
-      {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:<LayeredCharacter className={styles.character} config={visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
+      {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:arrivalAvatarFrame?<TvPresenceAvatarSprite frame={arrivalAvatarFrame} className={styles.character}/>:<LayeredCharacter className={styles.character} config={tvAvatar.enabled?{}:visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={tvAvatar.enabled?null:visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
       {visibleArrivalCompanionAsset ? <><div className={styles.moriShadow} /><img className={styles.mori} src={visibleArrivalCompanionAsset} onError={() => { setFailedArrivalCompanionIdentity(arrivalCompanionIdentity);setAssetEvidence(previous=>recordAssetFailure(previous,"arrival-companion")); }} alt="" /></> : null}
     </section> : null}
     {giftDressing?<DressingAvatarScene key={giftDressing.visitId} name={giftDressing.name} items={giftDressing.offers}/>:null}
