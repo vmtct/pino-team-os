@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode, SVGProps } from "react";
 export type IconDefinition=string;
+export const faBullseye="target",faImages="images";
 export const faArrowLeft="arrowLeft",faArrowUpRightFromSquare="external",faBell="bell",faBookOpen="book",faCalendarDays="calendar",faCamera="camera",faCat="cat",faCheck="check",faChevronDown="down",faChevronRight="right",faCircleCheck="checkCircle",faClipboardList="clipboard",faClock="clock",faDesktop="desktop",faFlag="flag",faGear="gear",faGraduationCap="cap",faInfoCircle="info",faLink="link",faListCheck="list",faLocationDot="pin",faLock="lock",faMagnifyingGlass="search",faMusic="music",faPalette="palette",faPlay="play",faPlus="plus",faRotate="rotate",faStar="star",faTrash="trash",faTriangleExclamation="alert",faUserPlus="userPlus",faUsers="users",faWallet="wallet",faXmark="x";
 function shape(icon:string):ReactNode{
  switch(icon){
@@ -15,6 +16,8 @@ function shape(icon:string):ReactNode{
  case "calendar":return <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 2v6M16 2v6M3 10h18"/></>;
  case "users":return <><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/></>;
  case "userPlus":return <><circle cx="8" cy="8" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M18 8v8M14 12h8"/></>;
+ case "target":return <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></>;
+ case "images":return <><rect x="5" y="3" width="16" height="14" rx="2"/><path d="M3 7H2v13a1 1 0 0 0 1 1h14"/><circle cx="15" cy="7" r="1.5"/><path d="m6 15 5-5 3 3 2-2 4 4"/></>;
  case "book":return <><path d="M12 6c-3-2-6-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Z"/><path d="M12 6v15"/></>;
  case "clipboard":return <><rect x="5" y="5" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M9 12h6M9 16h6"/></>;
  case "cap":return <><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3 3 9 3 12 0v-5M22 9v7"/></>;

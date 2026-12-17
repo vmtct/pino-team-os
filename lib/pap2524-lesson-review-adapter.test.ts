@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {selectLessonReviewProof,createLessonReviewSource,type LessonReviewEnv} from "./pap2524-lesson-review-adapter";
+const ids=Array.from({length:6},(_,i)=>"01a0b29a-3acd-7a18-a0f2-cf6016548ab"+i);
+const [a,c,s,r,m,staff]=ids;
+const env:LessonReviewEnv={APP_ENV:"staging",LESSON_M1_REVIEW:"native-readonly",LESSON_M1_REVIEW_ACTOR_ID:a,LESSON_M1_REVIEW_CENTER_ID:c,LESSON_M1_REVIEW_STUDENT_ID:s,LESSON_M1_REVIEW_CLASS_ID:r,LESSON_M1_REVIEW_MISSION_ID:m,LESSON_M1_REVIEW_DATE:"2026-12-17"};
+const actor={userId:a,staffMemberId:staff,founderMode:false,centers:[{id:c}]};
+const host="tos.staging.pinohouse.art";
+const proof=()=>selectLessonReviewProof(env,actor,host,c)!;
+test("only protected Staging config and exact authorized Staff Center",()=>{assert.ok(proof());for(const e of [{...env,APP_ENV:"production"},{...env,LESSON_M1_REVIEW:undefined},{...env,LESSON_M1_REVIEW_DATE:"2026-02-30"},{...env,LESSON_M1_REVIEW_MISSION_ID:s}])assert.equal(selectLessonReviewProof(e,actor,host,c),null);for(const x of [{...actor,userId:staff},{...actor,founderMode:true},{...actor,staffMemberId:null},{...actor,centers:[]},{...actor,centers:[{id:c},{id:c}]}])assert.equal(selectLessonReviewProof(env,x,host,c),null);assert.equal(selectLessonReviewProof(env,actor,"tos.pinohouse.art",c),null);assert.equal(selectLessonReviewProof(env,actor,host,s),null)});
+test("assigned and pre-assignment ref, exact mission, context, date, title; no synthetic roster",async()=>{const source=createLessonReviewSource(proof()),signal=new AbortController().signal;const ref={centerId:c,studentId:s,runningClassId:r,missionId:m,localDate:"2026-12-17",teachingContextKey:r+":2026-12-17",name:"Phác họa nhân vật Chibi"};const doc=await source(ref,signal);assert.ok(doc);assert.deepEqual(Object.keys(doc.sections),["objective","guide","visual","acceptance"]);assert.equal(await source({...ref,assignmentId:staff},signal),doc);for(const x of [{...ref,missionId:a},{...ref,studentId:a},{...ref,centerId:a},{...ref,runningClassId:a},{...ref,localDate:"2026-12-18"},{...ref,teachingContextKey:"wrong"},{...ref,name:"Other"}])assert.equal(await source(x,signal),null);const abort=new AbortController();abort.abort();await assert.rejects(source(ref,abort.signal),{name:"AbortError"})});
