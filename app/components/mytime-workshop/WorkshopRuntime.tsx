@@ -6,13 +6,13 @@ import {RecordState} from "@/app/components/workspace-renderer/Record";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import {surfaceSession} from "@/lib/workspace-adapters/session";
 import {workshopHostDecision} from "@/lib/mytime-workshop-host-contract";
-import {WorkshopWorkspace} from "./WorkshopWorkspace";
+import {WorkshopWorkspace} from "./WorkshopWorkspace"; import {createWorkshopTagReader} from "./workshop-tag-readonly-live"; import type {WorkshopTagReader} from "./WorkshopTagReadOnlyPresentation";
 import {workshopBinding,type WorkshopBinding,type WorkshopCapabilities} from "./schema";
 import {loadWorkshopRuntime,workshopHistory} from "./runtime-binding";
 import {WorkshopApiError,type WorkshopScope} from "./api-client";
 import type {AuthorizationContext} from "@/lib/workspace-schema";
 type CenterSource=Parameters<typeof surfaceSession>[3] extends infer C ? NonNullable<C> extends {source:infer S}?S:never:never;
-type Ready={key:string;binding:WorkshopBinding;context:AuthorizationContext;data:Awaited<ReturnType<typeof loadWorkshopRuntime>>};
+type Ready={key:string;binding:WorkshopBinding;context:AuthorizationContext;data:Awaited<ReturnType<typeof loadWorkshopRuntime>>;tagReader?:WorkshopTagReader};
 const caps=(s:"HO"|"BO"):WorkshopCapabilities=>s==="HO"?{read:"learning.mytime_workshop.ho_view",create:"learning.mytime_workshop.ho_manage",edit:"learning.mytime_workshop.ho_manage",history:"learning.mytime_workshop.ho_view"}:{read:"learning.mytime_workshop.bo_view",create:"learning.mytime_workshop.ho_manage",edit:"learning.mytime_workshop.ho_manage",history:"learning.mytime_workshop.bo_view"};
 function ScopedWorkshop({surface,centerId,centerSource}:{surface:"HO"|"BO";centerId?:string;centerSource?:CenterSource}){
  const menu=useContext(TddHostMenu),[retry,setRetry]=useState(0),[ready,setReady]=useState<Ready|null>(null),[error,setError]=useState<{key:string;denied:boolean}|null>(null);
@@ -41,13 +41,18 @@ function ScopedWorkshop({surface,centerId,centerSource}:{surface:"HO"|"BO";cente
    const data=await loadWorkshopRuntime(scope,ctl.signal,transport);
    const binding=workshopBinding(surface,data.choices,cap,{kind:"provider",source:{adapter:"core-mytime-workshop-history",permission:cap.history},load:(subject,ctx,cursor,signal)=>ctx.surface!==scope.surface||scope.surface==="BO"&&(ctx.surface!=="BO"||ctx.centerId!==scope.centerId)||!ctx.authorize(cap.history)?Promise.resolve({status:"denied"}):workshopHistory(data.api,subject,cursor,signal)});
    ctl.signal.throwIfAborted();
-   setReady({key:scopeKey,binding,context:active.context,data});
+      const tag=surface==="HO"&&active.context.authorize("global_tag.definition.view")?createWorkshopTagReader(active.origin,active.context.authorize):undefined;
+   tag?.expect(data.rows.map(r=>r.row.id));
+   const notify=()=>{if(!ctl.signal.aborted)setReady(prev=>prev?.key===scopeKey?{...prev}:prev);};
+   const read=tag?async(id:string)=>{const result=await data.read(id);if(result.row.id!==id)throw Error("Workshop identity mismatch");try{await active.refresh(ctl.signal);await tag.load(id,ctl.signal);}catch(e){if(ctl.signal.aborted)throw e;tag.unavailable([id],true);}notify();return result;}:data.read;
+   setReady({key:scopeKey,binding,context:active.context,data:{...data,read},tagReader:tag?.read});
+   if(tag)void (async()=>{for(let i=0;i<data.rows.length;i+=6){ctl.signal.throwIfAborted();await active.refresh(ctl.signal);await Promise.all(data.rows.slice(i,i+6).map(r=>tag.load(r.row.id,ctl.signal)));notify();}})().catch(()=>{if(!ctl.signal.aborted){tag.unavailable(data.rows.map(r=>r.row.id));notify();}});
   })().catch(e=>{if(!ctl.signal.aborted){session?.dispose();setError({key:scopeKey,denied:e instanceof WorkshopApiError&&(e.status===401||e.status===403)});}});
   return ()=>{ctl.abort();session?.dispose();};
  },[surface,centerId,centerSource,scopeKey]);
  const state=ready?.key===scopeKey?ready:null;
  if(!state)return <>{menu("mytime-workshops-menu")}{error?.key===scopeKey?<><RecordState status={error.denied?"denied":"error"}/><button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></>:<p role="status">Đang tải Workshop…</p>}</>;
- return <WorkshopWorkspace key={scopeKey} binding={state.binding} context={state.context} initialRows={state.data.rows} port={state.data.port} read={state.data.read} nativeNavigation/>;
+ return <WorkshopWorkspace key={scopeKey} binding={state.binding} context={state.context} initialRows={state.data.rows} port={state.data.port} read={state.data.read} tagReader={state.tagReader} nativeNavigation/>;
 }
 export function HoWorkshopTdd(){return <ScopedWorkshop surface="HO"/>;}
 export function BoWorkshopTdd(){
