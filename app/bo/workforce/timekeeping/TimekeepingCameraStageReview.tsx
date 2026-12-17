@@ -46,7 +46,8 @@ function AdmittedUnscheduledReview({proof}:{proof:BoEvidenceRuntimeProof}){
  const [review]=useState(()=>{
   const base=createTimekeepingCameraReview();
   const record={checkInAt:proof.workDate+"T11:00:00.000Z",checkOutAt:proof.workDate+"T14:00:00.000Z",durationSeconds:10800};
-  return {...base,evidence:{...base.evidence,assignment:"Ngoài lịch",checkInAt:record.checkInAt,checkOutAt:record.checkOutAt},center:{id:proof.centerId,displayName:"Center QA · Mẫu",timeZone:"Asia/Ho_Chi_Minh"},session:{...base.session,...record,centerId:proof.centerId,workDate:proof.workDate,assignmentId:null,assignment:null,recorded:record,effective:record,unscheduled:{reason:"Hỗ trợ lớp ngoài lịch",payableStatus:"PENDING_REVIEW" as const}}};
+  const displayDate=proof.workDate.split("-").reverse().join("/"), inLabel=displayDate+" · 18:00", outLabel=displayDate+" · 21:00";
+  return {...base,evidence:{...base.evidence,assignment:"Ngoài lịch",workDate:displayDate,checkInAt:inLabel,checkOutAt:outLabel,checkInCapturedAt:inLabel,checkoutEvidence:{state:"BOUND" as const,capturedAt:outLabel,missingReason:null}},center:{id:proof.centerId,displayName:"Center QA · Mẫu",timeZone:"Asia/Ho_Chi_Minh"},session:{...base.session,...record,centerId:proof.centerId,workDate:proof.workDate,assignmentId:null,assignment:null,recorded:record,effective:record,unscheduled:{reason:"Hỗ trợ lớp ngoài lịch",payableStatus:"PENDING_REVIEW" as const}}};
  });
  if(status==="denied")return <TimekeepingView runtimeEvidence={proof}/>;
  if(status!=="ready")return <p role="status">Đang xác thực quyền xem chấm công mẫu…</p>;
