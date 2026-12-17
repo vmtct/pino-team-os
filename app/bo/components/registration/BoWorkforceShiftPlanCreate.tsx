@@ -118,11 +118,11 @@ export function BoWorkforceShiftPlanCreate({ selectedCenterId, onClose, onCreate
         <option value="">Chọn Center</option>{centers.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}
       </select> },
     termWeekId: { id: "plan-week", value: termWeekId, onChange: selectWeek, required: true,
-      control: <div style={{display:"grid",gap:4,minWidth:0}}>
+      control: <div className="edit-group">
         <select id="plan-week" className="edit-input" value={termWeekId} required aria-describedby={selectedWeek?"plan-week-dates":undefined} disabled={!centerId || bootstrapLoading || loadingWeeks || busy || weeksCenter !== centerId} onChange={e => selectWeek(e.target.value)}>
           <option value="">Chọn TermWeek</option>{weeks.map(w => <option key={w.id} value={w.id}>{w.code}</option>)}
         </select>
-        {selectedWeek ? <small id="plan-week-dates" className="settings-hint" style={{margin:0,whiteSpace:"normal"}}>{dateLabel(selectedWeek.startDate)} – {dateLabel(selectedWeek.endDate)}</small> : null}
+        {selectedWeek ? <small id="plan-week-dates" className="settings-hint">{dateLabel(selectedWeek.startDate)} – {dateLabel(selectedWeek.endDate)}</small> : null}
       </div> },
     registrationOpen: { id: "plan-registration", value: String(registrationOpen), onChange: v => setRegistrationOpen(v === "true"),
       control: <input id="plan-registration" type="checkbox" checked={registrationOpen} disabled={!selectedCenter || busy || !(selectedCenter.canReopenAvailability && selectedCenter.canLockAvailability)} onChange={e => setRegistrationOpen(e.target.checked)} /> },
