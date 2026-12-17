@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {canReadTvAvatar,avatarFrameUrl,parseAvatarDescriptor,parseAvatarMedia,composeAvatarFrame,loadAvatarFrame,tvAvatarKey} from "./pap1380-tv-presence-avatar";
+import {canReadTvAvatar,avatarFrameUrl,parseAvatarDescriptor,parseAvatarMedia,composeAvatarFrame,loadAvatarFrame,tvAvatarKey,avatarItemGeometry,shouldWaitForCanonicalArrival} from "./pap1380-tv-presence-avatar";
 import type {AvatarScope} from "./pap1380-tv-presence-avatar";
 const C="01a208c1-8909-7aee-891b-109558e986f9",id=(n:number)=>"019a0000-0000-7000-8000-"+String(n).padStart(12,"0");
 const scope:AvatarScope={centerId:C,policyRef:"tvp2-house-ambient-"+C,selfId:id(1),actorType:"LEARNER",sourceType:"STUDENT_VISIT",sourceId:id(2)};
@@ -30,16 +30,31 @@ test("media exact fingerprint slot, MIME, byte size and base64",()=>{
  m.data.image.mimeType="image/svg+xml";assert.equal(parseAvatarMedia(m,hash,"HAIR"),null);
 });
 test("real calibrated z-order with base, no partial composition",()=>{
- const f=parseAvatarDescriptor(descriptor())!;const m=new Map(f.layers.map(l=>[l.slot,"data:image/png;base64,AA=="]));
+ const f=parseAvatarDescriptor(descriptor())!;const m=new Map(f.layers.map(l=>[l.slot,{src:"data:image/png;base64,AA==",width:300,height:100}]));
  const v=composeAvatarFrame(f,m)!;assert.deepEqual(v.layers.map(l=>l.slot),["BACK","CHAR_BASE","OUTFIT","HAIR","FACE"]);
- assert.equal(v.layers[2]!.x,148.5);assert.equal(v.layers[2]!.y,192);assert.equal(v.layers[2]!.scale,.5);assert.equal(v.layers[2]!.rotation,12);
+ assert.equal(v.layers[2]!.x,162);assert.equal(v.layers[2]!.y,153.60000000000002);assert.equal(v.layers[2]!.width,270);assert.equal(v.layers[2]!.height,90);assert.equal(v.layers[2]!.scale,.5);assert.equal(v.layers[2]!.rotation,12);
  m.delete("FACE");assert.equal(composeAvatarFrame(f,m),null);
 });
 test("all media verified, unchanged frame no re-read, denial and aborted return null",async()=>{
- let calls=0;const fetcher=async(input:RequestInfo|URL)=>{calls++;const u=new URL(String(input),"https://tos.staging.pinohouse.art");const s=u.searchParams.get("slot");return Response.json(s?media(s):descriptor())};
- const signal=new AbortController();const f=await loadAvatarFrame(scope,signal.signal,undefined,fetcher);assert(f);assert.equal(calls,5);
- assert.equal(await loadAvatarFrame(scope,signal.signal,f,fetcher),f);assert.equal(calls,6);
+ let calls=0,decodes=0;const decoder=async()=>{decodes++;return {width:300,height:100}};const fetcher=async(input:RequestInfo|URL)=>{calls++;const u=new URL(String(input),"https://tos.staging.pinohouse.art");const s=u.searchParams.get("slot");return Response.json(s?media(s):descriptor())};
+ const signal=new AbortController();const f=await loadAvatarFrame(scope,signal.signal,undefined,fetcher,()=>{},decoder);assert(f);assert.equal(calls,5);assert.equal(decodes,5);
+ assert.equal(await loadAvatarFrame(scope,signal.signal,f,fetcher,()=>{},decoder),f);assert.equal(calls,6);assert.equal(decodes,5);
  const deny=async(input:RequestInfo|URL)=>String(input).includes("/media?")?new Response(null,{status:403}):Response.json(descriptor());
- assert.equal(await loadAvatarFrame(scope,signal.signal,undefined,deny),null);
- signal.abort();assert.equal(await loadAvatarFrame(scope,signal.signal,f,fetcher),null);
+ assert.equal(await loadAvatarFrame(scope,signal.signal,undefined,deny,()=>{},decoder),null);
+ signal.abort();assert.equal(await loadAvatarFrame(scope,signal.signal,f,fetcher,()=>{},decoder),null);
+});
+
+test("landscape and portrait layers retain intrinsic ratio and exact BO origin",()=>{
+ const g=avatarItemGeometry({positionX:.1,positionY:-.2},{width:100,height:300})!;assert.equal(g.width,160);assert.equal(g.height,480);assert.equal(g.imageX,-80);assert.equal(g.imageY,-249.60000000000002);
+ assert.equal(avatarItemGeometry({positionX:0,positionY:0},{width:0,height:100}),null);
+});
+test("canonical arrival waits for complete decoded sprite, excludes Gift and other surfaces",()=>{
+ assert(shouldWaitForCanonicalArrival(true,false,"arrival","performance",undefined));assert(shouldWaitForCanonicalArrival(true,false,"arrival","handoff",undefined));
+ assert(!shouldWaitForCanonicalArrival(false,false,"arrival","performance",undefined));assert(!shouldWaitForCanonicalArrival(true,true,"arrival","performance",undefined));assert(!shouldWaitForCanonicalArrival(true,false,"departure","performance",undefined));
+ assert(!shouldWaitForCanonicalArrival(true,false,"arrival","performance",{fingerprint:hash,layers:[]}));
+});
+test("media decode failure or delay never publishes a partly ready frame",async()=>{
+ const fetcher=async(input:RequestInfo|URL)=>{const u=new URL(String(input),"https://tos.staging.pinohouse.art");const s=u.searchParams.get("slot");return Response.json(s?media(s):descriptor())};
+ let release!:()=>void;const gate=new Promise<void>(r=>release=r);let resolved=false;const out=loadAvatarFrame(scope,new AbortController().signal,undefined,fetcher,()=>{},async()=>{await gate;return {width:100,height:100}}).then(v=>{resolved=true;return v});await new Promise(r=>setTimeout(r,5));assert(!resolved);release();assert(await out);
+ assert.equal(await loadAvatarFrame(scope,new AbortController().signal,undefined,fetcher,()=>{},async()=>{throw Error("decode")}),null);
 });
