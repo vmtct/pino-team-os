@@ -15,8 +15,8 @@ import {putSpecialtyMetadataEdit} from "@/lib/ho-specialty-v2-metadata-client";
 import type {SpecialtyGraphCommand} from "@/lib/ho-specialty-v2-graph-client";
 
 /** S5 explicitly authorized Founder action: shared DS property grid/typed editor, not TDD mutation transport. */
-export function HoSpecialtyOverviewEdit({properties,canManage,onSaved}:{
- properties:OverviewProperties;canManage:boolean;onSaved:()=>void;
+export function HoSpecialtyOverviewEdit({properties,canManage,onSaved,renderTag}:{
+ properties:OverviewProperties;canManage:boolean;onSaved:()=>void;renderTag?:(record:OverviewProperties["record"],field:BoField)=>ReactNode;
 }):ReactNode{
  const id=properties.record.id;
  const [data,setData]=useState<{detail:SpecialtyV2Detail;catalog:SpecialtyV2Summary[]}|null>(null);
@@ -190,7 +190,7 @@ export function HoSpecialtyOverviewEdit({properties,canManage,onSaved}:{
   return <>
   <PropertySections variant="detail" fields={props.fields} record={props.record} sections={props.sections}
     canEdit={editable} onEdit={(field,anchor)=>{attempt.current=null;setError("");setSelection({field,anchor});}}
-    labelWidth={labelWidth} onLabelWidthChange={setLabelWidth}/>
+    renderReadOnlyValue={renderTag} labelWidth={labelWidth} onLabelWidthChange={setLabelWidth}/>
   {data?.detail.status==="DRAFT"&&canManage?<div aria-label="Xuất bản Chuyên đề">
     {data.detail.missionCountDistinct===0?<span>Liên kết ít nhất một Mission trong tab Nhiệm vụ trước khi xuất bản.</span>:null}
     <button type="button" className="primary-btn" disabled={saving||specialtyPublishWarnings(data.detail).length>0}
