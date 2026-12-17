@@ -31,6 +31,8 @@ import type { OnboardingPreview } from "./onboarding-ceremony-types";
 import { eligibleTvEvent, readSafeTvPolicy, displayNameForSharedTv, defaultSharedTvPolicy, redactTvPresentationName } from "@/lib/pinoria-tv-policy-runtime";
 import { DressingAvatarScene } from "./dressing-avatar-scene";
 import { dressingReadUrl, parseDressingProjection, type DressingItem } from "@/lib/pinoria-tv-dressing-read";
+import {projectTvSceneContext,sceneEquipmentLayers} from "@/lib/pap2915-tv-scene-context";
+import {captureDepartureDisplay,activeDepartureDisplay,departureFrameKey,type LiveDepartureFrame,type DepartureDisplaySnapshot} from "@/lib/pap2915-tv-departure-snapshot";
 import styles from "./reception-tv.module.css";
 import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncTvReview";
 import {useNativeGiftStageTv} from "@/app/components/tos-vnext/useNativeGiftStage";
@@ -51,6 +53,7 @@ type Scene = {
   sourceType: PresenceSourceType;
   sourceId: string;
   phase: "transition" | "performance" | "dressing" | "handoff";
+  departureDisplay?:DepartureDisplaySnapshot;
 };
 
 const CENTER_STORAGE = "pino.arrival.centerId";
@@ -156,6 +159,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const cursor = useRef(0);
   const presentedSequence = useRef(0);
   const wasConnected = useRef(false);
+  const liveDepartureFrames=useRef(new Map<string,LiveDepartureFrame>());
   const presentationBusy = useRef(false);
   const presentationGeneration = useRef(0);
   const presentationCenter = useRef("");
@@ -303,6 +307,10 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     }
   }, [apiBase, centerId, policy, staffPolicyRef, revoked]);
   function enqueuePresenceEvents(events: PresenceEvent[]) {
+    const displayTime=Date.now();
+    const departureDisplays=new Map(events.map(event=>[event.sequence,captureDepartureDisplay(event,
+      liveDepartureFrames.current.get(departureFrameKey(event.pinoriaSelfId,event.sourceType,event.sourceId)),
+      centerId,staffPolicyRef,displayTime)]));
     setScenes((queue) => [
       ...queue,
       ...events.filter((event,index)=>events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
@@ -320,6 +328,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         sourceType: event.sourceType,
         sourceId: event.sourceId,
         phase: event.type === "DEPARTURE" ? "transition" as const : "performance" as const,
+        departureDisplay:departureDisplays.get(event.sequence),
       })),
     ]);
     setInside((current) => {
@@ -492,16 +501,19 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const scene = scenes[0] ?? null;
   const sceneActor = scene ? inside.find((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId) ?? null : null;
   const sceneHasMatchingSource = Boolean(scene && sceneActor && actorHasSource(sceneActor, scene.sourceType, scene.sourceId));
+  const sceneIsCurrent = !scene || (scene.kind === "departure" && sceneActor && !sceneHasMatchingSource ? false : housePresenceSceneIsCurrent(scene.kind, Boolean(sceneActor), sceneHasMatchingSource));
+  const departureDisplay=activeDepartureDisplay(scene?.departureDisplay,scene,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId,current:sceneIsCurrent,now:Date.now()});
+  const sceneExperience=sceneHasMatchingSource?sceneActor?.experience??null:departureDisplay?.experience??null;
   const arrivalCompanion = policy.visibleContext.companion && scene?.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.experience?.companion ?? null : null;
   // Departure context only comes from the matching canonical presence source and policy.
-  const departurePath = policy.visibleContext.path && scene?.kind === "departure" && sceneHasMatchingSource ? sceneActor?.experience?.path ?? null : null;
-  const departureCompanion = policy.visibleContext.companion && scene?.kind === "departure" && sceneHasMatchingSource ? sceneActor?.experience?.companion ?? null : null;
-  const arrivalCompanionAsset = arrivalCompanion ? pinoriaAssetUrl(arrivalCompanion.species.assetKey) : null;
-  const arrivalCompanionIdentity = arrivalCompanionAsset && scene ? `${scene.id}:${scene.pinoriaSelfId}:${scene.sourceType}:${scene.sourceId}:${arrivalCompanion?.id}:${arrivalCompanionAsset}` : null;
+  const departurePath = policy.visibleContext.path && scene?.kind === "departure" && (sceneHasMatchingSource||departureDisplay) ? sceneExperience?.path ?? null : null;
+  const departureCompanion = policy.visibleContext.companion && scene?.kind === "departure" && (sceneHasMatchingSource||departureDisplay) ? sceneExperience?.companion ?? null : null;
+  const sceneCompanion = arrivalCompanion ?? departureCompanion;
+  const arrivalCompanionAsset = sceneCompanion ? pinoriaAssetUrl(sceneCompanion.species.assetKey) : null;
+  const arrivalCompanionIdentity = arrivalCompanionAsset && scene ? `${scene.id}:${scene.pinoriaSelfId}:${scene.sourceType}:${scene.sourceId}:${sceneCompanion?.id}:${arrivalCompanionAsset}` : null;
   const [failedArrivalCompanionIdentity, setFailedArrivalCompanionIdentity] = useState<string | null>(null);
   const visibleArrivalCompanionAsset = arrivalCompanionIdentity !== failedArrivalCompanionIdentity ? arrivalCompanionAsset : null;
-  // If the learner has re-entered via another presence source, discard the stale farewell.
-  const sceneIsCurrent = !scene || (scene.kind === "departure" && sceneActor && !sceneHasMatchingSource ? false : housePresenceSceneIsCurrent(scene.kind, Boolean(sceneActor), sceneHasMatchingSource));
+
   // PAP-2041: only a current learner arrival on a logical Staff TV; never a physical player or ward session.
   const dressingVisit = staffPolicyRef && connected && !revoked && sceneIsCurrent &&
     scene?.kind === "arrival" && scene.actorType === "LEARNER" && scene.sourceType === "STUDENT_VISIT" &&
@@ -654,7 +666,28 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const giftDressing=giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival)?giftView:null;
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
   const canonicalTvSurface=typeof window!=="undefined"&&!runtimeIdentity&&fixedCenterId===centerId&&canReadTvAvatar(centerId,staffPolicyRef,window.location.host);
-  const sceneAvatarFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):undefined;
+  // Commit only frames still authorized for a live actor. A checkout event may copy one
+  // exact entry into its short-lived display scene before the next House snapshot removes it.
+  useLayoutEffect(()=>{
+    const live=new Map<string,LiveDepartureFrame>();
+    if(canonicalTvSurface&&connected&&!revoked&&staffPolicyRef){
+      const stage=stageRef.current;
+      const bounds=stage?.getBoundingClientRect();
+      const elements=Array.from(stage?.querySelectorAll<HTMLElement>("[data-ambient-runtime-character]")??[]);
+      for(const actor of inside){
+        const source=actor.sources.find(s=>s.actorType===actor.actorType)??actor.sources[0];
+        if(!source)continue;
+        const frame=tvAvatar.frame({selfId:actor.pinoriaSelfId,sourceType:source.sourceType,sourceId:source.sourceId});
+        const target=elements.find(element=>element.dataset.ambientRuntimeSelf===actor.pinoriaSelfId);
+        if(!frame||target?.dataset.suppressed==="true"||!target?.querySelector('[data-character-state="canonical-self"]'))continue;
+        const rect=target.getBoundingClientRect();
+        const origin=bounds?.width&&bounds.height&&rect.width&&rect.height?{left:((rect.left+rect.width/2-bounds.left)/bounds.width*100)+"%",top:((rect.top+rect.height/2-bounds.top)/bounds.height*100)+"%",width:rect.width+"px",height:rect.height+"px"}:null;
+        live.set(departureFrameKey(actor.pinoriaSelfId,source.sourceType,source.sourceId),{centerId,policyRef:staffPolicyRef,selfId:actor.pinoriaSelfId,actorType:source.actorType,sourceType:source.sourceType,sourceId:source.sourceId,frame,experience:actor.experience,origin});
+      }
+    }
+    liveDepartureFrames.current=live;
+  });
+  const sceneAvatarFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):departureDisplay?.frame;
   const waitForCanonicalArrival=shouldWaitForCanonicalArrival(canonicalTvSurface,giftArrival,scene?.kind,scene?.phase,sceneAvatarFrame);
   useEffect(() => {
     if (!scene || presentation) return;
@@ -718,16 +751,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     </main>;
   }
 
-  const visualScene = !waitForCanonicalArrival && !(giftArrival&&(giftAmbient||giftDressing)) && !onboardingPreview && scene && eligibleTvEvent(policy,scene.kind==="arrival"?"ARRIVAL":"DEPARTURE",scene.occurredAt,new Date()) && (scene.phase === "performance" || (scene.kind === "arrival" && scene.phase === "handoff")) ? scene : null;
+  const visualScene = connected && sceneIsCurrent && !waitForCanonicalArrival && !(giftArrival&&(giftAmbient||giftDressing)) && !onboardingPreview && scene && eligibleTvEvent(policy,scene.kind==="arrival"?"ARRIVAL":"DEPARTURE",scene.occurredAt,new Date()) && (scene.phase === "performance" || (scene.kind === "arrival" && scene.phase === "handoff")) ? scene : null;
   const arrivalActorIds = [...new Set([...scenes.filter((queued) => queued.kind === "arrival"&&!(giftAmbient&&nativeGiftReview&&isPinnedGiftScene(nativeGiftReview.admission,queued))).map((queued) => queued.pinoriaSelfId),...(giftDressing?[giftDressing.selfId]:[])])];
   const departingId = scene?.kind === "departure" && scene.phase === "transition"
     && inside.some((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId && actorHasSource(actor, scene.sourceType, scene.sourceId))
     ? scene.pinoriaSelfId
     : null;
   const isArrivalHandoff = visualScene?.kind === "arrival" && visualScene.phase === "handoff";
-  const departureStyle = visualScene?.kind === "departure" && departureOrigin ? ({
-    "--departure-from-left": departureOrigin.left, "--departure-from-top": departureOrigin.top,
-    "--departure-from-width": departureOrigin.width, "--departure-from-height": departureOrigin.height,
+  const resolvedDepartureOrigin=departureOrigin??departureDisplay?.origin;
+  const departureStyle = visualScene?.kind === "departure" && resolvedDepartureOrigin ? ({
+    "--departure-from-left": resolvedDepartureOrigin.left, "--departure-from-top": resolvedDepartureOrigin.top,
+    "--departure-from-width": resolvedDepartureOrigin.width, "--departure-from-height": resolvedDepartureOrigin.height,
   } as CSSProperties) : undefined;
   const handoffStyle = isArrivalHandoff && arrivalHandoffTarget ? ({
     "--arrival-target-left": arrivalHandoffTarget.left,
@@ -740,6 +774,9 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing || giftDressing);
   const arrivalActive = visualScene?.kind === "arrival";
   const arrivalAvatarFrame=visualScene?sceneAvatarFrame:undefined;
+  const sceneEquipment=sceneEquipmentLayers(arrivalAvatarFrame);
+  // The current scene and current policy, not the older event queue, determine audience context.
+  const sceneContext=visualScene?projectTvSceneContext(visualScene,sceneExperience,policy.visibleContext):null;
   return <main ref={stageRef} onErrorCapture={(event) => { if (event.target instanceof HTMLImageElement || event.target instanceof HTMLVideoElement) setAssetEvidence(previous => recordAssetFailure(previous, "renderer-media")); }} data-tv-asset-evidence={observedAssetStatus} data-tv-build-manifest-provenance={manifestDigest ? "VALID" : "UNKNOWN"} data-tv-connection-state={connected ? "online" : "offline"} className={`${styles.stage} ${active ? styles.active : ""} ${arrivalActive ? styles.arrivalActive : ""}`}>
     <div className={styles.sky} />
     <div className={styles.orbOne} />
@@ -749,6 +786,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     {visualScene ? <section
       key={visualScene.id}
       data-arrival-scene={visualScene.kind === "arrival" ? "true" : undefined}
+      data-departure-scene={visualScene.kind === "departure" ? "true" : undefined}
       data-arrival-phase={visualScene.kind === "arrival" ? visualScene.phase : undefined}
       data-arrival-self={visualScene.kind === "arrival" ? visualScene.pinoriaSelfId : undefined}
       data-arrival-source-type={visualScene.kind === "arrival" ? visualScene.sourceType : undefined}
@@ -760,9 +798,16 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       style={visualScene.kind === "departure" ? departureStyle : handoffStyle}
     >
       {visualScene.kind === "arrival" ? <div className={styles.arrivalBackdrop} aria-hidden="true"><div className={styles.arrivalHouseLayers}><span style={{ backgroundImage: `url("${HOUSE_ASSETS.back}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.mid}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.front}")` }} /></div></div> : null}
+      {visualScene.kind==="departure"?<div className={styles.departureBackdrop} aria-hidden="true"/>:null}
+      {sceneContext?<div className={styles.copy} data-tv-scene-context={visualScene.kind}>
+        <h1>{sceneContext.heading}</h1>
+        {sceneContext.staffTime?<p>{sceneContext.staffTime}</p>:null}
+        {sceneContext.details.length?<div className={styles.sceneDetails}>{sceneContext.details.map(detail=><div key={detail.label}><span>{detail.label}</span><strong>{detail.value}</strong></div>)}</div>:null}
+      </div>:null}
       <div className={styles.aura}><img src="https://assets.pinohouse.art/draft/AuraLv3.png" onError={() => setAssetEvidence(previous=>recordAssetFailure(previous,"scene-aura"))} alt="" /></div>
       {visualScene.kind === "arrival" ? <><div className={styles.heroLight} /><div className={styles.footShadow} /><div className={styles.contactShadow} /><div className={styles.radiance} /></> : null}
       {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:arrivalAvatarFrame?<TvPresenceAvatarSprite frame={arrivalAvatarFrame} className={styles.character}/>:canonicalTvSurface&&!giftArrival?null:<LayeredCharacter className={styles.character} config={tvAvatar.enabled?{}:visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={tvAvatar.enabled?null:visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
+      {sceneEquipment.length>0&&!isArrivalHandoff?<div className={styles.equipmentRail} aria-label="Thần khí và phụ kiện đang trang bị">{sceneEquipment.map(layer=><div key={layer.slot}><img src={layer.src} alt="" data-scene-equipment-slot={layer.slot}/></div>)}</div>:null}
       {visibleArrivalCompanionAsset ? <><div className={styles.moriShadow} /><img className={styles.mori} src={visibleArrivalCompanionAsset} onError={() => { setFailedArrivalCompanionIdentity(arrivalCompanionIdentity);setAssetEvidence(previous=>recordAssetFailure(previous,"arrival-companion")); }} alt="" /></> : null}
     </section> : null}
     {giftDressing?<DressingAvatarScene key={giftDressing.visitId} name={giftDressing.name} items={giftDressing.offers}/>:null}
