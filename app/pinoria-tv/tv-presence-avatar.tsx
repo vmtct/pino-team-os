@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {canReadTvAvatar,presenceAvatarScopes,tvAvatarKey,loadAvatarFrame,type AvatarFrame,type AvatarScope} from "@/lib/pap1380-tv-presence-avatar";
+import {tvAvatarViewport} from "@/lib/pap1380-house-avatar-viewport";
 import type {PresenceActor} from "./presence-contract";
 export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,actors:readonly PresenceActor[],enabled:boolean){
  const on=enabled&&typeof window!=="undefined"&&canReadTvAvatar(centerId,policyRef,window.location.host);
@@ -33,8 +34,8 @@ export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,a
  const allowed=new Set(scopes.map(tvAvatarKey));
  return {enabled:on,frame:(s:Pick<AvatarScope,"selfId"|"sourceType"|"sourceId">)=>{const k=tvAvatarKey(s);return allowed.has(k)?frames.get(k):undefined}};
 }
-export function TvPresenceAvatarSprite({frame,className}:{frame:AvatarFrame;className?:string}){
- return <svg viewBox="0 0 270 480" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" className={className} role="img" aria-label="Avatar" data-character-state="canonical-self">
+export function TvPresenceAvatarSprite({frame,className,houseSquare=false}:{frame:AvatarFrame;className?:string;houseSquare?:boolean}){
+ return <svg {...tvAvatarViewport(houseSquare)} data-house-square={houseSquare?"true":undefined} preserveAspectRatio="xMidYMid meet" className={className} role="img" aria-label="Avatar" data-character-state="canonical-self">
   {frame.layers.map(l=><g key={l.slot} data-wearing-slot={l.slot} opacity={l.opacity} transform={`translate(${l.x} ${l.y}) rotate(${l.rotation}) scale(${l.scale})`}>
    <image href={l.src} x={l.imageX} y={l.imageY} width={l.width} height={l.height} preserveAspectRatio={l.slot==="CHAR_BASE"?"none":"xMidYMid meet"} aria-hidden="true"/>
   </g>)}
