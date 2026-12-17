@@ -21,3 +21,9 @@ test("PAP-2450 rejects open redirects, path normalization, unknown routes and fi
  }
  assert.equal(fromSearch("?returnTo=%2Ftos&returnTo=%2Ftos"),null);
 });
+
+// PAP-2821: direct-link login preserves only exact authorized navigation hints.
+test("Academy return-to round trips exact codes and Center through login/password change",()=>{
+ for(const p of ["/tos/training/academy","/tos/training/academy/fnd-01","/tos/training/academy/fnd-03","/tos/training/academy/fnd-04"]){const x=p+"?centerId="+center;assert.equal(safe(x),x);const url=new URL(auth("/staff-login",x),"https://tos.staging.pinohouse.art");assert.equal(fromSearch(url.search),x);assert.equal(safe(p),null);assert.equal(safe(x+"&preview=1"),null);assert.equal(safe(x+"&centerId="+center),null)}
+ assert.equal(safe("/tos/training/academy/fnd-99?centerId="+center),null);assert.equal(safe("/tos/training/academy/FND-01?centerId="+center),null);assert.equal(safe("/tos/training/academy/fnd-01?centerId=bad"),null);
+});

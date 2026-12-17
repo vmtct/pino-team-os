@@ -5,6 +5,7 @@ import {tosTrainingV5Api,TrainingV5ApiError,
  type TrainingV5CatalogItem,type TrainingV5Eligibility,type TrainingV5Registration} from "@/lib/tos-training-v5-api";
 import {workforceTraining} from "@/lib/workforce-training-client";
 import type {StaffQualification} from "@/lib/training-model";
+import type {AcademyPort,ModuleCode} from "./academy/contract";
 import TrainingV4Presentation from "./TrainingV4Presentation";
 type Tab="progress"|"certificates";
 function errorText(e:unknown){
@@ -12,8 +13,8 @@ function errorText(e:unknown){
   return "Core Training V5 chưa được phát hành. Chức năng Đăng ký tạm khóa.";
  return e instanceof Error?e.message:"Không thể tải Training.";
 }
-export function TosVNextTraining(){
- const [tab,setTab]=useState<Tab>("progress");
+export function TosVNextTraining({academy,academyInitiallyOpen,academyInitialModule,onAcademyRoute,initialTab="progress",onCanonicalTab}:{academy?:AcademyPort;academyInitiallyOpen?:boolean;academyInitialModule?:ModuleCode;onAcademyRoute?:(route:"training"|"catalog"|ModuleCode)=>void;initialTab?:Tab;onCanonicalTab?:(tab:Tab)=>void}={}){
+ const [tab,setTab]=useState<Tab>(initialTab);
  const [catalog,setCatalog]=useState<TrainingV5CatalogItem[]>([]);
  const [offset,setOffset]=useState(0);
  const [total,setTotal]=useState(0);
@@ -59,7 +60,7 @@ export function TosVNextTraining(){
   return()=>{active=false};
  },[selected]);
 
- return <TrainingV4Presentation tab={tab} onTab={setTab}
+ return <TrainingV4Presentation academy={academy} academyInitiallyOpen={academyInitiallyOpen} academyInitialModule={academyInitialModule} onAcademyRoute={onAcademyRoute} tab={tab} onTab={next=>{if(onCanonicalTab)onCanonicalTab(next);else setTab(next)}}
   search={search} onSearch={value=>{setOffset(0);setSearch(value)}} path={path} onPath={value=>{setOffset(0);setPath(value)}}
   filter={statusFilter} onFilter={setStatusFilter} catalog={catalog} registrations={registrations} qualifications={qualifications}
   selected={selected} onSelect={setSelected} busy={busy} error={error} certBusy={certBusy} certError={certError}
