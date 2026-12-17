@@ -17,7 +17,12 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
  assert.match(m,/onCreateRequestConsumed\?\.\(createRequest.id\)/);
  assert.match(m,/hidden=\{!visible\}/);
  assert.match(m,/!visible&&createRequest&&read.state==="UNAVAILABLE"/);
- assert.match(m,/editor&&<AppModalRoot/);
+ // The existing authorized editor remains a single modal; the read-only lesson
+ // temporarily replaces it, then Back restores the same editor state.
+ assert.equal((m.match(/<AppModalRoot\b/g)||[]).length,1);
+ assert.match(m,/editor&&!lesson&&<AppModalRoot/);
+ assert.match(m,/lesson&&lessonReaderSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{lessonReaderSource\}\s+onBack=\{\(\)=>setLesson\(null\)\}/);
+ assert.match(m,/lessonReaderSource&&selectedAvailable&&editor&&<button/);
 });
 test("PAP-1850 Mission Add controls use Founder-approved text-only Thêm (PAP-1942); error retry is contextual only",()=>{
  const s=source("MissionAssignmentTab.tsx"),css=source("classroom.module.css");
