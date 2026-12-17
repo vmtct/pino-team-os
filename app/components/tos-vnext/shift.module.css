@@ -20,3 +20,5 @@
   flex:1 1 0%;padding-bottom:var(--tos-space-4);scroll-padding-bottom:var(--tos-space-4);
  }
 }
+
+@layer tos.apps{.unscheduledActions{display:flex;gap:var(--tos-space-2);margin-top:var(--tos-space-3)}.unscheduledActions>button:first-child{flex:1}}

@@ -52,7 +52,7 @@ export function TimekeepingReviewContent({review}:{review:TimekeepingCameraRevie
 }
 function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType<typeof useBoDataGridUrlState>,"state"|"setPage"|"setPageSize"|"setFilter">;review?:TimekeepingCameraReview;runtimeEvidence?:BoEvidenceRuntimeProof}) {
   const [evidenceOpen,setEvidenceOpen]=useState(false);
-  const [centers, setCenters] = useState<TimekeepingCenter[]>(()=>review?[TIMEKEEPING_REVIEW_CENTER]:[]);
+  const [centers, setCenters] = useState<TimekeepingCenter[]>(()=>review?[review.center??TIMEKEEPING_REVIEW_CENTER]:[]);
   const [selectedId, setSelectedId] = useState("");
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [refreshToken, setRefreshToken] = useState(0);
@@ -63,7 +63,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
   const mode: Mode = state.filters.mode === "history" ? "history" : state.filters.mode === "attention" ? "attention" : "today";
   const centerId = state.filters.center ?? runtimeEvidence?.centerId ?? centers[0]?.id ?? "";
   const selectedCenter = centers.find((center) => center.id === centerId) ?? centers[0] ?? null;
-  const today = review ? TIMEKEEPING_REVIEW_DATE : selectedCenter ? localDate(selectedCenter.timeZone) : "";
+  const today = review ? (review.session.unscheduled?review.session.workDate:TIMEKEEPING_REVIEW_DATE) : selectedCenter ? localDate(selectedCenter.timeZone) : "";
   const startDate = state.filters.from ?? (mode === "attention" ? dateDaysBefore(today, 30) : today);
   const endDate = state.filters.to ?? today;
   const invalidRange = mode !== "today" && (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate);
@@ -83,7 +83,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
     { key: "checkIn", header: "Check-in", minWidth: 160, render: (row) => datetime(row.effective.checkInAt, timeZone) },
     { key: "checkOut", header: "Check-out", minWidth: 160, render: (row) => row.effective.checkOutAt ? datetime(row.effective.checkOutAt, timeZone) : "—" },
     { key: "duration", header: "Duration", minWidth: 105, render: (row) => duration(row.effective.durationSeconds) },
-    { key: "assignment", header: "Assignment", minWidth: 180, render: (row) => row.assignment?.shift?.displayLabel ?? (row.assignmentId ? short(row.assignmentId) : "Legacy") },
+    { key: "assignment", header: "Assignment", minWidth: 180, render: (row) => row.unscheduled ? <><BoDataGridStatus value="Ngoài lịch" tone="warning"/><br/>Giờ công chờ đối soát</> : row.assignment?.shift?.displayLabel ?? (row.assignmentId ? short(row.assignmentId) : "Legacy") },
     { key: "canonical", header: "Core anomalies", minWidth: 175, render: (row) => <span title="Canonical Core anomaly flags">{row.anomalyFlags.join(", ") || "—"}</span> },
     { key: "review", header: "Review signals", minWidth: 175, render: (row) => <span title="UI-derived review signals, not canonical Core anomalies">{reviewSignals(row, today, timeZone).join(", ") || "—"}</span> },
     { key: "correction", header: "Provenance", minWidth: 135, render: (row) => row.latestCorrection ? <BoDataGridStatus value="CORRECTED" tone="info" /> : <span>Recorded</span> },
@@ -192,13 +192,13 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
       resultLabel={`${page?.summary.totalSessions ?? 0} sessions · effective view`}
       pagination={page ? { page: state.page, pageSize: state.pageSize, total: page.summary.totalSessions, pageSizeOptions: PAGE_SIZES, onPageChange: setPage, onPageSizeChange: setPageSize } : undefined}
       selectedRowKey={selectedId || null}
-      onRowOpen={(row) => {if(review)setEvidenceOpen(true);else setSelectedId(row.id);}}
+      onRowOpen={(row) => {if(review&&!row.unscheduled)setEvidenceOpen(true);else setSelectedId(row.id);}}
       emptyTitle={mode === "today" ? "No timekeeping sessions today" : mode === "attention" ? "No OPEN sessions in this date range" : "No matching timekeeping history"}
       emptyMessage="Adjust the bounded date, status or staff filters. Canonical attendance remains in Core."
     />
 
-    {!review && selected ? <BoDataGridSidePeek title={selected.staff.displayLabel} eyebrow={`TimekeepingSession · ${selected.workDate}`} onClose={() => setSelectedId("")}>
-      <Detail row={selected} timeZone={timeZone} onSaved={async () => { const params = mode === "today" ? { centerId, workDate: today } : { centerId, startDate, endDate }; const result = await loadBoTimekeepingPageForState({ page: state.page, pageSize: state.pageSize, query: { ...params, ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}), ...(staffId ? { staffMemberId: staffId } : {}) }, load: boApi.timekeeping }); if (result.kind === "reconcile-page") { setPage(result.page); return; } setLoad({ state: "ready", page: result.data }); setSelectedId((current) => result.data.data.some((session) => session.id === current) ? current : ""); }} />
+    {selected && (!review || selected.unscheduled) ? <BoDataGridSidePeek title={selected.staff.displayLabel} eyebrow={`TimekeepingSession · ${selected.workDate}`} onClose={() => setSelectedId("")}>
+      <Detail row={selected} timeZone={timeZone} readOnly={!!review} onSaved={async () => { const params = mode === "today" ? { centerId, workDate: today } : { centerId, startDate, endDate }; const result = await loadBoTimekeepingPageForState({ page: state.page, pageSize: state.pageSize, query: { ...params, ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}), ...(staffId ? { staffMemberId: staffId } : {}) }, load: boApi.timekeeping }); if (result.kind === "reconcile-page") { setPage(result.page); return; } setLoad({ state: "ready", page: result.data }); setSelectedId((current) => result.data.data.some((session) => session.id === current) ? current : ""); }} />
     </BoDataGridSidePeek> : null}
   </main>;
 }
@@ -207,7 +207,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   return <div className={styles.metric}><span>{label}</span><strong>{value}</strong></div>;
 }
 
-function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZone: string; onSaved: () => Promise<void> }) {
+function Detail({ row, timeZone, onSaved, readOnly=false }: { row: BoTimekeepingSession; timeZone: string; onSaved: () => Promise<void>; readOnly?:boolean }) {
   const [editing, setEditing] = useState(false);
   const [correctionType, setCorrectionType] = useState<"CHECK_IN_AT" | "CHECK_OUT_AT">("CHECK_IN_AT");
   const [correctedAt, setCorrectedAt] = useState(() => isoToLocalInput(row.effective.checkInAt, timeZone));
@@ -320,7 +320,7 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
 
     <section>
       <h3>Assignment linkage</h3>
-      <Fact label="assignmentId" value={row.assignmentId ?? "Historical legacy: none"} />
+      <Fact label="assignmentId" value={row.assignmentId ?? (row.unscheduled?"Ngoài lịch · Không có phân công":"Historical legacy: none")} />
       {row.assignment ? <>
         <Fact label="Shift" value={row.assignment.shift ? `${row.assignment.shift.displayLabel} · ${row.assignment.shift.startLocalTime}–${row.assignment.shift.endLocalTime}` : row.assignment.shiftTemplateId} />
         <Fact label="Assignment status" value={row.assignment.status} />
@@ -329,11 +329,12 @@ function Detail({ row, timeZone, onSaved }: { row: BoTimekeepingSession; timeZon
       </> : null}
     </section>
 
+    {row.unscheduled&&<section><h3>Giờ công ngoài lịch</h3><Fact label="Lý do" value={row.unscheduled.reason}/><Fact label="Giờ công tính lương" value="Chờ Manager đối soát"/><p className={styles.muted}>Attendance đã ghi nhận; chưa tự động tính lương. Duyệt giờ công sẽ được bổ sung ở slice tiếp theo.</p></section>}
     <section><h3>Core anomaly flags (canonical)</h3>{row.anomalyFlags.length ? row.anomalyFlags.map((flag) => <span key={flag} className={styles.anomaly}>{flag}</span>) : <p className={styles.muted}>No current canonical anomaly flags.</p>}</section>
     <section><h3>UI review signals (derived)</h3>{reviewSignals(row, localDate(timeZone), timeZone).length ? reviewSignals(row, localDate(timeZone), timeZone).map((signal) => <span key={signal} className={styles.anomaly}>{signal}</span>) : <p className={styles.muted}>No UI-derived review signals.</p>}</section>
     <section className={styles.timeline}><h3>Timeline</h3><div><i /><span>Recorded check-in · {datetime(row.recorded.checkInAt, timeZone)}</span></div>{row.recorded.checkOutAt ? <div><i /><span>Recorded check-out · {datetime(row.recorded.checkOutAt, timeZone)}</span></div> : <div><i /><span>Session remains OPEN</span></div>}{row.latestCorrection ? <div><i /><span>Correction appended · {datetime(row.latestCorrection.createdAt, timeZone)}</span></div> : null}</section>
 
-    {row.status === "CLOSED" ? <section className={styles.correctionSection}>
+    {readOnly ? null : row.status === "CLOSED" ? <section className={styles.correctionSection}>
       {!editing ? <button className={styles.correctButton} onClick={() => setEditing(true)}>Correct attendance</button> : <div className={styles.correctionForm}>
         <div className={styles.correctionHeading}><div><strong>Correct attendance</strong><span>Creates a new append-only correction. Recorded values above do not change.</span></div><button onClick={() => setEditing(false)}>Cancel</button></div>
         <label>Correction type<select value={correctionType} onChange={(event) => changeType(event.target.value as "CHECK_IN_AT" | "CHECK_OUT_AT")}><option value="CHECK_IN_AT">Check-in time</option><option value="CHECK_OUT_AT">Check-out time</option></select></label>
