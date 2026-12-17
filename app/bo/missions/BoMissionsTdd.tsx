@@ -245,7 +245,7 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
         if(result.state==="unverified")setUncertain(true);
         else{setLessonAdmission(null);setLessonEdit(null);setLoadError(result.message);}
       }
-      return result;
+      return result.state==="verified"?{state:"verified" as const}:{state:result.state==="rejected"?"denied" as const:"unverified" as const,message:result.message};
     }catch{
       setUncertain(true);setWriteLease({centerId,state:"unverified"});setLessonError("Kết quả ghi chưa xác minh. Không gửi lại; đối chiếu Core.");
       return {state:"unverified" as const};
