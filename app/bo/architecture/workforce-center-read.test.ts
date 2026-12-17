@@ -82,3 +82,36 @@ test("PAP-1329: dedicated routes use the single global BO provider, not another 
   assert.match(route, /content=\{blocked \? <WorkforceCenterPending/);
   assert.doesNotMatch(route, /<BoCenterSelectionProvider>/);
 });
+
+
+test("PAP-2894: Shift Plan list preserves canonical TermWeek code and date interval", async () => {
+  const week = { id: "week-exact", termId: "term-exact", code: "TERM-2099-T1-W01",
+    ordinal: 1, startDate: "2099-01-05", endDate: "2099-01-11" };
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path.endsWith("/bootstrap")) return payload({ centers: [{ id: A, displayName: "QA" }] });
+    if (path.includes("/global-weeks?centerId=" + A)) return payload({ terms: [], termWeeks: [week] });
+    if (path.includes("/weekly?centerId=" + A + "&termWeekId=" + week.id))
+      return payload({ centerId: A, termWeekId: week.id, windows: {
+        availability: { shiftPlanExists: true, state: "OPEN", availabilityRegistrationOpen: true },
+        planning: { state: "OPEN" },
+      } });
+    throw Error("Unexpected request: " + path);
+  }) as typeof fetch;
+  const [row] = await shiftPlansAdapter.list(fetcher, A);
+  assert.equal(row.id, A + ":" + week.id);
+  assert.equal(row.termWeekLabel, "TERM-2099-T1-W01");
+  assert.equal(row.name, "W01 · 05/01–11/01/2099");
+  assert.equal(row.centerName, "QA");
+});
+
+test("PAP-2894/PAP-2815: Shift Plan create uses canonical DSA and explicit selected Center", async () => {
+  const { readFileSync } = await import("node:fs");
+  const drawer = readFileSync("app/bo/components/registration/BoWorkforceShiftPlanCreate.tsx", "utf8");
+  const workspace = readFileSync("app/bo/components/registration/BoRegistrationWorkspace.tsx", "utf8");
+  assert.match(drawer, /<BoQuickView\b/);
+  assert.match(drawer, /eligible\.find\(center => center\.id === selectedCenterId\)/);
+  assert.doesNotMatch(drawer, /eligible\[0\]/);
+  assert.match(drawer, /control\?\.centerId === centerId && control\.termWeekId === termWeekId/);
+  assert.match(workspace, /<BoWorkforceShiftPlanCreate[^>]*selectedCenterId=\{options\.centerId\}/);
+});
