@@ -36,7 +36,7 @@ export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,a
 export function TvPresenceAvatarSprite({frame,className}:{frame:AvatarFrame;className?:string}){
  return <svg viewBox="0 0 270 480" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" className={className} role="img" aria-label="Avatar" data-character-state="canonical-self">
   {frame.layers.map(l=><g key={l.slot} data-wearing-slot={l.slot} opacity={l.opacity} transform={`translate(${l.x} ${l.y}) rotate(${l.rotation}) scale(${l.scale})`}>
-   <image href={l.src} x="-135" y="-240" width="270" height="480" preserveAspectRatio="none" aria-hidden="true"/>
+   <image href={l.src} x={l.imageX} y={l.imageY} width={l.width} height={l.height} preserveAspectRatio={l.slot==="CHAR_BASE"?"none":"xMidYMid meet"} aria-hidden="true"/>
   </g>)}
  </svg>;
 }

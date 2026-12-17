@@ -9,7 +9,9 @@ type Slot=typeof SLOT[number];
 export type AvatarScope={centerId:string;policyRef:string;selfId:string;actorType:PresenceActorType;sourceType:PresenceSourceType;sourceId:string};
 type Layer={slot:Slot;positionX:number;positionY:number;scale:number;rotationDegrees:number|null};
 export type AvatarDescriptor={fingerprint:string;layers:Layer[]};
-export type AvatarLayer={slot:Slot|"CHAR_BASE";src:string;x:number;y:number;scale:number;rotation:number;opacity:number};
+export type AvatarMediaSize={width:number;height:number};
+export type DecodedAvatarMedia=AvatarMediaSize & {src:string};
+export type AvatarLayer={slot:Slot|"CHAR_BASE";src:string;x:number;y:number;scale:number;rotation:number;opacity:number;imageX:number;imageY:number;width:number;height:number};
 export type AvatarFrame={fingerprint:string;layers:AvatarLayer[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const exact=(x:Record<string,unknown>,keys:string[])=>Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -53,17 +55,35 @@ export function parseAvatarMedia(value:unknown,fingerprint:string,slot:Slot):str
  if(i.bytesBase64.length/4*3-padding!==i.byteSize)return null;
  return "data:"+i.mimeType+";base64,"+i.bytesBase64;
 }
-export function composeAvatarFrame(frame:AvatarDescriptor,media:ReadonlyMap<Slot,string>):AvatarFrame|null{
+// Exact BO SelfLoadoutPreview drawCalibratedItem: 270x480 centered contain, 50%/52% origin.
+export function avatarItemGeometry(l:Pick<Layer,"positionX"|"positionY">,size:AvatarMediaSize){
+ if(!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<=0||size.height<=0)return null;
+ const fit=Math.min(270/size.width,480/size.height),width=size.width*fit,height=size.height*fit;
+ return {x:135+l.positionX*270,y:480*.52+l.positionY*480,imageX:(270-width)/2-135,imageY:(480-height)/2-480*.52,width,height};
+}
+export function composeAvatarFrame(frame:AvatarDescriptor,media:ReadonlyMap<Slot,DecodedAvatarMedia>):AvatarFrame|null{
  const layers:AvatarLayer[]=[];
  for(const slot of WEARING_RENDER_STACK){
-  if(slot==="CHAR_BASE"){layers.push({slot,src:CANONICAL_CHAR_BASE_URL,x:135,y:240,scale:1,rotation:0,opacity:.35});continue;}
+  if(slot==="CHAR_BASE"){layers.push({slot,src:CANONICAL_CHAR_BASE_URL,x:135,y:240,scale:1,rotation:0,opacity:.35,imageX:-135,imageY:-240,width:270,height:480});continue;}
   const l=frame.layers.find(x=>x.slot===slot);if(!l)continue;
-  const src=media.get(slot);if(!src||!/^data:image\/(png|webp);base64,/.test(src))return null;
-  layers.push({slot,src,x:135+l.positionX*135,y:240+l.positionY*240,scale:l.scale,rotation:l.rotationDegrees??0,opacity:1});
+  const item=media.get(slot);if(!item||!/^data:image\/(png|webp);base64,/.test(item.src))return null;
+  const geometry=avatarItemGeometry(l,item);if(!geometry)return null;
+  layers.push({slot,src:item.src,...geometry,scale:l.scale,rotation:l.rotationDegrees??0,opacity:1});
  }
  return {fingerprint:frame.fingerprint,layers};
 }
-export async function loadAvatarFrame(scope:AvatarScope,signal:AbortSignal,previous:AvatarFrame|undefined,fetcher:typeof fetch=fetch,invalidate:()=>void=()=>{}):Promise<AvatarFrame|null>{
+// Decode each exact media URL before committing any sprite, including the public base.
+export function decodeAvatarMedia(src:string,signal:AbortSignal):Promise<AvatarMediaSize>{
+ return new Promise((resolve,reject)=>{
+  if(signal.aborted){reject(Error("AVATAR_DECODE_ABORTED"));return;}
+  const img=new Image();img.decoding="async";let done=false;
+  const finish=(error?:unknown)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener("abort",abort);if(error){img.src="";reject(error);}else if(img.naturalWidth>0&&img.naturalHeight>0){resolve({width:img.naturalWidth,height:img.naturalHeight});}else reject(Error("AVATAR_SIZE_INVALID"));};
+  const abort=()=>finish(Error("AVATAR_DECODE_ABORTED"));const timer=setTimeout(()=>finish(Error("AVATAR_DECODE_TIMEOUT")),8000);
+  signal.addEventListener("abort",abort,{once:true});img.src=src;void img.decode().then(()=>finish(),finish);
+ });
+}
+export function shouldWaitForCanonicalArrival(scoped:boolean,gift:boolean,kind:string|undefined,phase:string|undefined,frame:AvatarFrame|undefined){return scoped&&!gift&&kind==="arrival"&&(phase==="performance"||phase==="handoff")&&!frame;}
+export async function loadAvatarFrame(scope:AvatarScope,signal:AbortSignal,previous:AvatarFrame|undefined,fetcher:typeof fetch=fetch,invalidate:()=>void=()=>{},decode:typeof decodeAvatarMedia=decodeAvatarMedia):Promise<AvatarFrame|null>{
  const url=avatarFrameUrl(scope);if(!url)return null;
  const read=async(path:string)=>{const r=await fetcher(path,{signal,cache:"no-store",credentials:"same-origin"});return r.ok?await r.json():null};
  try{
@@ -75,6 +95,9 @@ export async function loadAvatarFrame(scope:AvatarScope,signal:AbortSignal,previ
    return [l.slot,u?parseAvatarMedia(await read(u),frame.fingerprint,l.slot):null] as const;
   }));
   if(signal.aborted||entries.some(([,v])=>v===null))return null;
-  return composeAvatarFrame(frame,new Map(entries.filter((e):e is readonly [Slot,string]=>e[1]!==null)));
+  const valid=entries.filter((e):e is readonly [Slot,string]=>e[1]!==null);
+  const [,decoded]=await Promise.all([decode(CANONICAL_CHAR_BASE_URL,signal),Promise.all(valid.map(async ([slot,src])=>[slot,{src,...await decode(src,signal)}] as const))]);
+  if(signal.aborted)return null;
+  return composeAvatarFrame(frame,new Map(decoded));
  }catch{return null}
 }
