@@ -6,6 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
 import styles from "./classroom.module.css";
 import LessonReader,{type LessonReaderSource,type LessonRef} from "./LessonReader";
+import {useLessonReviewSource} from "@/lib/pap2524-lesson-review-client";
 import {AppModalRoot,createSlotKeys} from "../tos-ds";
 import {
   startMissionAssignmentTabRead,missionTabReadMessage,
@@ -25,9 +26,11 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource,
+  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
 }:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};readOnly?:boolean;visible?:boolean;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
+  const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
+  const lessonReaderSource=providedLessonSource??reviewSource;
   const [read,setRead]=useState<MissionTabReadState>({state:"LOADING",groups:[]});
   const [attempt,setAttempt]=useState(0);
   const [editor,setEditor]=useState<Editor|null>(null);
