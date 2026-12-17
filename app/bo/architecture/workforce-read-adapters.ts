@@ -74,14 +74,17 @@ export const termWeeksAdapter: BoModuleReadAdapter = {
 function displayLookups(weeks: AuthorizedWeeks) {
   const centers = new Map(weeks.bootstrap.centers.map(center => [center.id, center.displayName]));
   const labels = new Map<string, string>();
+  const codes = new Map<string, string>();
   for (const {centerId, result} of weeks.weeksByCenter) {
     for (const week of result.termWeeks) {
       labels.set(centerId + ":" + week.id, week.code + " · " + week.startDate + " → " + week.endDate);
+      codes.set(centerId + ":" + week.id, week.code);
     }
   }
   return {
     centerName: (centerId: string) => centers.get(centerId) ?? centerId,
     weekName: (centerId: string, weekId: string) => labels.get(centerId + ":" + weekId) ?? weekId,
+    weekCode: (centerId: string, weekId: string) => codes.get(centerId + ":" + weekId) ?? weekId,
   };
 }
 export const shiftPlansAdapter = {
@@ -90,7 +93,7 @@ export const shiftPlansAdapter = {
     const display = displayLookups(weeks);
     return snapshots.filter((s) => s.windows?.availability.shiftPlanExists === true).map((s) => ({
       id: s.centerId + ":" + s.termWeekId, name: workforceWeekDisplayLabel(display.weekName(s.centerId, s.termWeekId)),
-      centerName: display.centerName(s.centerId), termWeekLabel: workforceWeekDisplayLabel(display.weekName(s.centerId, s.termWeekId)),
+      centerName: display.centerName(s.centerId), termWeekLabel: display.weekCode(s.centerId, s.termWeekId),
       centerId: s.centerId, termWeekId: s.termWeekId,
       availabilityState: s.windows?.availability.state ?? "UNKNOWN",
       planningState: s.windows?.planning.state ?? "UNKNOWN",
