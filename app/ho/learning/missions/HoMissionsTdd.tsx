@@ -22,12 +22,14 @@ import { emptyMission, MissionCreateFields, validateMissionCreate } from "./Miss
 import { loadMissionPathChoices, validateMissionSelectedPath, type MissionPathChoice } from "./mission-path-options";
 import {MissionTagNativePresentation,openMissionTagNativeWorkspace,type MissionTagWorkspaceReady} from "./MissionTagNativePresentation";
 import {missionTagQuery} from "./mission-tag-tdd-projection";
+import {MissionTagReadOnlyPresentation,missionTagVisualizationQuery} from "./MissionTagReadOnlyPresentation";
+import {openMissionReadOnlyWorkspace,type MissionReadOnlyWorkspaceReady} from "./mission-tag-readonly-live";
 import type {MissionTagNativeAdmission} from "@/lib/mission-tag-native-review-session";
 import {missionTagActionAllowed} from "./mission-tag-action-guard";
 
 type F = typeof missionFields;
 type Ready = { adapter: AuthenticatedSurfaceAdapter<F>; navigation: AdapterNavigation<F> };
-type ActiveReady=(Ready&{tagReady?:undefined})|{adapter:MissionTagWorkspaceReady["adapter"];navigation:MissionTagWorkspaceReady["navigation"];tagReady:MissionTagWorkspaceReady};
+type ActiveReady=(Ready&{tagReady?:undefined;readOnlyReady?:undefined})|{adapter:MissionTagWorkspaceReady["adapter"];navigation:MissionTagWorkspaceReady["navigation"];tagReady:MissionTagWorkspaceReady;readOnlyReady?:undefined}|{adapter:MissionReadOnlyWorkspaceReady["adapter"];navigation:MissionReadOnlyWorkspaceReady["navigation"];tagReady?:undefined;readOnlyReady:MissionReadOnlyWorkspaceReady};
 type ScopedReady=ActiveReady&{boundary:MissionBoundary;admission:MissionTagNativeAdmission|undefined};
 type EditTarget = { id: string; version: number; status: MissionInput["status"]; originalCategory: MissionInput["category"] };
 export type MissionBoundary = {
@@ -136,7 +138,13 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     const controller = new AbortController();
     let dispose:(()=>void)|undefined;
     const open=async():Promise<ActiveReady>=>{
-      if(!admission){const value=await boundary.open(controller.signal);dispose=()=>value.adapter.dispose();return value;}
+      if(!admission){
+        if(boundary.integratedMetadata===true&&!boundary.preview){
+          const readOnlyReady=await openMissionReadOnlyWorkspace(controller.signal);
+          if(readOnlyReady){dispose=readOnlyReady.dispose;return {adapter:readOnlyReady.adapter,navigation:readOnlyReady.navigation,readOnlyReady};}
+        }
+        const value=await boundary.open(controller.signal);dispose=()=>value.adapter.dispose();return value;
+      }
       const tagReady=await openMissionTagNativeWorkspace(admission,controller.signal);dispose=tagReady.dispose;
       return {adapter:tagReady.adapter,navigation:tagReady.navigation,tagReady};
     };
@@ -239,7 +247,7 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
       });
       if (result.state === "verified") {
         if(ready.tagReady)ready.tagReady.navigation.change({kind:"table",tab:"overview",query:missionTagQuery});
-        else ready.navigation.change({ kind: "table", tab: "overview", query: boundary.query });
+        else if(ready.readOnlyReady)ready.readOnlyReady.navigation.change({kind:"table",tab:"overview",query:missionTagVisualizationQuery}); else ready.navigation.change({ kind: "table", tab: "overview", query: boundary.query });
         setConfirmed(boundary.preview ? "M1 · Đã lưu trữ Mission mẫu." : "Đã xác minh lưu trữ Mission " + result.record.code + " trên Core (INACTIVE).");
         setReady(null); setRetry(n => n + 1);
       } else {
@@ -326,8 +334,8 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     {uncertain ? <p role="alert">Lệnh ghi chưa được xác minh. Không gửi lại thao tác hoặc mở form mới trước khi đối chiếu Mission trên Core.</p> : null}
     {error ? <p role="alert">{error} <button type="button" onClick={() => { setReady(null); setError(""); setRetry(n => n + 1); }}>Thử lại</button></p> :
       ready ? <>
-        {ready.tagReady?<MissionTagNativePresentation ready={ready.tagReady} canEdit={tagAllowed} canRenderEdit={tagRenderAllowed} acquireActionLock={acquireTagActionLock} actionBindings={actions} missionMetadata={missionMetadata}/>:<SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />}
-        {ready.tagReady?renderForm(ready.tagReady.adapter):renderForm(ready.adapter)}
+        {ready.tagReady?<MissionTagNativePresentation ready={ready.tagReady} canEdit={tagAllowed} canRenderEdit={tagRenderAllowed} acquireActionLock={acquireTagActionLock} actionBindings={actions} missionMetadata={missionMetadata}/>:ready.readOnlyReady?<MissionTagReadOnlyPresentation adapter={ready.readOnlyReady.adapter} navigation={ready.readOnlyReady.navigation} initialQuery={missionTagVisualizationQuery} stateFor={ready.readOnlyReady.stateFor} actionBindings={actions} missionMetadata={missionMetadata}/>:<SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={boundary.query} actionBindings={actions} missionMetadata={missionMetadata} detailApprovedExtension={boundary.preview&&boundary.mediaReview?detailApprovedExtension:undefined} />}
+        {ready.tagReady?renderForm(ready.tagReady.adapter):ready.readOnlyReady?renderForm(ready.readOnlyReady.adapter):renderForm(ready.adapter)}
       </> : <p role="status">Đang xác thực HO và tải Mission từ Core…</p>}
   </section>;
   return content;
