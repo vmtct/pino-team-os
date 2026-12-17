@@ -197,8 +197,11 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
       emptyMessage="Adjust the bounded date, status or staff filters. Canonical attendance remains in Core."
     />
 
-    {selected && (!review || selected.unscheduled) ? <BoDataGridSidePeek title={selected.staff.displayLabel} eyebrow={`TimekeepingSession · ${selected.workDate}`} onClose={() => setSelectedId("")}>
-      <Detail row={selected} timeZone={timeZone} readOnly={!!review} onSaved={async () => { const params = mode === "today" ? { centerId, workDate: today } : { centerId, startDate, endDate }; const result = await loadBoTimekeepingPageForState({ page: state.page, pageSize: state.pageSize, query: { ...params, ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}), ...(staffId ? { staffMemberId: staffId } : {}) }, load: boApi.timekeeping }); if (result.kind === "reconcile-page") { setPage(result.page); return; } setLoad({ state: "ready", page: result.data }); setSelectedId((current) => result.data.data.some((session) => session.id === current) ? current : ""); }} />
+    {!review && selected ? <BoDataGridSidePeek title={selected.staff.displayLabel} eyebrow={`TimekeepingSession · ${selected.workDate}`} onClose={() => setSelectedId("")}>
+      <Detail row={selected} timeZone={timeZone} onSaved={async () => { const params = mode === "today" ? { centerId, workDate: today } : { centerId, startDate, endDate }; const result = await loadBoTimekeepingPageForState({ page: state.page, pageSize: state.pageSize, query: { ...params, ...(mode === "attention" ? { status: "OPEN" as const } : status ? { status } : {}), ...(staffId ? { staffMemberId: staffId } : {}) }, load: boApi.timekeeping }); if (result.kind === "reconcile-page") { setPage(result.page); return; } setLoad({ state: "ready", page: result.data }); setSelectedId((current) => result.data.data.some((session) => session.id === current) ? current : ""); }} />
+    </BoDataGridSidePeek> : null}
+    {review && selected?.unscheduled ? <BoDataGridSidePeek title={selected.staff.displayLabel} eyebrow={`TimekeepingSession · ${selected.workDate}`} onClose={() => setSelectedId("")}>
+      <Detail row={selected} timeZone={timeZone} readOnly/>
     </BoDataGridSidePeek> : null}
   </main>;
 }
@@ -207,7 +210,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   return <div className={styles.metric}><span>{label}</span><strong>{value}</strong></div>;
 }
 
-function Detail({ row, timeZone, onSaved, readOnly=false }: { row: ReviewTimekeepingSession; timeZone: string; onSaved: () => Promise<void>; readOnly?:boolean }) {
+function Detail({ row, timeZone, onSaved, readOnly=false }: {row:ReviewTimekeepingSession;timeZone:string}&({readOnly:true;onSaved?:never}|{readOnly?:false;onSaved:()=>Promise<void>})) {
   const [editing, setEditing] = useState(false);
   const [correctionType, setCorrectionType] = useState<"CHECK_IN_AT" | "CHECK_OUT_AT">("CHECK_IN_AT");
   const [correctedAt, setCorrectedAt] = useState(() => isoToLocalInput(row.effective.checkInAt, timeZone));
@@ -239,7 +242,7 @@ function Detail({ row, timeZone, onSaved, readOnly=false }: { row: ReviewTimekee
   }
 
   async function resolveMissingCheckout() {
-    if (!resolveReason.trim() || !resolvedCheckOutAt) return;
+    if (readOnly || !onSaved || !resolveReason.trim() || !resolvedCheckOutAt) return;
     const checkoutIso = localInputToIso(resolvedCheckOutAt, timeZone);
     if (!checkoutIso || new Date(checkoutIso).getTime() <= new Date(row.effective.checkInAt).getTime()) { setNotice("Checkout must be later than check-in and valid in the center timezone."); return; }
     const command = { checkOutAt: checkoutIso, reason: resolveReason.trim() };
@@ -262,7 +265,7 @@ function Detail({ row, timeZone, onSaved, readOnly=false }: { row: ReviewTimekee
   }
 
   async function save() {
-    if (!reason.trim() || !correctedAt) return;
+    if (readOnly || !onSaved || !reason.trim() || !correctedAt) return;
     const correctedIso = localInputToIso(correctedAt, timeZone);
     if (!correctedIso) { setNotice("Invalid or ambiguous local date/time for the center timezone."); return; }
     const other = correctionType === "CHECK_IN_AT" ? row.effective.checkOutAt : row.effective.checkInAt;

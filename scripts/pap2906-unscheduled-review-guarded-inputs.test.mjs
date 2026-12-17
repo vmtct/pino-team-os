@@ -26,7 +26,8 @@ test("version metadata must match enabled or absent flag",()=>{
 
 test("protected resolver composes after BO runtime without breaking existing resolver chains",()=>{
  const cd=readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8"),ci=readFileSync(".github/workflows/pr-validation.yml","utf8");
- assert.ok(cd.includes("JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveUnscheduledReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings("));
+ assert.ok(cd.includes("JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings("));
+ assert.ok(cd.includes("resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env)"));
  assert.ok(cd.includes("verifyUnscheduledReviewDeployment(JSON.parse(fs.readFileSync("));
  for(const w of [cd,ci])assert.ok(w.includes("scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs"));
 });
