@@ -1,4 +1,5 @@
 import {test} from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {activation,flag,qa,resolveUnscheduledReviewBindings as resolve,verifyUnscheduledReviewDeployment as verify} from "./pap2906-unscheduled-review-guarded-inputs.mjs";
 const base={name:"pino-team-os-staging",main:"worker.ho-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",BO_UI_ONLY:"enabled",TOS_SHIFT_RUNTIME_ADMISSION:"enabled",BO_TIMEKEEPING_EVIDENCE_RUNTIME:"enabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled",CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa}};
@@ -21,4 +22,11 @@ test("version metadata must match enabled or absent flag",()=>{
  assert.throws(()=>verify(c,response([])));
  assert.throws(()=>verify(base,response([row])));
  assert.throws(()=>verify(c,response([row,row])));
+});
+
+test("protected resolver composes after BO runtime without breaking existing resolver chains",()=>{
+ const cd=readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8"),ci=readFileSync(".github/workflows/pr-validation.yml","utf8");
+ assert.ok(cd.includes("JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveUnscheduledReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings("));
+ assert.ok(cd.includes("verifyUnscheduledReviewDeployment(JSON.parse(fs.readFileSync("));
+ for(const w of [cd,ci])assert.ok(w.includes("scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs"));
 });

@@ -152,7 +152,7 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveUnscheduledReviewBindings(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveUnscheduledReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
