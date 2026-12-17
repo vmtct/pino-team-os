@@ -122,6 +122,7 @@ jobs:
           HO_MISSION_TAG_REVIEW_EMPTY_BASELINE: ${{ secrets.HO_MISSION_TAG_REVIEW_EMPTY_BASELINE }}
           HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH: ${{ secrets.HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH }}
           LESSON_M1_REVIEW_STAGING_ACTIVATE: ${{ secrets.LESSON_M1_REVIEW_STAGING_ACTIVATE }}
+          PAP2906_M1_REVIEW_STAGING_ACTIVATE: ${{ secrets.PAP2906_M1_REVIEW_STAGING_ACTIVATE }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'NODE'
@@ -135,6 +136,7 @@ jobs:
           import { resolveStudentHouseReviewBindings } from './scripts/pap2768-student-house-guarded-inputs.mjs';
           import { resolveMissionTagReviewBindings } from './scripts/pap2822-mission-tag-guarded-inputs.mjs';
           import { resolveLessonReviewBindings } from './scripts/pap2524-lesson-review-guarded-inputs.mjs';
+          import { resolveUnscheduledReviewBindings } from './scripts/pap2906-unscheduled-review-guarded-inputs.mjs';
           const config = resolveLessonReviewBindings(JSON.parse(fs.readFileSync('./wrangler.ho-staging.json', 'utf8')), process.env);
           const keys = [
             'CAMERA_M1_REVIEW_CENTER_ID',
@@ -150,7 +152,7 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveUnscheduledReviewBindings(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env), process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
@@ -167,7 +169,7 @@ jobs:
           node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs
           node --test scripts/pap2768-student-house-guarded-inputs.test.mjs scripts/pap2768-native-provenance.test.mjs
           node --test scripts/pap2822-mission-tag-guarded-inputs.test.mjs
-          node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs
+          node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
           npm run build
@@ -228,6 +230,7 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs";import {verifyChecklistDeployment} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";verifyChecklistDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyMissionTagReviewDeployment} from "./scripts/pap2822-mission-tag-guarded-inputs.mjs";verifyMissionTagReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyLessonReviewDeployment} from "./scripts/pap2524-lesson-review-guarded-inputs.mjs";verifyLessonReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
+          node --input-type=module -e 'import fs from "node:fs";import {verifyUnscheduledReviewDeployment} from "./scripts/pap2906-unscheduled-review-guarded-inputs.mjs";verifyUnscheduledReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyDualCameraDeployment} from "./scripts/pap1431-shift-guarded-inputs.mjs";verifyDualCameraDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyGuestDeployment} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";verifyGuestDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1],JSON.parse(fs.readFileSync("version.json","utf8")));' "$deployed"
           jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
