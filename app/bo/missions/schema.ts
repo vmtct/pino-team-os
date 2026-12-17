@@ -83,7 +83,7 @@ export const assignmentDefinition = {
   actions: [
     { id: "assignment-open-lesson", label: "Nguồn giáo án", slot: "detail.header", variant: "secondary", capability: "edit", handler: "openLesson" },
     { id: "assignment-cancel-lesson", label: "Quay lại", slot: "drawer.footer", formMode: "edit", variant: "secondary", capability: "edit", handler: "cancelLesson" },
-    { id: "assignment-confirm-lesson", label: "Lưu giáo án", slot: "drawer.footer", formMode: "edit", variant: "primary", capability: "edit", handler: "confirmLesson" },
+    { id: "assignment-confirm-lesson", label: "Lưu giáo án", slot: "drawer.footer", formMode: "edit", variant: "secondary", capability: "edit", handler: "confirmLesson" },
     { id: "assignment-open-reopen", label: "Mở lại nhiệm vụ", slot: "detail.header", variant: "secondary", capability: "edit", handler: "openReopen" },
     { id: "assignment-cancel-reopen", label: "Quay lại", slot: "drawer.footer", formMode: "edit", variant: "secondary", capability: "edit", handler: "cancelReopen" },
     { id: "assignment-confirm-reopen", label: "Xác nhận mở lại", slot: "drawer.footer", formMode: "edit", variant: "primary", capability: "edit", handler: "confirmReopen" },
