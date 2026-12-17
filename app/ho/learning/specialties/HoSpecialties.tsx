@@ -6,7 +6,7 @@ import { HoWorkspace } from "@/app/ho/HoWorkspace";
 import { SurfaceWorkspace } from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import { createHoTddAdapter, type AuthenticatedSurfaceAdapter } from "@/lib/workspace-adapters";
 import { browserTddNavigation, type AdapterNavigation } from "@/lib/workspace-adapters/navigation";
-import { TddRegistry } from "@/lib/workspace-schema";
+import { TddRegistry, type FieldSchema } from "@/lib/workspace-schema";
 import { BoApiError } from "@/lib/bo-api-error";
 import { readSpecialtyV2PathOptions, createSpecialtyV2Draft, type SpecialtyV2PathOption } from "@/lib/ho-specialty-v2-reader";
 import { HoSpecialtyMissionsEdit } from "./HoSpecialtyMissionsEdit";
@@ -15,8 +15,8 @@ import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
 import createStyles from "./HoSpecialtyCreate.module.css";
 import { specialtyDefinition, specialtyFields, specialtyProvider, specialtyQuery, verifySpecialtyExtension, validateSpecialtyDraft, shouldPrimeSpecialtyS4Detail, type SpecialtyDraft } from "./schema";
 
-type F = typeof specialtyFields;
-type Ready = {adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
+import {SpecialtyTagReadOnlyPresentation,SpecialtyTagReadOnlyLabels,specialtyTagVisualizationQuery} from "./SpecialtyTagReadOnlyPresentation"; import {openSpecialtyReadOnlyWorkspace,type SpecialtyReadOnlyWorkspaceReady} from "./specialty-tag-readonly-live"; type F = typeof specialtyFields;
+type Ready = {adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>;tag?:undefined}|{adapter:SpecialtyReadOnlyWorkspaceReady["adapter"];navigation:SpecialtyReadOnlyWorkspaceReady["navigation"];tag:SpecialtyReadOnlyWorkspaceReady};
 /** PAP-1495 / PAP-1491: same HO PINO DS TDD shell, real Core Catalog source. */
 export function HoSpecialties() {
   const [ready,setReady]=useState<Ready|null>(null);
@@ -25,29 +25,37 @@ export function HoSpecialties() {
   const [createOpen,setCreateOpen]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
-    let adapter:AuthenticatedSurfaceAdapter<F>|null=null;
-    void createHoTddAdapter({registry:new TddRegistry(verifySpecialtyExtension),
-      definition:specialtyDefinition,provider:specialtyProvider},controller.signal).then(result=>{
-        adapter=result;
-        if(controller.signal.aborted){result.dispose();return;}
-        const navigation=browserTddNavigation("HO","specialties",specialtyQuery);
-        const initial=navigation.read();
-        const owned=window.history.state?.["pino:tdd:HO:specialties"] as {recordId?:string}|undefined;
-        if(shouldPrimeSpecialtyS4Detail(initial.kind,initial.recordId,owned?.recordId))
-          navigation.change({...initial,kind:"detail",tab:"overview"},true);
-        setReady({adapter:result,navigation});
+    let dispose:(()=>void)|undefined;
+    const open=async():Promise<Ready>=>{const tag=await openSpecialtyReadOnlyWorkspace(controller.signal);if(tag){dispose=tag.dispose;return {adapter:tag.adapter,navigation:tag.navigation,tag};}const result=await createHoTddAdapter({registry:new TddRegistry(verifySpecialtyExtension),
+      definition:specialtyDefinition,provider:specialtyProvider},controller.signal);dispose=()=>result.dispose();return {adapter:result,navigation:browserTddNavigation("HO","specialties",specialtyQuery)};};void open().then(result=>{
+
+        if(controller.signal.aborted){dispose?.();return;}
+        const prime=<F extends readonly FieldSchema[]>(navigation:AdapterNavigation<F>)=>{
+          const initial=navigation.read();
+          const owned=window.history.state?.["pino:tdd:HO:specialties"] as {recordId?:string}|undefined;
+          if(shouldPrimeSpecialtyS4Detail(initial.kind,initial.recordId,owned?.recordId))
+            navigation.change({...initial,kind:"detail",tab:"overview"},true);
+        };
+        if(result.tag)prime(result.tag.navigation);else prime(result.navigation);
+        setReady(result);
       }).catch(error=>{if(!controller.signal.aborted)setError(error instanceof BoApiError && [401,403].includes(error.status)
         ?"Bạn không có quyền xem Chuyên đề.":"Chưa tải được danh mục Chuyên đề.");});
-    return ()=>{controller.abort();adapter?.dispose();};
+    return ()=>{controller.abort();dispose?.();};
   },[retry]);
   const content=error?<p role="alert">{error} <button type="button" onClick={()=>{setReady(null);setError("");setRetry(n=>n+1);}}>Thử lại</button></p>
-    :ready?<><SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={specialtyQuery}
+    :ready?<>{ready.tag?<SpecialtyTagReadOnlyPresentation adapter={ready.adapter} navigation={ready.navigation} initialQuery={specialtyTagVisualizationQuery} stateFor={ready.tag.stateFor}
+      tableHeaderActions={<button className="primary-btn" type="button" onClick={()=>setCreateOpen(true)}>＋ Tạo chuyên đề</button>}
+      detailProperties={(properties,context,_actor,onSaved)=><HoSpecialtyOverviewEdit key={properties.record.id}
+        properties={properties} renderTag={(record,field)=>field.key==="globalTagIds"?<SpecialtyTagReadOnlyLabels state={ready.tag!.stateFor(record.id,record.globalTagIds)}/>:undefined} canManage={context.authorize("catalog.learning.manage")} onSaved={onSaved}/>}
+      detailApprovedExtension={(row,context,tab,_actor,onSaved)=>tab==="missions"?
+        <HoSpecialtyMissionsEdit key={row.id} specialtyId={row.id}
+          canManage={context.authorize("catalog.learning.manage")} onSaved={onSaved}/>:null}/>:<SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={specialtyQuery}
       tableHeaderActions={<button className="primary-btn" type="button" onClick={()=>setCreateOpen(true)}>＋ Tạo chuyên đề</button>}
       detailProperties={(properties,context,_actor,onSaved)=><HoSpecialtyOverviewEdit key={properties.record.id}
         properties={properties} canManage={context.authorize("catalog.learning.manage")} onSaved={onSaved}/>}
       detailApprovedExtension={(row,context,tab,_actor,onSaved)=>tab==="missions"?
         <HoSpecialtyMissionsEdit key={row.id} specialtyId={row.id}
-          canManage={context.authorize("catalog.learning.manage")} onSaved={onSaved}/>:null}/>
+          canManage={context.authorize("catalog.learning.manage")} onSaved={onSaved}/>:null}/>}
       {createOpen ? <SpecialtyCreateDrawer onClose={()=>setCreateOpen(false)}
         onCreated={()=>{setCreateOpen(false);setRetry(n=>n+1);}} /> : null}
     </>:<p role="status">Đang tải Chuyên đề…</p>;
