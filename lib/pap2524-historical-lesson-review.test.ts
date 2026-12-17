@@ -23,7 +23,8 @@ test("historical fixture mode only returns exact synthetic assigned carrier afte
  assert.equal(result.status,200);
  assert.deepEqual(await result.json(),{data:{admitted:true,lesson:{centerId:c,runningClassId:r,localDate:date,teachingContextKey:r+":"+date,studentId:s,missionId:m,assignmentId:assignment,name}}});
  assert.equal((await handleLessonReview(req("fixture"),env,ports())).status,403);
- for(const extra of [{localDate:"2026-12-16"},{runningClassId:staff},{centerId:staff}])assert.equal((await handleLessonReview(req("fixture",extra),bound,live)).status,403);
+ const wrongScopes:Record<string,string>[]=[{localDate:"2026-12-16"},{runningClassId:staff},{centerId:staff}];
+ for(const extra of wrongScopes)assert.equal((await handleLessonReview(req("fixture",extra),bound,live)).status,403);
  for(const p of [{...live,actor:async()=>({...actor,founderMode:true})},{...live,day:async()=>({...day,occurrences:[]})},{...live,assignment:async()=>({...row,status:"CANCELLED"} as TosMissionAssignmentRecord)}])assert.equal((await handleLessonReview(req("fixture"),bound,p)).status,403);
  assert.equal((await handleLessonReview(req("fixture",{},"POST"),bound,live)).status,405);
  assert.equal((await handleLessonReview(req("fixture"),{...bound,APP_ENV:"production"},live)).status,404);
