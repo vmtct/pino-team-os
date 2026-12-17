@@ -8,12 +8,12 @@ const actor={userId:actorId,staffMemberId:staffId,founderMode:false,centers:[{id
 const url=new URL("https://tos.staging.pinohouse.art/tos/shift/today?centerId="+centerId);
 const entry=resolveTosVNextHomeShiftEntry(url.pathname,{centerId})!;
 const input={url,env,actor,entry,providerAdmitted:true as const};
-test("exact separately admitted synthetic Staff and explicit Center only",()=>{
+test("authenticated Staff and explicit authorized Center only",()=>{
  const proof=configuredShiftRuntimeProof(input);assert.deepEqual(proof,{actorId,staffId,centerId});assert(Object.isFrozen(proof));
  assert.deepEqual(shiftRuntimeProps(proof,actor,centerId,entry),{runtimeCameraAdmission:true,runtimeCheckoutAdmission:true});
 });
 test("default-off and synthetic review never overlap runtime",()=>{
- for(const e of [{},{...env,APP_ENV:"production"},{...env,TOS_SHIFT_RUNTIME_ADMISSION:undefined},{...env,TOS_CAMERA_M1_REVIEW:"enabled"},{...env,TOS_SHIFT_RUNTIME_STAFF_ID:"bad"}])assert.equal(configuredShiftRuntimeProof({...input,env:e}),null);
+ for(const e of [{},{...env,APP_ENV:"production"},{...env,TOS_SHIFT_RUNTIME_ADMISSION:undefined},{...env,TOS_CAMERA_M1_REVIEW:"enabled"}])assert.equal(configuredShiftRuntimeProof({...input,env:e}),null);
  assert.equal(configuredShiftRuntimeProof({...input,providerAdmitted:undefined}),null);
 });
 test("exact canonical URL, no implicit Center or client overrides",()=>{
@@ -22,7 +22,7 @@ test("exact canonical URL, no implicit Center or client overrides",()=>{
 });
 test("actor Staff Center and founder mismatch deny on server and client",()=>{
  const proof=configuredShiftRuntimeProof(input);
- for(const a of [{...actor,founderMode:true},{...actor,founderMode:undefined},{...actor,userId:staffId},{...actor,staffMemberId:null},{...actor,staffMemberId:actorId},{...actor,centers:[]},{...actor,centers:[{id:centerId},{id:centerId}]}]){
+ for(const a of [{...actor,founderMode:true},{...actor,founderMode:undefined},{...actor,userId:"bad"},{...actor,staffMemberId:null},{...actor,staffMemberId:actorId},{...actor,centers:[]},{...actor,centers:[{id:centerId},{id:centerId}]}]){
   assert.equal(configuredShiftRuntimeProof({...input,actor:a}),null);
   assert.deepEqual(shiftRuntimeProps(proof,a,centerId,entry),{});
  }
@@ -31,10 +31,10 @@ test("actor Staff Center and founder mismatch deny on server and client",()=>{
  assert.deepEqual(shiftRuntimeProps(null,actor,centerId,entry),{});
 });
 
-test("PAP-1431 exactly two configured Centers; selected proof remains Center-bound",()=>{
+test("PAP-2914 all canonically authorized Centers; selected proof remains Center-bound",()=>{
  const qa="01912345-6789-7abc-8def-0123456789ae",other="01912345-6789-7abc-8def-0123456789af";
  const two={...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},both={...actor,centers:[{id:centerId},{id:qa},{id:other}]};
- for(const selected of [centerId,qa]){
+ for(const selected of [centerId,qa,other]){
   const u=new URL(url.origin+url.pathname+"?centerId="+selected),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId:selected})!;
   const proof=configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both,env:two});
   assert.deepEqual(proof,{actorId,staffId,centerId:selected});
@@ -43,8 +43,8 @@ test("PAP-1431 exactly two configured Centers; selected proof remains Center-bou
   if(selected===qa)assert.equal(configuredShiftRuntimeProof({...input,url:u,entry:e,env:two}),null);
  }
  const foreign=new URL(url.origin+url.pathname+"?centerId="+other);
- assert.equal(configuredShiftRuntimeProof({...input,url:foreign,entry:resolveTosVNextHomeShiftEntry(foreign.pathname,{centerId:other})!,actor:both,env:two}),null);
- for(const additional of ["",centerId,actorId,staffId,"00000000-0000-7000-8000-000000000002",qa+","+other])assert.equal(configuredShiftRuntimeProof({...input,actor:both,env:{...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:additional}}),null);
+ assert.equal(configuredShiftRuntimeProof({...input,url:foreign,entry:resolveTosVNextHomeShiftEntry(foreign.pathname,{centerId:other})!,actor,env:two}),null);
+ assert.deepEqual(configuredShiftRuntimeProof({...input,actor:both,env:{APP_ENV:"staging",TOS_SHIFT_RUNTIME_ADMISSION:"enabled"}}),{actorId,staffId,centerId});
 });
 
 test("PAP-2807 canonical Giờ công proof is evidence-only and never substitutes for today proof",()=>{
@@ -59,7 +59,7 @@ test("PAP-2807 canonical Giờ công proof is evidence-only and never substitute
  assert.deepEqual(shiftRuntimeProps(historyProof,actor,centerId,entry),{});
  assert.deepEqual(shiftRuntimeProps(todayProof,actor,centerId,historyEntry),{});
  assert.deepEqual(shiftRuntimeProps(historyProof,actor,staffId,historyEntry),{});
- for(const a of [{...actor,founderMode:true},{...actor,userId:staffId},{...actor,staffMemberId:null},{...actor,centers:[]},{...actor,centers:[{id:centerId},{id:centerId}]}]){
+ for(const a of [{...actor,founderMode:true},{...actor,userId:"bad"},{...actor,staffMemberId:null},{...actor,centers:[]},{...actor,centers:[{id:centerId},{id:centerId}]}]){
   assert.equal(configuredShiftRuntimeProof({...input,url:historyUrl,entry:historyEntry,actor:a}),null);
   assert.deepEqual(shiftRuntimeProps(historyProof,a,centerId,historyEntry),{});
  }
@@ -71,12 +71,20 @@ test("PAP-2807 canonical Giờ công proof is evidence-only and never substitute
   assert.deepEqual(shiftRuntimeProps(historyProof,actor,centerId,e),{});
  }
 });
-test("PAP-2807 history proof stays bound to the selected configured Center",()=>{
+test("PAP-2807 history proof stays bound to the selected authorized Center",()=>{
  const qa="01912345-6789-7abc-8def-0123456789ae",two={...env,CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa},both={...actor,centers:[{id:centerId},{id:qa}]};
  const u=new URL(url.origin+"/tos/shift/history?centerId="+qa),e=resolveTosVNextHomeShiftEntry(u.pathname,{centerId:qa})!;
  const proof=configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both,env:two});
  assert.deepEqual(proof,{actorId,staffId,centerId:qa,historyRecoveryOnly:true});
  assert.deepEqual(shiftRuntimeProps(proof,both,qa,e),{runtimeCheckoutRecoveryAdmission:true});
  assert.deepEqual(shiftRuntimeProps(proof,both,centerId,e),{});
- assert.equal(configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both}),null);
+ assert.deepEqual(configuredShiftRuntimeProof({...input,url:u,entry:e,actor:both}),{actorId,staffId,centerId:qa,historyRecoveryOnly:true});
+});
+
+test("PAP-2914 a distinct authenticated identity cannot reuse first Staff proof",()=>{
+ const second={...actor,userId:"01912345-6789-7abc-8def-0123456789b1",staffMemberId:"01912345-6789-7abc-8def-0123456789b2"};
+ const proof=configuredShiftRuntimeProof({...input,actor:second});
+ assert.deepEqual(proof,{actorId:second.userId,staffId:second.staffMemberId,centerId});
+ assert.deepEqual(shiftRuntimeProps(proof,actor,centerId,entry),{});
+ assert.deepEqual(shiftRuntimeProps(proof,second,centerId,entry),{runtimeCameraAdmission:true,runtimeCheckoutAdmission:true});
 });

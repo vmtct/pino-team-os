@@ -1,4 +1,4 @@
-/** PAP-1431: version-pinned server admission, unmounted until canonical page integration. */
+/** PAP-2914: version-pinned server admission using canonical Staff self-record ACL. */
 import {configuredShiftRuntimeProof,shiftRuntimeRoute,type ShiftRuntimeEnv,type ShiftRuntimeProof} from "./pap1431-shift-runtime-admission";
 import type {TosVNextHomeShiftEntry} from "./tos-vnext-canonical-entry";
 import type {TosV4GateEnv} from "./tos-v4-staging-gate";
@@ -29,6 +29,11 @@ export async function authorizeShiftRuntime(url:URL,headers:Headers,env:ShiftSer
   if(!proof)return null;
   const current=await read("/timekeeping/current",{centerId:proof.centerId});
   if(current!==null&&(!object(current)||typeof current.id!=="string"||!canonical.test(current.id)||current.centerId!==proof.centerId||current.staffMemberId!==proof.staffId||current.status!=="OPEN"))return null;
+  // Core getSelfState is read-only; it enforces active linked Staff, exact Center
+  // surface admission and staff.timekeeping.record_self, unlike /timekeeping/current.
+  // This is permission proof, not an override of assignment or clock eligibility.
+  const permissionProof=await read("/check-in-exceptions/status",{centerId:proof.centerId});
+  if(!object(permissionProof)||typeof permissionProof.kind!=="string"||!["ELIGIBLE_ASSIGNMENT","NO_ELIGIBLE_ASSIGNMENT","REQUESTED","APPROVED","DECLINED","CANCELLED"].includes(permissionProof.kind))return null;
   const second=await read("/context");
   if(!object(second))return null;
   const fresh=configuredShiftRuntimeProof({url,env,entry,actor:second as Scope,providerAdmitted:true});
