@@ -43,3 +43,22 @@ test("actual credential ports call only canonical Core GETs and reject missing o
  assert.ok(calls.every(x=>x.method==="GET"&&x.token==="qa-test-token"));
  for(const cookie of ["","pino_support_session=qa-support"]){calls.length=0;const denied=new Request(url,{headers:{host,cookie}});assert.equal((await handleLessonReview(denied,runtime,createLessonReviewPorts(denied,runtime))).status,403);assert.equal(calls.length,0);}
 });
+
+test("isolated QA assignment carrier keeps the approved Chibi lesson title and checks native identity on each admission",async()=>{
+ const sourceMissionName="QA PAP1195 Synthetic Mission C1";
+ const bound={...env,LESSON_M1_REVIEW_MISSION_NAME:sourceMissionName,LESSON_M1_REVIEW_ASSIGNMENT_ID:assignment};
+ const live={...ports(),assignment:async()=>({...row,missionNameSnapshot:sourceMissionName})};
+ const a=await handleLessonReview(req("admission"),bound,live);
+ assert.equal(a.status,200);assert.deepEqual(await a.json(),{data:{admitted:true}});
+ const response=await handleLessonReview(req("document",{...doc,assignmentId:assignment}),bound,live);
+ assert.equal(response.status,200);const data=(await response.json()).data;
+ assert.equal(data.sourceMissionName,sourceMissionName);assert.equal(data.document.title,title);
+ for(const q of [req("document",doc),req("document",{...doc,assignmentId:staff})])assert.equal((await handleLessonReview(q,bound,live)).status,403);
+ for(const wrong of [{...row,missionNameSnapshot:title},{...row,status:"CANCELLED"},{...row,studentId:staff}]){
+  const p={...live,assignment:async()=>wrong as TosMissionAssignmentRecord};
+  assert.equal((await handleLessonReview(req("admission"),bound,p)).status,403);
+ }
+ for(const invalid of [{...bound,LESSON_M1_REVIEW_MISSION_NAME:"Not synthetic"},{...bound,LESSON_M1_REVIEW_ASSIGNMENT_ID:undefined},{...bound,LESSON_M1_REVIEW_MISSION_NAME:undefined},{...bound,APP_ENV:"production"}]){
+  assert.ok([403,404].includes((await handleLessonReview(req("admission"),invalid,live)).status));
+ }
+});

@@ -10,9 +10,9 @@ const source:LessonReaderSource=async(ref,signal)=>{
  const response=await fetch(path+"?"+query,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal});
  if(response.status===403||response.status===404)return null;
  if(!response.ok)throw Error("Lesson unavailable");
- const result=await response.json() as {data?:{admitted?:boolean;document?:LessonDocument}};
+ const result=await response.json() as {data?:{admitted?:boolean;document?:LessonDocument;sourceMissionName?:string}};
  const doc=result.data?.document;
- if(result.data?.admitted!==true||!doc||doc.title!==ref.name||!doc.sections||typeof doc.sections!=="object")throw Error("Lesson scope mismatch");
+ if(result.data?.admitted!==true||!doc||result.data?.sourceMissionName!==ref.name||typeof doc.title!=="string"||!doc.title.trim()||!doc.sections||typeof doc.sections!=="object")throw Error("Lesson scope mismatch");
  return doc;
 };
 export function useLessonReviewSource(scope:MissionTabScope,enabled:boolean):LessonReaderSource|undefined{

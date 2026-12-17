@@ -21,7 +21,7 @@ export function parseLessonReviewQuery(url:URL):Query|null{
  return out;
 }
 const denied=():never=>{throw Error("Lesson review denied")};
-export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,ports:LessonReviewPorts):Promise<{admitted:true;document?:LessonDocument}>{
+export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,ports:LessonReviewPorts):Promise<{admitted:true;document?:LessonDocument;sourceMissionName?:string}>{
  const check=async():Promise<LessonReviewProof>=>{
   const p=selectLessonReviewProof(env,await ports.actor(),host,query.centerId);
   if(!p||p.runningClassId!==query.runningClassId||p.localDate!==query.localDate)return denied();
@@ -36,18 +36,25 @@ export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,p
  const occurrence=rows[0]!;
  if(occurrence.roster.filter((x:{studentProfileId:string})=>x.studentProfileId===p.studentId).length!==1)return denied();
  const scope=assignmentScopeForCandidate(day,occurrence,p.studentId);
- if(query.mode==="document"){
+ const requireAssigned=async(assignmentId:string)=>{
+  const a=await ports.assignment(scope,assignmentId);
+  if(a.id!==assignmentId||a.centerId!==p.centerId||a.studentId!==p.studentId||a.contextKey!==scope.teachingContextKey||a.missionId!==p.missionId||a.status!=="ASSIGNED"||!Number.isSafeInteger(a.version)||a.version<1||a.missionNameSnapshot!==p.missionName)return denied();
+ };
+ if(p.assignmentId){
+  // Admission (including protected media) must also prove the exact existing QA assignment.
+  if(query.mode==="document"&&query.assignmentId!==p.assignmentId)return denied();
+  await requireAssigned(p.assignmentId);
+ }else if(query.mode==="document"){
   if(query.assignmentId){
-   const a=await ports.assignment(scope,query.assignmentId);
-   if(a.id!==query.assignmentId||a.centerId!==p.centerId||a.studentId!==p.studentId||a.contextKey!==scope.teachingContextKey||a.missionId!==p.missionId||a.status!=="ASSIGNED"||!Number.isSafeInteger(a.version)||a.version<1||a.missionNameSnapshot!==approvedLessonReviewDocument.title)return denied();
+   await requireAssigned(query.assignmentId);
   }else{
    const choices=await ports.choices({...scope,pathProgramId:occurrence.occurrence.pathProgramId});
-   const matches=choices.filter(x=>x.missionId===p.missionId&&x.name===approvedLessonReviewDocument.title&&x.available&&x.assignmentId===null);
+   const matches=choices.filter(x=>x.missionId===p.missionId&&x.name===p.missionName&&x.available&&x.assignmentId===null);
    if(matches.length!==1)return denied();
   }
  }
  const again=await check();if(again.actorId!==p.actorId||again.staffMemberId!==p.staffMemberId)return denied();
- return query.mode==="document"?{admitted:true,document:approvedLessonReviewDocument}:{admitted:true};
+ return query.mode==="document"?{admitted:true,document:approvedLessonReviewDocument,sourceMissionName:p.missionName}:{admitted:true};
 }
 export async function handleLessonReview(request:Request,env:LessonReviewEnv,ports:LessonReviewPorts):Promise<Response>{
  const headers={"cache-control":"private, no-store"};
