@@ -1,5 +1,6 @@
 import {TimekeepingView} from "./TimekeepingView";
-import {TimekeepingCameraStageReview} from "./TimekeepingCameraStageReview";
+import {unscheduledReviewEnabled,type UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
+import {TimekeepingCameraStageReview,UnscheduledTimekeepingStageReview} from "./TimekeepingCameraStageReview";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {headers} from "next/headers";
 import {forbidden,notFound} from "next/navigation";
@@ -16,12 +17,13 @@ export default async function TimekeepingPage({searchParams}:{searchParams:Promi
   if(explicit)notFound();
   return <TimekeepingView/>;
  }
- const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&CameraStageEnv&BoEvidenceRuntimeEnv};
+ const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&CameraStageEnv&BoEvidenceRuntimeEnv&UnscheduledReviewEnv};
  const url=new URL("https://"+CAMERA_STAGE_HOST.BO+CAMERA_STAGE_PATH.BO);
  for(const [key,value] of Object.entries(query)){if(typeof value==="string")url.searchParams.append(key,value);else if(Array.isArray(value))for(const item of value)url.searchParams.append(key,item);}
  if(!explicit){
   if(env.BO_TIMEKEEPING_EVIDENCE_RUNTIME==="enabled"){
    const runtime=await authorizeBoEvidenceRuntime(url,incoming,env).catch(()=>null);
+   if(runtime&&url.searchParams.get("centerId")===runtime.centerId&&unscheduledReviewEnabled(env,runtime.centerId))return <UnscheduledTimekeepingStageReview key={runtime.actorId+":"+runtime.centerId} proof={runtime}/>;
    return <TimekeepingView runtimeEvidence={runtime??undefined}/>;
   }
   const review=configuredCameraReview("BO",url,env);
