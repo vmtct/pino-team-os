@@ -255,16 +255,20 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
   const actions: TddActionBindings = {
     openLesson:{kind:"navigation",visible:lessonAdmitted&&!lessonEditing&&!reopenOpen,disabled:pending||uncertain||leaseBlocked,run:openLesson},
     cancelLesson:{kind:"navigation",visible:lessonEditing,disabled:pending,run:cancelLesson},
-    confirmLesson:{kind:"mutation",visible:lessonEditing,disabled:pending||uncertain||leaseBlocked||proposedLesson===undefined||proposedLesson===lessonEdit?.mapping.reference,run:saveLesson},
+
     openReopen: { kind:"navigation",
       visible: !reopenOpen && !lessonEditing && !!detailId &&
         detailExecution?.assignmentId===detailId && detailExecution.centerId===centerId &&
         detailExecution.assignmentStatus==="ASSIGNED" && detailExecution.executionStatus==="COMPLETED",
       disabled:pending || uncertain || leaseBlocked, run:openReopen },
     cancelReopen: { kind:"navigation", visible:reopenOpen, disabled:pending, run:close },
-    confirmReopen: { kind:"mutation", visible:reopenOpen,
-      disabled:pending || uncertain || leaseBlocked || reopenReason.trim().length<10 ||
-        reopenReason.trim().length>500, run:submitReopen },
+    // A registered edit host has exactly one primary submit. Route only the active form;
+    // each underlying command independently rechecks scope, permission and version.
+    confirmEdit: { kind:"mutation", visible:lessonEditing!==reopenOpen,
+      disabled:pending || uncertain || leaseBlocked || (lessonEditing
+        ? proposedLesson===undefined||proposedLesson===lessonEdit?.mapping.reference
+        : reopenReason.trim().length<10||reopenReason.trim().length>500),
+      run:()=>lessonEditing&&!reopenOpen?saveLesson():reopenOpen&&!lessonEditing?submitReopen():Promise.resolve({state:"denied" as const}) },
   };
   return <>
     {confirmed ? <p role="status">{confirmed}</p> : null}

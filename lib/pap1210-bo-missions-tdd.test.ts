@@ -71,10 +71,10 @@ test("PAP-1210: one typed BO TDD with authorized declarative actions and honest 
     history: "student.mission_assignment.view",
     edit: "student.mission_assignment.manage" });
   assert.deepEqual(assignmentDefinition.actions.map(a=>a.id),[
-    "assignment-open-lesson","assignment-cancel-lesson","assignment-confirm-lesson",
-    "assignment-open-reopen","assignment-cancel-reopen","assignment-confirm-reopen",
+    "assignment-open-lesson","assignment-cancel-lesson",
+    "assignment-open-reopen","assignment-cancel-reopen","assignment-confirm-edit",
   ]);
-  assert.equal(assignmentDefinition.actions.filter(a=>a.variant==="primary").length,1);
+  assert.deepEqual(assignmentDefinition.actions.filter(a=>a.variant==="primary").map(a=>[a.slot,a.formMode,a.handler]),[["drawer.footer","edit","confirmEdit"]]);
   assert.equal(assignmentDefinition.detail.history.kind, "unavailable");
   assert.equal(assignmentProvider.mutation, undefined);
   assert.equal(assignmentSchema.drawer.density, "one-column");
