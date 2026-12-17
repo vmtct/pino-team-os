@@ -18,7 +18,7 @@ import {BoCheckInEvidence} from "./BoCheckInEvidence";
 import {BoCheckInEvidenceRuntimeHost} from "./BoCheckInEvidenceRuntimeHost";
 import type {BoEvidenceRuntimeProof} from "@/lib/pap1432-bo-evidence-admission.server";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
-import {TIMEKEEPING_REVIEW_CENTER,TIMEKEEPING_REVIEW_DATE,isTimekeepingLocalReview,reviewTimekeepingPage,type TimekeepingCameraReview} from "./timekeeping-camera-local-review";
+import {TIMEKEEPING_REVIEW_CENTER,TIMEKEEPING_REVIEW_DATE,isTimekeepingLocalReview,reviewTimekeepingPage,type TimekeepingCameraReview,type ReviewTimekeepingSession,type ReviewTimekeepingPage} from "./timekeeping-camera-local-review";
 import {parseBoDataGridUrlState,withBoDataGridFilter,withBoDataGridPatch} from "@/lib/bo-data-grid-state";
 import { isoToLocalInput, localInputToIso } from "@/lib/bo-timekeeping-local-time";
 // Attention cards share the Timekeeping stylesheet.
@@ -69,7 +69,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
   const invalidRange = mode !== "today" && (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate);
   const status = state.filters.status === "OPEN" || state.filters.status === "CLOSED" ? state.filters.status : "";
   const staffId = state.filters.staff ?? "";
-  const page = review ? reviewTimekeepingPage(review,{centerId,startDate:mode==="today"?today:startDate,endDate:mode==="today"?today:endDate,staffId,status:mode==="attention"?"OPEN":status}) : load.state === "ready" ? load.page : null;
+  const page:ReviewTimekeepingPage|null = review ? reviewTimekeepingPage(review,{centerId,startDate:mode==="today"?today:startDate,endDate:mode==="today"?today:endDate,staffId,status:mode==="attention"?"OPEN":status}) : load.state === "ready" ? load.page : null;
   const timeZone = selectedCenter?.timeZone ?? "UTC";
   const selected = page?.data.find((session) => session.id === selectedId) ?? null;
   const staffOptions = useMemo(() => {
@@ -77,7 +77,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
     if (staffId && !map.has(staffId)) map.set(staffId, { id: staffId, displayLabel: short(staffId) });
     return [...map.values()].sort((a, b) => a.displayLabel.localeCompare(b.displayLabel));
   }, [page, staffId]);
-  const columns = useMemo<BoDataGridColumn<BoTimekeepingSession>[]>(() => [
+  const columns = useMemo<BoDataGridColumn<ReviewTimekeepingSession>[]>(() => [
     { key: "staff", header: "Staff", sticky: true, minWidth: 220, render: (row) => <span><strong>{row.staff.displayLabel}</strong><br /><BoDataGridCanonicalId value={row.id} label="Copy TimekeepingSession ID" /></span> },
     { key: "date", header: "Date", minWidth: 115, render: (row) => row.workDate },
     { key: "checkIn", header: "Check-in", minWidth: 160, render: (row) => datetime(row.effective.checkInAt, timeZone) },
@@ -207,7 +207,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   return <div className={styles.metric}><span>{label}</span><strong>{value}</strong></div>;
 }
 
-function Detail({ row, timeZone, onSaved, readOnly=false }: { row: BoTimekeepingSession; timeZone: string; onSaved: () => Promise<void>; readOnly?:boolean }) {
+function Detail({ row, timeZone, onSaved, readOnly=false }: { row: ReviewTimekeepingSession; timeZone: string; onSaved: () => Promise<void>; readOnly?:boolean }) {
   const [editing, setEditing] = useState(false);
   const [correctionType, setCorrectionType] = useState<"CHECK_IN_AT" | "CHECK_OUT_AT">("CHECK_IN_AT");
   const [correctedAt, setCorrectedAt] = useState(() => isoToLocalInput(row.effective.checkInAt, timeZone));

@@ -695,8 +695,6 @@ export interface BoWorkforceWeeklyPlanning {
 }
 
 export interface BoTimekeepingSession {
-  /** Explicit unscheduled attendance metadata; absence preserves historical legacy meaning. */
-  unscheduled?: { reason: string; payableStatus: "PENDING_REVIEW" };
   id: string;
   staff: { id: string; displayLabel: string };
   centerId: string;
