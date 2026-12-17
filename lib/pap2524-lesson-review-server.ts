@@ -5,8 +5,9 @@ import {approvedLessonReviewDocument} from "./pap2524-lesson-review-document";
 import {assignmentScopeForCandidate,type AssignmentV18bToday} from "./tos-mission-assignment-workflow";
 import type {TosMissionAssignmentScope,TosMissionAssignmentRecord} from "./tos-mission-assignment-api";
 import type {TosScopedMissionChoice} from "./tos-specialty-mission-availability";
+import {privateLessonRuntimeMode} from './pap2524-lesson-runtime-guard';
 type Actor=Parameters<typeof selectLessonReviewProof>[1];
-export type LessonReviewPorts={actor:()=>Promise<Actor>;day:(centerId:string,date:string)=>Promise<AssignmentV18bToday>;assignment:(scope:TosMissionAssignmentScope,id:string)=>Promise<TosMissionAssignmentRecord>;choices:(scope:TosMissionAssignmentScope&{pathProgramId:string})=>Promise<readonly TosScopedMissionChoice[]>};
+export type LessonReviewPorts={actor:()=>Promise<Actor>;day:(centerId:string,date:string)=>Promise<AssignmentV18bToday>;assignment:(scope:TosMissionAssignmentScope,id:string)=>Promise<TosMissionAssignmentRecord>;choices:(scope:TosMissionAssignmentScope&{pathProgramId:string})=>Promise<readonly TosScopedMissionChoice[]>;privateDocument?:(scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord)=>Promise<LessonDocument|null>};
 const host="tos.staging.pinohouse.art",path="/api/workforce/lesson-review";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type Query={mode:"admission"|"document"|"fixture";centerId:string;runningClassId:string;localDate:string;studentId?:string;missionId?:string;assignmentId?:string};
@@ -37,17 +38,19 @@ export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,p
  const occurrence=rows[0]!;
  if(occurrence.roster.filter((x:{studentProfileId:string})=>x.studentProfileId===p.studentId).length!==1)return denied();
  const scope=assignmentScopeForCandidate(day,occurrence,p.studentId);
+ let assigned:TosMissionAssignmentRecord|undefined;
  const requireAssigned=async(assignmentId:string)=>{
   const a=await ports.assignment(scope,assignmentId);
   if(a.id!==assignmentId||a.centerId!==p.centerId||a.studentId!==p.studentId||a.contextKey!==scope.teachingContextKey||a.missionId!==p.missionId||a.status!=="ASSIGNED"||!Number.isSafeInteger(a.version)||a.version<1||a.missionNameSnapshot!==p.missionName)return denied();
+  return a;
  };
  if(p.assignmentId){
   // Admission (including protected media) must also prove the exact existing QA assignment.
   if(query.mode==="document"&&query.assignmentId!==p.assignmentId)return denied();
-  await requireAssigned(p.assignmentId);
+  assigned=await requireAssigned(p.assignmentId);
  }else if(query.mode==="document"){
   if(query.assignmentId){
-   await requireAssigned(query.assignmentId);
+   assigned=await requireAssigned(query.assignmentId);
   }else{
    const choices=await ports.choices({...scope,pathProgramId:occurrence.occurrence.pathProgramId});
    const matches=choices.filter(x=>x.missionId===p.missionId&&x.name===p.missionName&&x.available&&x.assignmentId===null);
@@ -56,6 +59,16 @@ export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,p
  }
  const again=await check();if(again.actorId!==p.actorId||again.staffMemberId!==p.staffMemberId)return denied();
  if(query.mode==="fixture")return {admitted:true,lesson:{centerId:p.centerId,runningClassId:p.runningClassId,localDate:p.localDate,teachingContextKey:scope.teachingContextKey,studentId:p.studentId,missionId:p.missionId,name:p.missionName,assignmentId:p.assignmentId}};
+ const runtime=privateLessonRuntimeMode(env);
+ if(runtime==="invalid")return denied();
+ if(query.mode==="document"&&runtime==="qa-private"){
+  if(!p.assignmentId||!assigned||!ports.privateDocument)return denied();
+  const document=await ports.privateDocument(scope,assigned);
+  if(!document)return denied();
+  // Private runtime never falls back to the approved M1 fixture on provider failure.
+  const final=await check();if(final.actorId!==p.actorId||final.staffMemberId!==p.staffMemberId)return denied();
+  return {admitted:true,document,sourceMissionName:p.missionName};
+ }
  return query.mode==="document"?{admitted:true,document:approvedLessonReviewDocument,sourceMissionName:p.missionName}:{admitted:true};
 }
 export async function handleLessonReview(request:Request,env:LessonReviewEnv,ports:LessonReviewPorts):Promise<Response>{

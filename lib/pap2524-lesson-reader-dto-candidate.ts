@@ -31,7 +31,7 @@ export function toLessonReaderCandidate(value:unknown,scope:TosMissionAssignment
    case "todo":return [{kind:"checklist",items:[{text:content,checked:b.checked===true}]},...kids()];
    case "toggle":return [{kind:"toggle",content,children:kids()}];
    case "divider":return [{kind:"divider"}];
-   case "columns":{if(!Array.isArray(b.columns)||b.columns.length>16)return [unsupported("Cột nội dung")];const columns=b.columns.map(c=>{const x=obj(c);return Array.isArray(x?.children)?x.children.flatMap(y=>convert(y,depth+1)):[]});return [{kind:"columns",columns}]}
+   case "columns":{if(!Array.isArray(b.columns)||b.columns.length>16)return [unsupported("Cột nội dung")];const columns=b.columns.map(c=>{const x=obj(c);return Array.isArray(x?.children)?x.children.flatMap(y=>convert(y,depth+1)):[]});const weights=b.columns.map(c=>obj(c)?.widthRatio);return [{kind:"columns",columns,...(weights.length>0&&weights.every((w):w is number=>typeof w==="number"&&Number.isFinite(w)&&w>0&&w<=1)?{weights}: {})}]}
    case "table":{if(!Array.isArray(b.rows)||b.rows.length>500)throw Error("LESSON_DTO_COMPLEXITY");const rows=b.rows.map(row=>{if(!Array.isArray(row)||row.length>30)throw Error("LESSON_DTO_TABLE");return row.map(plain)});return [{kind:"table",headers:b.columnHeader===true?rows[0]??[]:[],rows:b.columnHeader===true?rows.slice(1):rows}]}
    case "image":{const path=typeof b.mediaPath==="string"?contextualLessonMediaEndpoint(scope,assignment,b.mediaPath):undefined;const caption=string(b.caption);return path?[{kind:"image",src:path,alt:caption||"Minh họa giáo án",...(caption?{caption}:{})}]:[unsupported("Ảnh chưa khả dụng")]}
    case "file":return [unsupported("Tệp đính kèm chưa hỗ trợ hiển thị")];
