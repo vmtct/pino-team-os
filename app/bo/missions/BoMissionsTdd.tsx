@@ -139,8 +139,8 @@ function ScopedMissionAssignment({centerId,centerSource,writeLease,setWriteLease
   const [selectedDiary,setSelectedDiary] = useState<LinkedMissionDiary|null>(null);
   if(diaryDetailId!==detailId){
     setDiaryDetailId(detailId);
-    setLessonAdmission(null);setLessonEdit(null);setLessonError("");
     setSelectedDiary(null);
+    setLessonAdmission(null);setLessonEdit(null);setLessonError("");
   }
   const businessLoaders = useMemo(() => missionBusinessLoaders(row => setSelectedDiary(row)), []);
   useEffect(()=>{

@@ -71,6 +71,7 @@ test("PAP-1210: one typed BO TDD with authorized declarative actions and honest 
     history: "student.mission_assignment.view",
     edit: "student.mission_assignment.manage" });
   assert.deepEqual(assignmentDefinition.actions.map(a=>a.id),[
+    "assignment-open-lesson","assignment-cancel-lesson","assignment-confirm-lesson",
     "assignment-open-reopen","assignment-cancel-reopen","assignment-confirm-reopen",
   ]);
   assert.equal(assignmentDefinition.actions.filter(a=>a.variant==="primary").length,1);
@@ -79,6 +80,8 @@ test("PAP-1210: one typed BO TDD with authorized declarative actions and honest 
   assert.equal(assignmentSchema.drawer.density, "one-column");
   const ui = readFileSync("app/bo/missions/BoMissionsTdd.tsx", "utf8");
   assert.match(ui, /readBoMissionExecution/);
+  assert.match(ui, /context\.authorize\(lessonMappingPermission\)/);
+  assert.match(ui, /writeLessonMapping/);
   assert.match(ui, /reopenBoMissionCompletion/);
   assert.match(ui, /detailExecution.executionStatus==="COMPLETED"/);
   assert.match(ui, /expectedVersion:reopenVersion/);
