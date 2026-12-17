@@ -14,7 +14,7 @@ export function TosShiftCameraClockReview({phase,onFinish}:{phase:"CHECK_IN"|"CH
  return <>
   {phase==="CHECK_OUT"&&<p>Core kiểm tra nhiệm vụ trước khi xác nhận kết thúc ca. Phiên này chỉ mô phỏng giao diện.</p>}
   {!failed&&!choice&&<CameraReviewContent key={generation} onConfirm={()=>phase==="CHECK_IN"?onFinish("PHOTO"):setChoice("PHOTO")}/>}
-  {!failed&&!choice&&<AppButton variant="quiet" onClick={()=>setFailed(true)}>Mô phỏng camera không khả dụng</AppButton>}
+  {typeof window!=="undefined"&&["localhost","127.0.0.1","[::1]"].includes(window.location.hostname)&&!failed&&!choice&&<AppButton variant="quiet" onClick={()=>setFailed(true)}>Mô phỏng camera không khả dụng</AppButton>}
   {failed&&!choice&&<>
    <p role="alert">Không thể mở camera trước. Dữ liệu mẫu: CAMERA_UNAVAILABLE.</p>
    <div className={styles.actions}><AppButton variant="secondary" onClick={()=>{setFailed(false);setGeneration(n=>n+1);}}>Thử lại camera</AppButton>
