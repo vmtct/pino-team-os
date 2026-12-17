@@ -40,6 +40,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
  try{
   fs.mkdirSync(path.join(dir,"scripts"));
   fs.copyFileSync(new URL("./pap2822-mission-tag-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2822-mission-tag-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2524-lesson-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2524-lesson-review-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2489-checklist-runtime-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2489-checklist-runtime-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
