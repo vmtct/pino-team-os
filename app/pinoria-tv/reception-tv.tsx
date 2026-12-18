@@ -29,7 +29,7 @@ import { CompanionRitualScene, COMPANION_RITUAL_SCENE_MS } from "./companion-rit
 import { OnboardingCeremonyScene, OnboardingPreviewScene, ONBOARDING_CEREMONY_SCENE_MS } from "./onboarding-ceremony-scene";
 import type { OnboardingPreview } from "./onboarding-ceremony-types";
 import { eligibleTvEvent, readSafeTvPolicy, displayNameForSharedTv, defaultSharedTvPolicy, redactTvPresentationName } from "@/lib/pinoria-tv-policy-runtime";
-import { DressingAvatarScene } from "./dressing-avatar-scene";
+import { DressingAvatarScene, TvSparkles } from "./dressing-avatar-scene";
 import { dressingReadUrl, parseDressingProjection, type DressingItem } from "@/lib/pinoria-tv-dressing-read";
 import {projectTvSceneContext,sceneEquipmentLayers} from "@/lib/pap2915-tv-scene-context";
 import {captureDepartureDisplay,activeDepartureDisplay,departureFrameKey,type LiveDepartureFrame,type DepartureDisplaySnapshot} from "@/lib/pap2915-tv-departure-snapshot";
@@ -807,6 +807,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     >
       {visualScene.kind === "arrival" ? <div className={styles.arrivalBackdrop} aria-hidden="true"><div className={styles.arrivalHouseLayers}><span style={{ backgroundImage: `url("${HOUSE_ASSETS.back}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.mid}")` }} /><span style={{ backgroundImage: `url("${HOUSE_ASSETS.front}")` }} /></div></div> : null}
       {visualScene.kind==="departure"?<div className={styles.departureBackdrop} aria-hidden="true"/>:null}
+      <TvSparkles/>
       {sceneContext?<div className={styles.copy} data-tv-scene-context={visualScene.kind}>
         <div className={styles.kicker}>✦ PINORIA · {visualScene.kind==="arrival"?"CHÀO ĐÓN":"TẠM BIỆT"}</div>
         <h1>{sceneContext.salutation}{sceneContext.name && <strong data-long={sceneContext.name.length>18?"true":undefined}>{sceneContext.name}!</strong>}</h1>

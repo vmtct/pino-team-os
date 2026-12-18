@@ -40,3 +40,17 @@ test("mount tied to the matching learner Arrival only, no write or old Quick Cho
  assert.match(scene,/giftLabel\(item.displayName\)/);
  assert.doesNotMatch(scene,/fetch\(|onClick|button|localStorage|price|balance/i);
 });
+
+test("TV gift scene keeps House artwork, sparkles and opaque focus colours",()=>{
+ const css=readFileSync("app/pinoria-tv/dressing-avatar-scene.module.css","utf8");
+ const scene=readFileSync("app/pinoria-tv/dressing-avatar-scene.tsx","utf8");
+ assert.ok(scene.includes("[HOUSE_ASSETS.back,HOUSE_ASSETS.mid,HOUSE_ASSETS.front]"));
+ assert.ok(scene.includes("<TvSparkles/>"));
+ assert.match(css,/\.houseLayers\{[^}]*filter:blur\(16px\)/);
+ assert.match(css,/\.items \.card\{[^}]*opacity:1;background:#352338/);
+ for (const animation of ["giftFocus","giftPair"]){
+   const active=css.split("@keyframes "+animation+"{")[1]?.split("}")[0];
+   assert.ok(active?.includes("background-color:#543246"));
+   assert.ok(active?.includes("inset 0 0 55px #ffc35a29"));
+ }
+});
