@@ -20,3 +20,33 @@
 }
 
 @layer tos.apps{.unscheduledActions{display:flex;gap:var(--tos-space-2);margin-top:var(--tos-space-3)}.unscheduledActions>button:first-child{flex:1}}
+
+/* Weekly registration only. Native top layer clears both fixed navigation bars. */
+.registration {
+ --gutter:20px;
+ position:fixed; inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+ margin:auto; padding:0; border:0; border-radius:20px; box-sizing:border-box;
+ width:min(480px,calc(100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+ max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+ background:var(--tos-color-surface);color:var(--tos-color-ink);
+ overflow:auto;overscroll-behavior:contain;font:inherit;line-height:1.45;overflow-wrap:anywhere;
+}
+.registration[open]{display:flex;flex-direction:column}
+.registration::backdrop{background:var(--tos-color-sheet-backdrop)}
+.registration :is(p,h2,h3){margin:0;color:inherit}
+.registration h2{font-size:1.25rem;line-height:1.4}
+.registration h3{font-size:1rem}
+.registrationTop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:var(--gutter) var(--gutter) 12px;flex:none}
+.registrationTop button{flex:0 0 44px;min-width:44px;height:44px;padding:0;font-size:1.5rem}
+.registrationBody,.registrationFooter{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0 var(--gutter) 16px}
+.registrationBody{overflow:auto;overscroll-behavior:contain;min-height:8rem;flex:1 1 auto}
+.registrationFooter{flex:none;border-top:1px solid var(--tos-color-border);padding-top:16px}
+.registrationDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:8px 0}
+.registrationBody button,.registrationFooter button{width:100%;height:auto;min-width:0;min-height:48px;white-space:normal;padding:12px}
+.registrationDays button{display:flex;flex-direction:column;gap:2px;padding:6px 0;font-size:.875rem;line-height:1.25}
+.registrationDays button[data-picked=true] strong{text-decoration:underline;text-underline-offset:3px}
+.registrationFooter [role=alert]{color:var(--tos-color-ink);background:var(--tos-color-warning-bg);padding:8px}
+@media(max-width:375px){
+ .registration{--gutter:12px;width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));max-width:none}
+}
+@media(max-height:480px){.registrationBody{flex:none;overflow:visible}}
