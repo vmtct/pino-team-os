@@ -181,3 +181,17 @@ test("population reconcile preserves an existing frozen reservation while later 
     agents = stepAmbientAgents(agents, graph, 40, { frozenIds: frozen });
   }
 });
+
+test("House connector preserves each sprite's lane speed including effect multipliers", () => {
+  const routes: AmbientMotionGraph = {
+    ...graph,
+    rawConnectors: [{id:"stairs",from:{x:500,y:520},to:{x:500,y:610}}],
+  };
+  for (const rate of [18,25,32]) for (const multiplier of [0.5,1,1.4]) {
+    const actor: AmbientAgent = {...createAmbientAgents(["probe"],routes)[0]!,
+      x:500,y:520,laneId:"lane-1",speed:rate,motionState:"walk",activityRemainingMs:5000,
+      connectorId:"stairs",connectorFromLaneId:"lane-1",connectorToLaneId:"lane-2",connectorProgress:0};
+    const [next] = stepAmbientAgents([actor],routes,50,{speedMultipliers:new Map([[actor.id,multiplier]])});
+    assert.ok(Math.abs(next!.y-520-rate*multiplier*.05)<1e-6);
+  }
+});
