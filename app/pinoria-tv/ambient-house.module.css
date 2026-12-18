@@ -49,6 +49,16 @@
   height: 100%;
 }
 
+.character[data-house-square="true"] {
+  left: 50%;
+  right: auto;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  overflow: hidden;
+}
+
 .character img {
   position: absolute;
   inset: 0;

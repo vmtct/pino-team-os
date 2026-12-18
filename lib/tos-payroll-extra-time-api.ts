@@ -50,6 +50,22 @@ export const extraTimeApi={
       body:JSON.stringify(input),
     }),
 };
+/** PAP-2830: bounds that the existing HH:mm controls can actually represent. */
+function representableExtraTimeBounds(workDate:string,checkInAt:string,checkOutAt:string):{first:number;last:number}|null{
+  const dayStart=Date.parse(workDate+"T00:00:00+07:00");
+  const start=Date.parse(checkInAt),end=Date.parse(checkOutAt);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(workDate)||![dayStart,start,end].every(Number.isFinite)||end<=start)return null;
+  // Both clock inputs belong to workDate; 24:00 and a second date are not representable.
+  const first=Math.max(dayStart,Math.ceil(start/60000)*60000);
+  const last=Math.min(dayStart+1439*60000,Math.floor(end/60000)*60000);
+  return first<last?{first,last}:null;
+}
+export function presetExtraTimeClock(window:EligibleTimeWindow|null):{from:string;to:string}{
+  const bounds=window&&representableExtraTimeBounds(window.workDate,window.checkInAt,window.checkOutAt);
+  if(!bounds)return {from:"",to:""};
+  return {from:formatVietnamTime(new Date(bounds.first).toISOString()),
+    to:formatVietnamTime(new Date(Math.min(bounds.first+15*60000,bounds.last)).toISOString())};
+}
 export function availableExtraTimeWindows(
   assignments:readonly OwnShift[],attendance:readonly AttendanceEvidence[],centerId:string,
 ):EligibleTimeWindow[]{
@@ -66,6 +82,7 @@ export function availableExtraTimeWindows(
     if(!checkOutAt||!Number.isFinite(Date.parse(checkInAt))||!Number.isFinite(Date.parse(checkOutAt))||
       Date.parse(checkOutAt)<=Date.parse(checkInAt)||
       (session.effective&&!(typeof session.effective.durationSeconds==="number"&&session.effective.durationSeconds>0)))continue;
+    if(!representableExtraTimeBounds(assignment.workDate,checkInAt,checkOutAt))continue;
     const key=session.id;
     if(seen.has(key))continue;
     seen.add(key);

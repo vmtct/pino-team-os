@@ -6,7 +6,7 @@ import {TosShell} from "@/app/components/tos-shell";
 import {TOS_SHIFT_FOOTER} from "@/app/components/tos-shell/navigation";
 import {workforceApi,type WorkforceContext} from "@/lib/workforce-api";
 import {
-  availableExtraTimeWindows,createExtraTimePayload,extraTimeApi,
+  availableExtraTimeWindows,createExtraTimePayload,extraTimeApi,presetExtraTimeClock,
   ExtraTimeApiError,formatVietnamTime,scopedExtraTimeCenter,extraTimeReturnHref,isCanonicalCaLamExtraTimeSearch,type EligibleTimeWindow,type OwnExtraTimeRequest,
 } from "@/lib/tos-payroll-extra-time-api";
 import styles from "./extra-time.module.css";
@@ -35,16 +35,6 @@ function getError(error:unknown):string{
     return error.message;
   }
   return error instanceof Error?error.message:"Không thể tải dữ liệu yêu cầu tính thêm giờ.";
-}
-function presetClock(window:EligibleTimeWindow|null):{from:string;to:string}{
-  if(!window)return {from:"",to:""};
-  const from=formatVietnamTime(window.checkInAt);
-  const max=formatVietnamTime(window.checkOutAt);
-  const [hours,minutes]=from.split(":").map(Number);
-  const next=Number.isFinite(hours)&&Number.isFinite(minutes)
-    ?Math.min(hours*60+minutes+15,23*60+59):0;
-  const suggested=String(Math.floor(next/60)).padStart(2,"0")+":"+String(next%60).padStart(2,"0");
-  return {from,to:suggested>max?max:suggested};
 }
 function niceDate(value:string){
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -103,7 +93,7 @@ export default function ExtraTimeDesk(){
       const choices=availableExtraTimeWindows(scheduled.data,attendance.data,centerId);
       setWindows(choices);setRequests(history.data.data);setNextOffset(history.data.nextOffset);
       setSelectedKey(choices[0]?.key??"");
-      const initial=presetClock(choices[0]??null);setFrom(initial.from);setTo(initial.to);
+      const initial=presetExtraTimeClock(choices[0]??null);setFrom(initial.from);setTo(initial.to);
     }).catch((failure:unknown)=>{if(live)setError(getError(failure));})
       .finally(()=>{if(live)setLoading(false);});
     return()=>{live=false;};
@@ -112,7 +102,7 @@ export default function ExtraTimeDesk(){
   function selectWindow(key:string){
     setSelectedKey(key);setError("");setSuccess("");
     const selected=windows.find(w=>w.key===key)??null;
-    const next=presetClock(selected);
+    const next=presetExtraTimeClock(selected);
     setFrom(next.from);setTo(next.to);
     attempt.current=null;
   }
@@ -173,14 +163,14 @@ export default function ExtraTimeDesk(){
               required disabled={!windows.length||saving}>
               {windows.length?windows.map(w=><option key={w.key} value={w.key}>
                 {niceDate(w.workDate)} · {w.label.split(" · ").slice(1).join(" · ")}
-              </option>):<option value="">Chưa có ca đã checkout</option>}
+              </option>):<option value="">Chưa có khoảng giờ hợp lệ</option>}
             </select>
           </label>
           {chosen?<div className={styles.reference}>
             <strong>Giờ check-in/out ghi nhận</strong>
             <span>{formatVietnamTime(chosen.checkInAt)} – {formatVietnamTime(chosen.checkOutAt)}</span>
             <small>Yêu cầu cần thuộc giờ thực tế đã làm. Manager có thể duyệt một phần.</small>
-          </div>:<p className={styles.notice}>Không có ca đã checkout trong 60 ngày gần đây để gửi yêu cầu.</p>}
+          </div>:<p className={styles.notice}>Không có khoảng giờ hợp lệ theo phút trong các ca đã checkout gần đây.</p>}
           <div className={styles.grid}>
             <label className={styles.label}>Từ lúc
               <input type="time" step={60} required value={from} onChange={e=>setFrom(e.target.value)}

@@ -1,9 +1,8 @@
-/** PAP-1431: unmounted, staging-only runtime presentation admission candidate.
+/** PAP-2914: Staging presentation admission for every canonically authorized Staff.
  * The provider flag is a trusted server-side delivery proof, not a client/query input.
  * Every Core operation remains independently authenticated and authorized.
  */
 import type {TosVNextHomeShiftEntry} from "./tos-vnext-canonical-entry";
-import {selectCameraRuntimeCenter} from "./pap1431-camera-runtime-centers";
 export type ShiftRuntimeEnv={APP_ENV?:string;TOS_SHIFT_RUNTIME_ADMISSION?:string;TOS_SHIFT_RUNTIME_ACTOR_ID?:string;TOS_SHIFT_RUNTIME_STAFF_ID?:string;TOS_SHIFT_RUNTIME_CENTER_ID?:string;CAMERA_RUNTIME_ADDITIONAL_CENTER_ID?:string;TOS_CAMERA_M1_REVIEW?:string};
 type ScopeContext={userId?:unknown;staffMemberId?:unknown;founderMode?:unknown;centers?:unknown};
 export type ShiftRuntimeProof=Readonly<{actorId:string;staffId:string;centerId:string;historyRecoveryOnly?:true}>;
@@ -24,11 +23,12 @@ export function configuredShiftRuntimeProof(input:{url:URL;env:ShiftRuntimeEnv;e
  if(env.APP_ENV!=="staging"||env.TOS_SHIFT_RUNTIME_ADMISSION!=="enabled"||env.TOS_CAMERA_M1_REVIEW==="enabled"||providerAdmitted!==true)return null;
  const route=shiftRuntimeRoute(entry);
  if(url.origin!=="https://tos.staging.pinohouse.art"||url.username||url.password||url.hash||!route||entry.route.path!==url.pathname)return null;
- const actorId=env.TOS_SHIFT_RUNTIME_ACTOR_ID,staffId=env.TOS_SHIFT_RUNTIME_STAFF_ID;
- if(!id(actorId)||!id(staffId))return null;
+ // Use the authenticated, version-pinned Core identity; legacy deployment bindings are not ACL.
+ const actorId=actor.userId,staffId=actor.staffMemberId;
+ if(!id(actorId)||!id(staffId)||actorId===staffId)return null;
  if(url.searchParams.size!==1||url.searchParams.getAll("centerId").length!==1||url.searchParams.get("centerId")!==entry.centerId)return null;
- const centerId=selectCameraRuntimeCenter(env.TOS_SHIFT_RUNTIME_CENTER_ID,env.CAMERA_RUNTIME_ADDITIONAL_CENTER_ID,entry.centerId,[actorId,staffId]);
- if(!centerId)return null;
+ const centerId=entry.centerId;
+ if(!id(centerId)||centerId===actorId||centerId===staffId||centerId==="00000000-0000-7000-8000-000000000002")return null;
  const proof:ShiftRuntimeProof={actorId,staffId,centerId,...(route==="history"?{historyRecoveryOnly:true as const}:{})};
  return exactContext(proof,actor,centerId)?Object.freeze(proof):null;
 }

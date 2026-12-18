@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { missionTagDefinition,missionTagQuery,projectMissionTagRow,missionTagLabel,filterMissionTagRows,toMissionBaseQuery,createMissionTagProvider,filterMissionTagAdapter } from "./mission-tag-tdd-projection";
+import { missionFields,missionIntegratedDefinition,missionCategoryQuery } from "./schema";
+import { MISSION_TAG_REVIEW_IDS as ids,type AssociationReviewSnapshot } from "@/lib/mission-tag-association-review";
+import type {ModuleRow} from "@/lib/workspace-schema";
+import type {SurfaceProvider,AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
+import type {MissionTagFields} from "./mission-tag-tdd-projection";
+import type {BoRecord} from "@/lib/bo-registration";
+const uid=(n:number)=>"01900000-0000-7000-8000-"+String(n).padStart(12,"0");
+const A=ids[0],B=ids[1],C=uid(77),F={id:uid(1),key:"fixed",label:"Fixed",color:"info" as const,status:"ACTIVE" as const,version:1};
+const E={...F,id:uid(2),key:"elective",label:"Elective"};
+const row=(id:string,status="ACTIVE")=>({id,name:"QA "+id,code:"QA",status,path:"Artchitect"} as ModuleRow<typeof missionFields>);
+const snap=(id:string,tags:AssociationReviewSnapshot["tags"]=[],version=1,status:AssociationReviewSnapshot["status"]="ACTIVE"):AssociationReviewSnapshot=>({mode:"M1B_EPHEMERAL_ASSOCIATION",recordId:id,coreVersion:version,reviewRevision:0,status,tags});
+const sig=()=>new AbortController().signal,scope={surface:"HO" as const};
+const callFetch=(()=>{throw Error("unexpected transport")}) as typeof fetch;
+function fixture(){
+ let permit=true,reads:string[]=[],fail=false,partial=false,version="1";
+ const base:SurfaceProvider<typeof missionFields>={pagination:"local-ui",list:async(q)=>{assert.ok(!q.order.includes("tagIds" as never));return {records:[A,B,C].map(id=>({row:row(id),version})),total:partial?4:3}},detail:async id=>({row:row(id),version})};
+ const review={read:async(id:string)=>{reads.push(id);if(fail)throw Error("missing association");return snap(id,id===A?[F]:[])}};
+ const decorated=createMissionTagProvider(base,review,()=>permit);
+ return {base,decorated,reads,deny:()=>{permit=false},fail:()=>{fail=true},partial:()=>{partial=true},version:(v:string)=>{version=v}};
+}
+test("native schema retains catalogue actions, history and original fields, adds readonly tag only",()=>{assert.deepEqual(missionTagDefinition.actions,missionIntegratedDefinition.actions);assert.deepEqual(missionTagDefinition.detail.history,missionIntegratedDefinition.detail.history);assert.deepEqual(missionTagDefinition.fields.slice(0,-1),missionIntegratedDefinition.fields);const t=missionTagDefinition.fields.at(-1)!;assert.equal(t.key,"tagIds");assert.equal(t.readOnly,true);assert.equal(t.capabilities.inlineEdit,false);assert.equal(t.permission,"global_tag.definition.view");assert.ok(missionTagDefinition.table.columns.some(c=>c.field==="tagIds"));assert.ok(missionTagDefinition.drawer.sections[0]!.fields.includes("tagIds"));assert.ok(missionTagDefinition.detail.overview.sections[0]!.fields.includes("tagIds"))});
+test("strip tag display field from native provider query without changing other filters",()=>{const q=toMissionBaseQuery(missionTagQuery);assert.deepEqual(q,missionCategoryQuery)});
+test("only exact verified QA association maps tags, unknown remains null",()=>{assert.deepEqual(projectMissionTagRow(row(A),"1",snap(A,[F])).tagIds,[F.id]);assert.deepEqual(projectMissionTagRow(row(B),"1",snap(B)).tagIds,[]);for(const [r,v,s] of [[row(A),"2",snap(A,[F])],[row(A),"1",snap(B,[F])],[row(A,"INACTIVE"),"1",snap(A,[F])],[row(C),"1",snap(C,[F])]] as const)assert.equal(projectMissionTagRow(r,v,s).tagIds,null)});
+test("unknown and untagged labels differ; archive label retains history",()=>{assert.equal(missionTagLabel(null),"Nhãn chưa có dữ liệu");assert.equal(missionTagLabel([]),"Chưa gắn nhãn");assert.equal(missionTagLabel([F,{...E,status:"ARCHIVED"}]),"Fixed, Elective · Lưu trữ")});
+test("provider enriches only admitted QA rows, never changes identity/version/metadata",async()=>{const f=fixture(),x=await f.decorated.provider.list(missionTagQuery,scope,callFetch,sig());assert.deepEqual(f.reads,[A,B]);assert.equal(x.total,3);assert.deepEqual(x.records.map(r=>r.row.tagIds),[[F.id],[],null]);for(const r of x.records){assert.equal(r.version,"1");assert.deepEqual({...r.row,tagIds:undefined},{...row(r.row.id),tagIds:undefined})}});
+test("tag permission revoked means no further association reads and no old snapshot",async()=>{const f=fixture(),r=(await f.decorated.provider.list(missionTagQuery,scope,callFetch,sig())).records[0]!.row as BoRecord;assert.ok(f.decorated.snapshotFor(r));f.deny();assert.equal(f.decorated.snapshotFor(r),null);const x=await f.decorated.provider.list(missionTagQuery,scope,callFetch,sig());assert.equal(x.records[0]!.row.tagIds,null);assert.deepEqual(f.reads,[A,B])});
+test("failed source read or Core drift clears previously displayed tag state",async()=>{const f=fixture(),r=(await f.decorated.provider.list(missionTagQuery,scope,callFetch,sig())).records[0]!.row as BoRecord;assert.ok(f.decorated.snapshotFor(r));f.version("2");const d=await f.decorated.provider.detail(A,scope,callFetch,sig());assert.equal(d!.row.tagIds,null);assert.equal(f.decorated.snapshotFor(r),null);f.fail();assert.equal((await f.decorated.provider.detail(B,scope,callFetch,sig()))!.row.tagIds,null)});
+test("partial catalog is rejected before review calls",async()=>{const f=fixture();f.partial();await assert.rejects(f.decorated.provider.list(missionTagQuery,scope,callFetch,sig()));assert.equal(f.reads.length,0)});
+test("AND filter uses only explicit known associations and keeps all with empty filter",()=>{const rows=[projectMissionTagRow(row(A),"1",snap(A,[F,E])),projectMissionTagRow(row(B),"1",snap(B,[F])),projectMissionTagRow(row(C),"1",null)];assert.deepEqual(filterMissionTagRows(rows,[F.id,E.id]).map(r=>r.id),[A]);assert.deepEqual(filterMissionTagRows(rows,[F.id]).map(r=>r.id),[A,B]);assert.equal(filterMissionTagRows(rows,[]),rows)});
+test("filter wrapper operates on full authorized list, retains exact matching versions",async()=>{const rows=[projectMissionTagRow(row(A),"1",snap(A,[F])),projectMissionTagRow(row(B),"1",snap(B)),projectMissionTagRow(row(C),"1",null)];const a={context:{authorize:()=>true},list:async()=>({rows,total:3,versions:{[A]:"1",[B]:"1",[C]:"1"}})} as unknown as AuthenticatedSurfaceAdapter<MissionTagFields>;const x=await filterMissionTagAdapter(a,[F.id]).list(missionTagQuery,sig());assert.deepEqual(x.rows.map(r=>r.id),[A]);assert.equal(x.total,1);assert.deepEqual(x.versions,{[A]:"1"});assert.equal(filterMissionTagAdapter(a,[]),a)});

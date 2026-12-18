@@ -197,8 +197,7 @@ export function WorkforcePlanningView({ embedded = false, scope }: { embedded?: 
     if ([...teacherRunningClassIds, ...assistantRunningClassIds].some((id) => !eligibleClassIds.has(id))) { setNotice("Lớp được chọn không còn phù hợp Center/ngày/giờ ca."); return; }
     if (!roles.length) { setNotice("Chọn ít nhất Front Desk, Shift Leader, Teacher hoặc Teaching Assistant."); return; }
     if (coverageMode === "CLASSROOM_TIME" && !canUseTeachingTime) { setNotice("Theo giờ lớp cần ít nhất một lớp Teacher hoặc Teaching Assistant."); return; }
-    if (coverageMode === "CUSTOM_RANGE" && (!selectedTemplate || !customStartLocal || !customEndLocal || customEndLocal <= customStartLocal || customStartLocal < selectedTemplate.startLocalTime || customEndLocal > selectedTemplate.endLocalTime)) { setNotice("Khung giờ tuỳ chỉnh phải nằm trọn trong ca và giờ kết thúc phải sau giờ bắt đầu."); return; }
-    if (coverageMode === "CUSTOM_RANGE" && eligibleRunningClasses.filter((item) => teacherRunningClassIds.includes(item.id) || assistantRunningClassIds.includes(item.id)).some((item) => item.startLocalTime < customStartLocal || item.endLocalTime > customEndLocal)) { setNotice("Khung giờ tuỳ chỉnh phải bao phủ toàn bộ lớp Teacher và Teaching Assistant đã phân công."); return; }
+    if (coverageMode === "CUSTOM_RANGE" && (!selectedTemplate || !customStartLocal || !customEndLocal || customEndLocal <= customStartLocal)) { setNotice("Nhập đủ giờ bắt đầu và kết thúc trong ngày. Giờ kết thúc phải sau giờ bắt đầu."); return; }
     setBusy("assign"); setNotice("");
     try {
       const input = {
@@ -354,8 +353,8 @@ export function WorkforcePlanningView({ embedded = false, scope }: { embedded?: 
               <label><input type="radio" name="coverage-mode" checked={coverageMode==="FULL_SHIFT"} onChange={() => setCoverageMode("FULL_SHIFT")} /> Toàn ca · {selectedTemplate?.startLocalTime}–{selectedTemplate?.endLocalTime}</label>
               <label><input type="radio" name="coverage-mode" checked={coverageMode==="CLASSROOM_TIME"} disabled={!canUseTeachingTime} onChange={() => setCoverageMode("CLASSROOM_TIME")} /> Theo giờ lớp</label>
               <label><input type="radio" name="coverage-mode" checked={coverageMode==="CUSTOM_RANGE"} onChange={() => { setCoverageMode("CUSTOM_RANGE"); if(!customStartLocal)setCustomStartLocal(selectedTemplate?.startLocalTime??""); if(!customEndLocal)setCustomEndLocal(selectedTemplate?.endLocalTime??""); }} /> Tuỳ chỉnh khung giờ</label>
-              {coverageMode === "CUSTOM_RANGE" ? <div className={styles.subscriptionActions}><label className={styles.field}>Bắt đầu<input type="time" value={customStartLocal} min={selectedTemplate?.startLocalTime} max={selectedTemplate?.endLocalTime} onChange={(event)=>setCustomStartLocal(event.target.value)} /></label><label className={styles.field}>Kết thúc<input type="time" value={customEndLocal} min={selectedTemplate?.startLocalTime} max={selectedTemplate?.endLocalTime} onChange={(event)=>setCustomEndLocal(event.target.value)} /></label></div> : null}
-              <small>Giờ làm phải bao phủ các lớp đã phân công.</small>
+              {coverageMode === "CUSTOM_RANGE" ? <div className={styles.subscriptionActions}><label className={styles.field}>Bắt đầu<input type="time" value={customStartLocal} required onChange={(event)=>setCustomStartLocal(event.target.value)} /></label><label className={styles.field}>Kết thúc<input type="time" value={customEndLocal} required onChange={(event)=>setCustomEndLocal(event.target.value)} /></label></div> : null}
+              {coverageMode === "CUSTOM_RANGE" ? <small>Chọn giờ làm trong cùng ngày. Giờ làm có thể nằm ngoài ca hoặc giờ lớp.</small> : null}
             </div>
             {([["TEACHER",teacherSelected,teacherRunningClassIds,setTeacherRunningClassIds],["TEACHING_ASSISTANT",assistantSelected,assistantRunningClassIds,setAssistantRunningClassIds]] as const).map(([role,selected,chosen,setChosen]) => selected ? <details key={role} className={styles.plannerHistory}>
               <summary>{role === "TEACHER" ? "Chọn lớp Giáo viên" : "Chọn lớp Trợ giảng"} · {chosen.length} lớp</summary>

@@ -64,6 +64,8 @@ jobs:
           node --test scripts/pap1475-staging-version-readback.test.mjs
           node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs
           node --test scripts/pap2768-student-house-guarded-inputs.test.mjs scripts/pap2768-native-provenance.test.mjs
+          node --test scripts/pap2822-mission-tag-guarded-inputs.test.mjs
+          node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs
           node --test scripts/pap2451-checklist-guarded-inputs.test.mjs
       - name: Check BO V2.3 pilot parity contract (PAP-889)
         run: |

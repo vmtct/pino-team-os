@@ -28,9 +28,14 @@ test("PAP-1131 navigated weeks read only authenticated Core self schedule with C
  const parent=await readFile("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
  assert.match(ui,/workforceApi\.schedule\(\{centerId,startDate:weekStart,endDate:weekEnd\}\)/);
  assert.match(ui,/weekResult\?\.centerId===centerId&&weekResult\.start===weekStart/);
- assert.match(ui,/aria-label="Tuần trước"/);
- assert.match(ui,/aria-label="Tuần sau"/);
- assert.match(ui,/moveWeek\(1\)/);
+ assert.doesNotMatch(ui,/aria-label="Tuần (trước|sau)"/);
+ assert.match(ui,/onPointerUp=/);
+ assert.match(ui,/moveWeek\(dx<0\?1:-1\)/);
+ assert.match(ui,/PageUp/);
+ assert.match(ui,/PageDown/);
+ const css=await readFile("app/components/tos-vnext/shift.module.css","utf8");
+ assert.match(css,/grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+ assert.match(css,/touch-action:pan-y/);
  assert.match(ui,/activeScheduleAssignments\(/);
  assert.match(ui,/weekFailed&&<p role="alert">/);
  assert.match(parent,/TosVNextShift data=\{data\.shift\} localDate=\{fromDate\} centerId=\{centerId\}/);

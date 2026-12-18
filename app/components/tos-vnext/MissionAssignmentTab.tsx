@@ -5,6 +5,8 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
 import styles from "./classroom.module.css";
+import LessonReader,{type LessonReaderSource,type LessonRef} from "./LessonReader";
+import {useLessonReviewSource} from "@/lib/pap2524-lesson-review-client";
 import {AppModalRoot,createSlotKeys} from "../tos-ds";
 import {
   startMissionAssignmentTabRead,missionTabReadMessage,
@@ -24,12 +26,15 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,
+  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
 }:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};readOnly?:boolean;visible?:boolean;
-  createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void}){
+  createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
+  const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
+  const lessonReaderSource=providedLessonSource??reviewSource;
   const [read,setRead]=useState<MissionTabReadState>({state:"LOADING",groups:[]});
   const [attempt,setAttempt]=useState(0);
   const [editor,setEditor]=useState<Editor|null>(null);
+  const [lesson,setLesson]=useState<LessonRef|null>(null);
   const [choices,setChoices]=useState<Choices>({phase:"loading",items:[]});
   const [chosen,setChosen]=useState("");
   const [query,setQuery]=useState("");
@@ -172,7 +177,7 @@ export default function MissionAssignmentTab({
           <button type="button" className={styles.missionPrimaryCta}
             data-tos-slot={slot(styles.missionPrimaryCta)}
             aria-label={"Giáo Án "+card.missionCodeSnapshot}
-            disabled title="Chưa tải được giáo án.">
+            disabled={!lessonReaderSource} title={!lessonReaderSource?"Chưa tải được giáo án.":undefined} onClick={()=>setLesson({centerId,localDate,runningClassId,teachingContextKey,missionId:card.missionId,name:card.missionNameSnapshot,studentId:group.studentId,assignmentId:card.assignmentId})}>
             <FontAwesomeIcon icon={faBookOpen}/> Giáo Án
           </button>
           <button type="button" className={styles.missionNextCta}
@@ -200,7 +205,7 @@ export default function MissionAssignmentTab({
     {!visible&&createRequest&&(read.state==="READY"||read.state==="EMPTY")&&
       !groups.some(g=>g.studentId===createRequest.studentId)&&<p role="alert"
       className={styles.missionReadError}>Học viên chưa đủ điều kiện giao nhiệm vụ tại lớp này.</p>}
-    {editor&&<AppModalRoot className={styles.scrim+" "+styles.missionEditorScrim} data-tos-slot={slot(styles.scrim)}
+    {editor&&!lesson&&<AppModalRoot className={styles.scrim+" "+styles.missionEditorScrim} data-tos-slot={slot(styles.scrim)}
       onClose={close}>
       <section className={styles.sheet} data-tos-slot={slot(styles.sheet)}
         role="dialog" aria-modal="true" aria-label={editor.old?"Đổi nhiệm vụ":"Thêm Nhiệm Vụ"}>
@@ -259,6 +264,7 @@ export default function MissionAssignmentTab({
             </button>;
           })}
         </>}
+        {lessonReaderSource&&selectedAvailable&&editor&&<button type="button" className={styles.missionPrimaryCta} disabled={busy} onClick={()=>{const current=choices.items.find(item=>item.missionId===chosen&&item.available);if(current)setLesson({centerId,localDate,runningClassId,teachingContextKey,missionId:current.missionId,name:current.name,studentId:editor.studentId})}}><FontAwesomeIcon icon={faBookOpen}/> Giáo án</button>}
         {error&&<p role="alert" className={styles.amberText}>{error}</p>}
         <div className={styles.assignFooter} data-tos-slot={slot(styles.assignFooter)}>
           <button type="button" className={styles.primaryButtonWide}
@@ -271,5 +277,6 @@ export default function MissionAssignmentTab({
         </div></>}
       </section>
     </AppModalRoot>}
+    {lesson&&lessonReaderSource&&<LessonReader lesson={lesson} source={lessonReaderSource} onBack={()=>setLesson(null)}/>}
   </>;
 }
