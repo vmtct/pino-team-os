@@ -63,7 +63,15 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const track=useRef<HTMLDivElement>(null);
  const gesture=useRef<{id:number;x:number;y:number;horizontal:boolean}|null>(null);
  const swallowClick=useRef(false),focusWeek=useRef(false);
- const [dragOffset,setDragOffset]=useState(0);
+ const dragAnimation=useRef<Animation|null>(null);
+ function setDragOffset(px:number){
+  dragAnimation.current?.cancel();
+  dragAnimation.current=null;
+  if(!px||!track.current?.animate||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const transform="translateX("+px+"px)";
+  dragAnimation.current=track.current.animate([{transform},{transform}],{duration:1,fill:"both"});
+ }
+ useEffect(()=>()=>{dragAnimation.current?.cancel()},[]);
  const [weekResult,setWeekResult]=useState<{centerId:string;start:string;assignments:Assignment[]}|null>(null);
  const [weekError,setWeekError]=useState<{centerId:string;start:string;message:string}|null>(null);
  const days=shiftWeek(weekAnchor),weekStart=days[0].date,weekEnd=days[6].date;
@@ -121,7 +129,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
    {tab==="calendar"&&<>
     <div className={styles.intro}><span>LỊCH LÀM VIỆC</span><h2>{new Intl.DateTimeFormat("vi-VN",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(selected+"T12:00:00Z"))}</h2><p>Chọn ngày để xem hoặc đăng ký ca. Vuốt ngang để chuyển tuần.</p></div>
     <div className={styles.week} role="group" aria-label="Lịch tuần" aria-roledescription="carousel">
-     <div className={styles.weekTrack} ref={track} style={{transform:dragOffset? "translateX("+dragOffset+"px)":undefined}}
+     <div className={styles.weekTrack} ref={track}
       onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;swallowClick.current=false;gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false}}}
       onPointerMove={e=>{const g=gesture.current;if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.horizontal){if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){gesture.current=null;return}if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy)*1.2)return;g.horizontal=true;swallowClick.current=true;if(e.pointerType==="mouse")e.currentTarget.setPointerCapture(e.pointerId)}setDragOffset(Math.max(-24,Math.min(24,dx*0.22)))}}
       onPointerUp={e=>{const g=gesture.current;gesture.current=null;setDragOffset(0);if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(g.horizontal&&Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(dy)*1.2)moveWeek(dx<0?1:-1)}}
