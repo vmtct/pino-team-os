@@ -44,3 +44,13 @@ test("PAP-2932 weekly registration uses a modal with submit outside the scrollin
  assert.match(css,/\.registrationBody\s*\{[^}]*overflow:auto/);
  assert.match(css,/\.registrationFooter\s*\{[^}]*flex:none/);
 });
+
+test("PAP-2933 confirms only a matching submitted registration and offers close",async()=>{
+ const ui=await readFile("app/components/tos-vnext/TosVNextAvailability.tsx","utf8");
+ const submit=ui.slice(ui.indexOf("async function submit()"),ui.indexOf("const formatDate"));
+ assert.equal(ui.split("setConfirmed(true)").length,2);
+ assert.match(submit,/await workforceApi\.submitAvailability[\s\S]*result.data.id!==editScope.submission.id[\s\S]*result.data.centerId!==centerId[\s\S]*result.data.termWeekId!==editScope.weekId[\s\S]*result.data.status!=="SUBMITTED"\)throw[\s\S]*setConfirmed\(true\);\s*\}catch/);
+ assert.ok(ui.includes('editingSubmitted?"Đã cập nhật đăng ký ca":"Đã gửi đăng ký ca"'));
+ assert.ok(ui.includes('<AppButton onClick={close}>Đóng lại</AppButton>'));
+ assert.ok(ui.includes('setOpen(false);setConfirmed(false);'));
+});
