@@ -152,8 +152,9 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
+          import { addStaffRecoveryMail } from './scripts/pap2931-staff-recovery-binding.mjs';
           const guardedJson = JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env));
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env)), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(addStaffRecoveryMail(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env))), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
@@ -202,7 +203,8 @@ jobs:
             node --input-type=module -e 'import fs from "node:fs";import {assertGuestSupplierVersion} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";const read=p=>JSON.parse(fs.readFileSync(p,"utf8"));assertGuestSupplierVersion(read(".wrangler.guarded-staging.generated.json"),process.argv[1],read("guest-core-version.json"),process.argv[2],read("previous-version.json"));' "$CORE_VERSION" "$PREVIOUS"
             rm -f guest-core-version.json
           fi
-          jq -e '.success and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging"))' previous-version.json
+          node --input-type=module -e 'import fs from "node:fs";import {verifyStaffRecoveryMail} from "./scripts/pap2931-staff-recovery-binding.mjs";verifyStaffRecoveryMail(JSON.parse(fs.readFileSync("previous-version.json","utf8")).result.resources.bindings,false);'
+          jq -e '.success and ([.result.resources.bindings[]|select((.type=="send_email" and .name!="PINO_STAFF_PASSWORD_EMAIL") or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging"))' previous-version.json
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
           get "$WORKER" > before.json
@@ -234,7 +236,7 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs";import {verifyUnscheduledReviewDeployment} from "./scripts/pap2906-unscheduled-review-guarded-inputs.mjs";verifyUnscheduledReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyDualCameraDeployment} from "./scripts/pap1431-shift-guarded-inputs.mjs";verifyDualCameraDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyGuestDeployment} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";verifyGuestDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1],JSON.parse(fs.readFileSync("version.json","utf8")));' "$deployed"
-          jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
+          jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select((.type=="send_email" and .name!="PINO_STAFF_PASSWORD_EMAIL") or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
           origin='https://pino-team-os-staging.minhtri-van42.workers.dev'
           # PAP-938 staging V4 stays protected; diagnostic route remains unavailable.
           # Newly promoted Workers can take a moment to serve from each edge location.
