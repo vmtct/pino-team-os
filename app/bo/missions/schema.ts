@@ -81,9 +81,12 @@ export const assignmentDefinition = {
   fields: assignmentFields, capabilities: { read: permission, history: permission,
     edit: "student.mission_assignment.manage" },
   actions: [
+    { id: "assignment-open-lesson", label: "Nguồn giáo án", slot: "detail.header", variant: "secondary", capability: "edit", handler: "openLesson" },
+    { id: "assignment-cancel-lesson", label: "Quay lại", slot: "drawer.footer", formMode: "edit", variant: "secondary", capability: "edit", handler: "cancelLesson" },
+
     { id: "assignment-open-reopen", label: "Mở lại nhiệm vụ", slot: "detail.header", variant: "secondary", capability: "edit", handler: "openReopen" },
     { id: "assignment-cancel-reopen", label: "Quay lại", slot: "drawer.footer", formMode: "edit", variant: "secondary", capability: "edit", handler: "cancelReopen" },
-    { id: "assignment-confirm-reopen", label: "Xác nhận mở lại", slot: "drawer.footer", formMode: "edit", variant: "primary", capability: "edit", handler: "confirmReopen" },
+    { id: "assignment-confirm-edit", label: "Xác nhận", slot: "drawer.footer", formMode: "edit", variant: "primary", capability: "edit", handler: "confirmEdit" },
   ],
   table: {
     identity: { field: "name", pinned: "left", hideable: false, reorderable: false },

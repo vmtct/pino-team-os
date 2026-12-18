@@ -61,6 +61,17 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const historyRecovery=historyCheckoutRecoveryAllowed?(lockedRecovery?.status==="CLOSED"?lockedRecovery:historyCheckoutRecovery):null;
  const todayRecovery=recoverySession??todayCheckoutRecovery;
  const track=useRef<HTMLDivElement>(null);
+ const gesture=useRef<{id:number;x:number;y:number;horizontal:boolean}|null>(null);
+ const swallowClick=useRef(false),focusWeek=useRef(false);
+ const dragAnimation=useRef<Animation|null>(null);
+ function setDragOffset(px:number){
+  dragAnimation.current?.cancel();
+  dragAnimation.current=null;
+  if(!px||!track.current?.animate||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const transform="translateX("+px+"px)";
+  dragAnimation.current=track.current.animate([{transform},{transform}],{duration:1,fill:"both"});
+ }
+ useEffect(()=>()=>{dragAnimation.current?.cancel()},[]);
  const [weekResult,setWeekResult]=useState<{centerId:string;start:string;assignments:Assignment[]}|null>(null);
  const [weekError,setWeekError]=useState<{centerId:string;start:string;message:string}|null>(null);
  const days=shiftWeek(weekAnchor),weekStart=days[0].date,weekEnd=days[6].date;
@@ -93,10 +104,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
   return()=>{live=false};
  },[centerId,weekStart,weekEnd,localCameraReview]);
  function moveWeek(direction:-1|1){const date=shiftWeekOffset(selected,direction);setWeekResult(null);setWeekError(null);setSelected(date);setWeekAnchor(date)}
- useEffect(()=>{if(tab!=="calendar")return;const el=track.current;if(!el)return;
-  const reveal=()=>{const day=el.querySelector<HTMLButtonElement>('[aria-pressed="true"]');if(day)el.scrollLeft=day.offsetLeft-(el.clientWidth-day.clientWidth)/2};
-  reveal();const observer=new ResizeObserver(reveal);observer.observe(el);return()=>observer.disconnect();
- },[tab,selected]);
+ useEffect(()=>{if(tab==="calendar"&&focusWeek.current){focusWeek.current=false;track.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()}},[tab,selected]);
  const dateText=new Intl.DateTimeFormat("vi-VN",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(localDate+"T12:00:00Z"));
  return <main className={styles.shell} data-tos-slot={slot(styles.shell)}><div className={styles.page} data-tos-slot={slot(styles.page)}>
   <div className={styles.content} data-tos-slot={slot(styles.content)}>{localCameraReview&&<p role="status">M1 · Dữ liệu mẫu, không ghi nhận giờ công.</p>}
@@ -119,13 +127,18 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
     <AppCard className={styles.card}><h3>Lưu ý trong ca</h3><p>Kiểm tra thông tin ca trước khi bắt đầu. Nếu có sai lệch, gửi yêu cầu điều chỉnh trong Giờ công.</p></AppCard>
    </>}
    {tab==="calendar"&&<>
-    <div className={styles.intro}><span>LỊCH LÀM VIỆC</span><h2>{new Intl.DateTimeFormat("vi-VN",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(selected+"T12:00:00Z"))}</h2><p>Chọn ngày để xem hoặc đăng ký ca.</p></div>
+    <div className={styles.intro}><span>LỊCH LÀM VIỆC</span><h2>{new Intl.DateTimeFormat("vi-VN",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(selected+"T12:00:00Z"))}</h2><p>Chọn ngày để xem hoặc đăng ký ca. Vuốt ngang để chuyển tuần.</p></div>
     <div className={styles.week} role="group" aria-label="Lịch tuần" aria-roledescription="carousel">
-     <button type="button" className={styles.weekArrow} aria-label="Tuần trước" onClick={()=>moveWeek(-1)}><span aria-hidden="true">‹</span></button>
-     <div className={styles.weekTrack} ref={track} onKeyDown={e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const index=days.findIndex(x=>x.date===selected);const next=e.key==="Home"?0:e.key==="End"?6:Math.max(0,Math.min(6,index+(e.key==="ArrowRight"?1:-1)));setSelected(days[next].date);track.current?.querySelectorAll("button")[next]?.focus()}}>
+     <div className={styles.weekTrack} ref={track}
+      onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;swallowClick.current=false;gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false}}}
+      onPointerMove={e=>{const g=gesture.current;if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.horizontal){if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){gesture.current=null;return}if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy)*1.2)return;g.horizontal=true;swallowClick.current=true;if(e.pointerType==="mouse")e.currentTarget.setPointerCapture(e.pointerId)}setDragOffset(Math.max(-24,Math.min(24,dx*0.22)))}}
+      onPointerUp={e=>{const g=gesture.current;gesture.current=null;setDragOffset(0);if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(g.horizontal&&Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(dy)*1.2)moveWeek(dx<0?1:-1)}}
+      onPointerCancel={()=>{gesture.current=null;setDragOffset(0)}}
+      onLostPointerCapture={e=>{if(e.target===e.currentTarget){gesture.current=null;setDragOffset(0)}}}
+      onClickCapture={e=>{if(swallowClick.current&&e.detail>0){swallowClick.current=false;e.preventDefault();e.stopPropagation()}}}
+      onKeyDown={e=>{if(e.key==="PageUp"||e.key==="PageDown"){e.preventDefault();focusWeek.current=true;moveWeek(e.key==="PageDown"?1:-1);return}if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const index=days.findIndex(x=>x.date===selected);const next=e.key==="Home"?0:e.key==="End"?6:Math.max(0,Math.min(6,index+(e.key==="ArrowRight"?1:-1)));setSelected(days[next].date);track.current?.querySelectorAll("button")[next]?.focus()}}>
       {days.map(day=><button type="button" key={day.date} aria-label={day.label+", "+day.date} aria-pressed={day.date===selected} className={day.date===selected?styles.selected:""} onClick={()=>setSelected(day.date)}><small>{day.label}</small><strong>{Number(day.date.slice(-2))}</strong></button>)}
      </div>
-     <button type="button" className={styles.weekArrow} aria-label="Tuần sau" onClick={()=>moveWeek(1)}><span aria-hidden="true">›</span></button>
     </div>
     <AppCard className={styles.card}><div className={styles.row}><h3>Ngày {selected}</h3><span className={styles.pill}>{assignments.length?"Đã phân công":"Chưa có ca"}</span></div>
      {weekFailed&&<p role="alert">{weekError.message}</p>}
