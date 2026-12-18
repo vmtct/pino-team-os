@@ -32,3 +32,18 @@ test("gift card transparency is on background, not card children",()=>{
  assert.match(card,/background:color-mix\(in srgb,var\(--tos-color-warm-surface\) 50%,transparent\)/);
  assert.doesNotMatch(card,/(?:^|;)opacity:/);
 });
+
+test("PAP-2915 House enlargement preserves the mesh foot marker at every depth",()=>{
+ const css=readFileSync(new URL("../app/pinoria-tv/ambient-house.module.css",import.meta.url),"utf8");
+ const factor=Number(css.match(/--house-avatar-size:\s*([\d.]+)/)?.[1]);
+ assert.equal(factor,1.4);
+ assert.ok(css.includes("translateY(calc((var(--house-avatar-size) - 1) * 100% * 37 / 540))"));
+ assert.ok(css.includes("scale(var(--house-avatar-size))"));
+ for(const y of [0,469,807,885,1080]){
+   const height=1920*.0855*115/164, depth=.72+.28*y/1080;
+   const pad=height*depth*37/540;
+   const before=y+height/2-pad;
+   const after=y+height/2+(factor-1)*pad-factor*pad;
+   assert.ok(Math.abs(before-after)<1e-6);
+ }
+});

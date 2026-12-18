@@ -43,3 +43,11 @@ test("equipment rail cannot fabricate items, only optional exact decoded wearing
  assert.deepEqual(sceneEquipmentLayers(undefined),[]);
  assert.deepEqual(sceneEquipmentLayers({fingerprint:"fixture",layers:[{...base,slot:"FACE"},{...base,slot:"BACK"},{...base,slot:"PATH_MARK",src:"https://example.invalid/media"}]}).map(x=>x.slot),["BACK"]);
 });
+test("welcome follows the event in Vietnam and respects hidden names",()=>{
+ const arrival={...scene,kind:"arrival" as const};
+ for(const [time,copy] of [["04:59","Chào buổi sáng,"],["05:00","Chào buổi chiều,"],["11:00","Chào buổi tối,"]]){
+   assert.equal(projectTvSceneContext({...arrival,occurredAt:"2026-12-18T"+time+":00Z"},null,allowed).salutation,copy);
+ }
+ assert.equal(projectTvSceneContext(arrival,null,denied).salutation,"Xin chào!");
+ assert.equal(projectTvSceneContext({...arrival,occurredAt:"invalid"},null,allowed).salutation,"Chào mừng,");
+});

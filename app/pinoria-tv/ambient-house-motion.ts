@@ -53,7 +53,6 @@ const MIN_GAP_PX = 72;
 const MIN_TRAVERSABLE_LANE_PX = MIN_GAP_PX;
 const EDGE_GAP_PX = MIN_GAP_PX / 2;
 const CONNECTOR_SNAP_PX = 120;
-const CONNECTOR_SPEED_PX_PER_SECOND = 132;
 const CONNECTOR_COOLDOWN_MS = 1800;
 const DEPARTURE_SPEED_PX_PER_SECOND = 700;
 const SAFE_CLEARANCE_PX = MIN_GAP_PX + 0.001;
@@ -477,6 +476,7 @@ export function stepAmbientAgents(
     let motionState = departing || agent.connectorId ? "walk" as const : agent.motionState;
     let activityEpoch = agent.activityEpoch;
     let activityRemainingMs = departing ? Math.max(agent.activityRemainingMs, 250) : agent.activityRemainingMs - elapsed;
+    if (agent.connectorId) activityRemainingMs = Math.max(0, activityRemainingMs);
     if (!departing && !agent.connectorId && activityRemainingMs <= 0) {
       activityEpoch += 1;
       motionState = motionState === "walk" ? "idle" : "walk";
@@ -488,7 +488,7 @@ export function stepAmbientAgents(
     if (agent.connectorId) {
       const connector = connectorForAgent(agent, connectors);
       if (!connector) return { ...agent, ...activity, connectorId: undefined, connectorFromLaneId: undefined, connectorToLaneId: undefined, connectorProgress: undefined };
-      const speed = departing ? DEPARTURE_SPEED_PX_PER_SECOND : CONNECTOR_SPEED_PX_PER_SECOND * speedMultiplier;
+      const speed = departing ? DEPARTURE_SPEED_PX_PER_SECOND : agent.speed * speedMultiplier;
       const currentProgress = agent.connectorProgress ?? 0;
       const proposedProgress = Math.min(1, currentProgress + (speed * seconds) / connector.length);
       const progress = furthestClearProgress(connector.path, currentProgress, proposedProgress, previous, agent.id);
@@ -588,6 +588,17 @@ export function stepAmbientAgents(
     const x = furthestClearX(agent.x, proposed, lane.y, previous, agent.id);
     return { ...agent, ...activity, x, direction, targetConnectorId: undefined };
   });
+
+  // Protect the reserved path from lane traffic, including the entry frame.
+  const traveler = activeConnectorAgent ?? next.find((agent) => agent.connectorId);
+  const route = traveler && connectorForAgent(traveler, connectors);
+  if (route) {
+    next.forEach((agent, index) => {
+      if (agent.id !== traveler!.id && !pathIsClear(route.path, [agent], traveler!.id)) {
+        agent.x = previous[index]!.x;
+      }
+    });
+  }
 
   // Every proposal is checked against the previous collision-free frame. Two peers
   // can still propose points toward each other in the same tick, so deterministically

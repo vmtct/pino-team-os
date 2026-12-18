@@ -38,7 +38,7 @@ export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,a
 export function TvPresenceAvatarSprite({frame,className,houseSquare=false}:{frame:AvatarFrame;className?:string;houseSquare?:boolean}){
  return <svg {...tvAvatarViewport(houseSquare)} data-house-square={houseSquare?"true":undefined} preserveAspectRatio="xMidYMid meet" className={className} role="img" aria-label="Avatar" data-character-state="canonical-self">
   {frame.layers.map(l=><g key={l.slot} data-wearing-slot={l.slot} opacity={l.opacity} transform={`translate(${l.x} ${l.y}) rotate(${l.rotation}) scale(${l.scale})`}>
-   <image href={l.src} onLoad={l.slot==="BACK" ? event=>{void markTvWing(event.currentTarget)} : undefined} x={l.imageX} y={l.imageY} width={l.width} height={l.height} preserveAspectRatio={l.slot==="CHAR_BASE"?"none":"xMidYMid meet"} aria-hidden="true"/>
+   <image href={l.src} onLoad={l.slot==="BACK" || l.slot==="AURA_BACK" ? event=>{void markTvWing(event.currentTarget)} : undefined} x={l.imageX} y={l.imageY} width={l.width} height={l.height} preserveAspectRatio={l.slot==="CHAR_BASE"?"none":"xMidYMid meet"} aria-hidden="true"/>
   </g>)}
  </svg>;
 }
