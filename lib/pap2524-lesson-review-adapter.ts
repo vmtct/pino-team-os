@@ -3,7 +3,7 @@
  * supply this proof only after its ordinary Core auth/Center check. */
 import type {LessonReaderSource,LessonRef,LessonDocument} from "../app/components/tos-vnext/LessonReader";
 import {approvedLessonReviewDocument} from "./pap2524-lesson-review-document";
-export type LessonReviewEnv=Readonly<{APP_ENV?:string;LESSON_M1_REVIEW?:string;LESSON_M1_REVIEW_ACTOR_ID?:string;LESSON_M1_REVIEW_CENTER_ID?:string;LESSON_M1_REVIEW_STUDENT_ID?:string;LESSON_M1_REVIEW_CLASS_ID?:string;LESSON_M1_REVIEW_MISSION_ID?:string;LESSON_M1_REVIEW_MISSION_NAME?:string;LESSON_M1_REVIEW_ASSIGNMENT_ID?:string;LESSON_M1_REVIEW_DATE?:string}>;
+export type LessonReviewEnv=Readonly<{APP_ENV?:string;LESSON_M2_RUNTIME?:string;LESSON_M1_REVIEW?:string;LESSON_M1_REVIEW_ACTOR_ID?:string;LESSON_M1_REVIEW_CENTER_ID?:string;LESSON_M1_REVIEW_STUDENT_ID?:string;LESSON_M1_REVIEW_CLASS_ID?:string;LESSON_M1_REVIEW_MISSION_ID?:string;LESSON_M1_REVIEW_MISSION_NAME?:string;LESSON_M1_REVIEW_ASSIGNMENT_ID?:string;LESSON_M1_REVIEW_DATE?:string}>;
 export type LessonReviewProof=Readonly<{actorId:string;staffMemberId:string;centerId:string;studentId:string;runningClassId:string;missionId:string;missionName:string;assignmentId?:string;localDate:string}>;
 type Actor={userId?:unknown;staffMemberId?:unknown;founderMode?:unknown;centers?:unknown};
 const id=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)&&!v.startsWith("00000000-0000-7000-8000-000000000");

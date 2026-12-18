@@ -28,7 +28,7 @@ export function expandedAssignmentDefinitionFor(subject: AssignmentPresentation)
     ...assignmentDefinition,
     fields:expandedAssignmentFields,
     actions:[
-      ...assignmentDefinition.actions.map(action=>scope.staffTraining&&action.handler==="confirmReopen"?{...action,label:"Xác nhận"}:action),
+      ...assignmentDefinition.actions,
       ...(scope.staffTraining?[{id:"assignment-open-complete",label:"Xác nhận hoàn tất",slot:"detail.header",variant:"primary",capability:"edit",handler:"openComplete"}] as const:[]),
     ],
     table:{
