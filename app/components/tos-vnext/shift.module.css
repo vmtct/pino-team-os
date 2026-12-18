@@ -32,7 +32,7 @@
  overflow:auto;overscroll-behavior:contain;font:inherit;line-height:1.45;overflow-wrap:anywhere;
 }
 .registration[open]{display:flex;flex-direction:column}
-.registration::backdrop{background:rgb(12 32 46 / 52%)}
+.registration::backdrop{background:var(--tos-color-sheet-backdrop)}
 .registration :is(p,h2,h3){margin:0;color:inherit}
 .registration h2{font-size:1.25rem;line-height:1.4}
 .registration h3{font-size:1rem}
