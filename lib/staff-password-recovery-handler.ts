@@ -54,7 +54,9 @@ export async function handleForgotPassword(
     catch { console.error("STAFF_PASSWORD_RESET_CANCEL_FAILED"); }
     return accepted();
   }
-  const resetUrl = `https://${staging ? TOS_STAGING_HOSTNAME : TOS_HOSTNAME}/staff-password/reset#token=${encodeURIComponent(delivery.token)}`;
+  const resetUrl = staging
+    ? `https://${TOS_STAGING_HOSTNAME}/staff-password/reset#token=${encodeURIComponent(delivery.token)}`
+    : `https://${TOS_HOSTNAME}/staff-password/reset#token=${encodeURIComponent(delivery.token)}`;
   try {
     await mailer.send({
       from: sender,
