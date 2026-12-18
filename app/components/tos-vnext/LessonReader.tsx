@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,type ReactNode} from "react";
 import {AppModalRoot} from "../tos-ds";
 import {FontAwesomeIcon,faArrowLeft,faBookOpen,faListCheck,faImages,faBullseye} from "./classroom-icons";
 import styles from "./lesson-reader.module.css";
+import {privateLessonMediaForRef} from "@/lib/pap2524-lesson-runtime-guard";
 
 export const lessonTabs = ["objective","guide","visual","acceptance"] as const;
 type LessonTab=typeof lessonTabs[number];
@@ -24,13 +25,13 @@ export type LessonDocument={title:string;sections:Partial<Record<LessonTab,reado
 export type LessonReaderSource=(ref:LessonRef,signal:AbortSignal)=>Promise<LessonDocument|null>;
 type ReadState={state:"loading"|"empty"|"error"}|{state:"ready";document:LessonDocument};
 /** M1A is fixture-only: runtime must supply its independently authorized media contract. */
-function admittedMedia(src:string){return /^\/qa\/pap2524\/[a-z0-9_-]+\.(png|jpg|webp|webm|mp4|wav|mp3)$/i.test(src)}
+function admittedMedia(src:string,lesson:LessonRef){return /^\/qa\/pap2524\/[a-z0-9_-]+\.(png|jpg|webp|webm|mp4|wav|mp3)$/i.test(src)||privateLessonMediaForRef(src,lesson)}
 function rich(runs:readonly RichRun[]|undefined,plain:string,emphasis=false):ReactNode{
  if(!runs)return emphasis?<strong>{plain}</strong>:plain;
  return runs.map((r,i)=>{let n:ReactNode=r.text;if(r.code)n=<code>{n}</code>;if(r.bold)n=<strong>{n}</strong>;if(r.italic)n=<em>{n}</em>;if(r.underline)n=<u>{n}</u>;if(r.strike)n=<s>{n}</s>;return <span key={i}>{n}</span>});
 }
 function admittedEmbed(url:string){try{const p=new URL(url);return p.protocol==="https:"&&!p.username&&!p.password&&!p.port&&["www.youtube.com","youtube.com","youtu.be","vimeo.com","player.vimeo.com"].includes(p.hostname)?p.href:null}catch{return null}}
-function Blocks({items,onImage}:{items:readonly LessonBlock[];onImage:(src:string,alt:string)=>void}){
+function Blocks({items,onImage,lesson}:{items:readonly LessonBlock[];onImage:(src:string,alt:string)=>void;lesson:LessonRef}){
  const render=(b:LessonBlock,i:number):ReactNode=>{
   switch(b.kind){
    case "heading":return <h2 key={i}>{rich(b.runs,b.content,b.emphasis)}</h2>;
@@ -39,14 +40,14 @@ function Blocks({items,onImage}:{items:readonly LessonBlock[];onImage:(src:strin
    case "callout":return <aside key={i}>{rich(b.runs,b.content,b.emphasis)}</aside>;
    case "unsupported":return <p className={styles.muted} key={i}>Nội dung chưa hỗ trợ: {b.content}</p>;
    case "bullet":case "number":{const Tag=b.kind==="bullet"?"ul":"ol";return <Tag key={i}>{b.items.map((x,j)=><li key={j}>{x}</li>)}</Tag>}
-   case "toggle":return <details key={i}><summary>{b.content}</summary><Blocks items={b.children} onImage={onImage}/></details>;
+   case "toggle":return <details key={i}><summary>{b.content}</summary><Blocks items={b.children} onImage={onImage} lesson={lesson}/></details>;
    case "checklist":return <ul className={styles.checklist} key={i}>{b.items.map((x,j)=><li key={j}><span aria-label={x.checked?"Đã đánh dấu":"Chưa đánh dấu"}>{x.checked?"☑":"☐"}</span> {x.text}</li>)}</ul>;
    case "divider":return <hr key={i}/>;
-   case "columns":return <div className={styles.columns} key={i}>{b.columns.map((x,j)=><div key={j} data-weight={Number.isFinite(b.weights?.[j])?Math.max(1,Math.min(16,Math.round(b.weights![j]!*4))):4}><Blocks items={x} onImage={onImage}/></div>)}</div>;
+   case "columns":return <div className={styles.columns} key={i}>{b.columns.map((x,j)=><div key={j} data-weight={Number.isFinite(b.weights?.[j])?Math.max(1,Math.min(16,Math.round(b.weights![j]!*4))):4}><Blocks items={x} onImage={onImage} lesson={lesson}/></div>)}</div>;
    case "table":return <div className={styles.tableScroll} key={i}><table><thead><tr>{b.headers.map((x,j)=><th scope="col" key={j}>{x}</th>)}</tr></thead><tbody>{b.rows.map((r,j)=><tr key={j}>{r.map((x,k)=><td key={k}>{x}</td>)}</tr>)}</tbody></table></div>;
-   case "image":return admittedMedia(b.src)?<figure key={i}><button type="button" className={styles.imageButton} onClick={()=>onImage(b.src,b.alt)} aria-label={"Mở ảnh "+b.alt}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={b.src} alt={b.alt}/></button>{b.caption&&<figcaption>{b.caption}</figcaption>}</figure>:<p key={i}>Ảnh chưa khả dụng.</p>;
+   case "image":return admittedMedia(b.src,lesson)?<figure key={i}><button type="button" className={styles.imageButton} onClick={()=>onImage(b.src,b.alt)} aria-label={"Mở ảnh "+b.alt}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={b.src} alt={b.alt}/></button>{b.caption&&<figcaption>{b.caption}</figcaption>}</figure>:<p key={i}>Ảnh chưa khả dụng.</p>;
    case "embed":{const url=admittedEmbed(b.url);return <p key={i}>{url?<a href={url} target="_blank" rel="noopener noreferrer">{b.caption} (mở ngoài)</a>:<span className={styles.muted}>Embed chưa hỗ trợ: {b.caption}</span>}</p>}
-   case "audio":case "video":return admittedMedia(b.src)?<figure key={i}>{b.kind==="audio"?<audio controls preload="none" src={b.src}/>:<video controls preload="metadata" src={b.src}/>}<figcaption>{b.caption}</figcaption></figure>:<p key={i}>Media chưa khả dụng.</p>;
+   case "audio":case "video":return admittedMedia(b.src,lesson)?<figure key={i}>{b.kind==="audio"?<audio controls preload="none" src={b.src}/>:<video controls preload="metadata" src={b.src}/>}<figcaption>{b.caption}</figcaption></figure>:<p key={i}>Media chưa khả dụng.</p>;
   }
  };
  return <>{items.map(render)}</>
@@ -68,7 +69,7 @@ export default function LessonReader({lesson,source,onBack}:{lesson:LessonRef;so
    {read.state==="loading"&&<p role="status">Đang tải giáo án…</p>}
    {read.state==="empty"&&<p role="status">Nhiệm vụ này chưa có giáo án.</p>}
    {read.state==="error"&&<div role="alert"><p>Chưa tải được giáo án.</p><button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></div>}
-   {read.state==="ready"&&(read.document.sections[tab]?.length?<Blocks items={read.document.sections[tab]!} onImage={(src,alt)=>setImage({src,alt})}/>:<p role="status">Chưa có nội dung trong mục này.</p>)}
+   {read.state==="ready"&&(read.document.sections[tab]?.length?<Blocks items={read.document.sections[tab]!} lesson={lesson} onImage={(src,alt)=>setImage({src,alt})}/>:<p role="status">Chưa có nội dung trong mục này.</p>)}
   </article>
  </div>
  <nav className={styles.nav} aria-label="Điều hướng giáo án">

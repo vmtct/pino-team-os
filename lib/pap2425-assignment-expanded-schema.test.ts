@@ -16,6 +16,7 @@ test("PAP-2425 native field, filter, Drawer and Detail expansion retains legacy 
  const student=expandedAssignmentDefinitionFor({...staffAssignmentM1,category:"PINO Afterschool",subject:{kind:"Student",displayName:"Student sample"}});
  assert.deepEqual(student.detail.businessTabs,assignmentDefinition.detail.businessTabs);
  assert.deepEqual(student.actions,assignmentDefinition.actions);
+ for(const form of [student,d]) assert.deepEqual(form.actions?.filter(a=>a.slot==="drawer.footer"&&a.variant==="primary").map(a=>a.handler),["confirmEdit"]);
  assert.ok(d.table.filters.fields.includes("category"));
  assert.deepEqual(expandedAssignmentQuery.visible.filter(key=>key!=="category"),assignmentQuery.visible);
  assert.ok(d.drawer.sections[0]?.fields.includes("category"));

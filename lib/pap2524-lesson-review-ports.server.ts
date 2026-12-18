@@ -14,6 +14,8 @@ import {tosQueryParamValue} from "@/lib/tos-query-params";
 import {tosLearningCoreTarget} from "@/lib/tos-completion-get-bridge";
 
 
+import {handleTosLessonCandidate,missionLessonEndpoint} from "@/lib/tos-mission-lesson-bridge-candidate";
+import {toLessonReaderCandidate} from "@/lib/pap2524-lesson-reader-dto-candidate";
 export type LessonReviewRuntimeEnv=LessonReviewEnv&TosV4GateEnv&{PINO_TOS_LEARNING_CORE:TosLearningCoreBinding};
 export function createLessonReviewPorts(request:Request,env:LessonReviewRuntimeEnv):LessonReviewPorts{
 
@@ -34,6 +36,15 @@ export function createLessonReviewPorts(request:Request,env:LessonReviewRuntimeE
  return {
   actor:async()=>{await credential();return authorizeTosV4Staging(request.headers,env)},
   day,assignment:assignments.get,
+  privateDocument:async(scope,assignment)=>{
+   const endpoint=missionLessonEndpoint(scope,assignment);if(!endpoint)return null;
+   const url=new URL(endpoint,request.url),prefix="/api/tos-learning/";
+   if(url.origin!=="https://tos.staging.pinohouse.art"||!url.pathname.startsWith(prefix))return null;
+   const response=await handleTosLessonCandidate(new Request(url,{method:"GET",headers:request.headers}),url.pathname.slice(prefix.length),env.PINO_TOS_LEARNING_CORE,await credential());
+   if(!response?.ok)return null;
+   const body=await response.json() as {data?:unknown};
+   return toLessonReaderCandidate(body.data,scope,assignment);
+  },
   choices:scope=>getTosMissionCommandChoices(scope,{today:day,assignments,eligible:s=>readTosEligibleMissions(s,transport)})
  };
 }

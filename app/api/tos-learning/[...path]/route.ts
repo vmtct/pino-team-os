@@ -6,16 +6,34 @@ import {receptionHandoverBoundary} from "@/lib/tos-reception-handover-boundary";
 import {handleTosReceptionGuest,isReceptionGuestPath} from "@/lib/tos-reception-guest-handler";
 import { tosLearningCoreTarget } from "@/lib/tos-completion-get-bridge";
 
+import {handleTosLessonCandidate,isTosLessonCandidatePath} from "@/lib/tos-mission-lesson-bridge-candidate";
+import {privateLessonRequestAllowed,privateLessonRuntimeMode} from "@/lib/pap2524-lesson-runtime-guard";
+import {selectLessonReviewProof,type LessonReviewEnv} from "@/lib/pap2524-lesson-review-adapter";
+import {authorizeTosV4Staging,type TosV4GateEnv} from "@/lib/tos-v4-staging-gate";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
-type TosLearningEnv = TeamAccessEnv & { PINO_TOS_LEARNING_CORE: TosLearningCoreBinding };
+type TosLearningEnv = TeamAccessEnv & TosV4GateEnv & LessonReviewEnv & { PINO_TOS_LEARNING_CORE: TosLearningCoreBinding };
 
 async function handle(request: Request, context: Context) {
   try {
     const { env } = await getCloudflareContext({ async: true }) as unknown as { env: TosLearningEnv };
     const { path } = await context.params;
     const normalizedPath = path.join("/");
+    if(/^learning\/mission-assignments\/[^/]+\/lesson-plan(?:\/.*)?$/.test(normalizedPath)){
+      const denied=(status:number)=>Response.json({error:{code:"LESSON_UNAVAILABLE"}},{status,headers:{"cache-control":"private, no-store"}});
+      if(!isTosLessonCandidatePath(normalizedPath)||privateLessonRuntimeMode(env)!=="qa-private")return denied(404);
+      if(request.method!=="GET")return denied(405);
+      try{
+        const credential=await teamCredential(request,env,"TOS");
+        if(credential.kind!=="password")return denied(403);
+        const actor=await authorizeTosV4Staging(request.headers,env);
+        const proof=selectLessonReviewProof(env,actor,request.headers.get("host")??"",new URL(request.url).searchParams.get("centerId"));
+        if(!privateLessonRequestAllowed(request,env,proof))return denied(403);
+        return await handleTosLessonCandidate(request,normalizedPath,env.PINO_TOS_LEARNING_CORE,credential)??denied(404);
+      }catch{return denied(403)}
+    }
     if(isReceptionGuestPath(normalizedPath))return handleTosReceptionGuest(request,env,normalizedPath);
     if (request.method === "POST" && /^tv\/displays\/[0-9a-f-]{36}\/launch$/.test(normalizedPath)) {
       return Response.json({ error: { code: "PLATFORM_NOT_FOUND", message: "TOS learning operation not found" } }, { status: 404, headers: { "cache-control": "no-store" } });
