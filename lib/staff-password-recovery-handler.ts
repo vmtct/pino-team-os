@@ -1,4 +1,4 @@
-import { TOS_HOSTNAME } from "./host-boundary";
+import { TOS_HOSTNAME, TOS_STAGING_HOSTNAME } from "./host-boundary";
 import type { StaffPasswordEnv } from "./staff-password-core";
 
 export interface StaffPasswordEmailBinding {
@@ -29,8 +29,8 @@ export async function handleForgotPassword(
   const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
   if (!validEmail(email)) return json(400, { error: "INVALID_EMAIL", message: "Email không hợp lệ." });
 
-  // Fail before reset-token issuance or email-binding access in staging.
-  if (env.APP_ENV === "staging") return json(503, { error: "PASSWORD_RESET_UNAVAILABLE", message: UNAVAILABLE_MESSAGE });
+  const staging = env.APP_ENV === "staging";
+  if (staging && new URL(request.url).origin !== `https://${TOS_STAGING_HOSTNAME}`) return json(503, { error: "PASSWORD_RESET_UNAVAILABLE", message: UNAVAILABLE_MESSAGE });
 
   const sender = env.STAFF_PASSWORD_RESET_FROM_EMAIL?.trim();
   const mailer = env.PINO_STAFF_PASSWORD_EMAIL;
@@ -38,7 +38,7 @@ export async function handleForgotPassword(
   if (!sender || !validEmail(sender) || !mailer || !core.requestPasswordReset || !core.cancelPasswordReset) {
     return json(503, { error: "PASSWORD_RESET_UNAVAILABLE", message: UNAVAILABLE_MESSAGE });
   }
-  let issued: { delivery: { email: string; token: string; expiresAt: string } | null };
+  let issued: { delivery: { email: string; token: string; expiresAt: string; stagingAccessVerified?: true } | null };
   try {
     issued = await core.requestPasswordReset({ email });
   } catch {
@@ -48,7 +48,13 @@ export async function handleForgotPassword(
 
   if (!issued.delivery) return accepted();
   const delivery = issued.delivery;
-  const resetUrl = `https://${TOS_HOSTNAME}/staff-password/reset#token=${encodeURIComponent(delivery.token)}`;
+  // Reject legacy Core responses and recipient mismatches during staggered deployment.
+  if (staging && (delivery.stagingAccessVerified !== true || delivery.email !== email)) {
+    try { await core.cancelPasswordReset({ token: delivery.token }); }
+    catch { console.error("STAFF_PASSWORD_RESET_CANCEL_FAILED"); }
+    return accepted();
+  }
+  const resetUrl = `https://${staging ? TOS_STAGING_HOSTNAME : TOS_HOSTNAME}/staff-password/reset#token=${encodeURIComponent(delivery.token)}`;
   try {
     await mailer.send({
       from: sender,
