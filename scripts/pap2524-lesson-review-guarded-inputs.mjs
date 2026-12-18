@@ -14,21 +14,25 @@ export const fixture=Object.freeze({
  LESSON_M1_REVIEW_DATE:"2026-12-15",
 });
 export const lessonReviewKeys=Object.freeze(Object.keys(fixture));
+const runtime="LESSON_M2_RUNTIME",opt="LESSON_M2_QA_ACTIVATE";
 export function resolveLessonReviewBindings(config,inputs={}){
  assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Lesson review requires guarded Team Staging");
- assert.ok([...lessonReviewKeys,lessonReviewActivation].every(k=>!Object.hasOwn(config.vars,k)),"Lesson review must come from protected activation only");
+ assert.ok([...lessonReviewKeys,lessonReviewActivation,runtime,opt].every(k=>!Object.hasOwn(config.vars,k)),"Lesson review must come from protected activation only");
  const activation=inputs[lessonReviewActivation]??"";
  assert.ok(activation===""||activation==="1","Invalid Lesson review activation");
  assert.ok(lessonReviewKeys.every(k=>!inputs[k]),"Do not override the exact QA fixture");
- return activation==="1"?{...config,vars:{...config.vars,...fixture}}:config;
+ const enabled=inputs[opt]??"";
+ assert.ok(enabled===""||(enabled==="1"&&activation==="1"),"Private Reader requires exact M1 QA fixture");
+ assert.ok(!inputs[runtime]&&!inputs.LESSON_M2_NOTION_TOKEN,"No direct runtime or provider credential in Team");
+ return activation==="1"?{...config,vars:{...config.vars,...fixture,...(enabled==="1"?{[runtime]:"qa-private"}:{})}}:config;
 }
 export function verifyLessonReviewDeployment(config,versionResponse){
  const bindings=versionResponse?.result?.resources?.bindings;
  assert.ok(versionResponse?.success===true&&Array.isArray(bindings),"Lesson review Worker metadata unavailable");
  const present=lessonReviewKeys.some(k=>Object.hasOwn(config.vars,k));
- const base={...config,vars:Object.fromEntries(Object.entries(config.vars).filter(([k])=>!lessonReviewKeys.includes(k)))};
- const expected=resolveLessonReviewBindings(base,present?{[lessonReviewActivation]:"1"}:{});
- for(const k of ["APP_ENV",...lessonReviewKeys,lessonReviewActivation]){
+ const base={...config,vars:Object.fromEntries(Object.entries(config.vars).filter(([k])=>!lessonReviewKeys.includes(k)&&k!==runtime))};
+ const expected=resolveLessonReviewBindings(base,{[lessonReviewActivation]:present?"1":"",[opt]:Object.hasOwn(config.vars,runtime)?"1":""});
+ for(const k of ["APP_ENV",...lessonReviewKeys,lessonReviewActivation,opt,runtime,"LESSON_M2_NOTION_TOKEN"]){
   const value=expected.vars[k],rows=bindings.filter(b=>b.name===k);
   assert.equal(config.vars[k],value,"Unexpected or partial lesson review config");
   if(value===undefined){assert.equal(rows.length,0,"Unexpected dormant Lesson review binding");continue;}

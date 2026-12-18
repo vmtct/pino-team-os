@@ -40,3 +40,16 @@ test('protected workflow injects only activation and verifies served readback',(
  assert.ok(cd.includes('verifyLessonReviewDeployment(JSON.parse(fs.readFileSync('));
  for(const w of [cd,ci])assert.ok(w.includes('node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs'));
 });
+test("private Reader only with protected M1 fixture, never provider credentials",()=>{
+ const opt="LESSON_M2_QA_ACTIVATE",key="LESSON_M2_RUNTIME",active={[F]:"1",[opt]:"1"};
+ const c=resolve(base,active);
+ assert.deepEqual(c.vars,{...base.vars,...fixture,[key]:"qa-private"});
+ verify(c,version(c));
+ for(const i of [{[opt]:"1"},{...active,[opt]:"yes"},{...active,[key]:"qa-private"},{...active,LESSON_M2_NOTION_TOKEN:"synthetic"}])assert.throws(()=>resolve(base,i));
+ assert.throws(()=>verify(c,version(resolve(base,{[F]:"1"}))));
+ assert.throws(()=>verify(resolve(base,{[F]:"1"}),version(c)));
+ assert.throws(()=>verify(c,version({...c,vars:{...c.vars,LESSON_M2_NOTION_TOKEN:"synthetic"}})));
+ const workflow=readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8");
+ assert.ok(workflow.includes(opt+": $"+"{{ vars."+opt+" }}"));
+ assert.ok(!workflow.includes("LESSON_M2_NOTION_TOKEN"));
+});
