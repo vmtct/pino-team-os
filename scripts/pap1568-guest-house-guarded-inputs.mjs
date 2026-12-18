@@ -1,3 +1,4 @@
+import {verifyStaffRecoveryMail} from "./pap2931-staff-recovery-binding.mjs";
 /** PAP-1568: guarded Staging composition only; no write to provider, ACL or DB.
  * Caller must prove current Core CI/CD, migration, identities and QA before activation. */
 import assert from "node:assert/strict";
@@ -43,7 +44,8 @@ export function assertGuestSupplierVersion(c,version,response,previousVersion,pr
   const prior=bindings(previousResponse,previousVersion);
   one(prior,"APP_ENV","plain_text",{text:"staging"});
   for(const s of services)one(prior,s.binding,"service",{service:s.service,entrypoint:s.entrypoint});
-  assert.ok(!prior.some(x=>x.name==="GUEST_HOUSE_VISIT_MODE"||x.type==="send_email"||/BYPASS|INGRESS/i.test(x.name)||(x.type==="service"&&x.service!=="pino-core-staging")));
+  verifyStaffRecoveryMail(prior, false);
+  assert.ok(!prior.some(x=>x.name==="GUEST_HOUSE_VISIT_MODE"||/BYPASS|INGRESS/i.test(x.name)||(x.type==="service"&&x.service!=="pino-core-staging")));
   const priorMode=prior.find(x=>x.name===guestMode),priorPin=prior.find(x=>x.name===guestSupplierPin);
   if(!priorMode)assert.ok(!priorPin,"Unexpected dormant Guest pin");
   else {
@@ -59,9 +61,10 @@ export function assertGuestSupplierVersion(c,version,response,previousVersion,pr
 }
 export function verifyGuestDeployment(c,version,response){
  const enabled=active(c),b=bindings(response,version);
+ verifyStaffRecoveryMail(b, Boolean(c.send_email));
  one(b,"APP_ENV","plain_text",{text:"staging"});
  for(const s of services)one(b,s.binding,"service",{service:s.service,entrypoint:s.entrypoint});
- assert.ok(!b.some(x=>x.name==="GUEST_HOUSE_VISIT_MODE"||x.type==="send_email"||/BYPASS|INGRESS/i.test(x.name)||(x.type==="service"&&x.service!=="pino-core-staging")));
+ assert.ok(!b.some(x=>x.name==="GUEST_HOUSE_VISIT_MODE"||/BYPASS|INGRESS/i.test(x.name)||(x.type==="service"&&x.service!=="pino-core-staging")));
  if(enabled){one(b,guestMode,"plain_text",{text:"GUEST_V1"});one(b,guestSupplierPin,"plain_text",{text:c.vars[guestSupplierPin]});}
  else assert.ok(!b.some(x=>x.name===guestMode||x.name===guestSupplierPin));
 }
