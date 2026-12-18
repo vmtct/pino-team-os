@@ -22,7 +22,7 @@ export function DressingAvatarScene({name,items,giftReceipt}:{name:string;items:
       {received?<h1>Chúc mừng {name}!</h1>:<h1>Nay {name} mặc gì đi học?</h1>}
       <p>{received?"Con đã nhận "+received.displayName+"!":visible.length?"Những vật phẩm Avatar con chưa sở hữu.":"Hôm nay không có vật phẩm mới rồi!"}</p>
       </header>
-      {presented.length>0?<div className={styles.items} data-item-count={presented.length} data-gift-received={received?"true":undefined}>
+      {presented.length>0?<div className={styles.items} data-item-count={presented.length} data-gift-received={received?"true":"false"}>
         {presented.map(item=><div key={item.itemId} data-dressing-item-id={item.itemId} className={styles.card}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={"data:"+item.image.mimeType+";base64,"+item.image.bytesBase64} alt="" onError={()=>setFailed(previous=>new Set([...previous,item.itemId]))} />
