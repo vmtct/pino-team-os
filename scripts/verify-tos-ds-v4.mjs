@@ -38,7 +38,10 @@ assert.match(access,/case "station":return true/,"PAP-2000 Trạm TOS opens on r
 assert.match(access,/case "shift-lead":case "classroom":case "training":return true/,"All nonstation apps, including Trưởng Ca, open independently of ShiftAssignment");
 assert.doesNotMatch(access,/scheduleReady|roleAssignments|assignmentActiveNow/,"Home navigation must not depend on Shift schedule or role");
 
-assert.match(read("app/components/tos-vnext/shift.module.css"),/max-width:374px/);
+const shiftCalendarCss=read("app/components/tos-vnext/shift.module.css");
+assert.match(shiftCalendarCss,/\.weekTrack\{display:grid;grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,"Seven day tracks must fit concurrently");
+assert.match(shiftCalendarCss,/@media \(max-width:380px\)\{\.week\{[^}]*padding-inline:2px\}\.weekTrack\{gap:1px\}/,"R03 compact week includes 374px and 320px");
+assert.match(shiftCalendarCss,/\.weekTrack button\{[^}]*min-height:var\(--tos-hit-min\);touch-action:pan-y/,"Retain touch targets and vertical scrolling");
 assert.doesNotMatch(read("app/components/tos-vnext/TosVNextShift.tsx"),/workforceApi\.(checkIn|checkOut)|localStorage|sessionStorage|photoReceipt/);
 assert.doesNotMatch(read("app/components/tos-vnext/TosVNextTraining.tsx"),/Phát triển kỹ năng/);
 if(errors.length)throw new Error(errors.join("\n"));
