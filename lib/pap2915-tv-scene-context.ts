@@ -30,7 +30,11 @@ export function projectTvSceneContext(
       if (visibility.fruit) details.push({label:"Fruit hiện có", value:String(experience.resources.fruitBalance)});
     }
   }
-  const salutation = !name ? (arrival ? "Xin chào!" : "Hẹn gặp lại!") : (arrival ? "Chào mừng," : "Hẹn gặp lại,");
+  const hour = Number.isFinite(timestamp) ? Number(new Intl.DateTimeFormat("en-GB", {
+    timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",hourCycle:"h23",
+  }).format(timestamp)) : null;
+  const hello = hour === null ? "Chào mừng," : hour < 12 ? "Chào buổi sáng," : hour < 18 ? "Chào buổi chiều," : "Chào buổi tối,";
+  const salutation = !name ? (arrival ? "Xin chào!" : "Hẹn gặp lại!") : (arrival ? hello : "Hẹn gặp lại,");
   const message = !name ? null : staff
     ? (arrival ? "Chúc bạn một ngày nhiều niềm vui!" : "Cảm ơn bạn đã đồng hành cùng các bạn nhỏ.")
     : (arrival ? "Cùng khám phá Pinoria nhé!" : "Cảm ơn bạn đã đến Pinoria hôm nay.");
