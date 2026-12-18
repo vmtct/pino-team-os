@@ -204,3 +204,9 @@
 .stage .scene .copy h1 strong{text-wrap:balance;word-break:normal;overflow-wrap:anywhere}
 .stage .scene .copy h1 strong[data-long]{font-size:76px;line-height:1.12}
 .stage .scene .copy:before{display:none}
+
+/* Only the verified R04 artwork has a ring above its image centre. */
+.stage .scene [data-wearing-slot="AURA_BACK"] image[data-tv-ring] {
+  transform-origin:50% 42.48%;
+  translate:-0.15% 7.6%;
+}
