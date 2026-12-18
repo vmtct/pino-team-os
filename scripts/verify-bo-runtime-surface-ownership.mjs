@@ -67,6 +67,12 @@ export function verifyBoRuntimeSurfaceOwnership(root=ROOT,overrides={}) {
     c.specialtyAdmission?.component==="app/bo/subscriptions/BoSubscriptionSpecialtyTab.tsx" &&
     c.specialtyAdmission?.client==="lib/bo-subscription-specialty-client.ts");
   if(c.specialtyAdmission&&!specialtyAdmission)issues.push("PAP-1496 Specialty admission not in approved owner manifest");
+  const contractEndAdmission=Boolean(nativeRead&&c.contractEndAdmission?.task==="PAP-1352"&&
+    c.contractEndAdmission?.epic==="PAP-1100"&&c.contractEndAdmission?.deliveryTask==="PAP-2795"&&
+    c.contractEndAdmission?.mode==="center-attested-same-id-contract-end"&&
+    c.contractEndAdmission?.component==="app/bo/subscriptions/BoSubscriptionContractFields.tsx"&&
+    c.contractEndAdmission?.client==="lib/bo-subscription-contractual-api.ts");
+  if(c.contractEndAdmission&&!contractEndAdmission)issues.push("PAP-1352 contract edit admission not in approved owner manifest");
   if(c.deliveryState!==undefined && !suspended && !nativeRead)
     issues.push("Unsupported specialized delivery state "+key);
   if(key==="subscriptions" && !suspended && !nativeRead)
@@ -79,6 +85,43 @@ export function verifyBoRuntimeSurfaceOwnership(root=ROOT,overrides={}) {
       c.legacyComponent!==oldComponent||c.legacyMarker!=="subscriptions-core"||
       c.legacyUiAnchor!=="subscription-create-student-search")
       issues.push("PAP-1853 native Subscription ownership must use exact approved components");
+    // PAP-1352 / PAP-2795: narrow same-record date-edit aperture on the
+    // existing Center-owned Detail. Preserve the base read-only admission,
+    // exact Sale/Specialty exceptions and all legacy-writer prohibitions.
+    const contractMounts=(ui.match(/<BoSubscriptionContractFields\b/g)||[]).length;
+    const admittedContract=Boolean(contractEndAdmission&&contractMounts===1&&
+      ui.includes('import {BoSubscriptionContractFields} from "./BoSubscriptionContractFields"')&&
+      ui.includes('<BoSubscriptionContractFields key={detail.id+":"+centerId+":"+detail.row.version+":"+detailTab} record={detail.row}')&&
+      ui.includes('centerId={centerId} subscriptionId={detail.id} history={detailTab==="Lịch Sử"}')&&
+      ui.includes("version:canonical.version")&&ui.includes("setRevision(n=>n+1)")&&
+      !ui.includes("editSubscriptionContractEnd(")&&!ui.includes("<ContractEditor"));
+    if((contractMounts||ui.includes("BoSubscriptionContractFields")||c.contractEndAdmission)&&!admittedContract)
+      issues.push("PAP-1352 exact Center-attested contract date edit admission missing or unsafe");
+    if(contractEndAdmission){
+      const component=c.contractEndAdmission.component,client=c.contractEndAdmission.client;
+      if((!own(overrides,component)&&!fs.existsSync(path.join(root,component)))||
+        (!own(overrides,client)&&!fs.existsSync(path.join(root,client)))){
+        issues.push("PAP-1352 contract editor/client missing");
+      }else{
+        const panel=read(component),api=read(client);
+        const requiredPanel=["<PropertySections",'field.key==="end"',"state.version===record.version",
+          'state.contractualEndsOn===(record.end||null)',"record.centerId===centerId","record.id===subscriptionId",
+          "!history&&attested&&state.canEdit","readSubscriptionContractEnd(subscriptionId,centerId,ctl.signal)",
+          "editSubscriptionContractEnd(subscriptionId,centerId,exact.body,exact.key)",
+          "assertContractEndReadback(current,receipt)","fence.current||!state.canEdit",
+          "attempt.current={body:{contractualEndsOn:date,expectedVersion:state.version,reason:reason.trim()},key:crypto.randomUUID()}",
+          "state.history.map","ctl.abort()"];
+        const requiredClient=['"/api/bo/subscriptions/"+subscriptionId+"/"+action+"?"+new URLSearchParams({centerId})',
+          '"idempotency-key":idempotencyKey',"expectedVersion:body.expectedVersion",
+          "state.subscriptionId!==receipt.subscriptionId||state.centerId!==receipt.centerId",
+          "state.history.some(event=>event.version===receipt.version"];
+        const forbidden=["boApi.subscriptionById(","renewSubscription(","createSubscription(","createBillingSale(",
+          "grantServiceUnits(","cancelSubscription(","effectiveAvailableUnits","remainingUnits"];
+        if(requiredPanel.some(x=>!panel.includes(x))||requiredClient.some(x=>!api.includes(x))||
+          forbidden.some(x=>panel.includes(x)||api.includes(x)))
+          issues.push("PAP-1352 bounded contract date edit/CAS/history/readback contract incomplete");
+      }
+    }
     if(!ui.includes('id="subscription-center-read-only-root"')||
       !ui.includes('data-bo-runtime-surface="subscription-center-read-only"')||
       !ui.includes('data-pap1334-native-subscriptions="read-only"')||
@@ -87,7 +130,7 @@ export function verifyBoRuntimeSurfaceOwnership(root=ROOT,overrides={}) {
       !ui.includes("assertCenterDetail(")||
       !ui.includes("readSubscriptionCenterDetail(")||
       !ui.includes("BoDataTable")||!ui.includes("BoQuickView")||
-      !ui.includes("DetailFrame")||!ui.includes("PropertySections"))
+      !ui.includes("DetailFrame")||(!ui.includes("PropertySections")&&!admittedContract))
       issues.push("PAP-1853 Center-owned Subscription read-only PINO DSA contract incomplete");
     // PAP-1882 permits ONLY the independently attested Sale Drawer, never a legacy writer,
     // second mounting point, direct unscoped command, or forged manifest admission.

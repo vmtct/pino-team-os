@@ -134,3 +134,15 @@ test("PAP-2789 aborted or late prior-Center catalog is rejected",async()=>{
   const response=catalogResponse(catalog(center));const read=response.text.bind(response);response.text=async()=>{const raw=await read();bodyLate.abort();return raw;};return response;
  }));
 });
+
+test("PAP-2795 null retired balance is not a zero entitlement or a missing Subscription",async()=>{
+ const retired:OwnedSubscriptionItem={...row,historicalBalance:null,effectiveAvailableUnits:null};
+ const result=await loadCenterSubscriptionDirectory(center,new AbortController().signal,async()=>response(page([retired])));
+ assert.deepEqual(result,[retired]);
+ const presentation=subscriptionRecord(result[0]!);
+ assert.deepEqual(presentation,subscriptionRecord(row));
+ assert.equal(presentation.status,"ACTIVE");
+ assert.equal(presentation.end,row.contractualEndsOn);
+ assert.equal(Object.hasOwn(presentation,"effectiveAvailableUnits"),false);
+ assert.equal(Object.hasOwn(presentation,"historicalBalance"),false);
+});
