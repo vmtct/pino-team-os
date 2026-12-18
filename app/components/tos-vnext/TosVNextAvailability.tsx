@@ -1,13 +1,13 @@
 "use client";
-import {useEffect,useState} from "react";
-import {AppButton,AppSheet} from "../tos-ds";
+import {useEffect,useRef,useState} from "react";
+import {AppButton} from "../tos-ds";
 import {workforceApi,type Availability,type ShiftTemplate,type WorkforceWindowDecision} from "@/lib/workforce-api";
 import {shiftWeek} from "@/lib/tos-vnext-shift-view-model";
 import styles from "./shift.module.css";
 
 type ReadState={centerId:string;weekStart:string;weekId:string|null;window:WorkforceWindowDecision|null;submission:Availability|null};
 type EditState={centerId:string;weekId:string;submission:Availability;templates:ShiftTemplate[];window:WorkforceWindowDecision};
-function errorText(cause:unknown){return cause instanceof Error?cause.message:"Không thể tải dữ liệu từ Core."}
+function errorText(cause:unknown){return cause instanceof Error&&/not permitted|403|chưa được cấp quyền/i.test(cause.message)?"Bạn chưa có quyền đăng ký ca tại cơ sở này.":cause instanceof Error?cause.message:"Không thể tải dữ liệu đăng ký."}
 
 /** PAP-1136: staff-own registration, never an assigned shift. All Center and week IDs are Core-authorized. */
 export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
@@ -24,9 +24,30 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
  const scoped=read?.centerId===centerId&&read.weekStart===weekStart?read:null;
  const editable=Boolean(scoped?.weekId&&scoped.window?.state==="OPEN"&&scoped.window.availabilityRegistrationOpen&&scoped.submission?.status!=="VOIDED");
  const editScope=edit?.centerId===centerId&&edit.weekId===scoped?.weekId?edit:null;
+ const dialog=useRef<HTMLDialogElement>(null);
+ const trigger=useRef<HTMLButtonElement|null>(null);
+ const [sending,setSending]=useState(false);
+ const [retry,setRetry]=useState(0);
+ const visible=open&&Boolean(editScope);
+ useEffect(()=>{
+  const node=dialog.current;
+  if(!visible||!node)return;
+  const root=document.documentElement;
+  const overflow=root.style.overflow;
+  node.showModal();
+  root.style.overflow="hidden";
+  return()=>{
+   node.close();
+   root.style.overflow=overflow;
+   trigger.current?.focus({preventScroll:true});
+  };
+ },[visible]);
+ function close(){
+  if(!busy){setOpen(false);setActionError("");setActionNotice("")}
+ }
  const dates=shiftWeek(weekStart);
  useEffect(()=>{
-  let live=true;
+  let live=true;setReadError("");
   async function load(){
    try{
     const [context,weeks]=await Promise.all([workforceApi.context(),workforceApi.availabilityWeeks(centerId)]);
@@ -40,7 +61,7 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
   }
   void load();
   return()=>{live=false};
- },[centerId,weekStart,weekEnd]);
+ },[centerId,weekStart,weekEnd,retry]);
  async function begin(){
   if(!scoped?.weekId||!editable||busy)return;
   setBusy(true);setActionError("");setActionNotice("");
@@ -63,7 +84,7 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
   try{
    const result=await workforceApi.replaceAvailability({centerId,termWeekId:editScope.weekId,submissionId:editScope.submission.id,expectedVersion:editScope.submission.version,items});
    if(result.data.id!==editScope.submission.id||result.data.centerId!==centerId||result.data.termWeekId!==editScope.weekId)throw new Error("Core trả về đăng ký không khớp ngữ cảnh.");
-   setEdit({...editScope,submission:result.data});setRead({...scoped!,submission:result.data});setActionNotice("Đã lưu thay đổi vào Core.");
+   setEdit({...editScope,submission:result.data});setRead({...scoped!,submission:result.data});setActionNotice("Đã lưu thay đổi.");
   }catch(e){setActionError(errorText(e))}
   finally{setBusy(false)}
  }
@@ -71,36 +92,63 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
   if(!editScope||!editable||busy||editScope.submission.status==="VOIDED"||!editScope.submission.items.length)return;
   setBusy(true);setActionError("");setActionNotice("");
   try{
+   setSending(true);
    const result=await workforceApi.submitAvailability({centerId,termWeekId:editScope.weekId,submissionId:editScope.submission.id,expectedVersion:editScope.submission.version});
    if(result.data.id!==editScope.submission.id||result.data.status!=="SUBMITTED")throw new Error("Core chưa xác nhận trạng thái SUBMITTED.");
-   setEdit({...editScope,submission:result.data});setRead({...scoped!,submission:result.data});setActionNotice("Đã gửi đăng ký cho Manager.");
+   setEdit({...editScope,submission:result.data});setRead({...scoped!,submission:result.data});setActionNotice("Đã gửi đăng ký.");
   }catch(e){setActionError(errorText(e))}
-  finally{setBusy(false)}
+  finally{setBusy(false);setSending(false)}
  }
+ const formatDate=(iso:string)=>iso.split("-").reverse().join("/");
+ const weekLabel=formatDate(weekStart).slice(0,weekStart.slice(0,7)===weekEnd.slice(0,7)?2:weekStart.slice(0,4)===weekEnd.slice(0,4)?5:10)+"–"+formatDate(weekEnd);
+ const count=editScope?.submission.items.length??0;
+ const submitted=editScope?.submission.status==="SUBMITTED";
  const status=scoped?.submission?.status;
  return <>
-  {readError&&<p role="alert">{readError}</p>}
-  {!scoped&&!readError&&<p role="status">Đang kiểm tra đăng ký ca từ Core…</p>}
+  {readError&&<p role="alert">{readError} <AppButton variant="quiet" onClick={()=>setRetry(n=>n+1)}>Thử lại</AppButton></p>}
+  {!scoped&&!readError&&<p role="status">Đang kiểm tra đăng ký ca…</p>}
   {scoped&&!scoped.weekId&&<p>Tuần này chưa mở đăng ký ca cho nhân sự tại cơ sở.</p>}
-  {scoped?.weekId&&<p role="status">Đăng ký tuần: {status==="VOIDED"?"Đã hủy":status==="SUBMITTED"?"Đã gửi cho Manager":status==="DRAFT"?"Bản nháp":"Chưa đăng ký"} · {scoped.window?.state==="OPEN"?"Đang mở":"Đã khóa"}</p>}
+  {scoped?.weekId&&<p role="status">Đăng ký tuần: {status==="VOIDED"?"Đã hủy":status==="SUBMITTED"?"Đã gửi đăng ký":status==="DRAFT"?"Bản nháp":"Chưa đăng ký"} · {scoped.window?.state==="OPEN"?"Đang mở":"Đã khóa"}</p>}
   {scoped?.weekId&&!editable&&<p>Đăng ký không thể chỉnh trong trạng thái hiện tại.</p>}
-  {scoped?.weekId&&<AppButton disabled={!editable||busy} onClick={()=>void begin()}>{busy?"Đang tải…":status==="SUBMITTED"?"Chỉnh đăng ký ca":"Đăng ký ca"}</AppButton>}
+  {scoped?.weekId&&<AppButton disabled={!editable||busy} onClick={event=>{trigger.current=event.currentTarget;void begin()}}>{busy?"Đang tải danh sách ca…":status==="SUBMITTED"?"Chỉnh đăng ký ca":"Đăng ký ca"}</AppButton>}
   {actionError&&!open&&<p role="alert">{actionError}</p>}
-  {open&&editScope&&<AppSheet title="Đăng ký ca tuần" onClose={()=>{if(!busy){setOpen(false);setActionError("");setActionNotice("")}}}>
-    <p>Chọn ngày và ca có thể làm. Đây chưa phải lịch phân công chính thức.</p>
-    <p role="status">{editScope.submission.status==="SUBMITTED"?"Đã gửi cho Manager":"Bản nháp"} · {editScope.submission.items.length} lựa chọn</p>
-    <div className={styles.weekTrack} role="group" aria-label="Ngày đăng ký ca">
-     {dates.map(day=><AppButton key={day.date} variant={editDate===day.date?"primary":"quiet"} aria-pressed={editDate===day.date} disabled={busy} onClick={()=>setEditDate(day.date)}>{day.label} {day.date.slice(-2)}</AppButton>)}
+  {visible&&editScope&&<dialog ref={dialog} className={styles.registration} aria-labelledby="registration-title"
+   onCancel={event=>{event.preventDefault();close()}}>
+   <div className={styles.registrationTop}>
+    <div><h2 id="registration-title">Đăng ký ca làm</h2><p>Tuần {weekLabel}</p></div>
+    <AppButton variant="quiet" aria-label="Đóng" disabled={busy} onClick={close}>×</AppButton>
+   </div>
+   <div className={styles.registrationBody}>
+    <p>Chọn các ca bạn có thể làm trong tuần. Quản lý sẽ xác nhận lịch làm việc sau.</p>
+    <div className={styles.registrationDays} role="group" aria-label="Ngày đăng ký ca">
+     {dates.map(day=>{
+      const picked=editScope.submission.items.some(item=>item.workDate===day.date);
+      return <AppButton key={day.date} variant={editDate===day.date?"primary":"quiet"}
+       aria-pressed={editDate===day.date} data-picked={picked}
+       aria-label={day.label+" "+formatDate(day.date)+(picked?", đã chọn ca":"")}
+       disabled={busy} onClick={()=>setEditDate(day.date)}>
+       <span>{day.label}</span><strong>{day.date.slice(-2)}</strong>
+      </AppButton>
+     })}
     </div>
-    <p>Ca có thể đăng ký ngày {editDate}</p>
-    {!editScope.templates.length&&<p>Chưa có Shift Template khả dụng.</p>}
+    <h3>{["Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật"][dates.findIndex(day=>day.date===editDate)]}, {formatDate(editDate).slice(0,5)}</h3>
+    {!editScope.templates.length&&<p>Ngày này chưa có ca để đăng ký. Hãy chọn ngày khác.</p>}
     {editScope.templates.map(t=>{
-      const selected=editScope.submission.items.some(x=>x.workDate===editDate&&x.shiftTemplateId===t.id);
-      return <AppButton key={t.id} variant={selected?"primary":"secondary"} aria-pressed={selected} disabled={busy||!editable} onClick={()=>void toggle(t.id)}>{selected?"✓ ":""}{t.displayLabel} · {t.startLocalTime}–{t.endLocalTime}</AppButton>;
+     const selected=editScope.submission.items.some(x=>x.workDate===editDate&&x.shiftTemplateId===t.id);
+     return <AppButton key={t.id} variant={selected?"primary":"secondary"} aria-pressed={selected}
+      disabled={busy||!editable} onClick={()=>void toggle(t.id)}>
+      <span>{selected?"✓ ":""}{t.displayLabel} · {t.startLocalTime}–{t.endLocalTime}</span>
+     </AppButton>
     })}
-    <AppButton disabled={busy||!editable||!editScope.submission.items.length} onClick={()=>void submit()}>{busy?"Đang lưu…":editScope.submission.status==="SUBMITTED"?"Gửi lại cho Manager":"Gửi cho Manager"}</AppButton>
-    {actionNotice&&<p role="status">{actionNotice}</p>}
+   </div>
+   <div className={styles.registrationFooter}>
+    <p role="status">{submitted?"Đã gửi đăng ký":"Bản nháp"} · {count?"Đã chọn "+count+" ca trong tuần":"Chưa chọn ca nào"}</p>
+    {actionNotice&&!submitted&&<p role="status">{actionNotice}</p>}
     {actionError&&<p role="alert">{actionError}</p>}
-  </AppSheet>}
+    <AppButton disabled={busy||!editable||!count} onClick={()=>void submit()}>
+     {sending?"Đang gửi…":busy?"Đang lưu…":submitted?"Gửi lại đăng ký":"Gửi đăng ký"}
+    </AppButton>
+   </div>
+  </dialog>}
  </>;
 }
