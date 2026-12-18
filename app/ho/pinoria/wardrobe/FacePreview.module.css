@@ -1,0 +1,5 @@
+.panel {display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.stage {display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.stage img {width:min(100%,240px);aspect-ratio:1;object-fit:contain}
+.actions {display:flex;flex-wrap:wrap;gap:6px}
+.panel input {max-width:100%}
