@@ -198,3 +198,41 @@ test("PAP-1496 native Specialty tab cannot disappear or mount outside the exact 
  const client="lib/bo-subscription-specialty-client.ts",body=get(client);
  assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[client]:body.replace('"idempotency-key"','"removed"')}).ok,false);
 });
+
+// PAP-1352 admission does not inherit generic Subscription writer authority.
+test("PAP-1352 exact Center-attested contract editor admission is required and non-transferable",()=>{
+ const m=JSON.parse(get(manifest)),native="app/bo/subscriptions/SubscriptionDirectoryDsa.tsx";
+ const panel="app/bo/subscriptions/BoSubscriptionContractFields.tsx",client="lib/bo-subscription-contractual-api.ts";
+ assert.equal(m.specialized.subscriptions.contractEndAdmission.task,"PAP-1352");
+ assert.equal(verifyBoRuntimeSurfaceOwnership().ok,true);
+ for(const mutate of [
+  x=>{delete x.specialized.subscriptions.contractEndAdmission;},
+  x=>{x.specialized.subscriptions.contractEndAdmission.task="PAP-UNKNOWN";},
+  x=>{x.specialized.subscriptions.contractEndAdmission.mode="unscoped";},
+  x=>{x.specialized.subscriptions.contractEndAdmission.component="app/bo/subscriptions/BoSubscriptionsView.tsx";},
+  x=>{x.specialized.subscriptions.contractEndAdmission.epic="PAP-1491";},
+ ]){
+  const altered=structuredClone(m);mutate(altered);
+  assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[manifest]:JSON.stringify(altered)}).ok,false);
+ }
+ const source=get(native),component=get(panel),api=get(client);
+ for(const altered of [
+  source.replace("<BoSubscriptionContractFields","<UnapprovedFields"),
+  source.replace("version:canonical.version","version:1"),
+  source.replace('centerId={centerId} subscriptionId={detail.id} history={detailTab==="Lịch Sử"}','centerId={otherCenter} subscriptionId={detail.id} history={false}'),
+  source+"\n<BoSubscriptionContractFields />",
+ ])assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[native]:altered}).ok,false);
+ for(const [needle,replacement] of [
+  ["state.version===record.version","true"],
+  ['field.key==="end"',"true"],
+  ["assertContractEndReadback(current,receipt)","acceptWithoutReadback()"],
+  ["editSubscriptionContractEnd(subscriptionId,centerId,exact.body,exact.key)","editWithoutFence()"],
+  ["!history&&attested&&state.canEdit","true"],
+  ["<PropertySections","<UnapprovedFields"],
+ ]){
+  assert.ok(component.includes(needle),needle);
+  assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[panel]:component.replaceAll(needle,replacement)}).ok,false,needle);
+ }
+ assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[client]:api.replace('"idempotency-key":idempotencyKey','"removed":idempotencyKey')}).ok,false);
+ assert.equal(verifyBoRuntimeSurfaceOwnership(undefined,{[panel]:component+"\nrenewSubscription(id)"}).ok,false);
+});

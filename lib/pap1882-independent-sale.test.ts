@@ -96,6 +96,6 @@ test("PAP-1882 Create shares DS frame/property rows; feature-scoped Center reade
   assert.match(native,/useEffect\(\(\)=>\(\)=>createController\.current\?\.abort\(\),\[centerId\]\)/);
   assert.doesNotMatch(native,/boApi\.createBillingSale\(/,"native read-only Table must not gain inline writers");
   const oldBilling=readFileSync("app/bo/subscriptions/BillingWorkspace.tsx","utf8");
-  assert.match(oldBilling,/\{createOnly \? <form/,"old placement-gated Sale is hidden outside the retired Create-only mode");
+  assert.doesNotMatch(oldBilling,/createOnly|deferActivation|submitRegistration|finalizeRegistration|createBillingSale/,"legacy placement-gated Sale is retired, not hidden");
   assert.ok(parent.includes("!selectedCenter || selectedCenter.loading"));
 });

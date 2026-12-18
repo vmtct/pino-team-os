@@ -182,12 +182,12 @@ export function SpecialtyWorkspace({lifecycle,paths,blocked,onChanged}:Props){
           <option value="">Chọn Parent</option>{lifecycle.guardians.filter(item=>item.parent.status==="ACTIVE").map(item=><option key={item.parent.id} value={item.parent.id}>{item.parent.displayName??item.parent.contacts[0]?.value??item.parent.id}</option>)}
         </select></label>
         <label>Source Subscription<select value={sourceSubscriptionId} onChange={event=>setSourceSubscriptionId(event.target.value)} disabled={blocked||Boolean(busy)}>
-          <option value="">Không gắn Subscription</option>{purchaseSubscriptions.map(item=><option key={item.subscription.id} value={item.subscription.id}>{item.subscription.pathDisplayName} · {item.subscription.effectiveAvailableUnits} units</option>)}
+          <option value="">Không gắn Subscription</option>{purchaseSubscriptions.map(item=><option key={item.subscription.id} value={item.subscription.id}>{item.subscription.pathDisplayName} · {item.subscription.contractualEndsOn??"—"}</option>)}
         </select></label>
         <button type="button" disabled={!offerId||blocked||Boolean(busy)} onClick={()=>void preflight()}>Evaluate Policy</button>
         <button className={styles.primary} type="button" disabled={!offerId||!payerId||blocked||Boolean(busy)} onClick={()=>void purchase()}>Purchase</button>
       </div>
-      {decision?<p className={styles.hint}>Policy: <b>{decision.policySource}</b> · {decision.allowed?"ALLOW":"DENY"} · source units {decision.sourceAvailableUnits??"n/a"}{decision.reasons.length?` · ${decision.reasons.join(", ")}`:""}</p>:null}
+      {decision?<p className={styles.hint}>Policy: <b>{decision.policySource}</b> · {decision.allowed?"ALLOW":"DENY"}{decision.reasons.length?` · ${decision.reasons.join(", ")}`:""}</p>:null}
     </section>
 
     <section className={styles.section}>
