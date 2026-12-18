@@ -230,6 +230,11 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     const exact = /^\/api\/bo\/subscriptions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/center-detail$/i.test(pathname);
     return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&exact?"next":"not_found"};
   }
+  // PAP-1351/PAP-1352: exact native contractual routes, BO Staging only.
+  if (/^\/api\/bo\/subscriptions\/[^/]+\/(?:diary-consumption|contractual-end)(?:\/|$)/i.test(pathname)) {
+    const exact=/^\/api\/bo\/subscriptions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/(diary-consumption|contractual-end)$/.exec(pathname);
+    return {action:hostname===BO_STAGING_HOSTNAME&&exact&&(method==="GET"||(exact[1]==="contractual-end"&&method==="PATCH"))?"next":"not_found"};
+  }
   // PAP-1035: exact native Enrollment aperture, staging-only; no legacy writer expansion.
   if (/^\/api\/bo\/subscriptions\/[^/]+\/enrollment(?:\/|$)/i.test(pathname)) {
     const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";

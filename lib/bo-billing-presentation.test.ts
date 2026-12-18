@@ -54,7 +54,7 @@ test("Subscriptions mounts Product Plan, sale, Bill and Payment presentation", a
   assert.ok(billing.includes("plans.map(plan => <article key={plan.id}"));
   assert.ok(billing.includes("productPlanLookupLabel(plan, plans)"));
   assert.doesNotMatch(billing, /boApi\.updateBillingProductPlan|void configure\(plan\)/);
-  assert.match(billing, /boApi\.createBillingSale/);
+  assert.doesNotMatch(billing, /boApi\.createBillingSale|createOnly|deferActivation|finalizeRegistration/);
   assert.match(billing, /boApi\.billingBill/);
   assert.match(billing, /boApi\.recordBillingTransaction/);
   assert.match(billing, /"PAYMENT"/);
@@ -75,15 +75,10 @@ test("Subscriptions mounts Product Plan, sale, Bill and Payment presentation", a
   assert.match(view, /Contract starts <b>\{sub\.contractualStartsOn \?\? "—"\}<\/b>/);
   assert.match(writeHandler, /BILLING_SALE_PATH \|\| BILLING_TRANSACTION_PATH\.test\(path\)/);
 
-  const start = billing.indexOf("boApi.createBillingSale({");
-  const end = billing.indexOf("}, idempotencyKey)", start);
-  assert.ok(start >= 0 && end > start);
-  const saleCall = billing.slice(start, end);
-  for (const field of ["payerParentUserId", "studentProfileId", "pathProgramId", "centerId", "productPlanId", "contractualStartsOn"]) {
-    assert.match(saleCall, new RegExp(field));
-  }
-  assert.doesNotMatch(saleCall, /listPriceMinor|purchasedUnits|termWeeks|cadence/);
-  assert.ok(saleCall.includes("contractualEndsOn: contractEndsOn || null"));
+  const drawer=await read("app/bo/subscriptions/SubscriptionCreateDrawer.tsx");
+  assert.match(drawer,/boApi\.createBillingSale\(attempt\.body,attempt\.key\)/);
+  assert.match(drawer,/buildIndependentSaleBody\(/);
+  assert.doesNotMatch(drawer,/placeBulkEnrollments|activateSubscription|finalizeRegistration|deferActivation:\s*true/);
 });
 
 test("Billing presentation keeps financial truth in Core and retries exact sale/payment commands", async () => {
@@ -95,17 +90,11 @@ test("Billing presentation keeps financial truth in Core and retries exact sale/
   assert.match(billing, /recordBillingTransaction\(billId, transactionBody, idempotencyKey\)/);
   const transactionCallback = billing.slice(billing.indexOf("await runReplay(`${kind}:${billId}`"), billing.indexOf("return <section", billing.indexOf("await runReplay(`${kind}:${billId}`")));
   assert.doesNotMatch(transactionCallback, /occurredAt: new Date/);
-  assert.match(billing, /Core plan:/);
-  // PAP-1034 Founder contract: suggested local date is editable, then sent as
-  // contractualEndsOn; only price/purchased units remain Core-owned.
-  assert.match(billing, /Ngày kết thúc được gợi ý theo Chủ nhật, có thể sửa tay; Core nhận ngày HĐ đã chọn/);
-  assert.match(billing, /setEndManual\(true\)/);
-  assert.match(billing, /setEndManual\(false\)/);
-  assert.match(billing, /contractualEndsOn: contractEndsOn \|\| null/);
-  const saleStart = billing.indexOf("boApi.createBillingSale({");
-  const saleEnd = billing.indexOf("}, idempotencyKey)", saleStart);
-  assert.ok(saleStart >= 0 && saleEnd > saleStart);
-  assert.doesNotMatch(billing.slice(saleStart, saleEnd), /listPriceMinor|purchasedUnits|termWeeks|cadence/);
+  const drawer=await read("app/bo/subscriptions/SubscriptionCreateDrawer.tsx");
+  assert.match(drawer,/contractualStartsOn:startsOn,contractualEndsOn:contractEndsOn/);
+  assert.match(drawer,/attempted\.current/);
+  assert.match(drawer,/boApi\.createBillingSale\(attempt\.body,attempt\.key\)/);
+  assert.doesNotMatch(billing,/purchasedUnits|createBillingSale|deferActivation|placeBulkEnrollments/);
   assert.match(billing, /summary\.paymentState/);
   assert.doesNotMatch(billing, /paymentState\s*=(?!=)|balanceMinor\s*=(?!=)|netAmountMinor\s*=(?!=)/);
 });
@@ -128,61 +117,17 @@ test("Billing replay authority survives lifecycle remount and freezes payment fi
   assert.match(host, /api\\\/bo\\\/billing\\\/bills/);
 });
 
-test("Product Plan cadence drives exact distinct Running Class placements before registration completion", async () => {
-  const billing = await read("app/bo/subscriptions/BillingWorkspace.tsx");
-  assert.match(billing, /Array\.from\(\{ length: count \}/);
-  assert.match(billing, /selectedPlacementCount === selectedPlan!\.cadence/);
-  assert.match(billing, /new Set\(placementIds\)\.size === placementIds\.length/);
-  assert.match(billing, /item\.status === "ACTIVE" && item\.pathProgramId === pathId/);
-  assert.match(billing, /usedElsewhere = placements\.some/);
-  assert.match(billing, /expectedWeeklyCommitment: sale\.productPlan\.cadence/);
-  assert.match(billing, /effectiveFromLocalDate: placementStartsOn/);
-  assert.match(billing, /deliveryTopology !== "FLEXIBLE_STUDIO"/);
-  assert.match(billing, /plannedEntryLocalTime: placementEntryTimes\[index\]/);
-  assert.match(billing, /plannedDurationMinutes: duration/);
-  assert.match(billing, /Placement starts/);
-  assert.match(billing, /const resumeDate=maxLocalDate\(sub\.contractualStartsOn,today\(\)\)/);
-  assert.match(billing, /setPlacementStartsOn\(resumeDate\)/);
-  assert.match(billing, /const body = \{ \.\.\.bulkBody\(sale\), policyEffectiveAt \}/);
-  assert.doesNotMatch(billing, /boApi\.preflightBulkEnrollments\(body\)/);
-  assert.match(billing, /boApi\.placeBulkEnrollments/);
-  assert.match(billing, /idempotencyKey\+":placement"/);
-  assert.match(billing, /Subscription đã tạo; hãy hoàn tất placement, không tạo sale mới/);
-  assert.match(billing, /latestSale && !registrationComplete/);
-  assert.doesNotMatch(billing, /expectedWeeklyCommitment:\s*Number\(/);
+test("PAP-2795 eliminates the placement-gated registration writer rather than hiding it", async () => {
+  const [billing,drawer,native]=await Promise.all([read("app/bo/subscriptions/BillingWorkspace.tsx"),read("app/bo/subscriptions/SubscriptionCreateDrawer.tsx"),read("app/bo/subscriptions/SubscriptionDirectoryDsa.tsx")]);
+  assert.doesNotMatch(billing,/createOnly|submitRegistration|finalizeRegistration|resumePendingRegistration|retryPlacement|deferActivation|createBillingSale|placeBulkEnrollments|activateSubscription/);
+  assert.match(billing,/billingProductPlans\(/);
+  assert.match(billing,/billingBill\(billId\)/);
+  assert.match(billing,/recordBillingTransaction\(billId, transactionBody, idempotencyKey\)/);
+  assert.match(drawer,/buildIndependentSaleBody\(/);
+  assert.match(drawer,/boApi\.createBillingSale\(attempt\.body,attempt\.key\)/);
+  assert.doesNotMatch(drawer,/deferActivation:\s*true|placeBulkEnrollments|activateSubscription/);
+  assert.match(native,/<SubscriptionCreateDrawer/);
 });
-
-test("Pending registration recovery is canonical and survives refresh/navigation", async () => {
-  const billing = await read("app/bo/subscriptions/BillingWorkspace.tsx");
-  assert.match(billing, /entry\.enrollments\.length === 0/);
-  assert.match(billing, /\^bill:\[0-9a-f-\]\{36\}\$/);
-  assert.match(billing, /async function resumePendingRegistration/);
-  assert.match(billing, /const bill = await boApi\.billingBill\(billId\)/);
-  assert.match(billing, /billItem\.productPlanId !== plan\.id/);
-  assert.match(billing, /Student đã có Subscription Product Plan chưa placement/);
-  assert.match(billing, /Resume placement hiện hữu; không tạo sale thứ hai/);
-  assert.match(billing, /timeZone: "Asia\/Ho_Chi_Minh"/);
-});
-
-test("New registration passes only canonical sale inputs and keeps manual cadence in repair path", async () => {
-  const [billing, view] = await Promise.all([
-    read("app/bo/subscriptions/BillingWorkspace.tsx"),
-    read("app/bo/subscriptions/BoSubscriptionsView.tsx"),
-  ]);
-  const start = billing.indexOf("const sale = await boApi.createBillingSale({");
-  const end = billing.indexOf("}, idempotencyKey);", start);
-  assert.ok(start >= 0 && end > start);
-  const call = billing.slice(start, end);
-  assert.match(call, /centerId/);
-  assert.doesNotMatch(call, /weeklyCommitment|purchasedUnits|listPriceMinor/);
-  assert.ok(call.includes("contractualEndsOn: contractEndsOn || null"));
-  assert.match(billing, /authoritativePlacementCenterId\(placements, eligibleClasses\)/);
-  assert.match(billing, /Running Classes đã chọn phải có Center hợp lệ/);
-  assert.match(billing, /Các Running Classes đã chọn phải thuộc cùng một Center/);
-  assert.doesNotMatch(view, /boApi\.createSubscription/);
-  assert.match(billing, /deferActivation: true/);
-});
-
 
 test("JCS-03 neutralization closes operational placement and preserves commercial history surfaces", async () => {
   const [view, api, writeHandler, host] = await Promise.all([

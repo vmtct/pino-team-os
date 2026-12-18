@@ -45,6 +45,14 @@
         "mode": "center-attested-subscription-specialty",
         "component": "app/bo/subscriptions/BoSubscriptionSpecialtyTab.tsx",
         "client": "lib/bo-subscription-specialty-client.ts"
+      },
+      "contractEndAdmission": {
+        "task": "PAP-1352",
+        "epic": "PAP-1100",
+        "deliveryTask": "PAP-2795",
+        "mode": "center-attested-same-id-contract-end",
+        "component": "app/bo/subscriptions/BoSubscriptionContractFields.tsx",
+        "client": "lib/bo-subscription-contractual-api.ts"
       }
     }
   }
