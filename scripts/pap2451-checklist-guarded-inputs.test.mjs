@@ -42,6 +42,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.copyFileSync(new URL("./pap2822-mission-tag-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2822-mission-tag-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2524-lesson-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2524-lesson-review-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2906-unscheduled-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2906-unscheduled-review-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2917-pathway-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2917-pathway-review-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2489-checklist-runtime-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2489-checklist-runtime-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
@@ -105,6 +106,11 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   const mission={HO_MISSION_TAG_STAGE_REVIEW:"1",HO_MISSION_TAG_REVIEW_EMPTY_BASELINE:JSON.stringify(["01a27008-94ea-760b-a781-02caee54fc9c","01a27aae-c88f-7570-8b48-be465bddadce"])};
   for(const key of Object.keys(mission))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const allMission=run({...combined,...nativeGift,...mission});assert.equal(allMission.status,0,allMission.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission}});fs.unlinkSync(output);
+  // PAP-2917: actual resolver composition preserves all earlier guarded scopes.
+  const pathway={PATHWAY_M1_REVIEW:"enabled",PATHWAY_M1_REVIEW_CENTER_ID:ids[0],TOS_PATHWAY_M1_REVIEW_ACTOR_ID:ids[2],PATHWAY_M1_REVIEW_CLASS_ID:ids[1],PATHWAY_M1_REVIEW_LOCAL_DATE:"2026-12-19"};
+  for(const key of Object.keys(pathway))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+  const pathRun=run({...combined,...nativeGift,...mission,...pathway});assert.equal(pathRun.status,0,pathRun.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission,...pathway}});fs.unlinkSync(output);
+  assert.notEqual(run({...combined,...pathway,PATHWAY_M1_REVIEW_CLASS_ID:""}).status,0);assert.equal(fs.existsSync(output),false);
   // PAP-2906: the actual guarded workflow retains independent fixtures and exact QA-only scope.
   const qaAdditional={CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:"01a2724a-8c36-7c8f-ad95-d9e3521fff6d"},review={PAP2906_M1_REVIEW_STAGING_ACTIVATE:"1"};
   const allReview=run({...combined,...nativeGift,...mission,...qaAdditional,...review});assert.equal(allReview.status,0,allReview.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission,...qaAdditional,PAP2906_M1_REVIEW:"enabled"}});fs.unlinkSync(output);
