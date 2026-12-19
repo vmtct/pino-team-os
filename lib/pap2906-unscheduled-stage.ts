@@ -14,3 +14,8 @@ export function unscheduledTosReviewEnabled(env:UnscheduledReviewEnv,proof:{cent
 export function canPresentUnscheduledReview(enabled:boolean,admitted:true|undefined,centerId:string,workDate:string,data:{current:unknown;warnings:{timekeeping?:string};assignments:readonly {centerId:string;workDate:string;status:string}[]}){
  return enabled&&admitted===true&&centerId===PAP2906_QA_CENTER&&data.current===null&&!data.warnings.timekeeping&&!data.assignments.some(a=>a.centerId===centerId&&a.workDate===workDate&&a.status==="ACTIVE");
 }
+
+export function unscheduledBoTarget(query:Record<string,string|string[]|undefined>,env:UnscheduledReviewEnv){
+ if(query.module!=="timekeeping"||Object.keys(query).length!==2||typeof query.centerId!=="string"||!unscheduledReviewEnabled(env,query.centerId))return null;
+ return "/bo/workforce/timekeeping?centerId="+query.centerId;
+}

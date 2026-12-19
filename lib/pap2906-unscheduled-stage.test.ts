@@ -27,3 +27,12 @@ test("PAP2906 mock stays exact even after PAP2914 broadens real clock ACL",()=>{
  assert.equal(unscheduledTosReviewEnabled(env,{...proof,staffId:"other"}),false);
  assert.equal(unscheduledTosReviewEnabled({...env,TOS_SHIFT_RUNTIME_STAFF_ID:undefined},proof),false);
 });
+
+import {unscheduledBoTarget} from "./pap2906-unscheduled-stage";
+test("PAP2906 BO alias only redirects the exact enabled QA selection",()=>{
+ const env={APP_ENV:"staging",PAP2906_M1_REVIEW:"enabled"},q={module:"timekeeping",centerId:qa};
+ assert.equal(unscheduledBoTarget(q,env),"/bo/workforce/timekeeping?centerId="+qa);
+ for(const other of [{...q,centerId:"pilot"},{...q,module:"students"},{...q,centerId:[qa,qa]},{...q,record:"keep"},{module:"timekeeping"}])assert.equal(unscheduledBoTarget(other,env),null);
+ assert.equal(unscheduledBoTarget(q,{}),null);
+ assert.equal(unscheduledBoTarget(q,{...env,APP_ENV:"production"}),null);
+});
