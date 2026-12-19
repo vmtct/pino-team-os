@@ -1,0 +1,5 @@
+.panel {display:grid;gap:12px;min-width:0}
+.stage {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px) minmax(0,1fr)}
+.previewImage {width:100%;aspect-ratio:1}
+.actions {display:flex;gap:6px}
+.fileInput {max-width:100%}

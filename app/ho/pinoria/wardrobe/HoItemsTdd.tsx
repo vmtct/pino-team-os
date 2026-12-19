@@ -10,13 +10,19 @@ import {TddRegistry,type Approval} from "@/lib/workspace-schema";
 import type {SlotLoaders} from "@/app/components/workspace-renderer/Slots";
 import {HoItemCalibration} from "@/app/components/pinoria-item/HoItemCalibration";
 import {HoItemCreate} from "./HoItemCreate";
+import {ExistingFace} from "./FaceTabs";
+import {slotNames} from "./item-client";
 import {HoCheckInOverview} from "./HoCheckInOverview";
 import {HoItemVariants,HoItemMembers} from "./HoItemRelations";
 import {itemDefinition,itemFields,itemProvider,itemQuery,extensionVerifier} from "./schema";
 type F=typeof itemFields;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
 const loaders:SlotLoaders={
- "pinoria.item.calibration":async (_slot,record,context)=><HoItemCalibration key={record.id} itemId={record.id} canManage={context.authorize("pinoria.item.manage")}/>,
+ "pinoria.item.calibration":async (_slot,record,context)=>{
+   const canManage=context.authorize("pinoria.item.manage");
+   const calibration=<HoItemCalibration key={record.id} itemId={record.id} canManage={canManage}/>;
+   return record.slot===slotNames.FACE?<ExistingFace key={record.id+":"+record.revision} itemId={record.id} canManage={canManage}>{calibration}</ExistingFace>:calibration;
+ },
  "pinoria.item.variants":async (_slot,record,context)=><HoItemVariants key={record.id} itemId={record.id} canManage={context.authorize("pinoria.item.manage")}/>,
  "pinoria.item.members":async (_slot,record,context)=><HoItemMembers key={record.id} itemId={record.id} canManage={context.authorize("pinoria.item.manage")}/>
 };
