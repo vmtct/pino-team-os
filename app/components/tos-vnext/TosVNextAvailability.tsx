@@ -28,6 +28,12 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
  const trigger=useRef<HTMLButtonElement|null>(null);
  const [sending,setSending]=useState(false);
  const [retry,setRetry]=useState(0);
+ const [editingSubmitted,setEditingSubmitted]=useState(false);
+ const [confirmed,setConfirmed]=useState(false);
+ const confirmationTitle=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{
+  if(confirmed)confirmationTitle.current?.focus();
+ },[confirmed]);
  const visible=open&&Boolean(editScope);
  useEffect(()=>{
   const node=dialog.current;
@@ -43,7 +49,7 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
   };
  },[visible]);
  function close(){
-  if(!busy){setOpen(false);setActionError("");setActionNotice("")}
+  if(!busy){setOpen(false);setConfirmed(false);setActionError("");setActionNotice("")}
  }
  const dates=shiftWeek(weekStart);
  useEffect(()=>{
@@ -69,6 +75,7 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
    const result=await workforceApi.availabilityDraft(centerId,scoped.weekId);
    const {submission,templates,window}=result.data;
    if(submission.centerId!==centerId||submission.termWeekId!==scoped.weekId||submission.status==="VOIDED"||window.state!=="OPEN")throw new Error("Đăng ký không còn khả dụng trong tuần và cơ sở này.");
+   setEditingSubmitted(scoped.submission?.status==="SUBMITTED"||submission.status==="SUBMITTED");
    setEdit({centerId,weekId:scoped.weekId,submission,templates,window});
    setRead({...scoped,submission,window});setEditDate(selectedDate);setOpen(true);
   }catch(e){setActionError(errorText(e))}
@@ -94,8 +101,8 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
   try{
    setSending(true);
    const result=await workforceApi.submitAvailability({centerId,termWeekId:editScope.weekId,submissionId:editScope.submission.id,expectedVersion:editScope.submission.version});
-   if(result.data.id!==editScope.submission.id||result.data.status!=="SUBMITTED")throw new Error("Core chưa xác nhận trạng thái SUBMITTED.");
-   setEdit({...editScope,submission:result.data});setRead({...scoped!,submission:result.data});setActionNotice("Đã gửi đăng ký.");
+   if(result.data.id!==editScope.submission.id||result.data.centerId!==centerId||result.data.termWeekId!==editScope.weekId||result.data.status!=="SUBMITTED")throw new Error("Core chưa xác nhận trạng thái SUBMITTED.");
+   setEdit({...editScope,submission:result.data});setRead({...scoped!,submission:result.data});setConfirmed(true);
   }catch(e){setActionError(errorText(e))}
   finally{setBusy(false);setSending(false)}
  }
@@ -114,6 +121,14 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
   {actionError&&!open&&<p role="alert">{actionError}</p>}
   {visible&&editScope&&<dialog ref={dialog} className={styles.registration} aria-labelledby="registration-title"
    onCancel={event=>{event.preventDefault();close()}}>
+   {confirmed?<div className={styles.registrationFooter}>
+    <h2 id="registration-title" tabIndex={-1} ref={confirmationTitle}>
+     {editingSubmitted?"Đã cập nhật đăng ký ca":"Đã gửi đăng ký ca"}
+    </h2>
+    <p>Tuần {weekLabel} · {count} ca</p>
+    <p>Quản lý sẽ xác nhận lịch làm việc sau.</p>
+    <AppButton onClick={close}>Đóng lại</AppButton>
+   </div>:<>
    <div className={styles.registrationTop}>
     <div><h2 id="registration-title">Đăng ký ca làm</h2><p>Tuần {weekLabel}</p></div>
     <AppButton variant="quiet" aria-label="Đóng" disabled={busy} onClick={close}>×</AppButton>
@@ -146,9 +161,10 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
     {actionNotice&&!submitted&&<p role="status">{actionNotice}</p>}
     {actionError&&<p role="alert">{actionError}</p>}
     <AppButton disabled={busy||!editable||!count} onClick={()=>void submit()}>
-     {sending?"Đang gửi…":busy?"Đang lưu…":submitted?"Gửi lại đăng ký":"Gửi đăng ký"}
+     {sending?"Đang gửi…":busy?"Đang lưu…":editingSubmitted?"Gửi lại đăng ký":"Gửi đăng ký"}
     </AppButton>
    </div>
+   </>}
   </dialog>}
  </>;
 }

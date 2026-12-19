@@ -49,45 +49,54 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.copyFileSync(new URL("./pap2472-post-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2472-post-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1568-guest-house-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1568-guest-house-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2768-student-house-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2768-student-house-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap2931-staff-recovery-binding.mjs",import.meta.url),path.join(dir,"scripts","pap2931-staff-recovery-binding.mjs"));
   fs.writeFileSync(path.join(dir,"wrangler.ho-staging.json"),JSON.stringify(base));
   const output=path.join(dir,".wrangler.guarded-staging.generated.json");
+  const readConfig=()=>{
+    const config=JSON.parse(fs.readFileSync(output,"utf8"));
+    assert.deepEqual(config.send_email,[{name:"PINO_STAFF_PASSWORD_EMAIL",allowed_sender_addresses:["no-reply@pinohouse.art"]}]);
+    assert.equal(config.vars.STAFF_PASSWORD_RESET_FROM_EMAIL,"no-reply@pinohouse.art");
+    delete config.send_email;
+    delete config.vars.STAFF_PASSWORD_RESET_FROM_EMAIL;
+    return config;
+  };
   const post={BO_POST_DIRECT_M1_REVIEW:"enabled",BO_POST_DIRECT_M1_ACTOR_ID:ids[1],BO_POST_DIRECT_M1_CENTER_ID:ids[0]};
   for(const key of Object.keys(post))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const run=(inputs)=>spawnSync(process.execPath,["--input-type=module","-"],{cwd:dir,env:{...(process.platform==="win32"?{SystemRoot:process.env.SystemRoot??"C:\\Windows"}:{}),...inputs},input:script[1],encoding:"utf8",timeout:10000});
-  const absent=run(camera);assert.equal(absent.status,0,absent.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera}});
+  const absent=run(camera);assert.equal(absent.status,0,absent.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera}});
   assert.notEqual(run({...camera,...valid}).status,0,"must not overwrite generated config");
   fs.unlinkSync(output);
-  const enabled=run({...camera,...valid});assert.equal(enabled.status,0,enabled.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid}});
+  const enabled=run({...camera,...valid});assert.equal(enabled.status,0,enabled.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid}});
   fs.unlinkSync(output);
   const checklistRuntime={CHECKLIST_M3_RUNTIME:"enabled",CHECKLIST_M3_CORE_VERSION_ID:"55555555-5555-4555-8555-555555555555"};
   for(const key of Object.keys(checklistRuntime))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const liveChecklist=run({...camera,...valid,...checklistRuntime});assert.equal(liveChecklist.status,0,liveChecklist.stderr);
-  assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,CHECKLIST_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});
+  assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,CHECKLIST_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});
   fs.unlinkSync(output);
   for(const bad of [{...camera,...checklistRuntime},{...camera,...valid,CHECKLIST_M3_RUNTIME:"enabled"},{...camera,...valid,CHECKLIST_M3_CORE_VERSION_ID:checklistRuntime.CHECKLIST_M3_CORE_VERSION_ID},{...camera,...valid,...checklistRuntime,CHECKLIST_M3_CORE_VERSION_ID:"bad"}]){assert.notEqual(run(bad).status,0);assert.equal(fs.existsSync(output),false);}
   const runtime={TOS_SHIFT_RUNTIME_ADMISSION:"enabled",TOS_SHIFT_RUNTIME_ACTOR_ID:ids[2],TOS_SHIFT_RUNTIME_STAFF_ID:"44444444-4444-7444-8444-444444444444",TOS_SHIFT_RUNTIME_CENTER_ID:ids[0],TOS_SHIFT_RUNTIME_CORE_VERSION_ID:"55555555-5555-4555-8555-555555555555"};
-  const activated=run({...camera,...valid,...runtime});assert.equal(activated.status,0,activated.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,TOS_CAMERA_M1_REVIEW:"disabled"}});
+  const activated=run({...camera,...valid,...runtime});assert.equal(activated.status,0,activated.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid,...runtime,TOS_CAMERA_M1_REVIEW:"disabled"}});
   assert.notEqual(run({...camera,...runtime}).status,0);fs.unlinkSync(output);
   const bo={BO_TIMEKEEPING_EVIDENCE_RUNTIME:"enabled"};
-  const boOnly=run({...camera,...bo});assert.equal(boOnly.status,0,boOnly.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...bo,BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
-  const both=run({...camera,...valid,...runtime,...bo});assert.equal(both.status,0,both.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,...bo,TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
-  const postOnly=run({...camera,...post});assert.equal(postOnly.status,0,postOnly.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...post}});fs.unlinkSync(output);
-  const all=run({...camera,...valid,...runtime,...bo,...post});assert.equal(all.status,0,all.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...runtime,...bo,...post,TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
-  const allLive=run({...camera,...valid,...checklistRuntime,...runtime,...bo,...post});assert.equal(allLive.status,0,allLive.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,...runtime,...bo,...post,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});fs.unlinkSync(output);
+  const boOnly=run({...camera,...bo});assert.equal(boOnly.status,0,boOnly.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...bo,BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
+  const both=run({...camera,...valid,...runtime,...bo});assert.equal(both.status,0,both.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid,...runtime,...bo,TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
+  const postOnly=run({...camera,...post});assert.equal(postOnly.status,0,postOnly.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...post}});fs.unlinkSync(output);
+  const all=run({...camera,...valid,...runtime,...bo,...post});assert.equal(all.status,0,all.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid,...runtime,...bo,...post,TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"}});fs.unlinkSync(output);
+  const allLive=run({...camera,...valid,...checklistRuntime,...runtime,...bo,...post});assert.equal(allLive.status,0,allLive.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,...runtime,...bo,...post,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});fs.unlinkSync(output);
   const guest={TOS_GUEST_HOUSE_MODE:"GUEST_V1",TOS_GUEST_HOUSE_CORE_VERSION_ID:"66666666-6666-4666-8666-666666666666"};
   for(const key of Object.keys(guest))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
-  const allGuest=run({...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest});assert.equal(allGuest.status,0,allGuest.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});fs.unlinkSync(output);
+  const allGuest=run({...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest});assert.equal(allGuest.status,0,allGuest.stderr);assert.deepEqual(readConfig(),{...base,vars:{...base.vars,...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]});fs.unlinkSync(output);
   for(const bad of [{TOS_GUEST_HOUSE_MODE:"GUEST_V1"},{TOS_GUEST_HOUSE_CORE_VERSION_ID:guest.TOS_GUEST_HOUSE_CORE_VERSION_ID},{...guest,TOS_GUEST_HOUSE_MODE:"HOLD"}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   // PAP-2768: run the real guarded resolver with Gift enabled alongside every existing runtime.
   const gift={STUDENT_HOUSE_M1_REVIEW:"enabled",STUDENT_HOUSE_M1_REVIEW_ACTOR_ID:ids[2],STUDENT_HOUSE_M1_REVIEW_CENTER_ID:ids[0]};
   for(const key of Object.keys(gift))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const combined={...camera,...valid,...checklistRuntime,...runtime,...bo,...post,...guest};
   const expected={...base,vars:{...base.vars,...combined,CHECKLIST_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled"},services:[...base.services,{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"}]};
-  const dormant=run({...combined,...gift,STUDENT_HOUSE_M1_REVIEW:""});assert.equal(dormant.status,0,dormant.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),expected);fs.unlinkSync(output);
-  const allGift=run({...combined,...gift});assert.equal(allGift.status,0,allGift.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...gift}});fs.unlinkSync(output);
+  const dormant=run({...combined,...gift,STUDENT_HOUSE_M1_REVIEW:""});assert.equal(dormant.status,0,dormant.stderr);assert.deepEqual(readConfig(),expected);fs.unlinkSync(output);
+  const allGift=run({...combined,...gift});assert.equal(allGift.status,0,allGift.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...gift}});fs.unlinkSync(output);
   const nativeGift={...gift,STUDENT_HOUSE_M1_REVIEW:"native-async",STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID:"77777777-7777-7777-8777-777777777777",STUDENT_HOUSE_M1_REVIEW_SELF_ID:"88888888-8888-7888-8888-888888888888"};
   for(const key of Object.keys(nativeGift))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
-  const allNative=run({...combined,...nativeGift});assert.equal(allNative.status,0,allNative.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift}});fs.unlinkSync(output);
+  const allNative=run({...combined,...nativeGift});assert.equal(allNative.status,0,allNative.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift}});fs.unlinkSync(output);
   for(const bad of [{...nativeGift,STUDENT_HOUSE_M1_REVIEW_SELF_ID:""},{...nativeGift,STUDENT_HOUSE_M1_REVIEW_SELF_ID:ids[2]}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...gift,STUDENT_HOUSE_M1_REVIEW_ACTOR_ID:""},{...gift,STUDENT_HOUSE_M1_REVIEW_CENTER_ID:ids[2]},{...gift,STUDENT_HOUSE_M1_REVIEW:"true"},{STUDENT_HOUSE_M1_REVIEW:"enabled"}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...post,BO_POST_DIRECT_M1_ACTOR_ID:""},{...post,BO_POST_DIRECT_M1_CENTER_ID:ids[1]},{...post,BO_POST_DIRECT_M1_REVIEW:"true"},{BO_POST_DIRECT_M1_ACTOR_ID:ids[1]}]){assert.notEqual(run({...camera,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
@@ -95,10 +104,10 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   // PAP-2822: exact Mission Tag fixtures compose with all existing guarded inputs.
   const mission={HO_MISSION_TAG_STAGE_REVIEW:"1",HO_MISSION_TAG_REVIEW_EMPTY_BASELINE:JSON.stringify(["01a27008-94ea-760b-a781-02caee54fc9c","01a27aae-c88f-7570-8b48-be465bddadce"])};
   for(const key of Object.keys(mission))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
-  const allMission=run({...combined,...nativeGift,...mission});assert.equal(allMission.status,0,allMission.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift,...mission}});fs.unlinkSync(output);
+  const allMission=run({...combined,...nativeGift,...mission});assert.equal(allMission.status,0,allMission.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission}});fs.unlinkSync(output);
   // PAP-2906: the actual guarded workflow retains independent fixtures and exact QA-only scope.
   const qaAdditional={CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:"01a2724a-8c36-7c8f-ad95-d9e3521fff6d"},review={PAP2906_M1_REVIEW_STAGING_ACTIVATE:"1"};
-  const allReview=run({...combined,...nativeGift,...mission,...qaAdditional,...review});assert.equal(allReview.status,0,allReview.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(output,"utf8")),{...expected,vars:{...expected.vars,...nativeGift,...mission,...qaAdditional,PAP2906_M1_REVIEW:"enabled"}});fs.unlinkSync(output);
+  const allReview=run({...combined,...nativeGift,...mission,...qaAdditional,...review});assert.equal(allReview.status,0,allReview.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission,...qaAdditional,PAP2906_M1_REVIEW:"enabled"}});fs.unlinkSync(output);
   for(const bad of [{...review},{...qaAdditional,PAP2906_M1_REVIEW_STAGING_ACTIVATE:"true"}]){assert.notEqual(run({...combined,...nativeGift,...mission,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   for(const bad of [{...mission,HO_MISSION_TAG_REVIEW_EMPTY_BASELINE:"[]"},{...mission,HO_MISSION_TAG_STAGE_REVIEW:""},{HO_MISSION_TAG_STAGE_REVIEW:"1"}]){assert.notEqual(run({...combined,...nativeGift,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
