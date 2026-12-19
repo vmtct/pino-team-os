@@ -3,6 +3,7 @@ import { BoApiError } from "./bo-api-error";
 import { recoverInvalidStaffPasswordSession } from "./staff-session-recovery";
 import type { BoParentSearchResult } from "./bo-model";
 import type { BoStudentIntakeCreateInput } from "./bo-api";
+export type BoCenterStudentIntakeCreateInput = BoStudentIntakeCreateInput & { gender?: "MALE" | "FEMALE" | null };
 
 const centerIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const canonicalIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -46,7 +47,7 @@ export const studentIntakeCenterApi = {
       .then(response => readEnvelope<BoParentSearchResult[]>(response, "Không thể tìm phụ huynh trong cơ sở."));
   },
 
-  async createStudentIntakeInCenter(centerId: string, body: BoStudentIntakeCreateInput, idempotencyKey: string): Promise<IntakeResult> {
+  async createStudentIntakeInCenter(centerId: string, body: BoCenterStudentIntakeCreateInput, idempotencyKey: string): Promise<IntakeResult> {
     if (!centerIdPattern.test(centerId) || typeof idempotencyKey !== "string" || !idempotencyKey.trim())
       throw new BoApiError(400, "Chọn cơ sở được cấp quyền và khóa yêu cầu hợp lệ.", null, true);
     const response = await fetch(`/api/bo/student-intakes/center?centerId=${encodeURIComponent(centerId)}`, {

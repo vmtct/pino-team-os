@@ -5,8 +5,8 @@ import { BoQuickView } from "./BoQuickView";
 import { useBoCenterSelection } from "./BoCenterSelection";
 import { PropertySections, type CreateDrawerField } from "@/app/components/workspace-renderer/Properties";
 import type { BoField, BoModule, BoRecord, BoValue } from "@/lib/bo-registration";
-import { BoApiError, type BoStudentIntakeCreateInput } from "@/lib/bo-api";
-import { studentIntakeCenterApi } from "@/lib/bo-student-intake-center-client";
+import { BoApiError } from "@/lib/bo-api";
+import { studentIntakeCenterApi, type BoCenterStudentIntakeCreateInput as BoStudentIntakeCreateInput } from "@/lib/bo-student-intake-center-client";
 import type { BoParentSearchResult } from "@/lib/bo-model";
 
 type ParentResults =
