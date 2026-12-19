@@ -37,8 +37,8 @@
 .path2917 .media{display:flex;gap:8px;align-items:center}
 .path2917 .media :is(img,video){width:72%;max-height:140px;object-fit:contain}
 
-[data-tos-mobile-frame=classroom]:has(.path2917) [data-tos-slot~=shell]{padding-inline:0!important;width:100%;max-width:var(--tos-mobile-max)}
-[data-tos-mobile-frame=classroom]:has(.path2917) [data-tos-slot~=phone]{width:100%!important;max-width:var(--tos-mobile-max)!important;margin-inline:auto!important}
+[data-tos-mobile-frame=classroom]:has(.path2917) [data-tos-slot~=shell]{padding-inline:0;width:100%;max-width:var(--tos-mobile-max)}
+[data-tos-mobile-frame=classroom]:has(.path2917) [data-tos-slot~=phone]{width:100%;max-width:var(--tos-mobile-max);margin-inline:auto}
 
 .path2917 .find2917 input[type=search]{width:100%;min-width:0;border-radius:10px;padding:10px;border:1px solid var(--tos-color-border);font-size:16px;background:var(--tos-color-surface);color:inherit}
 .path2917 .find2917 select{width:60%;padding:8px}
@@ -47,7 +47,7 @@
 .path2917 .matches button:disabled{opacity:.68}
 .path2917 .matches .row{padding:9px 2px}
 
-header:has(.academicTitle){display:flex!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;gap:4px!important;padding:0 8px!important}
+header:has(.academicTitle){display:flex;height:44px;min-height:44px;flex:0 0 44px;gap:4px;padding:0 8px}
 .academicTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:16px;min-width:0}
 .path2917 .heading2917,.path2917 .link2917,.path2917 .rail button,.modes2917 button{background:transparent;color:inherit;border:none;padding:0;text-align:left}
 .path2917 .heading2917{display:flex;justify-content:space-between;align-items:center}
@@ -61,7 +61,7 @@ header:has(.academicTitle){display:flex!important;height:44px!important;min-heig
 
 /* PAP-2917 • Academic hierarchy */
 .path2917{gap:12px;color:var(--tos-color-ink);line-height:1.5}
-.path2917 article,.path2917.students details.previous2917{border:1px solid var(--tos-color-border);border-radius:14px;padding:12px;gap:9px;box-shadow:0 2px 4px #172b3806}
+.path2917 article,.path2917.students details.previous2917{border:1px solid var(--tos-color-border);border-radius:14px;padding:12px;gap:9px;box-shadow:var(--tos-shadow-card)}
 .path2917 :is(h2,h3,b){color:var(--tos-color-night)}
 .path2917 h3{font-size:17px;line-height:1.35;letter-spacing:-.25px}
 .path2917 .quiet,.path2917 small{color:var(--tos-color-muted);font-size:13px;letter-spacing:0}
@@ -79,8 +79,8 @@ header:has(.academicTitle){display:flex!important;height:44px!important;min-heig
 .path2917 .rail button[data-state=done]{color:var(--tos-color-success-text);border-color:var(--tos-color-success)}
 .path2917 .rail button[data-state=now]{border-color:var(--tos-color-classroom-action);color:var(--tos-color-warning-text);background:var(--tos-color-warning-bg);font-weight:700;border-radius:0 0 8px 8px}
 .path2917 .rail button[aria-pressed=true]{outline:1px solid var(--tos-color-warning-text);outline-offset:-1px}
-.path2917 article.current2917{gap:6px;background:var(--tos-color-night);border-color:var(--tos-color-night);color:white}
-.path2917 .current2917 :is(h3,strong){color:white;font-size:18px}
+.path2917 article.current2917{gap:6px;background:var(--tos-color-night);border-color:var(--tos-color-night);color:var(--tos-color-inverse)}
+.path2917 .current2917 :is(h3,strong){color:var(--tos-color-inverse);font-size:18px}
 .path2917 .current2917 :is(small,svg){color:var(--tos-color-classroom-action)}
 .path2917 .current2917 .quiet{color:var(--tos-color-border)}
 .path2917 .current2917 progress::-webkit-progress-value{background:var(--tos-color-classroom-action)}
@@ -167,8 +167,8 @@ header:has(.academicTitle){display:flex!important;height:44px!important;min-heig
 .path2917 .pte-journey p{font-size:14px;color:var(--tos-color-muted)}
 
 /* PAP-2917 R3 – four tabs, learner choice, unified diary */
-[role=tablist]:has(>#tos-classroom-tab-course){display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-flow:column!important;gap:0!important;align-items:stretch!important}
-[role=tablist]:has(>#tos-classroom-tab-course)>button{min-width:0!important;width:100%;white-space:nowrap;font-size:clamp(10px,3.3vw,13px)!important;line-height:1.25;padding-inline:1px!important}
+[role=tablist]:has(>#tos-classroom-tab-course){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:column;gap:0;align-items:stretch}
+[role=tablist]:has(>#tos-classroom-tab-course)>button{min-width:0;width:100%;white-space:nowrap;font-size:clamp(10px,3.3vw,13px);line-height:1.25;padding-inline:1px}
 .path2917 .elective-card{min-height:70px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:12px;width:100%;border:1px solid var(--tos-color-border);border-radius:12px;background:var(--tos-color-surface);color:var(--tos-color-ink)}
 .path2917 .elective-card>span:first-child{min-width:0;display:grid;gap:5px}
 .path2917 .elective-card b{font-size:16px}.path2917 .elective-card small{font-size:13px;font-weight:400;color:var(--tos-color-muted)}
@@ -250,8 +250,8 @@ header:has(.academicTitle){display:flex!important;height:44px!important;min-heig
 .path2917.diaries details summary:after{content:"›";font-size:19px;color:var(--tos-color-muted)}
 .path2917.diaries details[open] summary:after{transform:rotate(90deg)}
 .path2917 :is(button,a,summary,input,select,textarea):focus-visible{outline:2px solid var(--tos-color-info-text);outline-offset:2px}
-[role=tablist]:has(>#tos-classroom-tab-course)>button{min-height:48px!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:clamp(11px,3.3vw,13px)!important;line-height:1.2!important;color:var(--tos-color-ink)!important;font-weight:500}
-[role=tablist]:has(>#tos-classroom-tab-course)>button[aria-selected=true]{color:var(--tos-color-warning-text)!important;font-weight:700;box-shadow:inset 0 2px 0 var(--tos-color-classroom-action)}
+[role=tablist]:has(>#tos-classroom-tab-course)>button{min-height:48px;display:flex;align-items:center;justify-content:center;font-size:clamp(11px,3.3vw,13px);line-height:1.2;color:var(--tos-color-ink);font-weight:500}
+[role=tablist]:has(>#tos-classroom-tab-course)>button[aria-selected=true]{color:var(--tos-color-warning-text);font-weight:700;box-shadow:inset 0 2px 0 var(--tos-color-classroom-action)}
 }
 .pap2917-review {display:flex;flex-direction:column;min-height:0;flex:1;background:var(--tos-color-canvas);overflow:hidden}
 .pap2917-review .review-content{overflow-y:auto;min-height:0;flex:1;padding:9px 8px}
@@ -260,6 +260,6 @@ header:has(.academicTitle){display:flex!important;height:44px!important;min-heig
 .pap2917-review .review-header{display:flex;align-items:center;gap:10px;min-height:50px;background:var(--tos-color-surface);padding:6px 9px;border-bottom:1px solid var(--tos-color-border)}
 .pap2917-review .review-header button{min-width:44px;min-height:44px}
 .pap2917-review .review-header h1{font-size:16px;margin:0}
-.pap2917-review .review-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;flex-shrink:0}
+.pap2917-review .review-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;flex-shrink:0}
 .pap2917-review .review-nav button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:48px;min-width:0;padding:2px;white-space:nowrap;font-size:clamp(10px,3.3vw,13px);background:transparent;border:0;color:var(--tos-color-ink)}
 .pap2917-review .review-nav button[aria-selected=true]{color:var(--tos-color-warning-text);font-weight:700;box-shadow:inset 0 2px 0 var(--tos-color-classroom-action)}
