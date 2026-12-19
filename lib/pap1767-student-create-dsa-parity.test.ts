@@ -36,7 +36,7 @@ test("PAP-1767 shared View/Create Drawer renders typed editable Student fields a
   assert.match(html, /id="drawer"/);
   assert.match(html, /data-tdd-shell="drawer"/);
   assert.match(html, /data-tdd-properties="drawer"/);
-  for (const field of ["name","birthDate","relationshipType","parentMode","parentQuery","selectedParentId"]) {
+  for (const field of ["name","birthDate","gender","relationshipType","parentMode","parentQuery","selectedParentId"]) {
     assert.ok(html.includes('data-tdd-field="' + field + '"'), "missing row " + field);
   }
   assert.match(html, /aria-label="Sửa Học viên"/);
