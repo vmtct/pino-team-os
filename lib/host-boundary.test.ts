@@ -630,3 +630,21 @@ test("PAP-2186 exact revision-bound Avatar World preview ingress",()=>{
  assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root+"/commands","POST"),{action:"next"});
  assert.deepEqual(decideHostBoundary(BO_STAGING_HOSTNAME,root+"/commands","GET"),{action:"not_found"});
 });
+
+test("PAP-2524 exact BO Staging private lesson mapping ingress only", () => {
+  const mission = "0198d050-56c1-7ac5-b9ab-b0e45d912345";
+  const path = "/api/bo/learning/missions/" + mission + "/lesson-source";
+  for (const method of ["GET", "PATCH"]) {
+    assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME, path, method).action, "next");
+    for (const host of [BO_HOSTNAME, HO_STAGING_HOSTNAME, TOS_STAGING_HOSTNAME, TOS_HOSTNAME, "localhost", "preview.workers.dev"]) {
+      assert.equal(decideHostBoundary(host, path, method).action, "not_found");
+    }
+  }
+  for (const method of ["HEAD", "POST", "PUT", "DELETE", "OPTIONS"]) {
+    assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME, path, method).action, "not_found");
+  }
+  for (const malformed of [path + "/", path + "/child", path.replace(mission, "bad"), path.replace(mission, mission.toUpperCase()), path.replace("lesson-source", "Lesson-Source")]) {
+    assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME, malformed, "GET").action, "not_found");
+    assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME, malformed, "PATCH").action, "not_found");
+  }
+});

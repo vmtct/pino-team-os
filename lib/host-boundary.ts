@@ -71,6 +71,12 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   if (pathname.startsWith("/api/bo/") && (matchStaffRegistrationEvidencePath(pathname.slice("/api/bo/".length)) || matchStaffCurrentProfilePath(pathname.slice("/api/bo/".length)))) {
     return { action: hostname === BO_STAGING_HOSTNAME && method === "GET" ? "next" : "not_found" };
   }
+  // PAP-2524: only the dedicated, authenticated lesson-mapping field on BO Staging.
+  // The route and Core retain exact QA fixture, actor, Center, root, CAS and audit checks.
+  if (/^\/api\/bo\/learning\/missions\/[^/]*\/lesson-source(?:\/|$)/i.test(pathname)) {
+    const exact = /^\/api\/bo\/learning\/missions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/lesson-source$/.test(pathname);
+    return { action: hostname === BO_STAGING_HOSTNAME && exact && (method === "GET" || method === "PATCH") ? "next" : "not_found" };
+  }
   // PAP-2489 exact Checklist ingress; facade independently checks runtime, actor and scope.
   const checklist = checklistRuntimeHostDecision(hostname, pathname, method);
   if(checklist)return {action:checklist};
