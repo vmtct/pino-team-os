@@ -15,7 +15,7 @@ test("canonical Wearing renders exact BO stack and normalized calibration",()=>{
  assert.deepEqual(layers.map(l=>l.slot),["BACK","CHAR_BASE","OUTFIT","HAIR","FACE","HEADWEAR"]);
  assert.deepEqual(WEARING_RENDER_STACK,["AURA_GROUND","AURA_BACK","BACK","CHAR_BASE","OUTFIT","HAIR","FACE","HEADWEAR","PATH_MARK"]);
  const l=layers.find(x=>x.slot==="HEADWEAR")!;
- assert.equal(l.itemId,hat.itemId);assert.equal(l.x,148.5);assert.equal(l.y,192);assert.equal(l.scale,.4);assert.equal(l.rotation,5);
+ assert.equal(l.itemId,hat.itemId);assert.equal(l.x,162);assert.equal(l.y,153.60000000000002);assert.equal(l.scale,.4);assert.equal(l.rotation,5);
  assert.equal(layers.find(x=>x.slot==="CHAR_BASE")!.opacity,.35);
 });
 test("extra catalog offer is never painted until Wearing version actually changes",()=>{
@@ -37,6 +37,6 @@ test("missing media, duplicate IDs, unready base, wrong slot and malformed calib
 test("renderer only consumes exact Wearing projection and embedded media",()=>{
  const s=readFileSync("app/components/tos-vnext/StudentHouseWearingSprite.tsx","utf8");
  assert.match(s,/projectGiftWearing\(wearing,media\)/);
- assert.match(s,/data-wearing-version=\{wearing.version\}/);
+ assert.match(s,/wearingVersion:wearing.version/);
  assert.doesNotMatch(s,/giftReceipt|selectedItem|fetch\(|localStorage|sessionStorage|https?:\/\//);
 });

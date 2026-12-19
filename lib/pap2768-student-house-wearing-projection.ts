@@ -3,10 +3,11 @@
  * No catalog URL, legacy Character Variant, ownership writer or request receipt.
  */
 import {GIFT_WEAR_SLOTS,type GiftWearSlot,type GiftWearing} from "./pap2768-student-house-async-review";
+import {AVATAR_CANVAS,avatarItemGeometry} from "./pinoria-avatar-calibration";
 import type {DressingItem} from "./pinoria-tv-dressing-read";
 // Same public base as app/components/pinoria/SelfLoadoutPreview.tsx.
 export const CANONICAL_CHAR_BASE_URL="https://assets.pinohouse.art/pinoria/char-base.png";
-export const WEARING_CANVAS={width:270,height:480} as const;
+export const WEARING_CANVAS=AVATAR_CANVAS;
 export const WEARING_RENDER_STACK=["AURA_GROUND","AURA_BACK","BACK","CHAR_BASE","OUTFIT","HAIR","FACE","HEADWEAR","PATH_MARK"] as const;
 type ImageBytes=DressingItem["image"];
 export type WearingMedia=Readonly<{
@@ -49,7 +50,7 @@ function projectWithBase(wearing:GiftWearing|null,items:readonly WearingMedia[],
   if(slot==="CHAR_BASE"){out.push({key:"CHAR_BASE",slot,itemId:null,src:base,opacity:.35,x:135,y:240,scale:1,rotation:0});continue;}
   const itemId=wearing.slots[slot];if(itemId===null)continue;
   const i=map.get(itemId);if(!i||i.slot!==slot)return null;
-  out.push({key:slot+":"+i.itemId+":"+i.revision,slot,itemId,src:src(i.image),opacity:1,x:135+i.positionX*135,y:240+i.positionY*240,scale:i.scale,rotation:i.rotationDegrees??0});
+  out.push({key:slot+":"+i.itemId+":"+i.revision,slot,itemId,src:src(i.image),opacity:1,...avatarItemGeometry(i)!,scale:i.scale,rotation:i.rotationDegrees??0});
  }
  return out;
 }

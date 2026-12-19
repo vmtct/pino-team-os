@@ -1,8 +1,7 @@
 "use client";
-import {markTvWing} from "@/lib/pap2926-tv-wing";
+import {SharedAvatarSprite} from "@/app/components/pinoria/SharedAvatarSprite";
 import {useEffect,useRef,useState} from "react";
 import {canReadTvAvatar,presenceAvatarScopes,tvAvatarKey,loadAvatarFrame,type AvatarFrame,type AvatarScope} from "@/lib/pap1380-tv-presence-avatar";
-import {tvAvatarViewport} from "@/lib/pap1380-house-avatar-viewport";
 import type {PresenceActor} from "./presence-contract";
 export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,actors:readonly PresenceActor[],enabled:boolean){
  const on=enabled&&typeof window!=="undefined"&&canReadTvAvatar(centerId,policyRef,window.location.host);
@@ -36,9 +35,6 @@ export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,a
  return {enabled:on,frame:(s:Pick<AvatarScope,"selfId"|"sourceType"|"sourceId">)=>{const k=tvAvatarKey(s);return allowed.has(k)?frames.get(k):undefined}};
 }
 export function TvPresenceAvatarSprite({frame,className,houseSquare=false}:{frame:AvatarFrame;className?:string;houseSquare?:boolean}){
- return <svg {...tvAvatarViewport(houseSquare)} data-house-square={houseSquare?"true":undefined} preserveAspectRatio="xMidYMid meet" className={className} role="img" aria-label="Avatar" data-character-state="canonical-self">
-  {frame.layers.map(l=><g key={l.slot} data-wearing-slot={l.slot} opacity={l.opacity} transform={`translate(${l.x} ${l.y}) rotate(${l.rotation}) scale(${l.scale})`}>
-   <image href={l.src} onLoad={l.slot==="BACK" || l.slot==="AURA_BACK" ? event=>{void markTvWing(event.currentTarget)} : undefined} x={l.imageX} y={l.imageY} width={l.width} height={l.height} preserveAspectRatio={l.slot==="CHAR_BASE"?"none":"xMidYMid meet"} aria-hidden="true"/>
-  </g>)}
- </svg>;
+ const layers=frame.layers.filter(l=>l.slot!=="CHAR_BASE").map(l=>({...l,key:l.slot,preserveAspectRatio:"xMidYMid meet" as const}));
+ return <SharedAvatarSprite layers={layers} mode="aura" revisionKey={frame.fingerprint} className={className} houseSquare={houseSquare} identity={{characterState:"canonical-self"}}/>;
 }

@@ -1,4 +1,6 @@
 /** PAP-1380: read-only Cần Thơ Staging logical TV Self composition. */
+import {avatarItemGeometry} from "./pinoria-avatar-calibration";
+export {avatarItemGeometry} from "./pinoria-avatar-calibration";
 import {WEARING_RENDER_STACK} from "./pap2768-student-house-wearing-projection";
 import type {PresenceActor,PresenceActorType,PresenceSourceType} from "../app/pinoria-tv/presence-contract";
 const CENTER="01a208c1-8909-7aee-891b-109558e986f9";
@@ -54,12 +56,6 @@ export function parseAvatarMedia(value:unknown,fingerprint:string,slot:Slot):str
  const padding=i.bytesBase64.endsWith("==")?2:i.bytesBase64.endsWith("=")?1:0;
  if(i.bytesBase64.length/4*3-padding!==i.byteSize)return null;
  return "data:"+i.mimeType+";base64,"+i.bytesBase64;
-}
-// Exact BO SelfLoadoutPreview drawCalibratedItem: 270x480 centered contain, 50%/52% origin.
-export function avatarItemGeometry(l:Pick<Layer,"positionX"|"positionY">,size:AvatarMediaSize){
- if(!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<=0||size.height<=0)return null;
- const fit=Math.min(270/size.width,480/size.height),width=size.width*fit,height=size.height*fit;
- return {x:135+l.positionX*270,y:480*.52+l.positionY*480,imageX:(270-width)/2-135,imageY:(480-height)/2-480*.52,width,height};
 }
 export function composeAvatarFrame(frame:AvatarDescriptor,media:ReadonlyMap<Slot,DecodedAvatarMedia>):AvatarFrame|null{
  const layers:AvatarLayer[]=[];
