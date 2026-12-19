@@ -32,14 +32,14 @@ export function FacePreview({base,eye,onEye,disabled=false}:{
   useEffect(()=>{
     if(!ready||mode!=="Tự động")return;
     let timer:number;
-    const wait=()=>{timer=window.setTimeout(()=>close(Math.random()<0.12),3000+Math.random()*4000);};
+    const wait=()=>{timer=window.setTimeout(()=>close(Math.random()<0.5),3000+Math.random()*2000);};
     const close=(twice:boolean)=>{
       setBlink(true);
       timer=window.setTimeout(()=>{
         setBlink(false);
         if(twice)timer=window.setTimeout(()=>close(false),130);
         else wait();
-      },100+Math.random()*50);
+      },150+Math.random()*150);
     };
     wait();
     return ()=>window.clearTimeout(timer);
