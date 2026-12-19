@@ -150,7 +150,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
       }
       const common = {
         displayName: studentName.trim(), ...parsedBirthDate.value, ...(gender ? { gender } : {}),
-        relationshipType, effectiveFrom: new Date().toISOString(),
+        relationshipType,
       };
       currentAttempt = {
         idempotencyKey: crypto.randomUUID(),

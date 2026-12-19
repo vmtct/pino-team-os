@@ -125,7 +125,7 @@ test("PAP-2940 BFF forwards Facebook free text and Zalo phone only through selec
     return { status: 201, body: { data: result }, requestId: "social-intake-201" };
   } };
   for (const [contactType, contactValue] of [["FACEBOOK", "Parent profile / free text"], ["ZALO", "0912345678"]]) {
-    const body: Record<string, unknown> = { displayName: data.displayName, birthYear: data.birthYear, birthMonth: data.birthMonth, birthDay: data.birthDay, birthPrecision: data.birthPrecision, relationshipType: data.relationshipType, effectiveFrom: data.effectiveFrom, guardianDisplayName: "Parent Fixture", gender: "FEMALE", contactType, contactValue };
+    const body: Record<string, unknown> = { displayName: data.displayName, birthYear: data.birthYear, birthMonth: data.birthMonth, birthDay: data.birthDay, birthPrecision: data.birthPrecision, relationshipType: data.relationshipType, guardianDisplayName: "Parent Fixture", gender: "FEMALE", contactType, contactValue };
     const response = await handleBoWriteRequest(post("?centerId=" + center, body, "pap2940-" + contactType), env(binding), path);
     assert.equal(response.status, 201);
     assert.deepEqual(forwarded.at(-1), { method: "POST", path, body, resource: { centerId: center }, idempotencyKey: "pap2940-" + contactType });
