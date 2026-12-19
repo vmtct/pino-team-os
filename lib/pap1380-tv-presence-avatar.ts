@@ -1,5 +1,5 @@
 /** PAP-1380: read-only Cần Thơ Staging logical TV Self composition. */
-import {CANONICAL_CHAR_BASE_URL,WEARING_RENDER_STACK} from "./pap2768-student-house-wearing-projection";
+import {WEARING_RENDER_STACK} from "./pap2768-student-house-wearing-projection";
 import type {PresenceActor,PresenceActorType,PresenceSourceType} from "../app/pinoria-tv/presence-contract";
 const CENTER="01a208c1-8909-7aee-891b-109558e986f9";
 const ROOT="/api/tos-learning/pinoria/tv-policies/house-ambient/avatar-frame";
@@ -64,7 +64,8 @@ export function avatarItemGeometry(l:Pick<Layer,"positionX"|"positionY">,size:Av
 export function composeAvatarFrame(frame:AvatarDescriptor,media:ReadonlyMap<Slot,DecodedAvatarMedia>):AvatarFrame|null{
  const layers:AvatarLayer[]=[];
  for(const slot of WEARING_RENDER_STACK){
-  if(slot==="CHAR_BASE"){layers.push({slot,src:CANONICAL_CHAR_BASE_URL,x:135,y:240,scale:1,rotation:0,opacity:.35,imageX:-135,imageY:-240,width:270,height:480});continue;}
+  // CHAR_BASE is a calibration reference, not worn media. Never paint it on live TV.
+  if(slot==="CHAR_BASE")continue;
   const l=frame.layers.find(x=>x.slot===slot);if(!l)continue;
   const item=media.get(slot);if(!item||!/^data:image\/(png|webp);base64,/.test(item.src))return null;
   const geometry=avatarItemGeometry(l,item);if(!geometry)return null;
@@ -72,7 +73,7 @@ export function composeAvatarFrame(frame:AvatarDescriptor,media:ReadonlyMap<Slot
  }
  return {fingerprint:frame.fingerprint,layers};
 }
-// Decode each exact media URL before committing any sprite, including the public base.
+// Decode each exact worn media URL before committing any sprite.
 export function decodeAvatarMedia(src:string,signal:AbortSignal):Promise<AvatarMediaSize>{
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(Error("AVATAR_DECODE_ABORTED"));return;}
@@ -96,7 +97,7 @@ export async function loadAvatarFrame(scope:AvatarScope,signal:AbortSignal,previ
   }));
   if(signal.aborted||entries.some(([,v])=>v===null))return null;
   const valid=entries.filter((e):e is readonly [Slot,string]=>e[1]!==null);
-  const [,decoded]=await Promise.all([decode(CANONICAL_CHAR_BASE_URL,signal),Promise.all(valid.map(async ([slot,src])=>[slot,{src,...await decode(src,signal)}] as const))]);
+  const decoded=await Promise.all(valid.map(async ([slot,src])=>[slot,{src,...await decode(src,signal)}] as const));
   if(signal.aborted)return null;
   return composeAvatarFrame(frame,new Map(decoded));
  }catch{return null}
