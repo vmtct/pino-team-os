@@ -48,7 +48,7 @@ test("PAP-2915 House enlargement preserves the mesh foot marker at every depth",
  }
 });
 
-test("shared live adapters exclude calibration and preserve source-specific image geometry",()=>{
+test("shared live adapters exclude calibration and preserve canonical contain image geometry",()=>{
  const base={x:135,y:240,scale:1,rotation:0,opacity:.35,src:"/calibration.png"};
  const face={...base,opacity:1,src:"/open.png"};
  const frame={fingerprint:"r1",layers:[{...base,slot:"CHAR_BASE" as const,imageX:-135,imageY:-240,width:270,height:480},{...face,slot:"FACE" as const,imageX:-120,imageY:-120,width:240,height:240}]};
@@ -60,7 +60,7 @@ test("shared live adapters exclude calibration and preserve source-specific imag
  assert.match(gift,/data-canonical-wearing="qa"/);
  for(const html of [tv,gift]){assert.match(html,/pinoria-shared-avatar/);assert.doesNotMatch(html,/calibration\.png|data-wearing-slot="CHAR_BASE"/);assert.match(html,/href="\/open\.png"/);}
  assert.match(tv,/width="240" height="240" preserveAspectRatio="xMidYMid meet"/);
- assert.match(gift,/width="270" height="480" preserveAspectRatio="none"/);
+ assert.match(gift,/width="270" height="480" preserveAspectRatio="xMidYMid meet"/);
  const preview=renderToStaticMarkup(createElement(StudentHouseProjectedWearingSprite,{wearing,layers,includeCalibrationReference:true}));
  assert.match(preview,/data-wearing-slot="CHAR_BASE"/);
 });

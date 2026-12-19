@@ -4,6 +4,7 @@
  * Feature CSS constrains display size only; no synthetic Item, arbitrary R2 key or z editing.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {avatarItemGeometry,AVATAR_CANVAS} from "@/lib/pinoria-avatar-calibration";
 import styles from "./SelfLoadoutPreview.module.css";
 import {finishAtomicSelfFrame,type AtomicSelfFrame} from "./atomic-self-preview-plan";
 
@@ -14,7 +15,7 @@ type PreviewData={version:number;slots:Record<Slot,Snapshot|null>;renderStack:re
 type SetPreviewData={setItemId:string;version:number;members:readonly (Snapshot & {slot:string})[]};
 const isSlot=(layer:string):layer is Slot=>(SLOTS as readonly string[]).includes(layer);
 const BASE_URL="https://assets.pinohouse.art/pinoria/char-base.png"; // S1 public asset: verified 200 image/png.
-const WIDTH=270, HEIGHT=480; // Portrait 9:16; geometry is rendering, not DS color/style policy.
+const {width:WIDTH,height:HEIGHT}=AVATAR_CANVAS; // Portrait 9:16; geometry is rendering, not DS color/style policy.
 
 function safe(item:Snapshot):boolean {
   return Number.isFinite(item.positionX)&&item.positionX>=-1&&item.positionX<=1 &&
@@ -27,17 +28,13 @@ function drawCalibratedItem(
   img:HTMLImageElement,
   item:Snapshot,
 ) {
-  // Match HO's centered contain and 50% 52% transform origin on the 9:16 stage.
-  const fit=Math.min(WIDTH/img.naturalWidth,HEIGHT/img.naturalHeight);
-  const width=img.naturalWidth*fit;
-  const height=img.naturalHeight*fit;
-  const originX=WIDTH/2;
-  const originY=HEIGHT*.52;
+  const geometry=avatarItemGeometry(item,{width:img.naturalWidth,height:img.naturalHeight});
+  if(!geometry)return;
   ctx.save();
-  ctx.translate(originX+item.positionX*WIDTH,originY+item.positionY*HEIGHT);
+  ctx.translate(geometry.x,geometry.y);
   ctx.rotate(((item.rotationDegrees??0)*Math.PI)/180);
   ctx.scale(item.scale,item.scale);
-  ctx.drawImage(img,(WIDTH-width)/2-originX,(HEIGHT-height)/2-originY,width,height);
+  ctx.drawImage(img,geometry.imageX,geometry.imageY,geometry.width,geometry.height);
   ctx.restore();
 }
 function imageFrom(src:string,signal:AbortSignal):Promise<HTMLImageElement>{
