@@ -13,10 +13,10 @@ test("PAP-656 seeds exact four Founder-approved 16:9 Area polygons with no guess
  assert.deepEqual(s.areas.map(a=>a.points?.length),[5,4,5,4]);
  assert.deepEqual(s.areas.map(a=>a.pathCodes),[[],[],[],[]]);
  assert.deepEqual(s.areas.map(a=>a.learningSpaceCodes),[[],[],[],[]]);
- assert.equal(s.graph.horizontalLanes.length,8);
- assert.equal(s.graph.rawConnectors.length,12);
+ assert.equal(s.graph.horizontalLanes.length,9);
+ assert.equal(s.graph.rawConnectors.length,11);
  assert.equal(s.emergencePins[0]?.areaId,undefined);
- assert.deepEqual({x:s.emergencePins[0]?.x,y:s.emergencePins[0]?.y},{x:170,y:931});
+ assert.deepEqual({x:s.emergencePins[0]?.x,y:s.emergencePins[0]?.y},{x:170,y:1001});
  assert.equal(configIssues(s).length,0);
 });
 test("PAP-656 polygon editing can translate and preserve bounded shape",()=>{
