@@ -2,6 +2,7 @@
 import { BoApiError } from "./bo-api-error";
 import { recoverInvalidStaffPasswordSession } from "./staff-session-recovery";
 import type { BoParentSearchResult } from "./bo-model";
+export type BoCenterParentSearchResult = BoParentSearchResult & { contactChannels?: Array<{ id: string; type: "FACEBOOK" | "ZALO"; value: string }> };
 import type { BoStudentIntakeCreateInput } from "./bo-api";
 export type BoCenterStudentIntakeCreateInput = Pick<BoStudentIntakeCreateInput, "displayName" | "birthYear" | "birthMonth" | "birthDay" | "birthPrecision" | "relationshipType" | "effectiveFrom"> & { gender?: "MALE" | "FEMALE" | null } & ({ existingParentUserId: string } | { existingParentUserId?: null; guardianDisplayName: string | null; contactType: "PHONE" | "EMAIL" | "FACEBOOK" | "ZALO"; contactValue: string });
 
@@ -38,13 +39,13 @@ async function readEnvelope<T>(response: Response, fallback: string): Promise<T>
 
 /** A selected Center is only a hint; the Core BFF remains responsible for effective ACL. */
 export const studentIntakeCenterApi = {
-  parentsInCenter(centerId: string, query = "", limit = 20): Promise<BoParentSearchResult[]> {
+  parentsInCenter(centerId: string, query = "", limit = 20): Promise<BoCenterParentSearchResult[]> {
     if (!centerIdPattern.test(centerId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 25 ||
         typeof query !== "string" || query.length > 160)
       throw new BoApiError(400, "Chọn một cơ sở hợp lệ để tìm phụ huynh.", null, true);
     const path = `identity/parents/center-search?centerId=${encodeURIComponent(centerId)}&limit=${limit}&query=${encodeURIComponent(query)}`;
     return fetch(`/api/bo/${path}`, { cache: "no-store" })
-      .then(response => readEnvelope<BoParentSearchResult[]>(response, "Không thể tìm phụ huynh trong cơ sở."));
+      .then(response => readEnvelope<BoCenterParentSearchResult[]>(response, "Không thể tìm phụ huynh trong cơ sở."));
   },
 
   async createStudentIntakeInCenter(centerId: string, body: BoCenterStudentIntakeCreateInput, idempotencyKey: string): Promise<IntakeResult> {

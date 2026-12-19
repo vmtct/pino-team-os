@@ -6,8 +6,7 @@ import { useBoCenterSelection } from "./BoCenterSelection";
 import { PropertySections, type CreateDrawerField } from "@/app/components/workspace-renderer/Properties";
 import type { BoField, BoModule, BoRecord, BoValue } from "@/lib/bo-registration";
 import { BoApiError } from "@/lib/bo-api";
-import { studentIntakeCenterApi, type BoCenterStudentIntakeCreateInput as BoStudentIntakeCreateInput } from "@/lib/bo-student-intake-center-client";
-import type { BoParentSearchResult } from "@/lib/bo-model";
+import { studentIntakeCenterApi, type BoCenterStudentIntakeCreateInput as BoStudentIntakeCreateInput, type BoCenterParentSearchResult as BoParentSearchResult } from "@/lib/bo-student-intake-center-client";
 
 type ParentResults =
   | { state: "loading" }
@@ -236,7 +235,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
       id: "student-create-parent-query", value: parentQuery,
       onChange: v => { setParentQuery(v); setSelectedParentId(null); setParentResults({ state: "loading" }); setError(""); },
       control: <input id="student-create-parent-query" className="edit-input"
-        aria-label="Tìm theo tên, SĐT hoặc email" type="search" placeholder="Tên, SĐT hoặc email"
+        aria-label="Tìm theo tên, SĐT, email hoặc kênh liên hệ" type="search" placeholder="Tên, SĐT, email, Facebook hoặc Zalo"
         value={parentQuery} disabled={locked}
         onChange={e => { setParentQuery(e.target.value); setSelectedParentId(null); setParentResults({ state: "loading" }); setError(""); }} />,
     },
@@ -252,9 +251,8 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
             onClick={() => { setSelectedParentId(item.parent.id); setError(""); }}>
             <span className="option-check" aria-hidden="true">{item.parent.id === selectedParentId ? "✓" : "＋"}</span>
             {item.parent.displayName || "Parent chưa đặt tên"}
-            <small>{item.contacts.map(contact =>
-              (contact.identifierType === "PHONE" ? "SĐT" : "Email") + " · " + contact.normalizedValue
-            ).join(" · ") || "Chưa có contact active"}</small>
+            <small>{[...item.contacts.map(contact =>
+              (contact.identifierType === "PHONE" ? "SĐT" : "Email") + " · " + contact.normalizedValue), ...(item.contactChannels ?? []).map(channel => (channel.type === "FACEBOOK" ? "Facebook" : "Zalo") + " · " + channel.value)].join(" · ") || "Chưa có contact active"}</small>
           </button>) : null}
       </div>,
     },
