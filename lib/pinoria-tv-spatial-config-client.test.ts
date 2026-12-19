@@ -22,8 +22,8 @@ test("PAP-656 config query is scoped to a Center or DEFAULT, never body on GET",
 test("PAP-656 seed reuses saved 16:9 House graph and validates missing area lanes",()=>{
   const seeded=draftFromSavedGraph({horizontalLanes:graph.horizontalLanes as Lane[],rawConnectors:graph.rawConnectors as Connector[]});
   assert.deepEqual(seeded.canvas,{width:1920,height:1080});
-  assert.equal(seeded.graph.horizontalLanes.length,8);
-  assert.equal(seeded.graph.rawConnectors.length,12);
+  assert.equal(seeded.graph.horizontalLanes.length,9);
+  assert.equal(seeded.graph.rawConnectors.length,11);
   assert.deepEqual(configIssues(seeded),[]);
   seeded.areas.push({id:"area-a",bounds:{x:0,y:0,width:500,height:500},laneIds:["missing"],pathCodes:["ARTCHITECT"]});
   assert.ok(configIssues(seeded).some(e=>e.includes("missing lane")));
