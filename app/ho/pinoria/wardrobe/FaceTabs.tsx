@@ -10,7 +10,7 @@ export function FaceTabs({children,base,eye,onEye,disabled}:{
   const [selected,setSelected]=useState(0);
   const id=useId();
   return <div className={styles.panel}>
-    <div role="tablist" aria-label="Ảnh khuôn mặt" className={styles.actions}>
+    <div role="tablist" aria-label="Ảnh khuôn mặt" className={styles.actions+" ho-pi-base-controls"}>
       {["Default","Close Eye"].map((label,i)=><button key={label} id={id+"t"+i} role="tab"
         aria-controls={id+"p"+i} aria-selected={selected===i} tabIndex={selected===i?0:-1}
         type="button" className={selected===i?"primary-btn":"secondary-btn"} onClick={()=>setSelected(i)}

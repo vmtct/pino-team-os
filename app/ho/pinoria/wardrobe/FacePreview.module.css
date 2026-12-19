@@ -1,5 +1,5 @@
-.panel {display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
-.stage {display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,currentColor 5%,transparent)}
-.stage img {width:min(100%,240px);aspect-ratio:1;object-fit:contain}
-.actions {display:flex;flex-wrap:wrap;gap:6px}
-.panel input {max-width:100%}
+.panel {display:grid;gap:12px;min-width:0}
+.stage {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px) minmax(0,1fr)}
+.previewImage {width:100%;aspect-ratio:1}
+.actions {display:flex;gap:6px}
+.fileInput {max-width:100%}

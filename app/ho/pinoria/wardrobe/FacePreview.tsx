@@ -49,7 +49,7 @@ export function FacePreview({base,eye,onEye,disabled=false}:{
     <strong>Close Eye</strong>
     <small>Ảnh nhắm mắt dùng chung vị trí và tỉ lệ với ảnh mặc định.</small>
     <label>Ảnh nhắm mắt · Không bắt buộc
-      <input type="file" accept="image/png,image/webp" disabled={disabled} onChange={event=>{
+      <input className={styles.fileInput} type="file" accept="image/png,image/webp" disabled={disabled} onChange={event=>{
         const file=event.target.files?.[0];event.target.value="";
         if(!file)return;
         if(!["image/png","image/webp"].includes(file.type)||!file.size||file.size>10485760){
@@ -63,10 +63,10 @@ export function FacePreview({base,eye,onEye,disabled=false}:{
     }}>Xóa ảnh</button></div>}
     {!base&&<small>Chọn ảnh mặc định để xem trước.</small>}
     {(error||issue)&&<span role="alert">{error||issue}</span>}
-    {!!open?.width&&<div style={{overflow:"hidden"}} className={styles.stage}>
-      <img alt={showClosed?"Nhắm mắt":"Mở mắt"} src={showClosed?closed?.url:open.url}/>
+    {!!open?.width&&<div className={styles.stage}>
+      <span aria-hidden="true"/><img className={styles.previewImage} alt={showClosed?"Nhắm mắt":"Mở mắt"} src={showClosed?closed?.url:open.url}/><span aria-hidden="true"/>
     </div>}
-    <div className={styles.actions} role="group" aria-label="Xem trước">
+    <div className={styles.actions+" ho-pi-base-controls"} role="group" aria-label="Xem trước">
       {["Mở mắt","Nhắm mắt","Tự động"].map(label=><button key={label} type="button"
        disabled={!ready&&label!=="Mở mắt"} aria-pressed={(ready?mode:"Mở mắt")===label}
        className={(ready?mode:"Mở mắt")===label?"primary-btn":"secondary-btn"}
