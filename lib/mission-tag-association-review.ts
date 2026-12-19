@@ -20,7 +20,7 @@ export type AuthorizedMissionRead = Readonly<{
   id: string; version: number; status: "ACTIVE" | "INACTIVE"; pathProgramId: string;
 }>;
 export type AssociationReviewSnapshot = Readonly<{
-  mode: "M1B_EPHEMERAL_ASSOCIATION";
+  mode: "M1B_EPHEMERAL_ASSOCIATION" | "DURABLE_MISSION_ASSOCIATION";
   recordId: string; coreVersion: number; reviewRevision: number;
   status: "ACTIVE" | "INACTIVE"; tags: readonly MissionRegistryTag[];
 }>;

@@ -39,7 +39,7 @@ function textLabel(raw: unknown): raw is string {
   return typeof raw === "string" && !!raw.trim() && raw === raw.trim().normalize("NFC") &&
     [...raw].length <= 80 && !/[\x00-\x1f\x7f]/.test(raw);
 }
-function parseTag(raw: unknown): MissionRegistryTag {
+export function parseMissionRegistryTag(raw: unknown): MissionRegistryTag {
   const t = object(raw);
   if (typeof t.id !== "string" || !uuid.test(t.id) ||
       typeof t.key !== "string" || t.key.length > 64 || !validKey.test(t.key) ||
@@ -78,7 +78,7 @@ export async function readMissionRegistryPage(scope: MissionRegistryScope, pagin
     throw new BoApiError(400, "Trang danh mục nhãn không hợp lệ.", null);
   const data = object(await read(scope, GLOBAL_TAG_MANAGEMENT_ROOT + "?limit=" + limit + "&offset=" + offset, fetcher, signal));
   if (!Array.isArray(data.items) || data.items.length > limit) throw invalid();
-  const items = data.items.map(parseTag);
+  const items = data.items.map(parseMissionRegistryTag);
   if (items.some((t, i) => t.status !== "ACTIVE" || (i > 0 && orderOf(items[i - 1]!, t) >= 0)) ||
       new Set(items.map(t => t.id)).size !== items.length ||
       new Set(items.map(t => t.key)).size !== items.length) throw invalid();
@@ -110,7 +110,7 @@ export async function readMissionRegistry(scope: MissionRegistryScope, signal: A
  */
 export async function readMissionRegistryDefinition(scope: MissionRegistryScope, id: string, signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<MissionRegistryTag> {
   if (!uuid.test(id)) throw new BoApiError(400, "ID nhãn không hợp lệ.", null);
-  const tag = parseTag(await read(scope, GLOBAL_TAG_MANAGEMENT_ROOT + "/" + id, fetcher, signal));
+  const tag = parseMissionRegistryTag(await read(scope, GLOBAL_TAG_MANAGEMENT_ROOT + "/" + id, fetcher, signal));
   if (tag.id !== id) throw invalid();
   return tag;
 }

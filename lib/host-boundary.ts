@@ -430,6 +430,8 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
       return { action: method === "GET" ? "next" : "not_found" };
     // PAP-1207: exact HO GLOBAL MissionDefinition writer only; Core rechecks GLOBAL Founder.
     if (p === "/api/ho/learning/missions") return { action: method === "POST" ? "next" : "not_found" };
+    if (/^\/api\/ho\/learning\/missions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/tags$/.test(p))
+      return { action: method === "GET" || method === "PUT" ? "next" : "not_found" };
     // PAP-1207: exact Founder Mission audit GET; no other verbs or descendant paths.
     if (/^\/api\/ho\/learning\/missions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/history$/.test(p))
       return { action: method === "GET" ? "next" : "not_found" };
