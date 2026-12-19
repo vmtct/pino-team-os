@@ -1,0 +1,19 @@
+﻿/** PAP-2170 i3 local native review build; no publication or live credentials. */
+import {build} from "esbuild";import fs from "node:fs";import path from "node:path";import crypto from "node:crypto";import {execFileSync} from "node:child_process";
+const root=process.cwd(),git=(...args)=>execFileSync("git",args,{cwd:root}).toString().trim();
+const revision=git("rev-parse","HEAD");if(git("status","--porcelain"))throw Error("Clean local source required");
+const output=path.resolve("node_modules/.cache/pap2170-person-pls",revision);if(fs.existsSync(output))throw Error("Preserve prior artifact");
+const logo=fs.readFileSync(process.argv[2]);const hash=b=>crypto.createHash("sha256").update(b).digest("hex");if(hash(logo)!=="76da9a2d6beae0d75134979ac0b622d4ab798c28d9d727c3c165819aacd59a4d")throw Error("Logo digest mismatch");
+fs.mkdirSync(output,{recursive:true});fs.writeFileSync(path.join(output,"pino-logo.png"),logo);
+const assets="/ho/system/people/__m1_assets/";
+const shim={
+ "next/link":'export default function Link({href,children,prefetch,...props}){return <a {...props} href={href==="/ho/system/people"?href:"#unavailable-local-module"} onClick={e=>{props.onClick?.(e);e.preventDefault();}}>{children}</a>}',
+ "next/image":'export default function Image({alt,width,height,className}){return <img className={className} alt={alt} width={width} height={height} src="/ho/system/people/__m1_assets/pino-logo.png"/>}',
+ "next/navigation":'export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push(){throw Error("Local only")},replace(){throw Error("Local only")},refresh(){location.reload()}});export const redirect=()=>{throw Error("Local only")};',
+ "next/dynamic":'export default function dynamic(){return function UnavailableLocalModule(){return null;}}',
+ "local-logout":'export function LogoutButton(){return <button type="button" disabled aria-label="Đăng xuất không khả dụng trong M1">↪</button>}'
+};
+const result=await build({entryPoints:["scripts/fixtures/pap2170-person-pls-entry.tsx"],outfile:path.join(output,"app.js"),bundle:true,platform:"browser",format:"iife",jsx:"automatic",minify:true,metafile:true,define:{"process.env.NODE_ENV":JSON.stringify("production")},plugins:[{name:"local-only",setup(b){b.onResolve({filter:/^next\/(link|image|navigation|dynamic)$/},a=>({path:a.path,namespace:"local-only"}));b.onResolve({filter:/^@\/app\/components\/tos-shell\/LogoutButton$/},()=>({path:"local-logout",namespace:"local-only"}));b.onLoad({filter:/.*/,namespace:"local-only"},a=>({contents:shim[a.path],loader:"jsx",resolveDir:root}));}}]});
+for(const f of ["app/ho/system/people/HoPersonDirectory.tsx","app/ho/system/people/schema.ts","app/components/workspace-renderer/Record.tsx","app/components/workspace-renderer/Table.tsx","app/components/workspace-renderer/DrawerFrame.tsx","app/bo/components/registration/BoRegistrationWorkspace.tsx"])if(!Object.keys(result.metafile.inputs).some(p=>p.replaceAll("\\","/")===f))throw Error("Missing native "+f);
+fs.writeFileSync(path.join(output,"index.html"),'<!doctype html><html lang="vi" data-surface="ho"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Person · PLS M1A</title><link rel="stylesheet" href="'+assets+'app.css"></head><body><div id="root"></div><script src="'+assets+'app.js"></script></body></html>');
+const files=fs.readdirSync(output).sort().map(name=>({name,bytes:fs.statSync(path.join(output,name)).size,sha256:hash(fs.readFileSync(path.join(output,name)))}));const receipt={jira:"PAP-2170",base:git("rev-parse","HEAD^"),revision,output,files,artifact:hash(Buffer.from(JSON.stringify(files))),mode:"LOCAL_I3_ONLY"};fs.writeFileSync(output+"-receipt.json",JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
