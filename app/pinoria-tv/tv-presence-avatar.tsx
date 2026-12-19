@@ -2,26 +2,29 @@
 import {SharedAvatarSprite} from "@/app/components/pinoria/SharedAvatarSprite";
 import {useEffect,useRef,useState} from "react";
 import {canReadTvAvatar,presenceAvatarScopes,tvAvatarKey,loadAvatarFrame,type AvatarFrame,type AvatarScope} from "@/lib/pap1380-tv-presence-avatar";
+import {createAvatarReaderV2Port,loadAvatarFrameV2,type AvatarFrameV2} from "@/lib/pap2936-avatar-frame-v2";
 import type {PresenceActor} from "./presence-contract";
-export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,actors:readonly PresenceActor[],enabled:boolean){
+export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,actors:readonly PresenceActor[],enabled:boolean,contractVersion:1|2=1){
  const on=enabled&&typeof window!=="undefined"&&canReadTvAvatar(centerId,policyRef,window.location.host);
  const scopes=on&&policyRef?presenceAvatarScopes(centerId,policyRef,actors):[];
  const scopeJson=JSON.stringify(scopes);
- const cache=useRef(new Map<string,AvatarFrame>());
- const [frames,setFrames]=useState<ReadonlyMap<string,AvatarFrame>>(new Map());
+ const cache=useRef(new Map<string,AvatarFrame|AvatarFrameV2>());
+ const [frames,setFrames]=useState<ReadonlyMap<string,AvatarFrame|AvatarFrameV2>>(new Map());
+ const isV2=(f:AvatarFrame|AvatarFrameV2|undefined):f is AvatarFrameV2=>!!f&&"contractVersion" in f&&f.contractVersion===2;
  useEffect(()=>{
   const list=JSON.parse(scopeJson) as AvatarScope[],active=new Set(list.map(tvAvatarKey));
-  for(const key of cache.current.keys())if(!active.has(key))cache.current.delete(key);
+  for(const key of cache.current.keys())if(!active.has(key)||isV2(cache.current.get(key))!==(contractVersion===2))cache.current.delete(key);
   setFrames(new Map(cache.current));
   if(!list.length)return;
   const controller=new AbortController();
-  let running=false;
+  let running=false;const portV2=contractVersion===2?createAvatarReaderV2Port():null;
   async function refresh(){
    if(running||controller.signal.aborted)return;running=true;
    // At most two actors in flight; layers within each actor use bounded parallel media reads.
    let cursor=0;
    async function worker(){while(cursor<list.length&&!controller.signal.aborted){const s=list[cursor++]!,key=tvAvatarKey(s);
-    const frame=await loadAvatarFrame(s,controller.signal,cache.current.get(key),fetch,()=>{if(!controller.signal.aborted){cache.current.delete(key);setFrames(new Map(cache.current));}});
+    const prior=cache.current.get(key),invalidate=()=>{if(!controller.signal.aborted){cache.current.delete(key);setFrames(new Map(cache.current));}};
+    const frame=portV2?await loadAvatarFrameV2(s,controller.signal,isV2(prior)?prior:undefined,portV2,invalidate):await loadAvatarFrame(s,controller.signal,isV2(prior)?undefined:prior,fetch,invalidate);
     if(controller.signal.aborted)return;
     if(frame)cache.current.set(key,frame);else cache.current.delete(key);
     setFrames(new Map(cache.current));
@@ -30,9 +33,9 @@ export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,a
   }
   void refresh();const timer=window.setInterval(()=>void refresh(),15000);
   return()=>{controller.abort();window.clearInterval(timer)};
- },[scopeJson]);
+ },[scopeJson,contractVersion]);
  const allowed=new Set(scopes.map(tvAvatarKey));
- return {enabled:on,frame:(s:Pick<AvatarScope,"selfId"|"sourceType"|"sourceId">)=>{const k=tvAvatarKey(s);return allowed.has(k)?frames.get(k):undefined}};
+ return {enabled:on,frame:(s:Pick<AvatarScope,"selfId"|"sourceType"|"sourceId">)=>{const k=tvAvatarKey(s);const frame=frames.get(k);return allowed.has(k)&&isV2(frame)===(contractVersion===2)?frame:undefined}};
 }
 export function TvPresenceAvatarSprite({frame,className,houseSquare=false}:{frame:AvatarFrame;className?:string;houseSquare?:boolean}){
  const layers=frame.layers.filter(l=>l.slot!=="CHAR_BASE").map(l=>({...l,key:l.slot,preserveAspectRatio:"xMidYMid meet" as const}));
