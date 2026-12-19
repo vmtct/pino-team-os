@@ -318,7 +318,7 @@ export async function handleBoWriteRequest(
       }
       if (!body || typeof body !== "object" || Array.isArray(body) ||
           Object.keys(body).some(key => !["displayName", "birthYear", "birthMonth", "birthDay",
-            "birthPrecision", "relationshipType", "effectiveFrom", "existingParentUserId",
+            "birthPrecision", "gender", "relationshipType", "effectiveFrom", "existingParentUserId",
             "guardianDisplayName", "contactType", "contactValue"].includes(key))) {
         return json({ error: { code: "PLATFORM_INVALID_INPUT", message: "Invalid Student Intake payload" } }, 400);
       }

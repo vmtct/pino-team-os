@@ -78,6 +78,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
   const [birthDayInput, setBirthDayInput] = useState("");
   const [birthMonthInput, setBirthMonthInput] = useState("");
   const [birthYearInput, setBirthYearInput] = useState("");
+  const [gender, setGender] = useState<"MALE" | "FEMALE" | null>(null);
   const [relationshipType, setRelationshipType] = useState<"PARENT" | "GUARDIAN" | "OTHER">("PARENT");
   const [parentMode, setParentMode] = useState<"EXISTING" | "NEW">("EXISTING");
   const [parentQuery, setParentQuery] = useState("");
@@ -145,7 +146,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
         return;
       }
       const common = {
-        displayName: studentName.trim(), ...parsedBirthDate.value,
+        displayName: studentName.trim(), ...parsedBirthDate.value, ...(gender ? { gender } : {}),
         relationshipType, effectiveFrom: new Date().toISOString(),
       };
       currentAttempt = {
@@ -179,6 +180,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
   const schema: BoField[] = [
     { key: "name", label: "Học viên", type: "text", icon: "Aa", w: 180 },
     { key: "birthDate", label: "Sinh Nhật", type: "date", icon: "▦", w: 140 },
+    { key: "gender", label: "Giới tính", type: "select", icon: "▣", w: 130 },
     { key: "relationshipType", label: "Quan hệ", type: "select", icon: "▣", w: 130 },
     { key: "parentMode", label: "Liên kết phụ huynh", type: "select", icon: "▣", w: 160 },
     { key: "parentQuery", label: "Tìm phụ huynh", type: "text", icon: "⌕", w: 160 },
@@ -187,12 +189,12 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
     { key: "contactType", label: "Liên hệ", type: "select", icon: "▣", w: 130 },
     { key: "contactValue", label: "Số điện thoại / Email", type: "text", icon: "Aa", w: 180 },
   ];
-  const studentKeys = ["name", "birthDate", "relationshipType"];
+  const studentKeys = ["name", "birthDate", "gender", "relationshipType"];
   const studentFields = schema.filter(field => studentKeys.includes(field.key));
   const parentFields = schema.filter(field => parentFieldKeys.includes(field.key));
   const relationshipLabels = { PARENT: "Cha/Mẹ", GUARDIAN: "Người giám hộ", OTHER: "Khác" } as const;
   const record: BoRecord = {
-    id: "", name: studentName, birthDate: null, relationshipType: relationshipLabels[relationshipType],
+    id: "", name: studentName, birthDate: null, gender: gender === "MALE" ? "Nam" : gender === "FEMALE" ? "Nữ" : null, relationshipType: relationshipLabels[relationshipType],
     parentMode, parentQuery, selectedParentId: selectedParent?.parent.displayName ?? null,
     guardianName, contactType, contactValue,
   };
@@ -280,11 +282,12 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
     create={{
       draft: record, fields: studentFields, createFields: studentCreateFields, busy: busy || !centerId, error, title: "Tạo học viên", path: "Students",
       editable: field => !locked && studentKeys.includes(field.key),
-      editorField: field => field.key === "relationshipType"
+      editorField: field => field.key === "gender" ? { ...field, readonly: false, options: ["Nam", "Nữ"] } : field.key === "relationshipType"
         ? { ...field, readonly: false, options: Object.values(relationshipLabels) }
         : { ...field, readonly: false },
       onChange: (key: string, value: BoValue) => {
         if (key === "name") setStudentName(String(value ?? ""));
+        if (key === "gender") setGender(value === "Nam" ? "MALE" : value === "Nữ" ? "FEMALE" : null);
         if (key === "relationshipType") {
           const match = (Object.keys(relationshipLabels) as (keyof typeof relationshipLabels)[])
             .find(k => relationshipLabels[k] === value);
