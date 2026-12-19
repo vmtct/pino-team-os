@@ -85,7 +85,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
   const [parentResults, setParentResults] = useState<ParentResults>({ state: "loading" });
   const [selectedParentId, setSelectedParentId] = useState<string | null>(null);
   const [guardianName, setGuardianName] = useState("");
-  const [contactType, setContactType] = useState<"PHONE" | "EMAIL">("PHONE");
+  const [contactType, setContactType] = useState<"PHONE" | "EMAIL" | "FACEBOOK" | "ZALO">("PHONE");
   const [contactValue, setContactValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -140,6 +140,10 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
     }
     let currentAttempt = attemptRef.current;
     if (!currentAttempt) {
+      if (parentMode === "NEW" && contactType === "ZALO" && (!/^\+?[\d\s().-]+$/.test(contactValue.trim()) || !/^\d{9,15}$/.test(contactValue.replace(/\D/g, "")))) {
+        setError("Số điện thoại Zalo không hợp lệ.");
+        return;
+      }
       const parsedBirthDate = parseStudentBirthDate(birthDayInput, birthMonthInput, birthYearInput);
       if (!parsedBirthDate.ok) {
         setError(parsedBirthDate.error);
@@ -187,7 +191,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
     { key: "selectedParentId", label: "Kết quả", type: "relation", icon: "↗", w: 180 },
     { key: "guardianName", label: "Tên phụ huynh", type: "text", icon: "Aa", w: 180 },
     { key: "contactType", label: "Liên hệ", type: "select", icon: "▣", w: 130 },
-    { key: "contactValue", label: "Số điện thoại / Email", type: "text", icon: "Aa", w: 180 },
+    { key: "contactValue", label: contactType === "FACEBOOK" ? "Facebook" : contactType === "ZALO" ? "Số điện thoại Zalo" : contactType === "PHONE" ? "Số điện thoại" : "Email", type: "text", icon: "Aa", w: 180 },
   ];
   const studentKeys = ["name", "birthDate", "gender", "relationshipType"];
   const studentFields = schema.filter(field => studentKeys.includes(field.key));
@@ -262,18 +266,18 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
       id: "student-create-contact-type", value: contactType, onChange: v => setContactType(v as typeof contactType),
       control: <select id="student-create-contact-type" className="edit-input"
         aria-label="Loại liên hệ" value={contactType} disabled={locked}
-        onChange={e => { setContactType(e.target.value as typeof contactType); setContactValue(""); }}>
-        <option value="PHONE">Số điện thoại</option><option value="EMAIL">Email</option>
+        onChange={e => { setContactType(e.target.value as typeof contactType); setContactValue(""); setError(""); }}>
+        <option value="PHONE">Số điện thoại</option><option value="EMAIL">Email</option><option value="FACEBOOK">Facebook</option><option value="ZALO">Zalo</option>
       </select>,
     },
     contactValue: {
       id: "student-create-contact-value", value: contactValue, required: true, onChange: setContactValue,
       control: <input id="student-create-contact-value" className="edit-input"
-        type={contactType === "PHONE" ? "tel" : "email"}
-        aria-label={contactType === "PHONE" ? "Số điện thoại phụ huynh" : "Email phụ huynh"}
-        value={contactValue} disabled={locked} required
+        type={contactType === "FACEBOOK" ? "text" : contactType === "EMAIL" ? "email" : "tel"}
+        aria-label={contactType === "FACEBOOK" ? "Facebook phụ huynh" : contactType === "ZALO" ? "Số điện thoại Zalo" : contactType === "PHONE" ? "Số điện thoại phụ huynh" : "Email phụ huynh"}
+        value={contactValue} disabled={locked} required maxLength={320}
         onChange={e => { setContactValue(e.target.value); setError(""); }}
-        placeholder={contactType === "PHONE" ? "Số điện thoại" : "Email"} />,
+        placeholder={contactType === "FACEBOOK" ? "Tên hoặc link Facebook" : contactType === "ZALO" ? "Số điện thoại Zalo" : contactType === "PHONE" ? "Số điện thoại" : "Email"} />,
     },
   };
   const studentModule: BoModule = { label: "học viên", group: "School", fields: studentFields };

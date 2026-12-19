@@ -3,7 +3,7 @@ import { BoApiError } from "./bo-api-error";
 import { recoverInvalidStaffPasswordSession } from "./staff-session-recovery";
 import type { BoParentSearchResult } from "./bo-model";
 import type { BoStudentIntakeCreateInput } from "./bo-api";
-export type BoCenterStudentIntakeCreateInput = BoStudentIntakeCreateInput & { gender?: "MALE" | "FEMALE" | null };
+export type BoCenterStudentIntakeCreateInput = Pick<BoStudentIntakeCreateInput, "displayName" | "birthYear" | "birthMonth" | "birthDay" | "birthPrecision" | "relationshipType" | "effectiveFrom"> & { gender?: "MALE" | "FEMALE" | null } & ({ existingParentUserId: string } | { existingParentUserId?: null; guardianDisplayName: string | null; contactType: "PHONE" | "EMAIL" | "FACEBOOK" | "ZALO"; contactValue: string });
 
 const centerIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const canonicalIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
