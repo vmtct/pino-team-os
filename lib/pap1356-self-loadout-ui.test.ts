@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {composeTabs} from "./workspace-schema/registry";
 import {selfSchema,verifySelfWardrobeApproval} from "../app/bo/pinoria-avatars/schema";
+import {AVATAR_CANVAS} from "./pinoria-avatar-calibration";
 import {decideHostBoundary} from "./host-boundary";
 
 const ui=readFileSync(new URL("../app/bo/pinoria-avatars/SelfLoadoutDetail.tsx",import.meta.url),"utf8");
@@ -81,7 +82,9 @@ test("PAP-1356 eight slots, S6 separate, Core CAS and canonical 9:16 compositing
   assert.match(preview,/renderStack/);
   assert.match(preview,/new Image\(\)/);
   assert.match(preview,/ctx\.drawImage/);
-  assert.match(preview,/WIDTH=270, HEIGHT=480/);
+  assert.deepEqual(AVATAR_CANVAS,{width:270,height:480});
+  assert.match(preview,/const \{width:WIDTH,height:HEIGHT\}=AVATAR_CANVAS/);
+  assert.match(preview,/avatarItemGeometry\(item,\{width:img\.naturalWidth,height:img\.naturalHeight\}\)/);
   assert.match(preview,/char-base\.png/);
   assert.match(preview,/loadout\.renderStack/);
   assert.match(preview,/new URL\(url,window\.location\.href\)\.origin!==window\.location\.origin/);

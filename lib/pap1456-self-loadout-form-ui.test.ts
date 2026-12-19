@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { runInNewContext } from "node:vm";
+import * as avatarCalibration from "./pinoria-avatar-calibration";
 import * as atomicSelfPlan from "../app/components/pinoria/atomic-self-preview-plan";
 const editor = readFileSync(new URL("../app/bo/pinoria-avatars/SelfLoadoutDetail.tsx", import.meta.url), "utf8");
 const preview = readFileSync(new URL("../app/components/pinoria/SelfLoadoutPreview.tsx", import.meta.url), "utf8");
@@ -24,7 +25,8 @@ test("PAP-1456 8-slot editor uses existing PINO DS labels, controls and actions"
 });
 
 test("PAP-1456 preserves approved 9:16 Core-only preview and DS responsive grid", () => {
-  assert.match(preview, /const WIDTH=270, HEIGHT=480/);
+  assert.deepEqual(avatarCalibration.AVATAR_CANVAS,{width:270,height:480});
+  assert.match(preview, /const \{width:WIDTH,height:HEIGHT\}=AVATAR_CANVAS/);
   assert.match(preview, /className="pds-properties"/);
   assert.match(preview, /className="pds-property-grid"/);
   assert.match(preview, /width=\{WIDTH\} height=\{HEIGHT\}/);
@@ -214,6 +216,7 @@ async function composite(
       if(name==="react/jsx-runtime")return {jsx:()=>null,jsxs:()=>null};
       if(name==="./SelfLoadoutPreview.module.css")return {default:{canvas:"canvas"}};
       if(name==="./atomic-self-preview-plan")return atomicSelfPlan;
+      if(name==="@/lib/pinoria-avatar-calibration")return avatarCalibration;
       throw Error(name);
     },
   });
