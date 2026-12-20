@@ -9,9 +9,10 @@ import type {BoReadEnv} from "@/lib/bo-read-handler";
 export default async function BoSubscriptionsPage({searchParams}:{searchParams:Promise<ReviewQuery>}) {
  const q=await searchParams;
  if(reviewRequested(q)){
-  try{const incoming=await headers(),{env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&{PAP2942_BILLS_M1_REVIEW?:string}};
-   const proof=await authorizeBillsReview("/bo/subscriptions",new Headers(incoming),q,env);return <BillsSubscriptionStageReview proof={proof}/>;
-  }catch{notFound()}
+  const proof=await (async()=>{const incoming=await headers(),{env}=await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv&{PAP2942_BILLS_M1_REVIEW?:string}};
+   return authorizeBillsReview("/bo/subscriptions",new Headers(incoming),q,env);
+  })().catch(()=>notFound());
+  return <BillsSubscriptionStageReview proof={proof}/>;
  }
  return <BoSubscriptionsView/>;
 }
