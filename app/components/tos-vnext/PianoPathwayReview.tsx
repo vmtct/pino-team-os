@@ -6,7 +6,7 @@ import LessonReader from "./LessonReader";
 import styles from "./classroom.module.css";
 type Tab="students"|"course"|"missions"|"diaries";
 const result=(d:PianoDiary)=>d.completed===true?"Đã đạt":d.completed===false?"Đang thực hiện":"Trải nghiệm";
-const button=(label:string,fn:()=>void,disabled=false)=><button type="button" className={styles.primaryButtonWide} onClick={fn} disabled={disabled}>{label}</button>;
+const button=(label:string,fn:()=>void,disabled=false)=><button type="button" className={styles.primaryButtonWide+" pte-primary"} onClick={fn} disabled={disabled}>{label}</button>;
 function Proof({items}:{items:PianoMedia[]}){return <>{items.map(m=><div className="media pte-proof" key={m.url}>{m.video?<video controls src={m.url}/>:<a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.name}/></a>}<small>{m.name}</small></div>)}</>}
 export function PianoPathwayReview({state,setState,tab,go,rememberUrl}:{state:PianoReview;setState:(s:PianoReview)=>void;tab:Tab;go:(t:Tab)=>void;rememberUrl:(u:string)=>void}){
  const [panel,open]=useState(""),[filter,setFilter]=useState("all"),[mode,setMode]=useState("mission"),[choice,choose]=useState(""),[guide,read]=useState(false),[checks,setChecks]=useState<string[]>([]);
