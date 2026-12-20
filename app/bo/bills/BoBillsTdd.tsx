@@ -21,7 +21,8 @@ type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<
 export const boBillWorkspaceSource={...unifiedBoWorkspaceSource,modules:{...unifiedBoWorkspaceSource.modules,bills:{label:"Bills",group:"SCHOOL",fields:billFields.map(f=>({key:f.key,label:f.label,type:f.type,icon:f.icon,w:f.width,readonly:true}))}}};
 /** PAP-2942 — read-only native TDD; no authoring bindings. */
 export function BoBillsSurface({ready}:{ready:Ready}){
- const {render,overlay}=useBillRelationDrawer(ready.adapter,ready.lookup,ready.navigation,ready.reviewTarget);
+ const {render,overlay,showingDetail}=useBillRelationDrawer(ready.adapter,ready.lookup,ready.navigation,ready.reviewTarget);
+ if(showingDetail)return overlay;
  return <><SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={billQuery} renderReadOnlyCell={render} renderReadOnlyProperty={render}/>{overlay}</>;
 }
 export function BoBillsTdd(){

@@ -62,10 +62,8 @@ export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,loo
   if(kind==="student")query.set("surface","detail");
   window.location.assign((kind==="parent"?"/bo/parents?":"/bo?")+query.toString());
  }
- const overlay=<>{error?<p role="alert">{error}</p>:null}{relation&&preview&&reviewTarget?<dialog aria-label="Chi tiết" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>setPreview(false)}>
-  <BoFullDetail reviewOnly mobileMenu={null} moduleKey={relation.kind==="parent"?"parents":relation.kind==="student"?"students":"subscriptions"}
+ const overlay=<>{error?<p role="alert">{error}</p>:null}{relation&&preview&&reviewTarget?<BoFullDetail reviewOnly mobileMenu={null} moduleKey={relation.kind==="parent"?"parents":relation.kind==="student"?"students":"subscriptions"}
     module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule}
-    record={relation.record} onBack={()=>setPreview(false)}/>
- </dialog>:relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction extraSection={<button type="button" className="primary-btn" onClick={reviewTarget?()=>setPreview(true):openRelatedDetail}>Chi tiết</button>} onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
- return {render,overlay,relatedOpen:!!relation};
+    record={relation.record} onBack={()=>setPreview(false)}/>:relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction extraSection={<button type="button" className="primary-btn" onClick={reviewTarget?()=>setPreview(true):openRelatedDetail}>Chi tiết</button>} onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
+ return {render,overlay,showingDetail:!!(relation&&preview&&reviewTarget),relatedOpen:!!relation};
 }
