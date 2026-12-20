@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested} from "../app/bo/bills/bills-review-admission";
+import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested,subscriptionReviewQuery} from "../app/bo/bills/bills-review-admission";
 import {reviewRows,reviewOrigins,reviewRelations,reviewTarget,reviewSummary,reviewSubscription} from "../app/bo/bills/bills-review-fixture";
 import {subscriptionBillItem} from "./bo-subscription-bill-match";
 import {billDefinition,billQuery} from "../app/bo/bills/schema";
@@ -37,4 +37,15 @@ test("PAP-2942 School Bills review uses the same dedicated table handler as the 
  assert.ok(native.includes("handleBoBillTableRequest(request,"));
  const table=review.indexOf("if(url.pathname===billTable)return handleBoBillTableRequest(request,env)");
  assert.ok(table>=0 && table<review.indexOf("return handleBoOperationalReadRequest("));
+});
+
+test("PAP-2942 School Bills retains the review after canonical subscription redirect",()=>{
+ const redirected={...q,module:"subscriptions",record:REVIEW_SUB_ID};
+ const admitted=subscriptionReviewQuery(redirected);
+ assert.ok(admitted && reviewRoute("/bo/subscriptions",BILLS_REVIEW_HOST,admitted,env));
+ assert.equal(subscriptionReviewQuery({module:"subscriptions"}),null);
+ assert.equal(subscriptionReviewQuery({...redirected,module:"students"}),null);
+ assert.equal(subscriptionReviewQuery({...redirected,module:["subscriptions","subscriptions"]}),null);
+ const extra=subscriptionReviewQuery({...redirected,unexpected:"1"});
+ assert.ok(extra && !reviewRoute("/bo/subscriptions",BILLS_REVIEW_HOST,extra,env));
 });
