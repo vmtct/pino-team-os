@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested,subscriptionReviewQuery} from "../app/bo/bills/bills-review-admission";
+import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested,subscriptionReviewQuery,reviewLocation} from "../app/bo/bills/bills-review-admission";
 import {reviewRows,reviewOrigins,reviewRelations,reviewTarget,reviewSummary,reviewSubscription} from "../app/bo/bills/bills-review-fixture";
 import {subscriptionBillItem} from "./bo-subscription-bill-match";
 import {billDefinition,billQuery} from "../app/bo/bills/schema";
@@ -48,4 +48,20 @@ test("PAP-2942 School Bills retains the review after canonical subscription redi
  assert.equal(subscriptionReviewQuery({...redirected,module:["subscriptions","subscriptions"]}),null);
  const extra=subscriptionReviewQuery({...redirected,unexpected:"1"});
  assert.ok(extra && !reviewRoute("/bo/subscriptions",BILLS_REVIEW_HOST,extra,env));
+});
+
+test("PAP-2942 BO School Bills client accepts the canonical Subscription redirect only for the exact review",()=>{
+ const path="/bo/subscriptions";
+ const u=new URL("https://"+BILLS_REVIEW_HOST+"/bo");
+ u.search=new URLSearchParams({...q,record:REVIEW_SUB_ID,module:"subscriptions"}).toString();
+ assert.ok(reviewLocation(path,u));
+ assert.equal(reviewLocation("/bo/bills",u),false);
+ for(const [key,value] of [["module","students"],["record",REVIEW_BILL_IDS[0]!],["centerId","other"],["extra","1"]] as const){
+  const invalid=new URL(u.href);
+  invalid.searchParams.set(key,value);
+  assert.equal(reviewLocation(path,invalid),false);
+ }
+ assert.equal(reviewLocation(path,new URL(u.href+"#other")),false);
+ u.searchParams.append("module","subscriptions");
+ assert.equal(reviewLocation(path,u),false);
 });

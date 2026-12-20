@@ -11,14 +11,12 @@ import type {SurfaceProvider} from "@/lib/workspace-adapters/contracts";
 import {browserTddNavigation} from "@/lib/workspace-adapters/navigation";
 import {TddRegistry} from "@/lib/workspace-schema";
 import {loadBoBillTable} from "@/lib/bo-bill-table-client";
-import {BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_SUB_ID,reviewHref,reviewRoute,reviewPermissions,type ReviewQuery} from "./bills-review-admission";
+import {BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_SUB_ID,reviewHref,reviewLocation,reviewPermissions} from "./bills-review-admission";
 import {reviewRows,reviewRelations,reviewTarget} from "./bills-review-fixture";
 type F=typeof billFields;
 export type BillsReviewProof={actorId:string;centerSource:"centers"|"workforce/planning/bootstrap"};
 function exactLocation(path:string){
- const u=new URL(window.location.href),q:Record<string,string|string[]>={};
- for(const k of u.searchParams.keys())q[k]=u.searchParams.getAll(k).length===1?u.searchParams.get(k)!:u.searchParams.getAll(k);
- return !u.hash&&u.pathname===path&&reviewRoute(path,u.host,q as ReviewQuery,{APP_ENV:"staging",PAP2942_BILLS_M1_REVIEW:"enabled"});
+ return reviewLocation(path,new URL(window.location.href));
 }
 function reviewProvider(path:string):SurfaceProvider<F>{
  const proof=async(scope:Parameters<SurfaceProvider<F>["list"]>[1],fetcher:typeof fetch,signal:AbortSignal)=>{
