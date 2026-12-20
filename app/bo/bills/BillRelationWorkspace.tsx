@@ -49,6 +49,17 @@ export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,loo
   return <span>{cells.map((c,i)=><span key={(c.target?.id??"text")+":"+i}>{i?", ":""}{c.target&&allowed(c.target)?<a href="#bill-relation-drawer" aria-controls="bill-relation-drawer" onClick={e=>{e.preventDefault();e.stopPropagation();void open(row.id,c.target!)}}>{c.label} ↗</a>:c.label}</span>)}</span>;
  };
  if(adapter.mutation)throw Error("Bill workspace cannot admit mutation");
- const overlay=<>{error?<p role="alert">{error}</p>:null}{relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
+ function openRelatedDetail(){
+  if(!relation || reviewTarget || adapter.scope.surface!=="BO" || !adapter.scope.centerId || !adapter.context.authorize(permission[relation.kind]))return;
+  const {kind,record}=relation;
+  if(kind==="subscription"&&!adapter.context.authorize("student.profile.view"))return;
+  const query=new URLSearchParams();
+  if(kind!=="parent")query.set("module",kind==="student"?"students":"subscriptions");
+  query.set("centerId",adapter.scope.centerId);
+  query.set("record",record.id);
+  if(kind==="student")query.set("surface","detail");
+  window.location.assign((kind==="parent"?"/bo/parents?":"/bo?")+query.toString());
+ }
+ const overlay=<>{error?<p role="alert">{error}</p>:null}{relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction extraSection={!reviewTarget?<button type="button" className="primary-btn" onClick={openRelatedDetail}>Chi tiết</button>:null} onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
  return {render,overlay,relatedOpen:!!relation};
 }
