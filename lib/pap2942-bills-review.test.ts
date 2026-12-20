@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested} from "../app/bo/bills/bills-review-admission";
@@ -28,4 +29,12 @@ test("PAP-2942 typed fictional Bill states, exact reverse and nonlink masked tar
  assert.equal(subscriptionBillItem(reviewSummary,reviewSubscription)?.id,reviewSummary.items[0]!.id);
  for(const f of ["createdAt","createdBy","updatedAt","updatedBy"]) {assert.ok(billDefinition.fields.some(x=>x.key===f&&x.readOnly));assert.ok(billQuery.visible.includes(f as never));assert.ok(billDefinition.drawer.sections.flatMap(x=>[...x.fields]).includes(f as never))}
  assert.deepEqual(billDefinition.capabilities,{read:"billing.view"});assert.deepEqual(billDefinition.actions,[]);
+});
+
+test("PAP-2942 School Bills review uses the same dedicated table handler as the native GET",()=>{
+ const review=readFileSync("app/bo/bills/bills-review-admission.server.ts","utf8");
+ const native=readFileSync("app/api/bo/billing/bill-table/center/[centerId]/route.ts","utf8");
+ assert.ok(native.includes("handleBoBillTableRequest(request,"));
+ const table=review.indexOf("if(url.pathname===billTable)return handleBoBillTableRequest(request,env)");
+ assert.ok(table>=0 && table<review.indexOf("return handleBoOperationalReadRequest("));
 });

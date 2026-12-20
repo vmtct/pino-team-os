@@ -1,3 +1,4 @@
+import {handleBoBillTableRequest} from "@/lib/bo-bill-table-handler";
 import {authorizeBoShell} from "@/lib/bo-shell-gate";
 import {handleBoOperationalReadRequest,type BoReadEnv} from "@/lib/bo-read-handler";
 import {loadAuthorizedDirectoryCenters} from "../pinoria-avatars/centers";
@@ -12,7 +13,10 @@ export async function authorizeBillsReview(path:string,headers:Headers,q:ReviewQ
   const url=new URL(String(resource),"https://"+BILLS_REVIEW_HOST);
   const billTable="/api/bo/billing/bill-table/center/"+BILLS_REVIEW_CENTER;
   if(url.origin!=="https://"+BILLS_REVIEW_HOST||init?.method!=="GET"||url.hash||!(url.pathname===billTable||["/api/bo/centers","/api/bo/workforce/planning/bootstrap"].includes(url.pathname)))throw Error("Unexpected review proof");
-  return handleBoOperationalReadRequest(new Request(url,{method:"GET",headers,signal:ctl.signal}),env,url.pathname.slice("/api/bo/".length));
+  const request=new Request(url,{method:"GET",headers,signal:ctl.signal});
+  // Match the dedicated Center bill-table GET route. The general reader rejects this path.
+  if(url.pathname===billTable)return handleBoBillTableRequest(request,env);
+  return handleBoOperationalReadRequest(request,env,url.pathname.slice("/api/bo/".length));
  };
  const choices=await loadAuthorizedDirectoryCenters(read,ctl.signal);
  if(!choices.centers.some(c=>c.id===BILLS_REVIEW_CENTER))throw Error("Bills review Center denied");
