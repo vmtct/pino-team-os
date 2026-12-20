@@ -35,7 +35,7 @@ export function createLessonReviewPorts(request:Request,env:LessonReviewRuntimeE
  const day=createV18bApiTransport(false,transport).today,assignments=createTosMissionAssignmentApiTransport(false,transport);
  return {
   actor:async()=>{await credential();return authorizeTosV4Staging(request.headers,env)},
-  day,assignment:assignments.get,
+  day,assignment:assignments.get,assigned:scope=>assignments.list({...scope,status:'ASSIGNED',limit:100}),
   privateDocument:async(scope,assignment)=>{
    const endpoint=missionLessonEndpoint(scope,assignment);if(!endpoint)return null;
    const url=new URL(endpoint,request.url),prefix="/api/tos-learning/";

@@ -5,15 +5,19 @@ import {approvedLessonReviewDocument} from "./pap2524-lesson-review-document";
 import {assignmentScopeForCandidate,type AssignmentV18bToday} from "./tos-mission-assignment-workflow";
 import type {TosMissionAssignmentScope,TosMissionAssignmentRecord} from "./tos-mission-assignment-api";
 import type {TosScopedMissionChoice} from "./tos-specialty-mission-availability";
-import {privateLessonRuntimeMode} from './pap2524-lesson-runtime-guard';
+import {privateLessonRuntimeMode,privatePilot} from './pap2524-lesson-runtime-guard';
 type Actor=Parameters<typeof selectLessonReviewProof>[1];
-export type LessonReviewPorts={actor:()=>Promise<Actor>;day:(centerId:string,date:string)=>Promise<AssignmentV18bToday>;assignment:(scope:TosMissionAssignmentScope,id:string)=>Promise<TosMissionAssignmentRecord>;choices:(scope:TosMissionAssignmentScope&{pathProgramId:string})=>Promise<readonly TosScopedMissionChoice[]>;privateDocument?:(scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord)=>Promise<LessonDocument|null>};
+export type LessonReviewPorts={assigned?:(scope:TosMissionAssignmentScope)=>Promise<TosMissionAssignmentRecord[]>;actor:()=>Promise<Actor>;day:(centerId:string,date:string)=>Promise<AssignmentV18bToday>;assignment:(scope:TosMissionAssignmentScope,id:string)=>Promise<TosMissionAssignmentRecord>;choices:(scope:TosMissionAssignmentScope&{pathProgramId:string})=>Promise<readonly TosScopedMissionChoice[]>;privateDocument?:(scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord)=>Promise<LessonDocument|null>};
 const host="tos.staging.pinohouse.art",path="/api/workforce/lesson-review";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-type Query={mode:"admission"|"document"|"fixture";centerId:string;runningClassId:string;localDate:string;studentId?:string;missionId?:string;assignmentId?:string};
+type Query={pilot?:string;mode:"admission"|"document"|"fixture";centerId:string;runningClassId:string;localDate:string;studentId?:string;missionId?:string;assignmentId?:string};
 export function parseLessonReviewQuery(url:URL):Query|null{
  if(url.origin!=="https://"+host||url.pathname!==path||url.username||url.password||url.hash)return null;
  const mode=url.searchParams.get("mode"),keys=["mode","centerId","runningClassId","localDate"];
+ if(mode==="fixture"&&url.searchParams.has("pilot")){
+  if(!["fixed","elective"].includes(url.searchParams.get("pilot")??""))return null;
+  keys.push("pilot");
+ }
  if(mode==="document"){keys.push("studentId","missionId");if(url.searchParams.has("assignmentId"))keys.push("assignmentId")}else if(mode!=="admission"&&mode!=="fixture")return null;
  if(url.searchParams.size!==keys.length||keys.some(k=>url.searchParams.getAll(k).length!==1))return null;
  const out=Object.fromEntries(url.searchParams) as Query;
@@ -28,9 +32,13 @@ export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,p
   if(!p||p.runningClassId!==query.runningClassId||p.localDate!==query.localDate)return denied();
   return p;
  };
- const p=await check();
+ const original=await check();
+ const selector=query.mode==="fixture"?query.pilot:query.mode==="document"&&query.missionId!==original.missionId?query.missionId:undefined;
+ const pilot=selector?privatePilot(env,original,selector):null;
+ if(selector&&!pilot)return denied();
+ let p=original;
  if(query.mode==="fixture"&&!p.assignmentId)return denied();
- if(query.mode==="document"&&(query.studentId!==p.studentId||query.missionId!==p.missionId))return denied();
+ if(query.mode==="document"&&(query.studentId!==p.studentId||query.missionId!==(pilot?.missionId??p.missionId)))return denied();
  const day=await ports.day(p.centerId,p.localDate);
  if(day.centerId!==p.centerId||day.localDate!==p.localDate||!Array.isArray(day.occurrences))return denied();
  const rows=day.occurrences.filter(x=>x.runningClassId===p.runningClassId&&x.teachingContextKey===p.runningClassId+":"+p.localDate);
@@ -38,6 +46,14 @@ export async function readAdmittedLessonReview(query:Query,env:LessonReviewEnv,p
  const occurrence=rows[0]!;
  if(occurrence.roster.filter((x:{studentProfileId:string})=>x.studentProfileId===p.studentId).length!==1)return denied();
  const scope=assignmentScopeForCandidate(day,occurrence,p.studentId);
+ if(pilot){
+  if(!ports.assigned)return denied();
+  const candidates=(await ports.assigned(scope)).filter(a=>a.missionId===pilot.missionId&&a.status==="ASSIGNED"&&a.contextKey===scope.teachingContextKey&&a.studentId===original.studentId&&a.centerId===original.centerId);
+  if(candidates.length!==1)return denied();
+  const assignmentId=candidates[0]!.id;
+  if(!uuid.test(assignmentId)||assignmentId===original.assignmentId)return denied();
+  p={...original,missionId:pilot.missionId,missionName:pilot.missionName,assignmentId};
+ }
  let assigned:TosMissionAssignmentRecord|undefined;
  const requireAssigned=async(assignmentId:string)=>{
   const a=await ports.assignment(scope,assignmentId);
