@@ -19,36 +19,41 @@ export function billSubscriptionChoiceLabel(choice:Choice):string {
 const read = { display:true, search:true, filter:true, sort:true, group:true, inlineEdit:false } as const;
 const P="billing.view";
 export const billFields=[
- {key:"code",label:"Bill",type:"text",icon:"#",width:290,permission:P,readOnly:true,capabilities:read},
- {key:"status",label:"Trạng thái",type:"text",icon:"▤",width:150,permission:P,readOnly:true,capabilities:read},
- {key:"parent",label:"Phụ huynh",type:"text",icon:"@",width:280,permission:P,readOnly:true,capabilities:read},
+ {key:"code",label:"Bill",type:"text",icon:"#",width:150,permission:P,readOnly:true,capabilities:read},
+ {key:"status",label:"Trạng thái",type:"text",icon:"▤",width:125,permission:P,readOnly:true,capabilities:read},
+ {key:"parent",label:"Phụ huynh",type:"text",icon:"@",width:155,permission:P,readOnly:true,capabilities:read},
  {key:"center",label:"Center",type:"text",icon:"▤",width:280,permission:P,readOnly:true,capabilities:read},
- {key:"total",label:"Tổng",type:"currency",icon:"#",width:170,permission:P,readOnly:true,capabilities:read},
- {key:"students",label:"Học viên",type:"text",icon:"Aa",width:190,permission:P,readOnly:true,capabilities:read},
- {key:"subscriptionCount",label:"Subscriptions",type:"number",icon:"#",width:140,permission:P,readOnly:true,capabilities:read},
- {key:"collected",label:"Đã thu",type:"currency",icon:"#",width:155,permission:P,readOnly:true,capabilities:read},
- {key:"balance",label:"Còn lại",type:"currency",icon:"#",width:155,permission:P,readOnly:true,capabilities:read},
+ {key:"total",label:"Tổng",type:"currency",icon:"#",width:120,permission:P,readOnly:true,capabilities:read},
+ {key:"students",label:"Học viên",type:"text",icon:"Aa",width:145,permission:P,readOnly:true,capabilities:read},
+ {key:"subscriptionCount",label:"Subscriptions",type:"number",icon:"#",width:120,permission:P,readOnly:true,capabilities:read},
+ {key:"collected",label:"Đã thu",type:"currency",icon:"#",width:110,permission:P,readOnly:true,capabilities:read},
+ {key:"balance",label:"Còn lại",type:"currency",icon:"#",width:110,permission:P,readOnly:true,capabilities:read},
  {key:"latestPaymentAt",label:"Ngày thu gần nhất",type:"datetime",icon:"Aa",width:170,permission:P,readOnly:true,capabilities:read},
  {key:"createdAt",label:"Ngày tạo",type:"datetime",icon:"Aa",width:150,permission:P,readOnly:true,capabilities:read},
+ {key:"createdBy",label:"Created By",type:"text",icon:"Aa",width:170,permission:P,readOnly:true,capabilities:read},
+ {key:"updatedAt",label:"Last Modified Time",type:"datetime",icon:"Aa",width:170,permission:P,readOnly:true,capabilities:read},
+ {key:"updatedBy",label:"Last Modified By",type:"text",icon:"Aa",width:170,permission:P,readOnly:true,capabilities:read},
  {key:"due",label:"Hạn thu",type:"text",icon:"▤",width:145,permission:P,readOnly:true,capabilities:read},
  {key:"note",label:"Ghi chú",type:"textarea",icon:"Aa",width:260,permission:P,readOnly:true,capabilities:read},
- {key:"lines",label:"Subscriptions · số lượng 1",type:"textarea",icon:"▤",width:300,permission:P,readOnly:true,capabilities:read},
+ {key:"lines",label:"Subscriptions / BillItems",type:"textarea",icon:"▤",width:300,permission:P,readOnly:true,capabilities:read},
  {key:"payments",label:"Thanh toán",type:"textarea",icon:"▤",width:300,permission:P,readOnly:true,capabilities:read},
 ] as const satisfies readonly FieldSchema[];
 type F=typeof billFields;
 export const billTableColumns=["code","parent","students","subscriptionCount","total","collected","balance","status","latestPaymentAt","createdAt"] as const;
-const sections=[{id:"bill",label:"Thông tin Bill",fields:[...billTableColumns,"center","due","note"]}] as const;
+const auditColumns=["createdBy","updatedAt","updatedBy"] as const;
+const columns=[...billTableColumns,...auditColumns] as const;
+const sections=[{id:"bill",label:"Thông tin Bill",fields:[...billTableColumns.filter(k=>k!=="createdAt"),"center","due","note","lines"]},{id:"system",label:"Thông tin hệ thống",fields:["createdAt",...auditColumns]}] as const;
 export const billQuery:TableQuery<F>={
  search:"",filters:{logic:"AND",rules:[]},sort:{field:"createdAt",direction:"desc"},group:null,
- order:[...billTableColumns],visible:[...billTableColumns],page:1,pageSize:15,
+ order:[...columns],visible:[...columns],page:1,pageSize:15,
 };
 export const billDefinition={
- version:1,classification:"TDD_DEFAULT",surface:"BO",key:"bills",label:"Bills",group:"TÀI CHÍNH",
- fields:billFields,capabilities:{read:P,create:"billing.manage"},
- actions:[{id:"create",label:"Tạo Bill",slot:"table.header",variant:"primary",capability:"create",handler:"bill.create"}],
+ version:1,classification:"TDD_DEFAULT",surface:"BO",key:"bills",label:"Bills",group:"SCHOOL",
+ fields:billFields,capabilities:{read:P},
+ actions:[],
  table:{
   identity:{field:"code",pinned:"left",hideable:false,reorderable:false},
-  columns:billTableColumns.map(field=>({field,visible:true})),
+  columns:columns.map(field=>({field,visible:true})),
   search:{fields:["code","status","parent","students"],normalization:"vi-diacritic-insensitive"},
   filters:{fields:["status"],mode:"flat",logic:"AND"},
   sort:{fields:["code","status","createdAt","latestPaymentAt"],mode:"single",nulls:"last",tieBreak:"record-id"},
@@ -66,7 +71,7 @@ export type BillRow=ModuleRow<F>;
 export function projectBillTable(d:BillTableItem):BillRow {
  return {id:d.draftId,code:unavailableBillCode,parent:billLinkedLabel(d.payerDisplay),students:d.students.map(s=>billLinkedLabel(s.display)).join(", ")||maskedBillIdentity,center:null,
  subscriptionCount:d.subscriptionLineCount,total:d.netAmountMinor,collected:d.collectedAmountMinor,balance:d.balanceMinor,
- status:d.status==="DRAFT"?"Bản nháp":d.status,latestPaymentAt:d.latestConfirmedPaymentAt,createdAt:d.createdAt,
+ status:d.status==="DRAFT"?"Bản nháp":d.status,latestPaymentAt:d.latestConfirmedPaymentAt,createdAt:d.createdAt,createdBy:null,updatedAt:null,updatedBy:null,
  due:null,note:null,lines:"Mở chi tiết để xem Subscriptions.",payments:d.status==="DRAFT"?"Bill chưa phát hành.":"Mở chi tiết để tải sổ thanh toán."};
 }
 export function projectBill(d:BillDraft,summary?:(BoBillSummary&{linkedIdentity?:unknown})):BillRow {
@@ -84,7 +89,7 @@ export function projectBill(d:BillDraft,summary?:(BoBillSummary&{linkedIdentity?
  subscriptionCount:d.status==="DRAFT"?d.items.length:summary?.items.length??null,
  total:summary?.netAmountMinor??null,collected:summary?.collectedAmountMinor??null,balance:summary?.balanceMinor??null,
  latestPaymentAt:summary?latestBillPayment(summary.transactions):null,
- createdAt:d.createdAt,due:d.dueOn??null,note:d.note,
+ createdAt:summary?.bill.createdAt??d.createdAt,createdBy:null,updatedAt:summary?.bill.updatedAt??null,updatedBy:null,due:d.dueOn??null,note:d.note,
  lines:d.items.map(i=>`${i.descriptionSnapshot} · ${i.subscriptionId} · SL 1 · ${i.unitPriceMinor.toLocaleString("vi-VN")} ₫ · ${i.discountAmountMinor.toLocaleString("vi-VN")} ₫`).join("\n")||"Chưa có Subscription.",
  payments:d.status==="DRAFT"?"Bill chưa phát hành.":summary?`Đã thu: ${summary.collectedAmountMinor} ₫ ? Còn lại: ${summary.balanceMinor} ₫\n`+(summary.transactions.map(t=>`${t.occurredAt} · ${t.method} · ${t.transactionKind} · ${t.amountMinor} ₫ · ${t.status} · ${t.id}`).join("\n")||"Chưa có giao dịch."):"Mở chi tiết để tải sổ thanh toán."};
 }
@@ -104,3 +109,5 @@ export const billSchema=registry.register({...billDefinition,data:{
  list:async()=>{throw Error("Authenticated BO Bills Center adapter required");},
  detail:async()=>{throw Error("Authenticated BO Bill detail adapter required");},
 }});
+
+export {issuedBillProvider,bindIssuedBillSource} from "./issued-bill-provider";

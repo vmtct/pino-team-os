@@ -1034,6 +1034,13 @@
       "files": [
         "app/bo/bills/page.tsx",
         "app/bo/bills/BoBillsTdd.tsx",
+        "app/bo/bills/BillRelationWorkspace.tsx",
+        "app/bo/bills/BillsStageReview.tsx",
+        "app/bo/bills/BoBillReverseLink.tsx",
+        "app/bo/bills/bills-review-admission.server.ts",
+        "app/bo/bills/bills-review-admission.ts",
+        "app/bo/bills/bills-review-fixture.ts",
+        "app/bo/bills/issued-bill-provider.ts",
         "app/bo/bills/BillDraftEditor.tsx",
         "app/bo/bills/schema.ts",
         "lib/bo-bills-api.ts",
@@ -1054,6 +1061,7 @@
       "tests": [
         "lib/bo-bills-paths.test.ts",
         "lib/pap1526-bo-bill-table.test.ts",
+        "lib/pap2942-bills-review.test.ts",
         "scripts/pap2477-bill-pii-m1a.test.mjs",
         "scripts/pap2487-bills-stage.test.mjs",
         "scripts/pap2750-bills-pilot.test.mjs"
