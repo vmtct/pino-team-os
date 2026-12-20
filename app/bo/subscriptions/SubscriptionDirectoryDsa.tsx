@@ -254,7 +254,8 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
           fields={nativeSubscriptionModule.fields}
           sections={detailTab==="Detail"?[detailSections[0]]:[detailSections[1]]}
           centerId={centerId} subscriptionId={detail.id} history={detailTab==="Lịch Sử"} onReload={message=>{detailController.current?.abort();setNotice(message);setDrawer(null);setDetail(null);setRevision(n=>n+1);}}/>
-          {detailTab==="Detail"&&detail.row.centerId===centerId?<><SubscriptionBillItems key={centerId+":"+detail.id} centerId={centerId} subscriptionId={detail.id}/><BoSubscriptionDiaryProgress key={detail.id+":"+centerId} record={detail.row} subscriptionId={detail.id} centerId={centerId}/></>:null}</> : detailTab==="Chuyên đề" ?
+          {detailTab==="Detail"&&detail.row.centerId===centerId?<SubscriptionBillItems key={centerId+":"+detail.id} centerId={centerId} subscriptionId={detail.id}/>:null}
+          {detailTab==="Detail"&&detail.row.centerId===centerId?<BoSubscriptionDiaryProgress key={detail.id+":"+centerId} record={detail.row} subscriptionId={detail.id} centerId={centerId}/>:null}</> : detailTab==="Chuyên đề" ?
         <BoSubscriptionSpecialtyTab key={detail.id+":"+centerId} subscriptionId={detail.id} centerId={centerId} centerReady={detail.row.centerId===centerId} linkedSpecialty={linkedSpecialty??runtimeLinked}/> :
         detailTab==="Enrollment"&&detail.row.centerId===centerId ?
         (enrollmentContent?enrollmentContent({subscriptionId:detail.id,centerId}):<BoSubscriptionEnrollmentTab key={detail.id+":"+centerId} subscriptionId={detail.id} centerId={centerId}/>) :
