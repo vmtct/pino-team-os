@@ -54,7 +54,7 @@ const api={
   return x;
  }
 };
-export function StudentHouseLocalReception(){
+export function StudentHouseLocalReception({welcome}:{welcome?:React.ReactNode}={}){
  const [phase,setPhase]=useState<GiftReviewPhase>("WAITING");
  const [revision,setRevision]=useState(0);
  const refresh=useCallback(()=>setRevision(x=>x+1),[]);
@@ -67,8 +67,8 @@ export function StudentHouseLocalReception(){
  const arrived=phase!=="WAITING"&&phase!=="FAREWELL"&&phase!=="DONE";
  const model=useMemo<OpsReadModel>(()=>({...unavailableOpsReadModel(),loaded:true,guests:[{id:LOCAL_GIFT_STUDENT,name:"Học viên mẫu",initials:"HV",className:"Mỹ thuật mẫu",classTime:"16:00",room:"Phòng mẫu",guardian:"Người đón mẫu"}],attendance:{[LOCAL_GIFT_STUDENT]:arrived?"ARRIVED":phase==="WAITING"?"EXPECTED":"LEFT"}}),[arrived,phase]);
  return <TosVNextFrame app="reception" mode="mobile"><TosVNextAppHeader app="reception" station="QA" onHome={()=>location.assign("/tos")}/><ReceptionV4Presentation centerName="QA" profileLabel="Staff" workDate={localDate()} shiftTime="Ca tiếp tân"
-  model={model} initialReadOnly initialTab="overview" showDayList activityLoaded
+  model={model} initialReadOnly initialTab={welcome?"arrivals":"overview"} showDayList activityLoaded
   overviewScope={{EXPECTED:phase==="WAITING"?[LOCAL_GIFT_STUDENT]:[],ARRIVED:arrived?[LOCAL_GIFT_STUDENT]:[],LEFT:phase==="FAREWELL"||phase==="DONE"?[LOCAL_GIFT_STUDENT]:[]}}
-  visitLookup={<ReceptionHouseCheckIn centerId={GIFT_REVIEW_CENTER} houseApi={api} newCommandKey={localKey} onVisitChanged={refresh} visitRevision={revision}/>}
+  visitLookup={<>{welcome}<ReceptionHouseCheckIn centerId={GIFT_REVIEW_CENTER} houseApi={api} newCommandKey={localKey} onVisitChanged={refresh} visitRevision={revision}/></>}
   renderHandover={(_g,close)=>arrived?<ReceptionHandoverPanel scope={{centerId:GIFT_REVIEW_CENTER,studentProfileId:LOCAL_GIFT_STUDENT,expectedVisitId:GIFT_REVIEW_VISIT,expectedVersion:1}} houseApi={api} newCommandKey={localKey} onDone={()=>{refresh();close();}}/>:null}/></TosVNextFrame>;
 }
