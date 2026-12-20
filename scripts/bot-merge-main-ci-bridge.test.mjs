@@ -10,18 +10,21 @@ test('PR Validation retains pull_request/push and permits guarded main workflow 
   assert.match(ci, /pull_request:/);
   assert.match(ci, /push:/);
   assert.match(ci, /branches: \[main\]/);
-  assert.match(ci, /dispatch_staging_after_main_validation:/);
-  assert.match(ci, /needs: \[validate\]/);
-  assert.match(ci, /needs\.validate\.result == 'success'/);
-  assert.match(ci, /actions: write/);
-  assert.match(ci, /candidate-staging-deploy\.yml\/dispatches/);
+  assert.doesNotMatch(ci, /dispatch_staging|actions: write|candidate-staging-deploy|\/dispatches/);
 });
 
-test('CD admits only exact main with completed green CI proof for both triggers', () => {
+test('manual CD requires exact main and green CI from push or bot validation', () => {
+  assert.doesNotMatch(cd, /workflow_run|^  (push|schedule|pull_request|repository_dispatch):/m);
+  assert.match(cd, /github.ref == 'refs\/heads\/main'/);
+  assert.match(cd, /inputs.source_sha/);
+  assert.match(cd, /inputs.validation_run_id/);
+  assert.match(cd, /\.status=="completed"/);
+  assert.match(cd, /\.event=="push" or \.event=="workflow_dispatch"/);
+  assert.match(cd, /cancel-in-progress: false/);
+  assert.doesNotMatch(bridge, /candidate-staging-deploy/);
   assert.match(cd, /workflow_dispatch:/);
   assert.match(cd, /validation_run_id:/);
   assert.match(cd, /source_sha:/);
-  assert.match(cd, /workflow_run\.event == 'push'/);
   assert.match(cd, /github\.event_name == 'workflow_dispatch'/);
   assert.match(cd, /ci_admitted=0/);
   assert.match(cd, /\.conclusion=="success"/);

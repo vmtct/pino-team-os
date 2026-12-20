@@ -1,0 +1,10 @@
+# Team Staging batch pilot
+
+PAP-2964 — Team Batch CD pilot under PAP-639 — Staging Infrastructure.
+PAP-2922 — Linear Controller coordinates each release. Core and Production stay unchanged.
+
+1. At each merge and controller tick fetch full main history. Check the last successful guarded receipt against the live Team version and build provenance. After a rollback reconcile the actual serving SHA first. Run `node scripts/team-batch-queue.mjs <full-serving-sha>` in the Team repo. The report is advisory. It counts first-parent merges (one squash per PR), uses committer time and reads the latest main validation. No timer or background deployment is installed.
+2. Record base, ordered SHAs, PRs, Jira scope, oldest age, CI run and QA cases in the controller handoff. Confirm the PR mapping, compatibility and required checks. Review at three merges or 60 minutes, earlier for P0 or a runtime dependency. Stop adding at five. On HOLD reconcile CI, time or overflow before proceeding. An incompatible change on main needs a correction or reviewed revert. Never select a historical SHA.
+3. Check the shared Ledger and live locks. Pause Team merges and coordinate a stable Core supplier with the current Core writer. Recheck current main, exact green validation, build checks and pins. Dispatch once from main via GitHub Actions, Team Staging CD (Guarded), with source_sha and validation_run_id from that verified report. The operator needs existing workflow permissions. A stale report must be regenerated.
+4. Verify receipt source, live version, Core version and serving provenance. Retain the prior receipt until confirmed. After a failure verify rollback and reconcile the actual live version before retry. Release the writer and record the run. Verify each feature on the same serving pair before G4.
+5. For the pilot verify two or more compatible merges run CI without deploying, a single dispatch covers the full range and negative checks reject stale or invalid input. To exit, pause merges, reconcile pending changes and review a revert. Restoring the old triggers can deploy the revert itself.
