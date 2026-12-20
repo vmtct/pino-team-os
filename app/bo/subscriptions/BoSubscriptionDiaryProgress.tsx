@@ -45,6 +45,13 @@ export function BoSubscriptionDiaryProgress({record,centerId,subscriptionId}:{re
    {unknown?<p role="status">Chưa xác định số buổi đã mua và số buổi còn lại.</p>:null}
    {projection.overage&&remainingSessions!==null?<p role="status">Đã học vượt {Math.abs(remainingSessions)} buổi.</p>:null}
    <p className="v24-audit-empty">Số buổi đã học tính theo Nhật ký gắn với gói học này tại tất cả cơ sở.</p>
+   {projection.sources&&projection.consumedSessions>0?<details>
+    <summary>Nhật ký nguồn tại cơ sở này ({projection.sources.length})</summary>
+    {projection.sources.length?<ol>{projection.sources.map(source=>
+     <li key={source.id}><time dateTime={source.day}>{source.day.split("-").reverse().join("/")}</time> · {source.status==="CLOSED"?"Đã đóng":"Đã đăng ký"}</li>
+    )}</ol>:<p>Không có Nhật ký hiển thị trong phạm vi truy cập.</p>}
+    <p className="v24-audit-empty">Chỉ hiển thị các lớp bạn được phép xem trong 30 Nhật ký gần nhất tại cơ sở này.</p>
+   </details>:null}
   </section>;
  }
  return <section aria-label="Tiến độ học tập theo Nhật ký" data-pap1351-diary-consumption="">

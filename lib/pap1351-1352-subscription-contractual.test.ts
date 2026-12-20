@@ -115,3 +115,11 @@ test("PAP-1351 direct Diary balance distinguishes unknown, zero and overage",asy
  await assert.rejects(read(5,-1,false),/Invalid Diary/);
  await assert.rejects(read(null,0,false),/Invalid Diary/);
 });
+
+test("PAP-1351 projects only date, identity and status for a visible Diary",async()=>{
+ const source={id:sub,day:"2026-09-08",status:"CLOSED"};
+ const result=await readSubscriptionDiaryConsumption(sub,center,new AbortController().signal,
+  async()=>Response.json({data:{status:"AVAILABLE",subscriptionId:sub,provenance:"DIRECT_DIARY_LINK",
+   consumedSessions:2,purchasedSessions:5,remainingSessions:3,overage:false,sources:[{...source,notes:"private"}]}}));
+ assert.deepEqual(Reflect.get(result,"sources"),[source]);
+});

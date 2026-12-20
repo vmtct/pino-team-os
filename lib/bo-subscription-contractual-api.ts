@@ -4,8 +4,22 @@ import {recoverInvalidStaffPasswordSession} from "./staff-session-recovery";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const validDay=(value:unknown):value is string=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 const validCount=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>=0;
+type DiarySource={id:string;day:string;status:"REGISTERED"|"CLOSED"};
+function parseSources(value:unknown):DiarySource[]|undefined{
+ if(value===undefined)return undefined;
+ if(!Array.isArray(value)||value.length>30)throw new Error("Invalid Diary sources");
+ const ids=new Set<string>();
+ return value.map((item:unknown)=>{
+  if(!item||typeof item!=="object")throw new Error("Invalid Diary source");
+  const {id,day,status}=item as Record<string,unknown>;
+  if(typeof id!=="string"||!uuid.test(id)||ids.has(id)||!validDay(day)||(status!=="REGISTERED"&&status!=="CLOSED"))
+   throw new Error("Invalid Diary source");
+  ids.add(id);
+  return {id,day,status};
+ });
+}
 export type DiaryConsumption=
- |{status:"AVAILABLE";subscriptionId:string;consumedSessions:number;purchasedSessions:number|null;remainingSessions:number|null;overage:boolean|null;provenance:"DIRECT_DIARY_LINK"}
+ |{status:"AVAILABLE";subscriptionId:string;consumedSessions:number;purchasedSessions:number|null;remainingSessions:number|null;overage:boolean|null;sources?:DiarySource[];provenance:"DIRECT_DIARY_LINK"}
  |{status:"AVAILABLE";subscriptionId:string;consumedSessions:number;unallocated:number;ambiguous:number;provenance:"PATH_DIARY_HISTORICAL_ENROLLMENT"}
  |{status:"UNAVAILABLE";subscriptionId:string;reason:"SERVICE_START_UNKNOWN"};
 export interface ContractEndEdit {contractualEndsOn:string;expectedVersion:number;reason:string;}
@@ -31,14 +45,15 @@ export async function readSubscriptionDiaryConsumption(subscriptionId:string,cen
  if(row.subscriptionId!==subscriptionId)throw new Error("Unexpected Subscription receipt");
  if(row.status==="UNAVAILABLE"&&row.reason==="SERVICE_START_UNKNOWN")return{status:"UNAVAILABLE",subscriptionId,reason:row.reason};
  if(row.status==="AVAILABLE"&&row.provenance==="DIRECT_DIARY_LINK"){
+  const sources=parseSources(row.sources);
   const {purchasedSessions,consumedSessions,remainingSessions,overage}=row;
   if(typeof consumedSessions!=="number"||!validCount(consumedSessions))throw new Error("Invalid Diary consumption");
   if(purchasedSessions===null&&remainingSessions===null&&overage===null)
-   return {status:"AVAILABLE",subscriptionId,consumedSessions,purchasedSessions,remainingSessions,overage,provenance:row.provenance};
+   return {status:"AVAILABLE",subscriptionId,consumedSessions,purchasedSessions,remainingSessions,overage,...(sources?{sources}:{}),provenance:row.provenance};
   if(typeof purchasedSessions!=="number"||!validCount(purchasedSessions)||purchasedSessions<1||
      typeof remainingSessions!=="number"||remainingSessions!==purchasedSessions-consumedSessions||
      typeof overage!=="boolean"||overage!==(remainingSessions<0))throw new Error("Invalid Diary balance");
-  return {status:"AVAILABLE",subscriptionId,consumedSessions,purchasedSessions,remainingSessions,overage,provenance:row.provenance};
+  return {status:"AVAILABLE",subscriptionId,consumedSessions,purchasedSessions,remainingSessions,overage,...(sources?{sources}:{}),provenance:row.provenance};
  }
  if(row.status!=="AVAILABLE"||row.provenance!=="PATH_DIARY_HISTORICAL_ENROLLMENT"||!validCount(row.consumedSessions)||!validCount(row.unallocated)||!validCount(row.ambiguous))throw new Error("Invalid Diary consumption projection");
  return{status:"AVAILABLE",subscriptionId,consumedSessions:Number(row.consumedSessions),unallocated:Number(row.unallocated),ambiguous:Number(row.ambiguous),provenance:row.provenance};
