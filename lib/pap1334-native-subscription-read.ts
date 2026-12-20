@@ -6,7 +6,9 @@ import type {BoCenter,BoRunningClass,BoLearnerSubscription,BoPathProgram,BoSubsc
 import type {BoModule,BoRecord} from "./bo-registration";
 import {recoverInvalidStaffPasswordSession} from "./staff-session-recovery";
 
-export type OwnedSubscriptionItem=BoSubscriptionDirectoryItem & {centerId:string};
+export type OwnedSubscriptionItem=BoSubscriptionDirectoryItem & {centerId:string;diaryUsage?:{
+  purchasedSessions:number|null;consumedSessions:number;remainingSessions:number|null;
+}};
 export type OwnedSubscriptionPage=Omit<BoSubscriptionDirectoryPage,"items"> & {items:OwnedSubscriptionItem[]};
 
 export const subscriptionUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,6 +24,10 @@ export const nativeSubscriptionModule:BoModule={
     {key:"status",label:"Trạng thái",type:"select",icon:"▣",w:125},
     {key:"start",label:"Ngày bắt đầu",type:"date",icon:"▦",w:148},
     {key:"end",label:"Ngày kết thúc",type:"date",icon:"▦",w:148},
+    {key:"purchasedSessions",label:"Đã mua",type:"number",icon:"#",w:110,readonly:true},
+    {key:"consumedSessions",label:"Đã học",type:"number",icon:"#",w:110,readonly:true},
+    {key:"remainingSessions",label:"Còn lại",type:"number",icon:"#",w:110,readonly:true},
+    {key:"usageNotice",label:"Lưu ý số buổi",type:"text",icon:"Aa",w:180,readonly:true},
     {key:"weeklyCommitment",label:"Buổi / tuần",type:"number",icon:"#",w:118},
     {key:"termWeeks",label:"Kỳ hạn (tuần)",type:"number",icon:"#",w:125},
     {key:"commercialReference",label:"Tham chiếu",type:"text",icon:"Aa",w:210},
@@ -43,6 +49,19 @@ export function centerDirectoryUrl(centerId:string,cursor?:Cursor):string {
   return "/api/bo/subscriptions/center-directory?"+query;
 }
 
+function diaryCells(usage:OwnedSubscriptionItem["diaryUsage"]){
+  const unavailable={purchasedSessions:null,consumedSessions:null,remainingSessions:null,usageNotice:"Chưa có dữ liệu"};
+  if(!usage)return unavailable;
+  const {purchasedSessions,consumedSessions,remainingSessions}=usage;
+  if(!Number.isSafeInteger(consumedSessions)||consumedSessions<0)return unavailable;
+  if(purchasedSessions===null&&remainingSessions===null)
+    return {...unavailable,consumedSessions,usageNotice:"Chưa rõ số buổi mua"};
+  if(purchasedSessions===null||!Number.isSafeInteger(purchasedSessions)||purchasedSessions<1||
+     remainingSessions===null||remainingSessions!==purchasedSessions-consumedSessions)return unavailable;
+  return {purchasedSessions,consumedSessions,remainingSessions,
+    usageNotice:remainingSessions<0?"Học vượt "+Math.abs(remainingSessions)+" buổi":remainingSessions===0?"Đã hết buổi":""};
+}
+
 export function subscriptionRecord(row:OwnedSubscriptionItem):BoRecord {
   if(!subscriptionUuid.test(row.id)||!subscriptionUuid.test(row.studentProfileId)||
      !subscriptionUuid.test(row.pathProgramId)||!subscriptionUuid.test(row.centerId)||
@@ -51,6 +70,7 @@ export function subscriptionRecord(row:OwnedSubscriptionItem):BoRecord {
      typeof row.lifecycle!=="string")
     throw new Error("Core returned an invalid Subscription identity");
   return {
+    ...diaryCells(row.diaryUsage),
     id:row.id,name:row.studentDisplayName,
     path:row.pathDisplayName,status:row.lifecycle,start:row.serviceStartsOn||"",
     end:row.contractualEndsOn||"",weeklyCommitment:row.weeklyCommitment,termWeeks:row.termWeeks??null,
