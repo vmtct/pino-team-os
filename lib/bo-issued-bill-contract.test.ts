@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {issuedBillTarget,issuedBillQuery,parseIssuedBillRow,parseIssuedBillPage,parseSubscriptionBillRelation} from "./bo-issued-bill-contract";
 const id=(n:number)=>`019a0000-0000-7000-8000-${String(n).padStart(12,"0")}`;
@@ -104,4 +105,10 @@ test("independent Sale opens without Draft and rejects unrelated reverse BillIte
  assert.equal((await source.provider.detail(billId,scope,fetcher,signal))?.row.id,billId);
  assert.equal(source.lookup(billId,true)?.lines[0]?.target,undefined);
  assert.equal(await createIssuedBillSource({itemId:id(7),subscriptionId:id(8)}).provider.detail(billId,scope,fetcher,signal),null);
+});
+
+test("native Subscription Detail binds reverse BillItems to the exact selected Center and record",()=>{
+ const native=readFileSync("app/bo/subscriptions/SubscriptionDirectoryDsa.tsx","utf8");
+ assert.ok(native.includes('detailTab==="Detail"&&detail.row.centerId===centerId?<SubscriptionBillItems key={centerId+":"+detail.id} centerId={centerId} subscriptionId={detail.id}/>:null'));
+ assert.equal(native.split("<SubscriptionBillItems ").length,2);
 });
