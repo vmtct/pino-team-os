@@ -46,7 +46,7 @@ const BoStudentSpecialtyTab = lazy(async () => {
 import type { BoModule, BoRecord } from "@/lib/bo-registration";
 
 export function BoFullDetail({
-  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, staffDetailContent, staffDetailLiveContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
+  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, subscriptionReview, staffDetailContent, staffDetailLiveContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
 }: {
   module: BoModule;
   moduleKey: string;
@@ -58,6 +58,8 @@ export function BoFullDetail({
   onEnrollmentChanged?: () => void;
   onWorkforcePlanChanged?: (open: boolean) => void;
   reviewOnly?: boolean;
+  /** PAP-2942: admitted synthetic Subscription M1B, never used on ordinary Detail. */
+  subscriptionReview?: React.ReactNode;
   staffReviewOnly?: boolean;
   staffDetailContent?: React.ReactNode;
   staffDetailLiveContent?: React.ReactNode;
@@ -134,7 +136,7 @@ export function BoFullDetail({
             : moduleKey === "staffs" && activeTab === "Thu nhập"
               ? <BoStaffIncomeReadTab staffMemberId={record.id} load={staffReviewOnly ? async () => [] : undefined} />
             : activeTab === "Detail" && moduleKey === "subscriptions"
-              ? <BoSubscriptionInformationTab subscriptionId={record.id} studentName={record.name} />
+              ? (reviewOnly&&subscriptionReview ? subscriptionReview : <BoSubscriptionInformationTab subscriptionId={record.id} studentName={record.name} />)
             : activeTab === "Detail" && moduleKey === "staffs" && staffReviewOnly && staffDetailContent
               ? staffDetailContent
             : activeTab === "Detail" && classRecord && runningClassReview

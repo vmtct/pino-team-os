@@ -1,7 +1,7 @@
 import type { BoNavGroup } from "@/app/components/tos-shell";
 
 export const boNavigation: BoNavGroup[] = [
-  {label:"TÀI CHÍNH",items:[{href:"/bo/bills",label:"Bills"}]},
+
   {
     label: "Workspace",
     items: [{ href: "/bo", label: "Hôm nay" }, { href: "/bo/workforce-shift-plans", label: "Center Shift Plans" }, { href: "/bo/workforce-availability", label: "Staff Availability" }, { href: "/bo/workforce-assignments", label: "Shift Assignments" }],
@@ -13,6 +13,7 @@ export const boNavigation: BoNavGroup[] = [
       { href: "/bo/student-visits", label: "Student Visits" },
       { href: "/bo/classroom-diaries", label: "Nhật ký lớp học" },
       { href: "/bo/subscriptions", label: "Subscriptions" },
+      { href: "/bo/bills", label: "Bills" },
       { href: "/bo/enrollments", label: "Lịch học" },
       {
         href: "/bo/running-classes",
