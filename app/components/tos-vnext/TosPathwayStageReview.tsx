@@ -9,15 +9,17 @@ import {reviewLesson} from "@/lib/pap2917-pathway-review-content";
 import {tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import LessonReader from "./LessonReader";
 import styles from "./classroom.module.css";
+import type {PathwayReviewClassContext} from "@/lib/pap2917-pathway-review-admission";
 import {PianoPathwayReview} from "./PianoPathwayReview";
 import {makePianoReview} from "@/lib/pap2917-piano-review-fixture";
+import {directory,normalized,searchReviewDirectory,addReviewMember,type DirectoryProfile} from "@/lib/pap2917-pathway-review-directory";
 import "./pathway-review.css";
 
 type Tab="students"|"course"|"missions"|"diaries";
 const tabs=[["students","Tổng quan",faUsers],["course","Khóa học",faBookOpen],["missions","Nhiệm vụ",faFlag],["diaries","Nhật ký",faClipboardList]] as const;
 const label=(c:Choice)=>c.kind==="ADVANCED"?"Chính · Nâng cao "+c.advance:c.kind==="ELECTIVE"?"Tự chọn":c.kind==="ANCHOR"?"Chính · Mốc năng lực":"Chính";
 const statuses:Record<JourneyRow["status"],string>={COMPLETED:"✓ Hoàn thành",IN_PROGRESS:"Đang thực hiện",NOT_STARTED:"Chưa học",LOCKED:"Chưa mở",FUTURE:"Buổi tương lai · chọn từ pool",PAST_UNSELECTED:"Chưa chọn"};
-const button=(title:string,onClick:()=>void,disabled=false)=><button type="button" className={styles.primaryButtonWide} onClick={onClick} disabled={disabled}>{title}</button>;
+const button=(title:string,onClick:()=>void,disabled=false)=><button type="button" className={styles.primaryButtonWide+" pte-primary"} onClick={onClick} disabled={disabled}>{title}</button>;
 function Media({items}:{items:ReviewMedia[]}){return <>{items.map(f=><div className="media pte-proof" key={f.id}>{f.video?<video controls preload="metadata" src={f.url}/>:<a href={f.url} target="_blank" rel="noreferrer" aria-label={"Xem "+f.name}><img loading="lazy" src={f.url} alt={f.name}/></a>}<div className="pte-proof-caption"><small>{f.name}</small>{!f.video&&<a href={f.url} target="_blank" rel="noreferrer">Xem minh chứng ›</a>}</div></div>)}</>}
 const diaryStatus=(d:Diary)=>d.completed===true?"Hoàn thành":d.attemptId?"Đang thực hiện":"Trải nghiệm";
 function LearnerReview({state,setState,tab,go,rememberUrl}:{state:ReviewState;setState:(s:ReviewState)=>void;tab:Tab;go:(t:Tab)=>void;rememberUrl:(u:string)=>void}){
@@ -63,17 +65,28 @@ function LearnerReview({state,setState,tab,go,rememberUrl}:{state:ReviewState;se
  {history&&wizard===0&&v.diaries.map(d=><details key={d.id}><summary><b>{d.titleSnapshot}</b><span>{diaryStatus(d)}</span></summary><p>{d.note}</p>{d.interest&&<small>Hứng thú {d.interest}/4</small>}{image(d.evidenceIds)}</details>)}</>}
  </section>
 }
-export function TosPathwayStageReview({centerId,qaConfigs}:{centerId:string;qaConfigs?:Partial<Record<ReviewCase,PathwayQaConfig>>}){
+function ProfileName({profile}:{profile:DirectoryProfile}){return <span className="directory-name"><b>{profile.name}</b>{profile.age!==null&&<small>{profile.age} tuổi</small>}{profile.gender&&<span role="img" aria-label={"Giới tính: "+profile.gender} title={profile.gender} className={profile.gender==="Nữ"?styles.genderFemale:styles.genderMale}>{profile.gender==="Nữ"?"♀":"♂"}</span>}</span>}
+function UnassignedReview({profile,tab}:{profile:DirectoryProfile;tab:Tab}){return <section role="tabpanel" id={"tos-classroom-panel-"+tab} aria-labelledby={"tos-classroom-tab-"+tab} className="path2917"><article><ProfileName profile={profile}/><small>{profile.kind}</small><p>{tab==="students"?"Chưa xác minh lộ trình trong lớp này.":tab==="course"?"Chưa có khóa học được xác nhận.":tab==="missions"?"Chưa có nhiệm vụ được giao.":"Chưa có nhật ký buổi học."}</p></article></section>}
+export function TosPathwayStageReview({classContext,qaConfigs}:{classContext:PathwayReviewClassContext;qaConfigs?:Partial<Record<ReviewCase,PathwayQaConfig>>}){
  const [learners,setLearners]=useState(()=>[0,1,2,3].map(i=>makePathwayReview(i as ReviewCase)));
+ const {centerId,domain}=classContext;
  const [piano,setPiano]=useState(makePianoReview);
- const [selectedClass,setClass]=useState<"ac"|"ph">("ac"),[picked,pick]=useState<ReviewCase|"ph"|null>(null),[tab,setTab]=useState<Tab>("students");
+ const [members,setMembers]=useState<string[]>(()=>domain==="ac"?directory.slice(0,4).map(p=>p.id):["ph-1"]);
+ const [picked,pick]=useState<string|null>(null),[tab,setTab]=useState<Tab>("students");
+ const [adding,setAdding]=useState(false),[query,setQuery]=useState("");
  const scroll=useRef<HTMLDivElement>(null),urls=useRef<string[]>([]);
  useEffect(()=>()=>{for(const u of urls.current)URL.revokeObjectURL(u)},[]);
  useEffect(()=>{if(qaConfigs)setLearners(old=>old.map((s,i)=>qaConfigs[i as ReviewCase]?reconfigurePathwayQa(s,qaConfigs[i as ReviewCase]!):s))},[qaConfigs]);
  const go=(t:Tab)=>{setTab(t);scroll.current?.scrollTo(0,0)};
  const home=()=>location.assign(tosVNextScopedHref("/tos",centerId));
- const displayName=picked==="ph"?"Minh Anh":picked!==null?reviewCases[picked]:"";
- return <TosVNextFrame app="classroom"><TosVNextAppHeader app="classroom" station="Center QA" onHome={home}/><div className="pap2917-review"><div className="review-banner">M1B · Dữ liệu mẫu, không ghi vào hệ thống</div>{picked!==null&&<header className="review-header"><AppButton variant="secondary" aria-label="Danh sách học viên" onClick={()=>{pick(null);go("students")}}><FontAwesomeIcon icon={faArrowLeft}/></AppButton><h1>{displayName}</h1></header>}
- <div className="review-content" ref={scroll}>{picked===null?<section className="path2917 roster"><div className="pte-course-switch"><button aria-pressed={selectedClass==="ac"} onClick={()=>setClass("ac")}>Artchitect · Anime F1</button><button aria-pressed={selectedClass==="ph"} onClick={()=>setClass("ph")}>PianoHouse · F07</button></div><div className="identity"><h2>{selectedClass==="ac"?"Học viên (4)":"Học viên (1)"}</h2></div><article className="list">{selectedClass==="ac"?reviewCases.map((name,i)=><button className="row" key={name} onClick={()=>{pick(i as ReviewCase);go("students")}}><strong>{name.split(" ").map(x=>x[0]).join("")}</strong><span><b>{name}</b><small>{learners[i].snapshot.plan.cadence} buổi/tuần · Multi-Major</small></span>›</button>):<button className="row" onClick={()=>{pick("ph");go("students")}}><strong>MA</strong><span><b>Minh Anh</b><small>PH-F07 · PianoHouse</small></span>›</button>}</article></section>:picked==="ph"?<PianoPathwayReview state={piano} setState={setPiano} tab={tab} go={go} rememberUrl={u=>urls.current.push(u)}/>:<LearnerReview key={picked} state={learners[picked]} setState={s=>setLearners(old=>old.map((x,i)=>i===picked?s:x))} tab={tab} go={go} rememberUrl={u=>urls.current.push(u)}/>}</div>
+ const profile=directory.find(p=>p.id===picked),caseIndex=domain==="ac"?profile?.caseIndex:undefined;
+ const results=searchReviewDirectory(query);
+ const toggleSearch=()=>{setAdding(v=>!v);setQuery("")};
+ const add=(id:string)=>{setMembers(old=>addReviewMember(old,id));setAdding(false);setQuery("")};
+ return <TosVNextFrame app="classroom"><TosVNextAppHeader app="classroom" station="Center QA" onHome={home}/><div className="pap2917-review">
+ <header className="review-header roster-header"><AppButton variant="secondary" aria-label={picked===null?"Danh sách lớp":"Danh sách học viên"} onClick={()=>{if(picked===null)location.assign(tosVNextScopedHref("/tos/classroom",centerId));else {pick(null);go("students")}}}><FontAwesomeIcon icon={faArrowLeft}/></AppButton><h1>{profile?.name??"Học viên ("+members.length+")"}</h1>{picked===null&&<button type="button" className={styles.primaryButton+" roster-add"} aria-expanded={adding} onClick={toggleSearch}>{adding?"Đóng":"+ Học viên"}</button>}</header>
+ <div className="review-content" ref={scroll}>{picked===null?<section className="path2917 roster">
+ {adding&&<article className="directory-search" aria-label="Tìm hồ sơ toàn hệ thống" onKeyDown={e=>{if(e.key==="Escape"){setAdding(false);setQuery("")}}}><input type="search" autoFocus aria-label="Tìm theo tên" placeholder="Tìm theo tên" value={query} onChange={e=>setQuery(e.target.value)}/>{!normalized(query)?<p className="quiet">Nhập tên học viên, Lead hoặc MyTime.</p>:results.length===0?<p role="status">Không tìm thấy hồ sơ phù hợp.</p>:<div className="directory-results" role="group" aria-label="Kết quả tìm kiếm">{results.map(p=><button type="button" className="row directory-row" key={p.id} disabled={members.includes(p.id)} onClick={()=>add(p.id)}><span><ProfileName profile={p}/><small>{p.kind}</small></span><em>{members.includes(p.id)?"Đã có":"+ Thêm"}</em></button>)}</div>}</article>}
+ <article className="list">{members.map(id=>{const p=directory.find(x=>x.id===id)!;return <button className="row" key={p.id} onClick={()=>{pick(p.id);setAdding(false);go("students")}}><strong>{p.name.split(" ").map(x=>x[0]).join("")}</strong><span><b>{p.name}</b><small>{domain==="ac"&&p.caseIndex!==undefined?learners[p.caseIndex].snapshot.plan.cadence+" buổi/tuần · Multi-Major":domain==="ph"&&p.id==="ph-1"?"PH-F07 · PianoHouse":p.kind}</small></span>›</button>})}</article></section>:domain==="ph"&&picked==="ph-1"?<PianoPathwayReview state={piano} setState={setPiano} tab={tab} go={go} rememberUrl={u=>urls.current.push(u)}/>:profile&&caseIndex!==undefined?<LearnerReview key={profile.id} state={learners[caseIndex]} setState={s=>setLearners(old=>old.map((x,i)=>i===caseIndex?s:x))} tab={tab} go={go} rememberUrl={u=>urls.current.push(u)}/>:profile?<UnassignedReview profile={profile} tab={tab}/>:null}</div>
  {picked!==null&&<AppNavShell className={styles.bottomNav+" review-nav"} label="Điều hướng học viên" role="tablist">{tabs.map(([id,title,icon])=><button key={id} role="tab" id={"tos-classroom-tab-"+id} aria-controls={"tos-classroom-panel-"+id} aria-selected={tab===id} aria-current={tab===id?"page":undefined} onClick={()=>go(id)}><FontAwesomeIcon icon={icon}/><span>{title}</span></button>)}</AppNavShell>}</div></TosVNextFrame>
 }
