@@ -20,6 +20,7 @@
   },
   "vars": {
     "APP_ENV": "staging",
+    "PAP2942_BILLS_M1_REVIEW": "enabled",
     "HO_MISSION_MEDIA_STAGE_REVIEW": "1",
     "PAP1523_PERSON_SUPPORT_FIXTURE": "0",
     "PAP2153_AVATAR_WORLD_FIXTURE": "1",
