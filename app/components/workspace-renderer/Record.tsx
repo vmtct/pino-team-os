@@ -34,12 +34,12 @@ export function RecordState({ status, onRetry }: { readonly status: string; read
   return status === "error" ? <div role="alert">Không thể tải chi tiết. {onRetry ? <button type="button" onClick={onRetry}>Thử lại</button> : null}</div>
     : <p role="status">{status === "loading" ? "Đang tải chi tiết…" : status === "not-found" ? "Không tìm thấy bản ghi." : "Không có quyền xem bản ghi."}</p>;
 }
-type DrawerOptions<F extends readonly FieldSchema[]> = { readonly headerActions?: ReactNode; readonly onClose: () => void; readonly onDetail: () => void; readonly writes?: TddWrites<F>; readonly missionMetadata?:MissionMetadataPresentation; readonly missionVersion?:string; readonly onMissionSaved?:()=>void; readonly roleMetadata?:RoleMetadataPresentation; readonly roleVersion?:string; readonly onRoleSaved?:()=>void; readonly actions?: Readonly<Record<string, (record: BoRecord, context: AuthorizationContext, signal: AbortSignal) => Promise<void>>> };
+type DrawerOptions<F extends readonly FieldSchema[]> = { readonly detailLabel?: string; readonly headerActions?: ReactNode; readonly onClose: () => void; readonly onDetail: () => void; readonly writes?: TddWrites<F>; readonly missionMetadata?:MissionMetadataPresentation; readonly missionVersion?:string; readonly onMissionSaved?:()=>void; readonly roleMetadata?:RoleMetadataPresentation; readonly roleVersion?:string; readonly onRoleSaved?:()=>void; readonly actions?: Readonly<Record<string, (record: BoRecord, context: AuthorizationContext, signal: AbortSignal) => Promise<void>>> };
 export function TddDrawer<F extends readonly FieldSchema[]>(props: TddRecordProps<F> & DrawerOptions<F>) {
   const schema = registeredSchema(props.registry, props.schema);
   return <DrawerRecord key={renderScope(schema, props.context, props.record.id)} {...props} />;
 }
-function DrawerRecord<F extends readonly FieldSchema[]>({ registry, schema: input, context, record, status = "ready", onRetry, onClose, onDetail, writes, actions, headerActions, roleMetadata, roleVersion, onRoleSaved, missionMetadata, missionVersion, onMissionSaved, renderReadOnlyProperty, hasEditablePropertyPresentation }: TddRecordProps<F> & DrawerOptions<F>) {
+function DrawerRecord<F extends readonly FieldSchema[]>({ registry, schema: input, context, record, status = "ready", onRetry, onClose, onDetail, detailLabel, writes, actions, headerActions, roleMetadata, roleVersion, onRoleSaved, missionMetadata, missionVersion, onMissionSaved, renderReadOnlyProperty, hasEditablePropertyPresentation }: TddRecordProps<F> & DrawerOptions<F>) {
   const schema = registeredSchema(registry, input);
   const [edit, setEdit] = useState<{ field: BoField; anchor: HTMLElement } | null>(null);
   const [roleEdit,setRoleEdit]=useState<{field:string;version:string;anchor:HTMLElement}|null>(null);
@@ -52,7 +52,7 @@ function DrawerRecord<F extends readonly FieldSchema[]>({ registry, schema: inpu
   const missionSelection=(field:string)=>projection&&!roleMetadata?missionPresentationSelection(schema,context,missionMetadata,"drawer",record,missionVersion,field,Boolean(writes)):null;
   const missionCurrent=roleEdit?missionSelection(roleEdit.field):null;
   return <><DrawerFrame path={allows(schema, context, "read") ? schema.label : ""} title={projection?.title ?? "Chi tiết"} onClose={onClose} headerActions={projection ? headerActions : null}
-    footer={<><button type="button" id="full-detail" className="primary-btn" disabled={!projection} onClick={onDetail}>↗ Full Detail</button>{projection ? schema.drawer.actions.filter(a => allows(schema, context, a.capability) && actions?.[a.id]).map(action => <button type="button" className="secondary-btn" key={action.id} disabled={actionState === "pending"} onClick={() => {
+    footer={<><button type="button" id="full-detail" className="primary-btn" disabled={!projection} onClick={onDetail}>↗ {detailLabel ?? "Full Detail"}</button>{projection ? schema.drawer.actions.filter(a => allows(schema, context, a.capability) && actions?.[a.id]).map(action => <button type="button" className="secondary-btn" key={action.id} disabled={actionState === "pending"} onClick={() => {
       if (!allows(schema, context, action.capability)) return;
       setActionState("pending"); void request.current.run(signal => actions![action.id](projection.record, context, signal), () => setActionState(""), () => setActionState("error"));
     }}>{action.label}</button>) : null}</>}>

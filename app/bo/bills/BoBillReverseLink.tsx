@@ -14,7 +14,7 @@ type F=typeof billFields;
 type Bound={key:string;adapter:AuthenticatedSurfaceAdapter<F>;row:BillRow;lookup:(id:string,detail?:boolean)=>BillRelations|undefined};
 function ReverseBillDrawer({current,onClose,onDetail}:{current:Bound;onClose:()=>void;onDetail:()=>void}){
  const {render,overlay,relatedOpen}=useBillRelationDrawer(current.adapter,current.lookup);
- return <>{!relatedOpen?<TddDrawer registry={current.adapter.registry} schema={current.adapter.schema} context={current.adapter.context} record={current.row} renderReadOnlyProperty={render} onClose={onClose} onDetail={onDetail}/>:null}{overlay}</>;
+ return <>{!relatedOpen?<TddDrawer detailLabel="Chi tiết" registry={current.adapter.registry} schema={current.adapter.schema} context={current.adapter.context} record={current.row} renderReadOnlyProperty={render} onClose={onClose} onDetail={onDetail}/>:null}{overlay}</>;
 }
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function BoBillReverseLink({billId,itemId,subscriptionId,label}:{billId:string;itemId:string;subscriptionId:string;label:string}){
