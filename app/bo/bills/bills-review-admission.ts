@@ -20,3 +20,10 @@ export function reviewActor(actor:{userId:string;entitled:boolean;permissionKeys
  return actor.entitled&&actor.userId===BILLS_REVIEW_ACTOR&&reviewPermissions.every(p=>actor.permissionKeys.includes(p));
 }
 export function reviewHref(path:"/bo/bills"|"/bo/subscriptions",record?:string,detail=false){return path+"?"+new URLSearchParams({centerId:BILLS_REVIEW_CENTER,[REVIEW_PARAM]:REVIEW_VALUE,...(record?{record}:{}),...(detail?{view:"detail"}:{})})}
+
+// Middleware canonicalizes /bo/subscriptions to /bo?module=subscriptions.
+// Remove only its routing key. Server admission still validates the entire review query.
+export function subscriptionReviewQuery(query:ReviewQuery):ReviewQuery|null {
+ const {module,...rest}=query;
+ return module==="subscriptions" && rest[REVIEW_PARAM]===REVIEW_VALUE ? rest : null;
+}

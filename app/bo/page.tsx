@@ -1,3 +1,5 @@
+import {subscriptionReviewQuery} from "./bills/bills-review-admission";
+import type {BoReadEnv} from "@/lib/bo-read-handler";
 import { notFound, redirect } from "next/navigation";
 import { BO_SIDEBAR_MODULES } from "@/lib/bo-sidebar-routes";
 import { retiredSalaryPeriodRedirectUrl } from "@/lib/bo-url-contract";
@@ -13,6 +15,17 @@ import {assignmentStageReviewEnabled,assignmentStageReviewRequested,assignmentSt
 
 export default async function BoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
+  const review = subscriptionReviewQuery(query);
+  if (review) {
+    const {authorizeBillsReview} = await import("./bills/bills-review-admission.server");
+    const proof = await (async () => {
+      const incoming = await headers();
+      const {env} = await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv & {PAP2942_BILLS_M1_REVIEW?:string}};
+      return authorizeBillsReview("/bo/subscriptions", new Headers(incoming), review, env);
+    })().catch(() => notFound());
+    const {BillsSubscriptionStageReview} = await import("./subscriptions/BillsSubscriptionStageReview");
+    return <BillsSubscriptionStageReview proof={proof}/>;
+  }
   if(query.module==="classes"){
     const incoming=await headers();const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;BO_UI_ONLY?:string}};
     if(boSkeletonEnabled(env,incoming.get("host")??"")){const target=parseRunningClassStageQuery(runningClassSearchParams(query),true);if(!target)notFound();redirect(target);}
