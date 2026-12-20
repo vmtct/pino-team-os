@@ -99,3 +99,9 @@ test("PAP-1882 Create shares DS frame/property rows; feature-scoped Center reade
   assert.doesNotMatch(oldBilling,/createOnly|deferActivation|submitRegistration|finalizeRegistration|createBillingSale/,"legacy placement-gated Sale is retired, not hidden");
   assert.ok(parent.includes("!selectedCenter || selectedCenter.loading"));
 });
+test("PAP-1351 preserves actual sale sessions independently of plan cadence",()=>{
+  assert.equal(buildIndependentSaleBody({...input,purchasedSessions:19},product,parents).purchasedSessions,19);
+  assert.equal(buildIndependentSaleBody(input,product,parents).purchasedSessions,undefined);
+  for(const purchasedSessions of [0,-1,1.5,Number.MAX_SAFE_INTEGER+1])
+    assert.throws(()=>buildIndependentSaleBody({...input,purchasedSessions},product,parents),/nguyên dương/);
+});

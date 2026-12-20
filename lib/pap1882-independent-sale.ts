@@ -9,7 +9,7 @@ export type EligibleSalePayer = { id: string; displayName: string };
 export type IndependentSaleBody = {
   centerId: string; studentProfileId: string; payerParentUserId: string;
   pathProgramId: string; productPlanId: string;
-  contractualStartsOn: string; contractualEndsOn: string;
+  contractualStartsOn: string; contractualEndsOn: string; purchasedSessions?:number;
   itemDiscountMinor: number; billDiscountMinor: number;
   dueOn?: string; campaignReference?: string;
 };
@@ -56,6 +56,8 @@ export function buildIndependentSaleBody(input: IndependentSaleBody, plan: {
   if (!realDate(input.contractualStartsOn) || !realDate(input.contractualEndsOn) ||
       input.contractualEndsOn < input.contractualStartsOn)
     throw new Error("Ngày hợp đồng không hợp lệ.");
+  if(input.purchasedSessions!==undefined&&(!Number.isSafeInteger(input.purchasedSessions)||input.purchasedSessions<1))
+    throw new Error("Số buổi thực mua phải là số nguyên dương.");
   if (input.dueOn && !realDate(input.dueOn)) throw new Error("Ngày hạn thanh toán không hợp lệ.");
   if (!quoteAfterDiscounts(plan.listPriceMinor,input.itemDiscountMinor,input.billDiscountMinor).valid)
     throw new Error("Giảm giá không hợp lệ hoặc vượt giá trị gói học.");

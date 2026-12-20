@@ -40,6 +40,7 @@ const FIELDS:BoField[]=[
   {key:"plan",label:"Gói học",type:"text",icon:"▦",w:180},
   fromSubscription("start"),
   fromSubscription("end"),
+  {key:"purchasedSessions",label:"Số buổi thực mua",type:"number",icon:"#",w:160},
   {key:"itemDiscount",label:"Giảm giá sản phẩm",type:"currency",icon:"₫",w:180},
   {key:"billDiscount",label:"Giảm giá hóa đơn",type:"currency",icon:"₫",w:180},
   {key:"dueOn",label:"Hạn thanh toán",type:"date",icon:"▦",w:180},
@@ -48,7 +49,7 @@ const FIELDS:BoField[]=[
 const SECTIONS=[
   {id:"student",label:"Học viên & cơ sở",fields:["center","name"]},
   {id:"sale",label:"Gói học & người thanh toán",fields:["payer","path","plan"]},
-  {id:"contract",label:"Hợp đồng & ưu đãi",fields:["start","end","itemDiscount","billDiscount","dueOn","campaign"]},
+  {id:"contract",label:"Hợp đồng & ưu đãi",fields:["start","end","purchasedSessions","itemDiscount","billDiscount","dueOn","campaign"]},
 ] as const;
 function today():string {
   return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -81,6 +82,7 @@ export function SubscriptionCreateDrawer({initialStudentId,paths,onChanged,onClo
   const [planState,setPlanState]=useState<"loading"|"ready"|"error">("loading");
   const [planId,setPlanId]=useState("");
   const [pathId,setPathId]=useState("");
+  const [purchased,setPurchased]=useState("");
   const [startsOn,setStartsOn]=useState(today);
   const [contractEndsOn,setContractEndsOn]=useState(()=>suggestedContractSunday(today(),12));
   const [endManual,setEndManual]=useState(false);
@@ -184,7 +186,7 @@ export function SubscriptionCreateDrawer({initialStudentId,paths,onChanged,onClo
   }
   function resetStudent(){
     if(locked)return;
-    setSelected(null);setQuery("");setMatches([]);setPayers([]);setPayerId("");setPayerScope(null);setSearchState("idle");setPayerState("idle");setError("");
+    setPurchased("");setSelected(null);setQuery("");setMatches([]);setPayers([]);setPayerId("");setPayerScope(null);setSearchState("idle");setPayerState("idle");setError("");
   }
   function onItemAmount(value:string){
     setItemAmount(value);
@@ -226,6 +228,7 @@ export function SubscriptionCreateDrawer({initialStudentId,paths,onChanged,onClo
           centerId,studentProfileId:selected.id,payerParentUserId:payerId,
           pathProgramId:pathId,productPlanId:plan.id,
           contractualStartsOn:startsOn,contractualEndsOn:contractEndsOn,
+          ...(purchased.trim()?{purchasedSessions:Number(purchased)}:{}),
           itemDiscountMinor:Number(itemAmount),billDiscountMinor:Number(billAmount),
           ...(dueOn?{dueOn}:{}),...(campaign.trim()?{campaignReference:campaign.trim()}:{}),
         },plan,payers);
@@ -259,7 +262,7 @@ export function SubscriptionCreateDrawer({initialStudentId,paths,onChanged,onClo
     id:"",name:centerValid?selected?.displayName||"":"",center:centerValid?centerName:"",payer:centerValid?payers.find(p=>p.id===payerId)?.displayName||"":"",
     path:selectablePaths.find(p=>p.id===pathId)?.displayName||"",
     plan:plan?plan.cadence+" buổi/tuần · "+plan.termWeeks+" tuần":"",
-    start:startsOn,end:contractEndsOn,itemDiscount:item,billDiscount:bill,
+    start:startsOn,end:contractEndsOn,purchasedSessions:purchased,itemDiscount:item,billDiscount:bill,
     dueOn,campaign,
   };
   const fields:Record<string,CreateDrawerField>={
@@ -287,11 +290,12 @@ export function SubscriptionCreateDrawer({initialStudentId,paths,onChanged,onClo
     path:control("subscription-create-path",<select id="subscription-create-path" className="edit-input" required value={pathId} disabled={locked} onChange={e=>setPathId(e.target.value)}>
       <option value="">Chọn hành trình</option>{selectablePaths.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}
     </select>),
-    plan:control("subscription-create-plan",<select id="subscription-create-plan" className="edit-input" required value={planId} disabled={locked||planState!=="ready"} onChange={e=>setPlanId(e.target.value)}>
+    plan:control("subscription-create-plan",<select id="subscription-create-plan" className="edit-input" required value={planId} disabled={locked||planState!=="ready"} onChange={e=>{setPurchased("");setPlanId(e.target.value);}}>
       <option value="">Chọn gói học</option>{selectablePlans.map(p=><option key={p.id} value={p.id}>{productPlanLookupLabel(p, selectablePlans)}</option>)}
     </select>),
     start:control("subscription-create-start",<input id="subscription-create-start" className="edit-input" type="date" required value={startsOn} disabled={locked} onChange={e=>{setStartsOn(e.target.value);if(!endManual)setContractEndsOn(suggestedContractSunday(e.target.value,plan?.termWeeks||12));}} />),
     end:control("subscription-create-end",<div className={styles.inlineControl}><input id="subscription-create-end" className="edit-input" type="date" min={startsOn} required value={contractEndsOn} disabled={locked} onChange={e=>{setEndManual(true);setContractEndsOn(e.target.value);}} /><button type="button" className="secondary-btn" disabled={locked} onClick={()=>{setEndManual(false);setContractEndsOn(suggestedContractSunday(startsOn,plan?.termWeeks||12));}}>Ngày gợi ý</button></div>),
+    purchasedSessions:control("subscription-create-purchased",<input id="subscription-create-purchased" className="edit-input" type="text" inputMode="numeric" pattern="[0-9]+" placeholder="Để trống nếu chưa xác định" value={purchased} disabled={locked} onChange={e=>setPurchased(e.target.value)}/>),
     itemDiscount:control("subscription-create-item-discount",<div className={styles.discountControls}>
       <label>VNĐ<input id="subscription-create-item-discount" aria-label="Giảm giá sản phẩm VNĐ" className="edit-input" type="number" min={0} step={1} disabled={locked} value={itemAmount} onChange={e=>onItemAmount(e.target.value)} /></label>
       <label>%<input className="edit-input" aria-label="Giảm giá sản phẩm phần trăm" type="number" min={0} max={100} step="0.01" disabled={locked} value={itemPercent} onChange={e=>onItemPercent(e.target.value)} /></label></div>),
