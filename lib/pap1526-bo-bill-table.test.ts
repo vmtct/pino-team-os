@@ -156,3 +156,13 @@ test("PAP-2942 detail and reverse match exact BillItem, preserve scoped links, d
  const wrong=createIssuedBillSource({itemId:item,subscriptionId:center});assert.equal(await wrong.provider.detail(bill,{surface:"BO",centerId:center},fetcher,new AbortController().signal),null);assert.equal(wrong.lookup(bill,true),undefined);
  const denied=createIssuedBillSource();await assert.rejects(denied.provider.detail(bill,{surface:"BO",centerId:center},async(input,init)=>String(input).includes("/bill-drafts/")?Response.json({data:{...draftRow,issuedBillId:center}}):fetcher(input,init),new AbortController().signal),/Liên kết Bill không khớp/);
 });
+
+import {issuedBillProvider,bindIssuedBillSource} from "../app/bo/bills/schema";
+test("PAP-2942 canonical provider binds only the exact authenticated adapter scope",async()=>{
+ const a={surface:"BO" as const,centerId:center},b={surface:"BO" as const,centerId:center};
+ const signal=new AbortController().signal;let calls=0;const fetcher:typeof fetch=async()=>{calls++;throw Error("unexpected transport")};
+ const source=bindIssuedBillSource(a,"QA A");assert.equal(source.lookup(bill),undefined);
+ assert.throws(()=>bindIssuedBillSource(a),/Invalid Bill adapter scope/);
+ await assert.rejects(issuedBillProvider.detail(bill,b,fetcher,signal),/Bill adapter not bound/);
+ assert.equal(calls,0);assert.equal(issuedBillProvider.mutation,undefined);
+});

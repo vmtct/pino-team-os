@@ -52,3 +52,17 @@ export function createIssuedBillSource(expected?:BillItemProof,centerLabel?:stri
  };
  return {provider,resolveAlias:(id:string)=>aliases.get(id),lookup:(id:string,detail=false)=>detail?detailRelations.get(id):relations.get(id)};
 }
+
+// One cache per authenticated adapter scope object, never per Center ID or global actor.
+// The canonical adapter passes this exact immutable scope to every authorized read.
+type BillScope=Parameters<SurfaceProvider<F>["list"]>[1];
+const issuedSources=new WeakMap<BillScope,ReturnType<typeof createIssuedBillSource>>();
+export function bindIssuedBillSource(scope:BillScope,centerLabel?:string){
+ if(scope.surface!=="BO"||issuedSources.has(scope))throw Error("Invalid Bill adapter scope");
+ const source=createIssuedBillSource(undefined,centerLabel);issuedSources.set(scope,source);return source;
+}
+function requireIssuedSource(scope:BillScope){const source=issuedSources.get(scope);if(!source)throw Error("Bill adapter not bound");return source;}
+export const issuedBillProvider:SurfaceProvider<F>={pagination:"local-ui",
+ async list(query,scope,fetcher,signal){return requireIssuedSource(scope).provider.list(query,scope,fetcher,signal)},
+ async detail(id,scope,fetcher,signal){return requireIssuedSource(scope).provider.detail(id,scope,fetcher,signal)}
+};

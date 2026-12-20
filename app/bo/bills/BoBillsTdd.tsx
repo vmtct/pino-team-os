@@ -6,13 +6,14 @@ import {BoRegistrationWorkspace} from "../components/registration/BoRegistration
 import {useBoCenterSelection} from "../components/registration/BoCenterSelection";
 import {useBoStagingUser} from "../components/registration/BoRuntimeBoundary";
 import {unifiedBoWorkspaceSource} from "../architecture/bo-unified-workspace-source";
-import {BillRelationWorkspace,type ReviewTargetResolver} from "./BillRelationWorkspace";
+import {useBillRelationDrawer,type ReviewTargetResolver} from "./BillRelationWorkspace";
+import {SurfaceWorkspace} from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import {createBoTddAdapter,type AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import {TddRegistry} from "@/lib/workspace-schema";
 import {browserTddNavigation,type AdapterNavigation} from "@/lib/workspace-adapters/navigation";
 import {billError} from "@/lib/bo-bills-api";
-import {billFields,billDefinition,billQuery} from "./schema";
-import {createIssuedBillSource,type BillRelations} from "./issued-bill-provider";
+import {billFields,billDefinition,billQuery,issuedBillProvider,bindIssuedBillSource} from "./schema";
+import type {BillRelations} from "./issued-bill-provider";
 
 
 type F=typeof billFields;
@@ -20,7 +21,8 @@ type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<
 export const boBillWorkspaceSource={...unifiedBoWorkspaceSource,modules:{...unifiedBoWorkspaceSource.modules,bills:{label:"Bills",group:"SCHOOL",fields:billFields.map(f=>({key:f.key,label:f.label,type:f.type,icon:f.icon,w:f.width,readonly:true}))}}};
 /** PAP-2942 — read-only native TDD; no authoring bindings. */
 export function BoBillsSurface({ready}:{ready:Ready}){
- return <BillRelationWorkspace ready={ready}/>;
+ const {render,overlay}=useBillRelationDrawer(ready.adapter,ready.lookup,ready.navigation,ready.reviewTarget);
+ return <><SurfaceWorkspace adapter={ready.adapter} navigation={ready.navigation} initialQuery={billQuery} renderReadOnlyCell={render} renderReadOnlyProperty={render}/>{overlay}</>;
 }
 export function BoBillsTdd(){
  const center=useBoCenterSelection(),user=useBoStagingUser();
@@ -31,8 +33,8 @@ export function BoBillsTdd(){
 }
 function BillsAtCenter({centerId,centerSource,centerLabel}:{centerId:string;centerSource:"centers"|"workforce/planning/bootstrap";centerLabel?:string}){
  const [ready,setReady]=useState<Ready|null>(null),[error,setError]=useState(""),[revision,setRevision]=useState(0);
- useEffect(()=>{const ctl=new AbortController();let bound:AuthenticatedSurfaceAdapter<F>|null=null;const source=createIssuedBillSource(undefined,centerLabel);
-  void createBoTddAdapter({registry:new TddRegistry(),definition:billDefinition,provider:source.provider,centerId:centerId,centerSource},ctl.signal).then(async adapter=>{bound=adapter;if(ctl.signal.aborted){adapter.dispose();return;}const navigation=browserTddNavigation("BO","bills",billQuery); const url=new URL(window.location.href);let selected=navigation.read();if(selected.recordId){await adapter.list(billQuery,ctl.signal);ctl.signal.throwIfAborted();const canonical=source.resolveAlias(selected.recordId);if(canonical&&canonical!==selected.recordId){selected={...selected,recordId:canonical};navigation.change(selected,true);}}if(url.searchParams.getAll("view").length===1&&url.searchParams.get("view")==="detail"&&selected.recordId){url.searchParams.delete("view");history.replaceState(history.state,"",url.pathname+url.search+url.hash);navigation.change({...selected,kind:"detail"},true);}setReady({adapter,navigation,lookup:source.lookup});}).catch(e=>{if(!ctl.signal.aborted)setError(billError(e));});
+ useEffect(()=>{const ctl=new AbortController();let bound:AuthenticatedSurfaceAdapter<F>|null=null;
+  void createBoTddAdapter({registry:new TddRegistry(),definition:billDefinition,provider:issuedBillProvider,centerId:centerId,centerSource},ctl.signal).then(async adapter=>{bound=adapter;if(ctl.signal.aborted){adapter.dispose();return;}const source=bindIssuedBillSource(adapter.scope,centerLabel);const navigation=browserTddNavigation("BO","bills",billQuery); const url=new URL(window.location.href);let selected=navigation.read();if(selected.recordId){await adapter.list(billQuery,ctl.signal);ctl.signal.throwIfAborted();const canonical=source.resolveAlias(selected.recordId);if(canonical&&canonical!==selected.recordId){selected={...selected,recordId:canonical};navigation.change(selected,true);}}if(url.searchParams.getAll("view").length===1&&url.searchParams.get("view")==="detail"&&selected.recordId){url.searchParams.delete("view");history.replaceState(history.state,"",url.pathname+url.search+url.hash);navigation.change({...selected,kind:"detail"},true);}setReady({adapter,navigation,lookup:source.lookup});}).catch(e=>{if(!ctl.signal.aborted)setError(billError(e));});
   return()=>{ctl.abort();bound?.dispose();};
  },[centerId,centerSource,centerLabel,revision]);
  const refresh=()=>{setReady(null);setError("");setRevision(n=>n+1);};

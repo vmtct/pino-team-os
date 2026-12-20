@@ -1,6 +1,5 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {SurfaceWorkspace} from "@/app/components/workspace-adapters/SurfaceWorkspace";
 import type {AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import type {AdapterNavigation,AdapterLocation} from "@/lib/workspace-adapters/navigation";
 import type {BoRecord,BoField} from "@/lib/bo-registration";
@@ -9,14 +8,13 @@ import {subscriptionModule} from "../components/registration/BoStudentSubscripti
 import {readStudentRelationLifecycle} from "@/lib/bo-student-center-api";
 import {studentSubscriptionRows} from "@/lib/bo-student-subscription-rows";
 import {parentDirectoryProvider} from "../parents/provider";
-import {billQuery,type billFields} from "./schema";
+import type {billFields} from "./schema";
 import type {BillRelation,BillRelations} from "./issued-bill-provider";
 import {unifiedBoWorkspaceSource} from "../architecture/bo-unified-workspace-source";
 type F=typeof billFields;
 export type ReviewTargetResolver=(target:BillRelation)=>BoRecord|undefined;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>;lookup?:(id:string,detail?:boolean)=>BillRelations|undefined;reviewTarget?:ReviewTargetResolver};
 const permission={parent:"identity.parent_directory.view",student:"student.profile.view",subscription:"membership.subscription.view"} as const;
-const linkStyle={color:"var(--bo-color-primary,#6754be)",textDecoration:"underline",background:"none",border:0,padding:0,textAlign:"left" as const,cursor:"pointer"};
 export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,lookup:Ready["lookup"],navigation?:AdapterNavigation<F>,reviewTarget?:ReviewTargetResolver){
  const [relation,setRelation]=useState<{record:BoRecord;kind:BillRelation["kind"];origin?:AdapterLocation<F>}|null>(null),[error,setError]=useState("");
  const request=useRef<AbortController|null>(null);
@@ -48,15 +46,9 @@ export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,loo
   if(!lookup||!["parent","students","lines"].includes(field.key))return undefined;
   const cells=lookup(row.id,row.lines!=="Mở chi tiết để xem Subscriptions.")?.[field.key as keyof BillRelations];
   if(!cells?.length||!cells.some(c=>c.target&&allowed(c.target)))return undefined;
-  return <span>{cells.map((c,i)=><span key={(c.target?.id??"text")+":"+i}>{i?", ":""}{c.target&&allowed(c.target)?<button type="button" className="link-btn" style={linkStyle} onClick={e=>{e.stopPropagation();void open(row.id,c.target!)}}>{c.label} ↗</button>:c.label}</span>)}</span>;
+  return <span>{cells.map((c,i)=><span key={(c.target?.id??"text")+":"+i}>{i?", ":""}{c.target&&allowed(c.target)?<a href="#bill-relation-drawer" aria-controls="bill-relation-drawer" onClick={e=>{e.preventDefault();e.stopPropagation();void open(row.id,c.target!)}}>{c.label} ↗</a>:c.label}</span>)}</span>;
  };
  if(adapter.mutation)throw Error("Bill workspace cannot admit mutation");
- const overlay=<>{error?<p role="alert">{error}</p>:null}{relation?<BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/>:null}</>;
+ const overlay=<>{error?<p role="alert">{error}</p>:null}{relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
  return {render,overlay,relatedOpen:!!relation};
-}
-
-export function BillRelationWorkspace({ready}:{ready:Ready}){
- const {adapter,navigation,lookup,reviewTarget}=ready;
- const {render,overlay}=useBillRelationDrawer(adapter,lookup,navigation,reviewTarget);
- return <><SurfaceWorkspace adapter={adapter} navigation={navigation} initialQuery={billQuery} renderReadOnlyCell={render} renderReadOnlyProperty={render}/>{overlay}</>;
 }

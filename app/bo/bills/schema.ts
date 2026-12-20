@@ -109,3 +109,5 @@ export const billSchema=registry.register({...billDefinition,data:{
  list:async()=>{throw Error("Authenticated BO Bills Center adapter required");},
  detail:async()=>{throw Error("Authenticated BO Bill detail adapter required");},
 }});
+
+export {issuedBillProvider,bindIssuedBillSource} from "./issued-bill-provider";

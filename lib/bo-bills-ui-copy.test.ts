@@ -14,10 +14,10 @@ test("PAP-1512: real authorization, loading and retry messages remain available"
  assert.match(component, /role="alert"/u);
  assert.match(component, /role="status"/u);
  assert.match(component, /Thử lại/u);
- assert.match(component, /<BillRelationWorkspace/u);
+ assert.match(component, /useBillRelationDrawer\(ready\.adapter,ready\.lookup,ready\.navigation,ready\.reviewTarget\)/u);
  const relations=readFileSync(fileURLToPath(new URL("../app/bo/bills/BillRelationWorkspace.tsx",import.meta.url)),"utf8");
- assert.match(relations, /<SurfaceWorkspace/u);
- assert.match(relations, /renderReadOnlyCell=\{render\}/u);
- assert.match(relations, /renderReadOnlyProperty=\{render\}/u);
+ assert.match(component, /<SurfaceWorkspace adapter=\{ready\.adapter\}/u);
+ assert.match(component, /renderReadOnlyCell=\{render\}/u);
+ assert.match(component, /renderReadOnlyProperty=\{render\}/u);
  assert.match(relations, /if\(adapter\.mutation\)throw/u);
 });
