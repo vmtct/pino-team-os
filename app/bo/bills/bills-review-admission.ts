@@ -27,3 +27,15 @@ export function subscriptionReviewQuery(query:ReviewQuery):ReviewQuery|null {
  const {module,...rest}=query;
  return module==="subscriptions" && rest[REVIEW_PARAM]===REVIEW_VALUE ? rest : null;
 }
+
+export function reviewLocation(path:string,u:URL):boolean {
+ if(u.protocol!=="https:"||u.hash||u.username||u.password)return false;
+ const query:Record<string,string>=Object.create(null);
+ for(const [key,value] of u.searchParams){
+  if(key in query)return false;
+  query[key]=value;
+ }
+ const canonical=path==="/bo/subscriptions"&&u.pathname==="/bo";
+ const params=canonical?subscriptionReviewQuery(query):u.pathname===path?query:null;
+ return params!==null&&reviewRoute(path,u.host,params,{APP_ENV:"staging",PAP2942_BILLS_M1_REVIEW:"enabled"});
+}
