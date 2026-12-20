@@ -16,7 +16,7 @@ export function issuedBillRows(rows:readonly BillTableItem[]){
  return rows.filter((row):row is BillTableItem & {billId:string}=>row.status!=="DRAFT"&&typeof row.billId==="string");
 }
 const linked=(kind:"parent"|"student",id:string,display:BillLinkedDisplay):BillRelationCell=>({label:billLinkedLabel(display),...(display.state==="AVAILABLE"?{target:{kind,id,label:display.label}}:{})});
-async function readIssued(path:string,center:string,fetcher:typeof fetch,signal:AbortSignal,params=new URLSearchParams()){
+export async function readIssued(path:string,center:string,fetcher:typeof fetch,signal:AbortSignal,params=new URLSearchParams()){
  if(issuedBillTarget(path)?.centerId!==center)throw new BoApiError(400,"Invalid Bill scope",null);
  params.set("centerId",center);
  signal.throwIfAborted();
