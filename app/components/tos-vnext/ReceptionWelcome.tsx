@@ -7,7 +7,7 @@ import css from "./ReceptionWelcome.module.css";
 type Match = {kind:"found"; masked:string; token:string} | {kind:"new"} | {kind:"ambiguous"};
 export type WelcomePort = {
   active: boolean;
-  lookup: (phone:string)=>Promise<Match>;
+  lookup: (phone:string, consent:true)=>Promise<Match>;
   receive: (input:{phone:string; name?:string; token?:string; interest:string; consent:true; requestId:string})=>Promise<void>;
 };
 
@@ -39,7 +39,7 @@ function WelcomeSheet({port,close}:{port:WelcomePort;close:()=>void}) {
     if(lock.current||!port.active||!consent||done||match?.kind==="ambiguous")return;
     lock.current=true;setBusy(true);setError("");
     try{
-      if(!match){setMatch(await port.lookup(number));return;}
+      if(!match){setMatch(await port.lookup(number,consent));return;}
       if(!pending.current)pending.current={phone:number,interest,consent:true,requestId:crypto.randomUUID(),
         ...(match.kind==="found"?{token:match.token}:{name:name.trim()})};
       await port.receive(pending.current);
