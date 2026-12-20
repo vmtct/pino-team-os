@@ -1,4 +1,5 @@
 "use client";
+import {BoFullDetail} from "../components/registration/BoFullDetail";
 import {useEffect,useRef,useState} from "react";
 import type {AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import type {AdapterNavigation,AdapterLocation} from "@/lib/workspace-adapters/navigation";
@@ -16,6 +17,7 @@ export type ReviewTargetResolver=(target:BillRelation)=>BoRecord|undefined;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>;lookup?:(id:string,detail?:boolean)=>BillRelations|undefined;reviewTarget?:ReviewTargetResolver};
 const permission={parent:"identity.parent_directory.view",student:"student.profile.view",subscription:"membership.subscription.view"} as const;
 export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,lookup:Ready["lookup"],navigation?:AdapterNavigation<F>,reviewTarget?:ReviewTargetResolver){
+ const [preview,setPreview]=useState(false);
  const [relation,setRelation]=useState<{record:BoRecord;kind:BillRelation["kind"];origin?:AdapterLocation<F>}|null>(null),[error,setError]=useState("");
  const request=useRef<AbortController|null>(null);
  useEffect(()=>()=>request.current?.abort(),[]);
@@ -49,6 +51,19 @@ export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,loo
   return <span>{cells.map((c,i)=><span key={(c.target?.id??"text")+":"+i}>{i?", ":""}{c.target&&allowed(c.target)?<a href="#bill-relation-drawer" aria-controls="bill-relation-drawer" onClick={e=>{e.preventDefault();e.stopPropagation();void open(row.id,c.target!)}}>{c.label} ↗</a>:c.label}</span>)}</span>;
  };
  if(adapter.mutation)throw Error("Bill workspace cannot admit mutation");
- const overlay=<>{error?<p role="alert">{error}</p>:null}{relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
- return {render,overlay,relatedOpen:!!relation};
+ function openRelatedDetail(){
+  if(!relation || reviewTarget || adapter.scope.surface!=="BO" || !adapter.scope.centerId || !adapter.context.authorize(permission[relation.kind]))return;
+  const {kind,record}=relation;
+  if(kind==="subscription"&&!adapter.context.authorize("student.profile.view"))return;
+  const query=new URLSearchParams();
+  if(kind!=="parent")query.set("module",kind==="student"?"students":"subscriptions");
+  query.set("centerId",adapter.scope.centerId);
+  query.set("record",record.id);
+  if(kind==="student")query.set("surface","detail");
+  window.location.assign((kind==="parent"?"/bo/parents?":"/bo?")+query.toString());
+ }
+ const overlay=<>{error?<p role="alert">{error}</p>:null}{relation&&preview&&reviewTarget?<BoFullDetail reviewOnly mobileMenu={null} moduleKey={relation.kind==="parent"?"parents":relation.kind==="student"?"students":"subscriptions"}
+    module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule}
+    record={relation.record} onBack={()=>setPreview(false)}/>:relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction extraSection={<button type="button" className="primary-btn" onClick={reviewTarget?()=>setPreview(true):openRelatedDetail}>Chi tiết</button>} onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
+ return {render,overlay,showingDetail:!!(relation&&preview&&reviewTarget),relatedOpen:!!relation};
 }
