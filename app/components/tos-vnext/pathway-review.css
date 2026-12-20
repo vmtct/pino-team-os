@@ -285,7 +285,7 @@ header:has(.academicTitle){display:flex;height:44px;min-height:44px;flex:0 0 44p
 .path2917 .directory-results{max-height:42dvh;overflow:auto;overscroll-behavior:contain}
 .path2917 .directory-row{gap:8px;min-height:56px;padding:9px 0;font-size:14px}
 .path2917 .directory-row>span{min-width:0;flex:1;gap:4px}
-.path2917 .directory-name{display:flex!important;align-items:center;gap:5px!important;flex-wrap:wrap;min-width:0}
+.path2917 .directory-row .directory-name{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
 .path2917 .directory-name b{font-size:15px}
 .path2917 .directory-name small{font-size:12px;white-space:nowrap}
 .path2917 .directory-name [role=img]{display:inline-flex;flex:0 0 23px;min-width:23px;width:23px}
