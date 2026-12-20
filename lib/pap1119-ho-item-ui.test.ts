@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {TddRegistry,type Approval} from "./workspace-schema";
 import {itemDefinition,extensionVerifier} from "../app/ho/pinoria/wardrobe/schema";
-import {assetUrl,validateItem} from "../app/ho/pinoria/wardrobe/item-client";
+import {assetUrl,validateItem,saveFaceCloseEye} from "../app/ho/pinoria/wardrobe/item-client";
 test("PAP-1119 Item creation form stays within feature-scoped DS layout",()=>{
  const page=readFileSync(new URL("../app/ho/pinoria/wardrobe/HoItemsTdd.tsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("../app/components/pinoria-item/item-calibration.css",import.meta.url),"utf8");
@@ -39,4 +39,19 @@ test("PAP-1119 validates the strict HO Core read projection",()=>{
  assert.throws(()=>validateItem({...base,status:"PUBLISHED",revision:3,pendingDraft:{...pending,asset:{...pending.asset,key:"https://evil.invalid/file.png"}}}));
  assert.throws(()=>validateItem({...base,revision:"1"}));
  assert.throws(()=>validateItem({...base,slot:"ZINDEX"}));
+});
+
+test("PAP-2934 FACE alternate projection and private routes remain revision scoped",()=>{
+ const id="019b1126-0001-7000-8000-000000000001";const asset={key:"pinoria/item/uploads/"+"a".repeat(64)+".png",mimeType:"image/png" as const,byteSize:12,sha256:"c".repeat(64)};
+ const base={id,key:"face",displayName:"FACE",type:"WEARABLE",slot:"FACE",status:"PUBLISHED",asset,positionX:0,positionY:0,scale:1,rotationDegrees:null,revision:2,createdAt:"",updatedAt:"",publishedAt:null,unpublishedAt:null};
+ const closeEyeAsset={...asset,key:"pinoria/item/uploads/"+"b".repeat(64)+".png"};
+ assert.equal(assetUrl(closeEyeAsset,id,false,true),"/api/ho/pinoria/items/"+id+"/close-eye-media");assert.equal(assetUrl(closeEyeAsset,id,true,true),"/api/ho/pinoria/items/"+id+"/draft-close-eye-media");
+ assert.doesNotThrow(()=>validateItem({...base,closeEyeAsset,pendingDraft:{...base,closeEyeAsset:null}}));
+ assert.throws(()=>validateItem({...base,slot:"HAIR",closeEyeAsset}));assert.throws(()=>validateItem({...base,closeEyeAsset:{...asset,sha256:"bad"}}));assert.throws(()=>validateItem({...base,pendingDraft:{...base,closeEyeAsset:{...asset,key:"https://invalid.example/eye.png"}}}));
+});
+test("PAP-2934 clear stages revision, preserves published asset and rejects stale CAS",async()=>{
+ const id="019b1126-0001-7000-8000-000000000001",asset={key:"pinoria/item/uploads/"+"a".repeat(64)+".png",mimeType:"image/png",byteSize:12,sha256:"c".repeat(64)},closeEyeAsset={...asset,key:"pinoria/item/uploads/"+"b".repeat(64)+".png"};
+ const before={id,key:"face",displayName:"FACE",type:"WEARABLE",slot:"FACE",status:"PUBLISHED",asset,closeEyeAsset,positionX:.2,positionY:0,scale:1,rotationDegrees:null,revision:2,rarity:4,checkInItem:true,createdAt:"",updatedAt:"",publishedAt:null,unpublishedAt:null};
+ const original=globalThis.fetch;let patches=0;globalThis.fetch=async(_url,init)=>{if(init?.method==="PATCH"){patches++;const body=JSON.parse(String(init.body));assert.equal(body.expectedRevision,2);assert.equal(body.closeEyeAsset,null);assert.equal(body.positionX,.2);assert.equal(body.rarity,4);assert.equal(body.checkInItem,true);return Response.json({data:{...before,revision:3,pendingDraft:{...before,revision:3,closeEyeAsset:null}}});}return Response.json({data:before});};
+ try{const r=await saveFaceCloseEye(id,2,null);assert.equal(r.closeEyeAsset?.key,closeEyeAsset.key);assert.equal(r.pendingDraft?.closeEyeAsset,null);await assert.rejects(saveFaceCloseEye(id,1,null),e=>(e as {status:number}).status===409);assert.equal(patches,1);}finally{globalThis.fetch=original;}
 });

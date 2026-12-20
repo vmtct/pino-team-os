@@ -21,7 +21,7 @@ const loaders:SlotLoaders={
  "pinoria.item.calibration":async (_slot,record,context)=>{
    const canManage=context.authorize("pinoria.item.manage");
    const calibration=<HoItemCalibration key={record.id} itemId={record.id} canManage={canManage}/>;
-   return record.slot===slotNames.FACE?<ExistingFace key={record.id+":"+record.revision} itemId={record.id} canManage={canManage}>{calibration}</ExistingFace>:calibration;
+   return record.slot===slotNames.FACE?<ExistingFace key={record.id+":"+record.revision} itemId={record.id} canManage={canManage}>{onChange=><HoItemCalibration key={record.id} itemId={record.id} canManage={canManage} onChange={onChange}/>}</ExistingFace>:calibration;
  },
  "pinoria.item.variants":async (_slot,record,context)=><HoItemVariants key={record.id} itemId={record.id} canManage={context.authorize("pinoria.item.manage")}/>,
  "pinoria.item.members":async (_slot,record,context)=><HoItemMembers key={record.id} itemId={record.id} canManage={context.authorize("pinoria.item.manage")}/>
