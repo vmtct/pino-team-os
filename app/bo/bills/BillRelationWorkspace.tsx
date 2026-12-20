@@ -1,4 +1,5 @@
 "use client";
+import {BoFullDetail} from "../components/registration/BoFullDetail";
 import {useEffect,useRef,useState} from "react";
 import type {AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import type {AdapterNavigation,AdapterLocation} from "@/lib/workspace-adapters/navigation";
@@ -16,6 +17,7 @@ export type ReviewTargetResolver=(target:BillRelation)=>BoRecord|undefined;
 type Ready={adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>;lookup?:(id:string,detail?:boolean)=>BillRelations|undefined;reviewTarget?:ReviewTargetResolver};
 const permission={parent:"identity.parent_directory.view",student:"student.profile.view",subscription:"membership.subscription.view"} as const;
 export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,lookup:Ready["lookup"],navigation?:AdapterNavigation<F>,reviewTarget?:ReviewTargetResolver){
+ const [preview,setPreview]=useState(false);
  const [relation,setRelation]=useState<{record:BoRecord;kind:BillRelation["kind"];origin?:AdapterLocation<F>}|null>(null),[error,setError]=useState("");
  const request=useRef<AbortController|null>(null);
  useEffect(()=>()=>request.current?.abort(),[]);
@@ -60,6 +62,10 @@ export function useBillRelationDrawer(adapter:AuthenticatedSurfaceAdapter<F>,loo
   if(kind==="student")query.set("surface","detail");
   window.location.assign((kind==="parent"?"/bo/parents?":"/bo?")+query.toString());
  }
- const overlay=<>{error?<p role="alert">{error}</p>:null}{relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction extraSection={!reviewTarget?<button type="button" className="primary-btn" onClick={openRelatedDetail}>Chi tiết</button>:null} onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
+ const overlay=<>{error?<p role="alert">{error}</p>:null}{relation&&preview&&reviewTarget?<dialog aria-label="Chi tiết" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>setPreview(false)}>
+  <BoFullDetail reviewOnly mobileMenu={null} moduleKey={relation.kind==="parent"?"parents":relation.kind==="student"?"students":"subscriptions"}
+    module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule}
+    record={relation.record} onBack={()=>setPreview(false)}/>
+ </dialog>:relation?<div id="bill-relation-drawer"><BoQuickView module={relation.kind==="parent"?unifiedBoWorkspaceSource.modules.parents:relation.kind==="student"?unifiedBoWorkspaceSource.modules.students:subscriptionModule} record={relation.record} hideDetailAction extraSection={<button type="button" className="primary-btn" onClick={reviewTarget?()=>setPreview(true):openRelatedDetail}>Chi tiết</button>} onClose={()=>{setRelation(null);if(relation.origin?.kind==="drawer")navigation?.change(relation.origin,true)}}/></div>:null}</>;
  return {render,overlay,relatedOpen:!!relation};
 }
