@@ -11,6 +11,7 @@ export const diaryFields=[
  {key:"date",label:"Ngày học",type:"text",icon:"⌁",width:140,permission:P,readOnly:true,capabilities:READ},
  {key:"className",label:"Lớp / bối cảnh",type:"text",icon:"▣",width:240,permission:P,readOnly:true,capabilities:READ},
  {key:"submitter",label:"Người Submit",type:"text",icon:"Aa",width:235,permission:P,readOnly:true,capabilities:READ},
+ {key:"allocation",label:"Phân bổ gói",type:"text",icon:"▦",width:165,permission:P,readOnly:true,capabilities:READ},
  {key:"status",label:"Trạng thái",type:"text",icon:"◉",width:140,permission:P,readOnly:true,capabilities:READ},
  {key:"diaryCode",label:"Diary ID",type:"text",icon:"#",width:300,permission:P,readOnly:true,capabilities:READ},
  {key:"center",label:"Center",type:"text",icon:"⌖",width:290,permission:P,readOnly:true,capabilities:READ},
@@ -21,12 +22,12 @@ export const diaryFields=[
  {key:"missionCompleted",label:"Nhiệm vụ hoàn tất",type:"text",icon:"◉",width:170,permission:P,readOnly:true,capabilities:READ},
 ] as const satisfies readonly FieldSchema[];
 type F=typeof diaryFields;
-const identitySection={id:"identity",label:"Thông tin",fields:["student","mission","date","className","submitter","status","diaryCode"]} as const;
+const identitySection={id:"identity",label:"Thông tin",fields:["student","mission","date","className","submitter","status","allocation","diaryCode"]} as const;
 const observationSection={id:"observation",label:"Quan sát",fields:["notes","interest","difficulty","missionCompleted","center","updatedAt"]} as const;
 export const diaryQuery:TableQuery<F>={
  search:"",filters:{logic:"AND",rules:[]},sort:{field:"date",direction:"desc"},group:null,
- order:["student","mission","date","className","submitter","status","diaryCode","notes","interest","difficulty","center","updatedAt","missionCompleted"],
- visible:["student","mission","date","className","submitter","status","diaryCode"],
+ order:["student","mission","date","className","submitter","status","allocation","diaryCode","notes","interest","difficulty","center","updatedAt","missionCompleted"],
+ visible:["student","mission","date","className","submitter","status","allocation","diaryCode"],
  page:1,pageSize:15,
 };
 export const diaryDefinition={
@@ -36,9 +37,9 @@ export const diaryDefinition={
   identity:{field:"student",pinned:"left",hideable:false,reorderable:false},
   columns:diaryQuery.order.map(field=>({field,visible:diaryQuery.visible.includes(field)})),
   search:{fields:["student","mission","submitter","className","notes","diaryCode"],normalization:"vi-diacritic-insensitive"},
-  filters:{fields:["status","date","submitter"],mode:"flat",logic:"AND"},
+  filters:{fields:["status","allocation","date","submitter"],mode:"flat",logic:"AND"},
   sort:{fields:["date","student","status"],mode:"single",nulls:"last",tieBreak:"record-id"},
-  group:{fields:["status"],mode:"single"},
+  group:{fields:["status","allocation"],mode:"single"},
   views:{builtIn:[],saved:{kind:"local-ui"},actions:["add","apply","rename","delete","reorder"]},
   pagination:{sizes:[8,15,30],defaultSize:15,mode:"local-ui"},
   inlineEdit:{fields:[],enabled:false},
@@ -50,6 +51,7 @@ export const diaryDefinition={
 } as const satisfies SurfaceDefinition<F>;
 export type DiaryViewRow=ModuleRow<F>;
 type CoreDiary={
+ subscriptionLinked?:boolean;
  id:string;centerId:string;studentId:string;teachingContextKey:string;pathKey:string;runningClassId:string|null;
  registeredByUserId:string;studentDisplayName?:string;runningClassDisplayName?:string;centerDisplayName?:string;registeredByDisplayName?:string;registeredAt:string;status:"REGISTERED"|"CLOSED";notes:string|null;interest:number|null;
  difficulty:string|null;updatedAt:string;version:number;
@@ -95,6 +97,7 @@ export function projectDiary(value:CoreDiary,mission="Chưa xác minh liên kế
   date:validDiaryDay(d)?d:value.registeredAt.slice(0,10),
   className:value.runningClassDisplayName??'Buổi học',
   submitter:value.registeredByDisplayName??'Nhân viên',status:value.status==="CLOSED"?"Đã đóng":"Đã ghi nhận",
+  allocation:value.subscriptionLinked===true?"Đã phân bổ":value.subscriptionLinked===false?"Chưa phân bổ":"Chưa xác định",
   diaryCode:value.id,center:value.centerDisplayName??'Center',notes:value.notes??"—",interest:value.interest===null?"Chưa xác nhận":String(value.interest),
   difficulty:value.difficulty??"—",updatedAt:value.updatedAt,missionCompleted:"Chưa xác nhận"};
 }
