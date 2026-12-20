@@ -20,7 +20,7 @@ function usePicture(input:File|string|null) {
 }
 
 export function FacePreview({base,eye,onEye,disabled=false}:{
-  base:File|string|null;eye:File|null;onEye:(file:File|null)=>void;disabled?:boolean;
+  base:File|string|null;eye:File|string|null;onEye:(file:File|null)=>void;disabled?:boolean;
 }){
   const open=usePicture(base), closed=usePicture(eye);
   const [error,setError]=useState("");
@@ -58,7 +58,7 @@ export function FacePreview({base,eye,onEye,disabled=false}:{
         setError("");setBlink(false);onEye(file);setMode("Nhắm mắt");
       }}/>
     </label>
-    {eye&&<div>{eye.name} <button type="button" disabled={disabled} className="secondary-btn" onClick={()=>{
+    {eye&&<div>{typeof eye==="string"?"Close Eye":eye.name} <button type="button" disabled={disabled} className="secondary-btn" onClick={()=>{
       setError("");setMode("Mở mắt");setBlink(false);onEye(null);
     }}>Xóa ảnh</button></div>}
     {!base&&<small>Chọn ảnh mặc định để xem trước.</small>}
@@ -72,6 +72,5 @@ export function FacePreview({base,eye,onEye,disabled=false}:{
        className={(ready?mode:"Mở mắt")===label?"primary-btn":"secondary-btn"}
        onClick={()=>{setBlink(false);setMode(label);}}>{label}</button>)}
     </div>
-    <small>Chỉ xem trước trên thiết bị này. Ảnh chưa được lưu.</small>
   </section>;
 }

@@ -33,7 +33,7 @@ function req(url:string,method="GET",token="valid",body?:unknown) {
   return new Request(url,{method,headers:{host:new URL(url).hostname,cookie:"pino_staff_password_session="+token,"content-type":"application/json","idempotency-key":"pap1126-test"},body:body===undefined?undefined:JSON.stringify(body)});
 }
 test("PAP-1126 HO route admission is exact and never available on BO/TOS/prod",()=>{
-  const allowed=[["GET",path],["POST",path],["POST",path+"/uploads"],["GET",path+"/"+id],["PATCH",path+"/"+id],["POST",path+"/"+id+"/publish"],["POST",path+"/"+id+"/unpublish"],["POST",path+"/"+id+"/delete-draft"],["GET",path+"/"+id+"/media"],["GET",path+"/"+id+"/draft-media"]] as const;
+  const allowed=[["GET",path],["POST",path],["POST",path+"/uploads"],["GET",path+"/"+id],["PATCH",path+"/"+id],["POST",path+"/"+id+"/publish"],["POST",path+"/"+id+"/unpublish"],["POST",path+"/"+id+"/delete-draft"],["GET",path+"/"+id+"/media"],["GET",path+"/"+id+"/draft-media"],["GET",path+"/"+id+"/close-eye-media"],["GET",path+"/"+id+"/draft-close-eye-media"]] as const;
   for(const [verb,p] of allowed)assert.equal(decideHostBoundary(host,p,verb).action,"next",verb+" "+p);
   for(const [verb,p] of [["PUT",path],["DELETE",path],["POST",path+"/malformed"],["POST",path+"/"+id+"/asset"],["GET",path+"/uploads"],["PATCH",path+"/uploads"]] as const)assert.equal(decideHostBoundary(host,p,verb).action,"not_found",verb+" "+p);
   for(const other of [BO_STAGING_HOSTNAME,"bo.pinohouse.art","tos.staging.pinohouse.art","ho.pinohouse.art","pino-team-os.minhtri-van42.workers.dev"]){
@@ -102,4 +102,16 @@ test("HO private Item handler rejects untrusted verbs and malformed host before 
   for(const url of urls)assert.equal((await handleHoPinoriaItemRequest(req(url,"GET"),env())).status,404);
   assert.equal((await handleHoPinoriaItemRequest(req(base+path,"DELETE"),env())).status,405);
   assert.equal(forwarded.length,0);
+});
+
+test("PAP-2934 alternate media retains exact HO read-only authorization",async()=>{
+ for(const route of ["close-eye-media","draft-close-eye-media"]){
+  const p=path+"/"+id+"/"+route,url=base+p;
+  const e=env();e.PINO_HO_ITEM_CORE={async executeWithStaffPassword(request,token){assert.equal(token,"valid");assert.equal(request.path,"pinoria/items/"+id+"/"+route);assert.equal(request.method,"GET");return {status:200,requestId:"eye",body:{data:{mimeType:"image/png",byteSize:8,bytesBase64:"iVBORw0KGgo="}}};}};
+  assert.equal(decideHostBoundary(host,p,"POST").action,"not_found");assert.equal(decideHostBoundary(host,p,"PATCH").action,"not_found");
+  assert.equal((await handleHoPinoriaItemRequest(req(url),env({founder:false}))).status,403);
+  assert.equal((await handleHoPinoriaItemRequest(req(url),env({grant:false}))).status,403);
+  assert.equal((await handleHoPinoriaItemRequest(req(url,"POST","valid",{}),e)).status,405);
+  const r=await handleHoPinoriaItemRequest(req(url),e);assert.equal(r.status,200);assert.equal(r.headers.get("cache-control"),"private, no-store");assert.equal((await r.arrayBuffer()).byteLength,8);
+ }
 });

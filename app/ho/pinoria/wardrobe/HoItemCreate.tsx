@@ -4,7 +4,7 @@ import {useState,type FormEvent} from "react";
 import "@/app/components/pinoria-item/item-calibration.css";
 import {DrawerFrame} from "@/app/components/workspace-renderer/DrawerFrame";
 import {FaceTabs} from "./FaceTabs";
-import {slots,slotNames,uploadItem,writeItem,type Slot,type ItemRarity,parseItemRarityLabel,itemRarityLabel} from "./item-client";
+import {slots,slotNames,uploadItem,writeItem,validateFacePair,type Slot,type ItemRarity,parseItemRarityLabel,itemRarityLabel} from "./item-client";
 
 type ItemKind="WEARABLE"|"ACCESSORY"|"SET";
 const itemKeyPattern=/^[a-z0-9][a-z0-9._-]{0,119}$/;
@@ -18,7 +18,6 @@ export function HoItemCreate({onCreated,onClose}:{onCreated:()=>void;onClose:()=
 
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
-  if(eye)return;
   if(busy)return;
   const displayName=name.trim(),itemKey=key.trim();
   if(!displayName||displayName.length>160){setError("Nhập tên Item (tối đa 160 ký tự).");return;}
@@ -31,8 +30,12 @@ export function HoItemCreate({onCreated,onClose}:{onCreated:()=>void;onClose:()=
    if(kind==="SET"){
     await writeItem("","POST",{key:itemKey,displayName,type:"SET",starterEligible:false,memberItemIds:[]});
    }else if(file){
+    if(eye&&slot!=="FACE")throw Error("Close Eye requires FACE");
+    if(eye)await validateFacePair(file,eye);
     const asset=await uploadItem(file);
-    const created=await writeItem("","POST",{key:itemKey,displayName,type:kind,slot,asset,positionX:0,positionY:0,scale:1,rotationDegrees:null,checkInItem,...(rarity===null?{}:{rarity})});
+    const closeEyeAsset=eye?await uploadItem(eye):undefined;
+    const created=await writeItem("","POST",{key:itemKey,displayName,type:kind,slot,asset,...(closeEyeAsset?{closeEyeAsset}:{}),positionX:0,positionY:0,scale:1,rotationDegrees:null,checkInItem,...(rarity===null?{}:{rarity})});
+    if(closeEyeAsset&&(created.type==="SET"||created.closeEyeAsset?.key!==closeEyeAsset.key||created.closeEyeAsset.sha256!==closeEyeAsset.sha256))throw Error("Close Eye not verified; reload before retry");
     if(rarity!==null&&(created.type==="SET"||created.rarity!==rarity))throw Error("Item đã tạo nhưng rarity chưa được xác minh. Tải lại danh sách; không tạo lại.");
    }
    onCreated();
@@ -41,7 +44,7 @@ export function HoItemCreate({onCreated,onClose}:{onCreated:()=>void;onClose:()=
  }
  const footer=<>
   <button type="button" className="secondary-btn" disabled={busy} onClick={close}>Hủy</button>
-  <button type="submit" form="pap1700-ho-create-item" className="primary-btn" disabled={busy||!!eye}>{busy?"Đang tạo…":"Tạo bản nháp"}</button>
+  <button type="submit" form="pap1700-ho-create-item" className="primary-btn" disabled={busy}>{busy?"Đang tạo…":"Tạo bản nháp"}</button>
  </>;
  return <div className="pino-item-create" data-jira="PAP-1700">
 
@@ -56,7 +59,7 @@ export function HoItemCreate({onCreated,onClose}:{onCreated:()=>void;onClose:()=
       <div data-item-drawer-key="checkInItem" data-item-field-type="boolean"><span id="pap2073-check-in-label">Check-in Item</span><label className="option-item pap2073-check-in-option"><input type="checkbox" aria-labelledby="pap2073-check-in-label" checked={checkInItem} disabled={busy} onChange={event=>setCheckInItem(event.target.checked)}/><span>{checkInItem?"Yes":"No"}</span></label></div>
       <label>Rarity<select value={itemRarityLabel(rarity)} disabled={busy} onChange={e=>setRarity(parseItemRarityLabel(e.target.value))}>{["Chưa cấu hình","3★","4★","5★"].map(v=><option key={v}>{v}</option>)}</select><small>Chỉ Item đã Publish có rarity mới được dùng trong Wish.</small></label>
       <label>Slot *<select value={slot} onChange={e=>{if(slot==="FACE"||e.target.value==="FACE"){setEye(null);setFile(null);}setSlot(e.target.value as Slot);}}>{slots.map(k=><option key={k} value={k}>{slotNames[k]}</option>)}</select></label>
-      {slot==="FACE"?<FaceTabs base={file} eye={eye} onEye={setEye} disabled={busy}>
+      {slot==="FACE"?<FaceTabs base={file} eye={eye} onEye={setEye} disabled={busy} busy={busy}>
       <label>Asset PNG / WebP *<input type="file" accept="image/png,image/webp" onChange={e=>{setEye(null);setFile(e.target.files?.[0]??null);setError("");}}/><small>{file?file.name:"Ảnh tối đa 10 MB."}</small></label>
       </FaceTabs>:<label>Asset PNG / WebP *<input type="file" accept="image/png,image/webp" onChange={e=>{setFile(e.target.files?.[0]??null);setError("");}}/><small>{file?file.name:"Ảnh tối đa 10 MB."}</small></label>}
      </>:<p className="pino-item-create-helper">SET không có asset riêng. Tạo bản nháp trước, sau đó thêm Item đã Publish trong tab Thành viên.</p>}
