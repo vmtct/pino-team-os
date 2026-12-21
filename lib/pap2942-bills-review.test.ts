@@ -1,10 +1,11 @@
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,BILLS_REVIEW_CENTER,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested,subscriptionReviewQuery,reviewLocation} from "../app/bo/bills/bills-review-admission";
+import {BILLS_REVIEW_HOST,BILLS_REVIEW_ACTOR,REVIEW_BILL_IDS,REVIEW_SUB_ID,reviewActor,reviewRoute,reviewPermissions,reviewRequested,subscriptionReviewQuery,reviewLocation} from "../app/bo/bills/bills-review-admission";
 import {reviewRows,reviewOrigins,reviewRelations,reviewTarget,reviewSummary,reviewSubscription} from "../app/bo/bills/bills-review-fixture";
 import {subscriptionBillItem} from "./bo-subscription-bill-match";
 import {billDefinition,billQuery} from "../app/bo/bills/schema";
+const BILLS_REVIEW_CENTER="01900000-0000-7000-8000-000000000001",second="01900000-0000-7000-8000-000000000002";
 const env={APP_ENV:"staging",PAP2942_BILLS_M1_REVIEW:"enabled"},q={centerId:BILLS_REVIEW_CENTER,billReview:"pap2942"};
 test("PAP-2942 strict M1B stage-only exact routes, actor and Center",()=>{
  assert.equal(reviewRequested({centerId:BILLS_REVIEW_CENTER}),false);
@@ -54,14 +55,19 @@ test("PAP-2942 BO School Bills client accepts the canonical Subscription redirec
  const path="/bo/subscriptions";
  const u=new URL("https://"+BILLS_REVIEW_HOST+"/bo");
  u.search=new URLSearchParams({...q,record:REVIEW_SUB_ID,module:"subscriptions"}).toString();
- assert.ok(reviewLocation(path,u));
- assert.equal(reviewLocation("/bo/bills",u),false);
+ assert.ok(reviewLocation(path,u,BILLS_REVIEW_CENTER));
+ assert.equal(reviewLocation(path,u,second),false);
+ const alternate=new URL(u.href);
+ alternate.searchParams.set("centerId",second);
+ assert.ok(reviewLocation(path,alternate,second));
+ assert.equal(reviewLocation(path,alternate,BILLS_REVIEW_CENTER),false);
+ assert.equal(reviewLocation("/bo/bills",u,BILLS_REVIEW_CENTER),false);
  for(const [key,value] of [["module","students"],["record",REVIEW_BILL_IDS[0]!],["centerId","other"],["extra","1"]] as const){
   const invalid=new URL(u.href);
   invalid.searchParams.set(key,value);
-  assert.equal(reviewLocation(path,invalid),false);
+  assert.equal(reviewLocation(path,invalid,BILLS_REVIEW_CENTER),false);
  }
- assert.equal(reviewLocation(path,new URL(u.href+"#other")),false);
+ assert.equal(reviewLocation(path,new URL(u.href+"#other"),BILLS_REVIEW_CENTER),false);
  u.searchParams.append("module","subscriptions");
- assert.equal(reviewLocation(path,u),false);
+ assert.equal(reviewLocation(path,u,BILLS_REVIEW_CENTER),false);
 });
