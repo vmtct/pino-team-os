@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import {readReceptionDay,receptionShiftActivity,receptionShiftScope,type ReceptionDayReadModel} from "@/lib/tos-reception-day-api";
 import {unavailableOpsReadModel} from "@/lib/tos-ops-v4-view-model";
 import type { Assignment, TimekeepingSession } from "@/lib/workforce-api";
+import {ReceptionWelcome,type WelcomePort} from "./ReceptionWelcome";
+import {currentWelcomeScope,receptionLookup,receptionSubmit} from "@/lib/reception-lookup";
+import {welcomeScopeKey,type WelcomeScope} from "@/lib/reception-welcome-scope";
 import { ownReceptionAssignments } from "@/lib/tos-vnext-reception";
 import ReceptionV4Presentation from "./ReceptionV4Presentation";
 import { OpenStudioReceptionPanel } from "./OpenStudioReceptionPanel";
@@ -18,11 +21,12 @@ import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId, welcome,
 }: {
   centerId: string;
   guestHouse?: GuestHouseRuntimePort;
   guestActorId?: string;
+  welcome?: {scope:WelcomeScope;port:WelcomePort};
   workDate: string;
   assignments: readonly Assignment[];
   currentSession?: TimekeepingSession|null;
@@ -40,6 +44,24 @@ export function TosVNextReception({
     return()=>c.abort();
   },[guestHouse,guestActorId,centerId,guestAdmissionScope]);
   const admittedGuestHouse=guestHouse??(guestAdmission?.scope===guestAdmissionScope?guestAdmission.port??undefined:undefined);
+  const [verifiedClock,setVerifiedClock]=useState<{scope:WelcomeScope;now:number}|null>(null);
+  const scope=welcome?.scope;
+  useEffect(()=>{
+    if(!scope)return;
+    let timer:number|undefined;
+    const refreshClock=()=>{
+      window.clearTimeout(timer);
+      const now=Date.now();
+      setVerifiedClock({scope,now});
+      if(now<scope.expiresAt && Number.isSafeInteger(scope.expiresAt))
+        timer=window.setTimeout(refreshClock,Math.min(scope.expiresAt-now,60000));
+    };
+    refreshClock();
+    window.addEventListener("focus",refreshClock);
+    return ()=>{window.clearTimeout(timer);window.removeEventListener("focus",refreshClock);};
+  },[scope]);
+  const welcomeKey=scope && verifiedClock?.scope===scope
+    ? welcomeScopeKey(scope,guestActorId,centerId,workDate,assignments,verifiedClock.now) : null;
   const today = ownReceptionAssignments(assignments, centerId, workDate);
   const wishEnabled=useTosWishEnabled();
   const [revision,setRevision]=useState(0);
@@ -105,6 +127,7 @@ export function TosVNextReception({
     }}
     showDayList
     visitLookup={<>
+      {welcome ? (welcomeKey && <ReceptionWelcome key={welcomeKey} port={welcome.port}/>) : <StagingWelcome actor={guestActorId} center={centerId} date={workDate} rows={assignments}/>}
       <ReceptionHouseCheckIn key={centerId} centerId={centerId} loadRecentLearners={tosReceptionHouseApi.recent} onVisitChanged={refresh} onWishCommitted={refreshWish} visitRevision={revision} activeVisitIds={Object.fromEntries(Object.values(day?.activeVisits??{}).filter(v=>v.checkedOutAt===null).map(v=>[v.studentProfileId,v.id]))} guestHouse={admittedGuestHouse} />
       <OpenStudioReceptionPanel
         key={centerId + ":" + workDate} centerId={centerId}
@@ -112,4 +135,31 @@ export function TosVNextReception({
       />
     </>}
   />;
+}
+
+function StagingWelcome({actor,center,date,rows}:{
+  actor:string|undefined;center:string;date:string;rows:readonly Assignment[];
+}){
+  const [entry,setEntry]=useState<{key:string;port:WelcomePort;rows:readonly Assignment[];scope:WelcomeScope}|null>(null);
+  useEffect(()=>{
+    if(window.location.hostname!=="tos.staging.pinohouse.art" || !actor) return;
+    let live=true;
+    let timer:number;
+    const refresh=()=>{
+      const now=Date.now();
+      const active=currentWelcomeScope(actor,center,date,rows,now);
+      const key=active && welcomeScopeKey(active,actor,center,date,rows,now);
+      if(active && key){
+        const current=()=>live ? welcomeScopeKey(active,actor,center,date,rows,Date.now()) : null;
+        const port={active:true,lookup:receptionLookup(active,rows,current),receive:receptionSubmit(active,rows,current)};
+        setEntry({key,port,rows,scope:active});
+      }else setEntry(null);
+      timer=window.setTimeout(refresh,Math.min(60000-now%60000,active ? active.expiresAt-now : 60000));
+    };
+    refresh();
+    return ()=>{live=false;window.clearTimeout(timer);};
+  },[actor,center,date,rows]);
+  if(!entry || entry.rows!==rows || entry.scope.actorId!==actor ||
+     entry.scope.centerId!==center || entry.scope.workDate!==date) return null;
+  return <ReceptionWelcome key={entry.key} port={entry.port}/>;
 }

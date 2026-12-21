@@ -1,0 +1,11 @@
+@layer tos.apps {
+.entry,.form{display:flex;gap:12px;color:var(--tos-color-ink);font:inherit}
+.entry{background:var(--tos-color-surface);align-items:center;justify-content:space-between;width:100%;border:1px solid var(--tos-color-border);padding:14px 16px;border-radius:16px;text-align:left;cursor:pointer}
+.entry small{display:block;color:var(--tos-color-muted);margin-top:4px}
+.entry>span:last-child{color:var(--tos-tone);font-size:22px}
+.form{flex-direction:column;border:0;padding:0;margin:0;min-width:0}
+.form label{display:flex;gap:8px;flex-direction:column;font-size:14px;font-weight:600}
+.form label.check{flex-direction:row;align-items:center;font-weight:400;line-height:1.45;min-height:44px}
+.form input:not([type=checkbox]),.form select{background:var(--tos-color-surface);box-sizing:border-box;width:100%;border:1px solid var(--tos-color-border);border-radius:12px;min-height:46px;padding:8px 12px;font:inherit;font-size:16px;color:inherit}
+.form input[type=checkbox]{width:20px;height:20px;flex-shrink:0;accent-color:var(--tos-tone)}
+}
