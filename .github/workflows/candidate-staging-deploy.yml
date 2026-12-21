@@ -10,10 +10,6 @@ on:
         description: Successful main CI run for source_sha
         required: true
         type: string
-  workflow_run:
-    workflows: ["PR Validation"]
-    types: [completed]
-    branches: [main]
 
 permissions:
   contents: read
@@ -26,20 +22,11 @@ jobs:
   deploy:
     if: >-
       github.repository == 'vmtct/pino-team-os' &&
-      (
-        (
-          github.event_name == 'workflow_run' &&
-          github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.event == 'push' &&
-          github.event.workflow_run.head_branch == 'main' &&
-          github.event.workflow_run.head_repository.full_name == 'vmtct/pino-team-os'
-        ) ||
-        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-      )
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.source_sha || github.event.workflow_run.head_sha }}
+      SHA: ${{ inputs.source_sha }}
       ACCOUNT: 952c3c8a236f8e4cbcf6ee10b86ad70c
       WORKER: pino-team-os-staging
     steps:
@@ -55,18 +42,19 @@ jobs:
       - name: Admit exact current main, successful push CI and staging-only artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          VALIDATION_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_run_id || github.event.workflow_run.id }}
+          VALIDATION_RUN: ${{ inputs.validation_run_id }}
         run: |
           set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$VALIDATION_RUN" =~ ^[1-9][0-9]*$ ]]
+          test "$GITHUB_SHA" = "$SHA"
           test "$(git rev-parse HEAD)" = "$SHA"
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
           git merge-base --is-ancestor 93fde0193685cd465f4888c8cc0bc009252c7edd "$SHA"
-          # A dispatch can start while the main validation workflow's final dispatch job
-          # has not yet completed. Never admit a pending or failed CI run.
+          # Reject pending or failed validation, including failed reruns of the selected run.
           ci_admitted=0
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VALIDATION_RUN" > /tmp/validation.json
-            if jq -e --arg sha "$SHA" '.head_sha==$sha and .head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .conclusion=="success" and .path==".github/workflows/pr-validation.yml"' /tmp/validation.json >/dev/null; then
+            if jq -e --arg sha "$SHA" '.status=="completed" and .head_sha==$sha and .head_branch=="main" and (.event=="push" or .event=="workflow_dispatch") and .conclusion=="success" and .path==".github/workflows/pr-validation.yml"' /tmp/validation.json >/dev/null; then
               ci_admitted=1
               break
             fi
@@ -121,8 +109,14 @@ jobs:
           HO_MISSION_TAG_STAGE_REVIEW: ${{ secrets.HO_MISSION_TAG_STAGE_REVIEW }}
           HO_MISSION_TAG_REVIEW_EMPTY_BASELINE: ${{ secrets.HO_MISSION_TAG_REVIEW_EMPTY_BASELINE }}
           HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH: ${{ secrets.HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH }}
+          LESSON_M2_QA_ACTIVATE: ${{ vars.LESSON_M2_QA_ACTIVATE }}
           LESSON_M1_REVIEW_STAGING_ACTIVATE: ${{ secrets.LESSON_M1_REVIEW_STAGING_ACTIVATE }}
           PAP2906_M1_REVIEW_STAGING_ACTIVATE: ${{ secrets.PAP2906_M1_REVIEW_STAGING_ACTIVATE }}
+          PATHWAY_M1_REVIEW: ${{ secrets.PATHWAY_M1_REVIEW }}
+          PATHWAY_M1_REVIEW_CENTER_ID: ${{ secrets.PATHWAY_M1_REVIEW_CENTER_ID }}
+          TOS_PATHWAY_M1_REVIEW_ACTOR_ID: ${{ secrets.TOS_PATHWAY_M1_REVIEW_ACTOR_ID }}
+          PATHWAY_M1_REVIEW_CLASS_ID: ${{ secrets.PATHWAY_M1_REVIEW_CLASS_ID }}
+          PATHWAY_M1_REVIEW_LOCAL_DATE: ${{ secrets.PATHWAY_M1_REVIEW_LOCAL_DATE }}
         run: |
           set -euo pipefail
           node --input-type=module - <<'NODE'
@@ -137,6 +131,7 @@ jobs:
           import { resolveMissionTagReviewBindings } from './scripts/pap2822-mission-tag-guarded-inputs.mjs';
           import { resolveLessonReviewBindings } from './scripts/pap2524-lesson-review-guarded-inputs.mjs';
           import { resolveUnscheduledReviewBindings } from './scripts/pap2906-unscheduled-review-guarded-inputs.mjs';
+          import { resolvePathwayReviewBindings } from './scripts/pap2917-pathway-review-guarded-inputs.mjs';
           const config = resolveLessonReviewBindings(JSON.parse(fs.readFileSync('./wrangler.ho-staging.json', 'utf8')), process.env);
           const keys = [
             'CAMERA_M1_REVIEW_CENTER_ID',
@@ -152,8 +147,9 @@ jobs:
               'Camera review requires all three inputs to be valid UUIDs');
             keys.forEach((key, index) => { config.vars[key] = bindings[index]; });
           }
+          import { addStaffRecoveryMail } from './scripts/pap2931-staff-recovery-binding.mjs';
           const guardedJson = JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env));
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env)), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env))), { mode: 0o600, flag: 'wx' });
           NODE
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
@@ -170,7 +166,7 @@ jobs:
           node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs
           node --test scripts/pap2768-student-house-guarded-inputs.test.mjs scripts/pap2768-native-provenance.test.mjs
           node --test scripts/pap2822-mission-tag-guarded-inputs.test.mjs
-          node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs
+          node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs scripts/pap2917-pathway-review-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
           npm run build
@@ -202,7 +198,8 @@ jobs:
             node --input-type=module -e 'import fs from "node:fs";import {assertGuestSupplierVersion} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";const read=p=>JSON.parse(fs.readFileSync(p,"utf8"));assertGuestSupplierVersion(read(".wrangler.guarded-staging.generated.json"),process.argv[1],read("guest-core-version.json"),process.argv[2],read("previous-version.json"));' "$CORE_VERSION" "$PREVIOUS"
             rm -f guest-core-version.json
           fi
-          jq -e '.success and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging"))' previous-version.json
+          node --input-type=module -e 'import fs from "node:fs";import {verifyStaffRecoveryMail} from "./scripts/pap2931-staff-recovery-binding.mjs";verifyStaffRecoveryMail(JSON.parse(fs.readFileSync("previous-version.json","utf8")).result.resources.bindings,false);'
+          jq -e '.success and ([.result.resources.bindings[]|select((.type=="send_email" and .name!="PINO_STAFF_PASSWORD_EMAIL") or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging"))' previous-version.json
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
           get "$WORKER" > before.json
@@ -232,9 +229,10 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs";import {verifyMissionTagReviewDeployment} from "./scripts/pap2822-mission-tag-guarded-inputs.mjs";verifyMissionTagReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyLessonReviewDeployment} from "./scripts/pap2524-lesson-review-guarded-inputs.mjs";verifyLessonReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyUnscheduledReviewDeployment} from "./scripts/pap2906-unscheduled-review-guarded-inputs.mjs";verifyUnscheduledReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
+          node --input-type=module -e 'import fs from "node:fs";import {verifyPathwayReviewDeployment} from "./scripts/pap2917-pathway-review-guarded-inputs.mjs";verifyPathwayReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyDualCameraDeployment} from "./scripts/pap1431-shift-guarded-inputs.mjs";verifyDualCameraDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyGuestDeployment} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";verifyGuestDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1],JSON.parse(fs.readFileSync("version.json","utf8")));' "$deployed"
-          jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select(.type=="send_email" or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
+          jq -e '.success and ([.result.resources.bindings[]|select(.type=="service")]|length>0 and all(.service=="pino-core-staging")) and ([.result.resources.bindings[]|select((.type=="send_email" and .name!="PINO_STAFF_PASSWORD_EMAIL") or (.name|test("BYPASS|INGRESS")))]|length==0) and ([.result.resources.bindings[]|select(.name=="APP_ENV" and .text=="staging")]|length==1)' version.json
           origin='https://pino-team-os-staging.minhtri-van42.workers.dev'
           # PAP-938 staging V4 stays protected; diagnostic route remains unavailable.
           # Newly promoted Workers can take a moment to serve from each edge location.

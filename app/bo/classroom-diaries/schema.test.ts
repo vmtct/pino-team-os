@@ -17,7 +17,7 @@ test("PAP-1220 TDD registration: seven fixed Table columns and truthful submitte
  assert.equal(diarySchema.key,"classroom-diaries");
  assert.equal(diaryDefinition.surface,"BO");
  assert.equal(diaryDefinition.detail.history.kind,"unavailable");
- assert.deepEqual(diaryQuery.visible,["student","mission","date","className","submitter","status","diaryCode"]);
+ assert.deepEqual(diaryQuery.visible,["student","mission","date","className","submitter","status","allocation","diaryCode"]);
  assert.equal(diaryFields.find(f=>f.key==="submitter")?.label,"Người Submit");
  assert.equal(diaryFields.find(f=>f.key==="mission")?.label,"Nhiệm vụ");
  assert.equal(diaryDefinition.drawer.actions.length,0);
@@ -34,6 +34,9 @@ test("PAP-1220 source truthful: no linked Mission/Result, no fabricated Student/
  assert.equal(projected.mission,"Chưa xác minh liên kết");
  assert.equal(projected.missionCompleted,"Chưa xác nhận");
  assert.equal(projected.date,"2026-10-31");
+ assert.equal(projected.allocation,"Chưa xác định");
+ assert.equal(projectDiary({...row,subscriptionLinked:false}).allocation,"Chưa phân bổ");
+ assert.equal(projectDiary({...row,subscriptionLinked:true}).allocation,"Đã phân bổ");
  assert.equal(projected.status,"Đã ghi nhận");
  assert.equal(projected.notes,"Quan sát thật");
  const closed=projectDiary({...row,status:"CLOSED" as const});

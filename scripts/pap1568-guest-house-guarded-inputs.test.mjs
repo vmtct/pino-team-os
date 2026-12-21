@@ -38,3 +38,20 @@ test("guarded workflow retains resolver chain and proves supplier before deploy 
  assert.ok(w.includes('test "$(active pino-core-staging)" = "$CORE_VERSION"'));
  for(const x of [w,ci])assert.ok(x.includes("node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs"));
 });
+
+import {addStaffRecoveryMail, verifyStaffRecoveryMail} from "./pap2931-staff-recovery-binding.mjs";
+test("only the Staging Staff recovery sender is admitted",()=>{
+ const config=addStaffRecoveryMail(base);
+ const sender="no-reply@pinohouse.art";
+ assert.deepEqual(config.send_email,[{name:"PINO_STAFF_PASSWORD_EMAIL",allowed_sender_addresses:[sender]}]);
+ assert.throws(()=>addStaffRecoveryMail({...base,name:"pino-team-os"}));
+ assert.throws(()=>addStaffRecoveryMail(config));
+ const target=team(false), bindings=target.result.resources.bindings;
+ verifyStaffRecoveryMail(bindings,false);
+ assert.throws(()=>verify(config,version,target));
+ bindings.push({type:"send_email",name:"PINO_STAFF_PASSWORD_EMAIL"},t("STAFF_PASSWORD_RESET_FROM_EMAIL",sender));
+ verify(config,version,target);
+ assert.throws(()=>verifyStaffRecoveryMail([...bindings,{type:"send_email",name:"OTHER"}],false));
+ bindings.at(-1).text="other@example.invalid";
+ assert.throws(()=>verify(config,version,target));
+});

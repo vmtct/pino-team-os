@@ -1,6 +1,8 @@
-import {unscheduledBoTarget,type UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
+import {unscheduledBoTarget,unscheduledReviewUrl,type UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
 import {authorizeBoEvidenceRuntime,type BoEvidenceRuntimeEnv} from "@/lib/pap1432-bo-evidence-admission.server";
 import {CAMERA_STAGE_HOST} from "@/lib/pap1612-camera-stage-route";
+import {subscriptionReviewQuery} from "./bills/bills-review-admission";
+import type {BoReadEnv} from "@/lib/bo-read-handler";
 import { notFound, redirect } from "next/navigation";
 import { BO_SIDEBAR_MODULES } from "@/lib/bo-sidebar-routes";
 import { retiredSalaryPeriodRedirectUrl } from "@/lib/bo-url-contract";
@@ -16,16 +18,28 @@ import {assignmentStageReviewEnabled,assignmentStageReviewRequested,assignmentSt
 
 export default async function BoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
-  if(query.module==="timekeeping"&&typeof query.centerId==="string"){
+  if(query.module==="timekeeping"&&query.unscheduledReview==="pap2906"){
     const incoming=new Headers(await headers());
-    if(incoming.get("host")===CAMERA_STAGE_HOST.BO){
-      const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoEvidenceRuntimeEnv&UnscheduledReviewEnv};
-      const target=unscheduledBoTarget(query,env);
-      if(target){
-        const proof=await authorizeBoEvidenceRuntime(new URL(target,"https://"+CAMERA_STAGE_HOST.BO),incoming,env).catch(()=>null);
-        if(proof?.centerId===query.centerId)redirect(target);
-      }
-    }
+    if(incoming.get("host")!==CAMERA_STAGE_HOST.BO)notFound();
+    const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoEvidenceRuntimeEnv&UnscheduledReviewEnv};
+    const target=unscheduledBoTarget(query,env);
+    if(!target)notFound();
+    const runtime=unscheduledReviewUrl(new URL(target,"https://"+CAMERA_STAGE_HOST.BO));
+    if(!runtime)notFound();
+    const proof=await authorizeBoEvidenceRuntime(runtime,incoming,env).catch(()=>null);
+    if(!proof||proof.centerId!==query.centerId)notFound();
+    redirect(target);
+  }
+  const review = subscriptionReviewQuery(query);
+  if (review) {
+    const {authorizeBillsReview} = await import("./bills/bills-review-admission.server");
+    const proof = await (async () => {
+      const incoming = await headers();
+      const {env} = await getCloudflareContext({async:true}) as unknown as {env:BoReadEnv & {PAP2942_BILLS_M1_REVIEW?:string}};
+      return authorizeBillsReview("/bo/subscriptions", new Headers(incoming), review, env);
+    })().catch(() => notFound());
+    const {BillsSubscriptionStageReview} = await import("./subscriptions/BillsSubscriptionStageReview");
+    return <BillsSubscriptionStageReview proof={proof}/>;
   }
   if(query.module==="classes"){
     const incoming=await headers();const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;BO_UI_ONLY?:string}};

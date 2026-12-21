@@ -12,11 +12,13 @@ import {BoTableSettings,type BoSavedView} from "@/app/bo/components/registration
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import {BoApplicationShellContext} from "@/app/bo/shell/BoApplicationShellContext";
 import {DetailFrame} from "@/app/components/workspace-renderer/DetailFrame";
-import {PropertySections} from "@/app/components/workspace-renderer/Properties";
+import {BoSubscriptionContractFields} from "./BoSubscriptionContractFields";
 import {defaultTable,type BoRecord,type BoTableState} from "@/lib/bo-registration";
 import type {BoPathProgram} from "@/lib/bo-model";
 import {SubscriptionCreateDrawer} from "./SubscriptionCreateDrawer";
 import {BoSubscriptionEnrollmentTab} from "./BoSubscriptionEnrollmentTab";
+import {SubscriptionBillItems} from "../bills/BoBillReverseLink";
+import {BoSubscriptionDiaryProgress} from "./BoSubscriptionDiaryProgress";
 import {BoSubscriptionSpecialtyTab} from "./BoSubscriptionSpecialtyTab";
 import {BoLinkedSpecialtyDrawer,type LinkedSpecialtyBinding,type LinkedSpecialtySubject} from "./BoLinkedSpecialtyDrawer";
 import {openLinkedSpecialtyAdapter} from "@/lib/bo-linked-specialty-projection";
@@ -157,6 +159,7 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
         termWeeks:canonical.termWeeks??null,
         commercialReference:canonical.commercialReference||"",
         centerId:canonical.centerId,
+        version:canonical.version,
       };
       const route=readSubscriptionDetailRoute(window.location.search);
       const nextTab=pushUrl?"Detail":route.id===item.id?route.tab:"Detail";
@@ -247,10 +250,12 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
       selected={detailTab} onSelect={selectDetailTab}>
       {notice?<p role="status">{notice}</p>:null}
       {detailTab==="Detail"||detailTab==="Lịch Sử" ?
-        <PropertySections variant="detail" record={detail.row}
+        <><BoSubscriptionContractFields key={detail.id+":"+centerId+":"+detail.row.version+":"+detailTab} record={detail.row}
           fields={nativeSubscriptionModule.fields}
           sections={detailTab==="Detail"?[detailSections[0]]:[detailSections[1]]}
-          canEdit={()=>false}/> : detailTab==="Chuyên đề" ?
+          centerId={centerId} subscriptionId={detail.id} history={detailTab==="Lịch Sử"} onReload={message=>{detailController.current?.abort();setNotice(message);setDrawer(null);setDetail(null);setRevision(n=>n+1);}}/>
+          {detailTab==="Detail"&&detail.row.centerId===centerId?<SubscriptionBillItems key={centerId+":"+detail.id} centerId={centerId} subscriptionId={detail.id}/>:null}
+          {detailTab==="Detail"&&detail.row.centerId===centerId?<BoSubscriptionDiaryProgress key={detail.id+":"+centerId} record={detail.row} subscriptionId={detail.id} centerId={centerId}/>:null}</> : detailTab==="Chuyên đề" ?
         <BoSubscriptionSpecialtyTab key={detail.id+":"+centerId} subscriptionId={detail.id} centerId={centerId} centerReady={detail.row.centerId===centerId} linkedSpecialty={linkedSpecialty??runtimeLinked}/> :
         detailTab==="Enrollment"&&detail.row.centerId===centerId ?
         (enrollmentContent?enrollmentContent({subscriptionId:detail.id,centerId}):<BoSubscriptionEnrollmentTab key={detail.id+":"+centerId} subscriptionId={detail.id} centerId={centerId}/>) :

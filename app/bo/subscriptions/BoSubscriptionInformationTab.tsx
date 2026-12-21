@@ -1,22 +1,23 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {boApi,BoApiError} from "@/lib/bo-api";
 import type {BoBillSummary,BoLearnerSubscription,BoProductPlan} from "@/lib/bo-model";
 import {subscriptionBillItem} from "@/lib/bo-subscription-bill-match";
+import {BoBillReverseLink} from "../bills/BoBillReverseLink";
 
 type Catalog={paths:Array<{id:string;displayName:string}>;classes:Array<{id:string;name:string}>};
 type Enrollment={runningClassId:string;effectiveFromLocalDate:string;effectiveUntilExclusiveLocalDate:string|null};
 type Settled<T>={value:T|null;error:string|null};
-type Ready={state:"ready";subscription:BoLearnerSubscription;plans:Settled<BoProductPlan[]>;catalog:Settled<Catalog>;enrollments:Settled<Enrollment[]>;bill:Settled<BoBillSummary|null>;hasBillReference:boolean};
-type Load=Ready|{state:"loading"}|{state:"error"|"permission";message:string};
+export type SubscriptionInformationReady={state:"ready";subscription:BoLearnerSubscription;plans:Settled<BoProductPlan[]>;catalog:Settled<Catalog>;enrollments:Settled<Enrollment[]>;bill:Settled<BoBillSummary|null>;hasBillReference:boolean};
+type Load=SubscriptionInformationReady|{state:"loading"}|{state:"error"|"permission";message:string};
 const money=(value:number,currency:string)=>Number.isFinite(value)?new Intl.NumberFormat("vi-VN").format(value)+" "+(currency==="VND"?"₫":currency):"—";
 const present=(value:string|null|undefined)=>value?.trim()||"—";
 const billRef=(reference:string|null)=>/^bill:([0-9a-f-]{36})$/i.exec(reference??"")?.[1]??null;
 function unpack<T>(result:PromiseSettledResult<T>):Settled<T>{
   return result.status==="fulfilled"?{value:result.value,error:null}:{value:null,error:result.reason instanceof BoApiError&&[401,403].includes(result.reason.status)?"Không đủ quyền xem dữ liệu.":result.reason instanceof Error?result.reason.message:"Không thể tải dữ liệu."};
 }
-function Field({label,value}:{label:string;value:string|number}){
+function Field({label,value}:{label:string;value:ReactNode}){
   return <div className="v24-prop-item"><div className="v24-prop-key">{label}</div><div className="v24-prop-value readonly" aria-label={"Chỉ đọc "+label}>{value}<span className="v24-lock" aria-label="Chỉ đọc">⌁</span></div></div>;
 }
 /** PAP-1102: immutable Subscription ID is the only selected-record authority; never use a mock Bill. */
@@ -41,8 +42,11 @@ export function BoSubscriptionInformationTab({subscriptionId,studentName}:{subsc
     })();
     return()=>{active=false};
   },[subscriptionId,retry]);
+  return <SubscriptionInformationPresentation load={load} studentName={studentName} onRefresh={()=>setRetry(x=>x+1)}/>;
+}
+export function SubscriptionInformationPresentation({load,studentName,onRefresh,renderBillItemLink}:{load:Load;studentName:string;onRefresh:()=>void;renderBillItemLink?:(bill:BoBillSummary,item:NonNullable<ReturnType<typeof subscriptionBillItem>>)=>ReactNode}){
   if(load.state==="loading")return <div role="status" className="v24-audit-empty">Đang tải thông tin từ Core…</div>;
-  if(load.state!=="ready")return <div role="alert" className="v24-audit-empty">{load.state==="permission"?"Không đủ quyền xem Subscription (401/403).":load.message} <button type="button" className="secondary-btn" onClick={()=>setRetry(x=>x+1)}>Thử lại</button></div>;
+  if(load.state!=="ready")return <div role="alert" className="v24-audit-empty">{load.state==="permission"?"Không đủ quyền xem Subscription (401/403).":load.message} <button type="button" className="secondary-btn" onClick={onRefresh}>Thử lại</button></div>;
   const {subscription:sub}=load;
   const plan=load.plans.value?.find(p=>p.id===sub.productPlanId);
   const path=load.catalog.value?.paths.find(p=>p.id===sub.pathProgramId);
@@ -53,7 +57,7 @@ export function BoSubscriptionInformationTab({subscriptionId,studentName}:{subsc
   const classNames=new Map(load.catalog.value?.classes.map(c=>[c.id,c.name])??[]);
   return <>
     <section className="v24-prop-section" aria-label="Subscription thông tin Core">
-      <div className="v24-section-heading"><h4>Thông tin Subscription</h4><button type="button" className="secondary-btn" onClick={()=>setRetry(x=>x+1)}>↻ Làm mới</button></div>
+      <div className="v24-section-heading"><h4>Thông tin Subscription</h4><button type="button" className="secondary-btn" onClick={onRefresh}>↻ Làm mới</button></div>
       <div className="v24-prop-grid">
         <Field label="Subscription ID" value={sub.id}/>
         <Field label="Học viên" value={present(studentName)}/>
@@ -78,6 +82,7 @@ export function BoSubscriptionInformationTab({subscriptionId,studentName}:{subsc
         :!billMatched?<p role="alert">BillItem không khớp Subscription, Student hoặc Plan. Không hiển thị giá để tránh gán nhầm hóa đơn.</p>
         :<div className="v24-prop-grid">
           <Field label="Bill ID" value={bill.bill.id}/>
+          <Field label="BillItem" value={renderBillItemLink?renderBillItemLink(bill,item!):<BoBillReverseLink billId={bill.bill.id} itemId={item!.id} subscriptionId={sub.id} label={item!.descriptionSnapshot}/> }/>
           <Field label="Parent thanh toán (ID)" value={bill.bill.payerParentUserId}/>
           <Field label="Đơn giá tại thời điểm bán" value={money(item!.unitPriceMinor,unitCurrency)}/>
           <Field label="Giảm giá sản phẩm" value={money(item!.discountAmountMinor,unitCurrency)}/>

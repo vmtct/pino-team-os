@@ -13,7 +13,7 @@ const valid = () => ({
 });
 test("PAP-651 TV spatial decoder accepts versioned approved House graph",()=>{
   const cfg=parsePublishedHouseSpatialConfig(valid());
-  assert.ok(cfg);assert.equal(cfg.configuration.graph.horizontalLanes.length,8);
+  assert.ok(cfg);assert.equal(cfg.configuration.graph.horizontalLanes.length,9);
   assert.equal(parsePublishedHouseSpatialConfig({...valid(),appliedRevision:2})?.appliedRevision,2);
   assert.equal(parsePublishedHouseSpatialConfig({...valid(),appliedRevision:0}),null);
   assert.equal(parsePublishedHouseSpatialConfig({...valid(),appliedRevision:"2"}),null);

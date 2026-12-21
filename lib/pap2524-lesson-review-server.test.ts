@@ -62,3 +62,19 @@ test("isolated QA assignment carrier keeps the approved Chibi lesson title and c
   assert.ok([403,404].includes((await handleLessonReview(req("admission"),invalid,live)).status));
  }
 });
+test("M2 private document replaces only exact QA carrier; no fallback on denial or unavailable source",async()=>{
+ const sourceMissionName="QA PAP1195 Synthetic Mission C1";
+ const bound={...env,LESSON_M1_REVIEW_MISSION_NAME:sourceMissionName,LESSON_M1_REVIEW_ASSIGNMENT_ID:assignment,LESSON_M2_RUNTIME:"qa-private"};
+ const live={...ports(),assignment:async()=>({...row,missionNameSnapshot:sourceMissionName})};
+ let calls=0;
+ const privateDocument=async()=>{calls++;return {title:"Private QA Notion",sections:{guide:[{kind:"paragraph" as const,content:"Private lesson"}]}}};
+ const request=req("document",{...doc,assignmentId:assignment});
+ const response=await handleLessonReview(request,bound,{...live,privateDocument});
+ assert.equal(response.status,200);assert.equal((await response.json()).data.document.title,"Private QA Notion");assert.equal(calls,1);
+ const missing=await handleLessonReview(request,bound,live);assert.equal(missing.status,403);
+ assert.equal((await handleLessonReview(request,bound,{...live,privateDocument:async()=>null})).status,403);
+ assert.equal((await handleLessonReview(req("document",{...doc,assignmentId:staff}),bound,{...live,privateDocument})).status,403);
+ assert.equal(calls,1);
+ const original=await handleLessonReview(request,{...bound,LESSON_M2_RUNTIME:"off"},{...live,privateDocument});
+ assert.equal(original.status,200);assert.equal((await original.json()).data.document.title,title);assert.equal(calls,1);
+});

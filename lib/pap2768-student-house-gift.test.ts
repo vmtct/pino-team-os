@@ -52,5 +52,8 @@ test("TV receipt only for exact confirmed Visit and authorized viewer, no contro
  for(const v of [{...view,canView:false},{...view,visitId:t.centerId},{...view,centerId:t.visitId},{...view,offerRevision:2}])assert.equal(giftTvReceipt(received,v),null);
  assert.equal(giftTvReceipt(settleGiftReview(t,giftIntent(t,scope,"SKIP",null)!),view),null);
  const scene=readFileSync("app/pinoria-tv/dressing-avatar-scene.tsx","utf8");
- assert.match(scene,/data-gift-received/);assert.doesNotMatch(scene,/fetch\(|onClick|<button|localStorage|sessionStorage/i);
+ const css=readFileSync("app/pinoria-tv/dressing-avatar-scene.module.css","utf8");
+ assert.ok(scene.includes('data-gift-received={received?"true":"false"}'));
+ assert.match(css,/\[data-gift-received="false"\]\[data-item-count="3"\] \.card\{animation:giftFocus/);
+ assert.doesNotMatch(scene,/fetch\(|onClick|<button|localStorage|sessionStorage/i);
 });

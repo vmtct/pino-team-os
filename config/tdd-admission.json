@@ -195,6 +195,7 @@
         "app/ho/staff/staff-stage-review-route.ts"
       ],
       "externalReferences": [
+        {"file":"lib/bo-model.ts","owner":"PAP-2795"},
         {
           "file": "lib/ho-render-auth.server.ts",
           "owner": "PAP-2438"
@@ -420,6 +421,7 @@
         "app/bo/open-studio-passes/CenterPassActions.tsx"
       ],
       "externalReferences": [
+        {"file":"lib/bo-model.ts","owner":"PAP-2795"},
         {
           "file": "lib/host-boundary.ts",
           "owner": "PAP-1224"
@@ -816,6 +818,7 @@
         "app/bo/missions/navigation.ts",
         "app/bo/missions/schema.ts",
         "lib/bo-mission-assignments.ts",
+        "lib/bo-private-lesson-client.ts",
         "lib/bo-mission-assignment-write-facade.ts",
         "lib/bo-mission-assignment-command.ts",
         "lib/bo-mission-assignment-options.ts",
@@ -886,6 +889,7 @@
         "lib/pap1210-bo-mission-write-facade.test.ts",
         "lib/pap1210-bo-mission-command.test.ts",
         "lib/pap1210-bo-mission-options.test.ts",
+        "lib/bo-private-lesson-client.test.ts",
         "lib/pap1210-bo-mission-form.test.ts",
         "lib/pap1188-mission-history.test.ts",
         "lib/pap1818-diary-enhancements.test.ts",
@@ -926,6 +930,7 @@
         "app/ho/learning/diaries/schema.ts"
       ],
       "externalReferences": [
+        {"file":"lib/bo-model.ts","owner":"PAP-2795"},
         {
           "owner": "PAP-990",
           "file": "app/ho/HoWorkspace.tsx"
@@ -1029,6 +1034,13 @@
       "files": [
         "app/bo/bills/page.tsx",
         "app/bo/bills/BoBillsTdd.tsx",
+        "app/bo/bills/BillRelationWorkspace.tsx",
+        "app/bo/bills/BillsStageReview.tsx",
+        "app/bo/bills/BoBillReverseLink.tsx",
+        "app/bo/bills/bills-review-admission.server.ts",
+        "app/bo/bills/bills-review-admission.ts",
+        "app/bo/bills/bills-review-fixture.ts",
+        "app/bo/bills/issued-bill-provider.ts",
         "app/bo/bills/BillDraftEditor.tsx",
         "app/bo/bills/schema.ts",
         "lib/bo-bills-api.ts",
@@ -1049,11 +1061,13 @@
       "tests": [
         "lib/bo-bills-paths.test.ts",
         "lib/pap1526-bo-bill-table.test.ts",
+        "lib/pap2942-bills-review.test.ts",
         "scripts/pap2477-bill-pii-m1a.test.mjs",
         "scripts/pap2487-bills-stage.test.mjs",
         "scripts/pap2750-bills-pilot.test.mjs"
       ],
       "externalReferences": [
+        {"file":"lib/bo-model.ts","owner":"PAP-2795"},
         {
           "file": "lib/bo-student-center-api.ts",
           "owner": "PAP-2219"

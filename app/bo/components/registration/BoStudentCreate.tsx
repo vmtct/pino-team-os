@@ -5,9 +5,8 @@ import { BoQuickView } from "./BoQuickView";
 import { useBoCenterSelection } from "./BoCenterSelection";
 import { PropertySections, type CreateDrawerField } from "@/app/components/workspace-renderer/Properties";
 import type { BoField, BoModule, BoRecord, BoValue } from "@/lib/bo-registration";
-import { BoApiError, type BoStudentIntakeCreateInput } from "@/lib/bo-api";
-import { studentIntakeCenterApi } from "@/lib/bo-student-intake-center-client";
-import type { BoParentSearchResult } from "@/lib/bo-model";
+import { BoApiError } from "@/lib/bo-api";
+import { studentIntakeCenterApi, type BoCenterStudentIntakeCreateInput as BoStudentIntakeCreateInput, type BoCenterParentSearchResult as BoParentSearchResult } from "@/lib/bo-student-intake-center-client";
 
 type ParentResults =
   | { state: "loading" }
@@ -78,13 +77,14 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
   const [birthDayInput, setBirthDayInput] = useState("");
   const [birthMonthInput, setBirthMonthInput] = useState("");
   const [birthYearInput, setBirthYearInput] = useState("");
+  const [gender, setGender] = useState<"MALE" | "FEMALE" | null>(null);
   const [relationshipType, setRelationshipType] = useState<"PARENT" | "GUARDIAN" | "OTHER">("PARENT");
   const [parentMode, setParentMode] = useState<"EXISTING" | "NEW">("EXISTING");
   const [parentQuery, setParentQuery] = useState("");
   const [parentResults, setParentResults] = useState<ParentResults>({ state: "loading" });
   const [selectedParentId, setSelectedParentId] = useState<string | null>(null);
   const [guardianName, setGuardianName] = useState("");
-  const [contactType, setContactType] = useState<"PHONE" | "EMAIL">("PHONE");
+  const [contactType, setContactType] = useState<"PHONE" | "EMAIL" | "FACEBOOK" | "ZALO">("PHONE");
   const [contactValue, setContactValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -139,14 +139,18 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
     }
     let currentAttempt = attemptRef.current;
     if (!currentAttempt) {
+      if (parentMode === "NEW" && contactType === "ZALO" && (!/^\+?[\d\s().-]+$/.test(contactValue.trim()) || !/^\d{9,15}$/.test(contactValue.replace(/\D/g, "")))) {
+        setError("Số điện thoại Zalo không hợp lệ.");
+        return;
+      }
       const parsedBirthDate = parseStudentBirthDate(birthDayInput, birthMonthInput, birthYearInput);
       if (!parsedBirthDate.ok) {
         setError(parsedBirthDate.error);
         return;
       }
       const common = {
-        displayName: studentName.trim(), ...parsedBirthDate.value,
-        relationshipType, effectiveFrom: new Date().toISOString(),
+        displayName: studentName.trim(), ...parsedBirthDate.value, ...(gender ? { gender } : {}),
+        relationshipType,
       };
       currentAttempt = {
         idempotencyKey: crypto.randomUUID(),
@@ -179,20 +183,21 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
   const schema: BoField[] = [
     { key: "name", label: "Học viên", type: "text", icon: "Aa", w: 180 },
     { key: "birthDate", label: "Sinh Nhật", type: "date", icon: "▦", w: 140 },
+    { key: "gender", label: "Giới tính", type: "select", icon: "▣", w: 130 },
     { key: "relationshipType", label: "Quan hệ", type: "select", icon: "▣", w: 130 },
     { key: "parentMode", label: "Liên kết phụ huynh", type: "select", icon: "▣", w: 160 },
     { key: "parentQuery", label: "Tìm phụ huynh", type: "text", icon: "⌕", w: 160 },
     { key: "selectedParentId", label: "Kết quả", type: "relation", icon: "↗", w: 180 },
     { key: "guardianName", label: "Tên phụ huynh", type: "text", icon: "Aa", w: 180 },
     { key: "contactType", label: "Liên hệ", type: "select", icon: "▣", w: 130 },
-    { key: "contactValue", label: "Số điện thoại / Email", type: "text", icon: "Aa", w: 180 },
+    { key: "contactValue", label: contactType === "FACEBOOK" ? "Facebook" : contactType === "ZALO" ? "Số điện thoại Zalo" : contactType === "PHONE" ? "Số điện thoại" : "Email", type: "text", icon: "Aa", w: 180 },
   ];
-  const studentKeys = ["name", "birthDate", "relationshipType"];
+  const studentKeys = ["name", "birthDate", "gender", "relationshipType"];
   const studentFields = schema.filter(field => studentKeys.includes(field.key));
   const parentFields = schema.filter(field => parentFieldKeys.includes(field.key));
   const relationshipLabels = { PARENT: "Cha/Mẹ", GUARDIAN: "Người giám hộ", OTHER: "Khác" } as const;
   const record: BoRecord = {
-    id: "", name: studentName, birthDate: null, relationshipType: relationshipLabels[relationshipType],
+    id: "", name: studentName, birthDate: null, gender: gender === "MALE" ? "Nam" : gender === "FEMALE" ? "Nữ" : null, relationshipType: relationshipLabels[relationshipType],
     parentMode, parentQuery, selectedParentId: selectedParent?.parent.displayName ?? null,
     guardianName, contactType, contactValue,
   };
@@ -230,7 +235,7 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
       id: "student-create-parent-query", value: parentQuery,
       onChange: v => { setParentQuery(v); setSelectedParentId(null); setParentResults({ state: "loading" }); setError(""); },
       control: <input id="student-create-parent-query" className="edit-input"
-        aria-label="Tìm theo tên, SĐT hoặc email" type="search" placeholder="Tên, SĐT hoặc email"
+        aria-label="Tìm theo tên, SĐT, email hoặc kênh liên hệ" type="search" placeholder="Tên, SĐT, email, Facebook hoặc Zalo"
         value={parentQuery} disabled={locked}
         onChange={e => { setParentQuery(e.target.value); setSelectedParentId(null); setParentResults({ state: "loading" }); setError(""); }} />,
     },
@@ -246,9 +251,8 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
             onClick={() => { setSelectedParentId(item.parent.id); setError(""); }}>
             <span className="option-check" aria-hidden="true">{item.parent.id === selectedParentId ? "✓" : "＋"}</span>
             {item.parent.displayName || "Parent chưa đặt tên"}
-            <small>{item.contacts.map(contact =>
-              (contact.identifierType === "PHONE" ? "SĐT" : "Email") + " · " + contact.normalizedValue
-            ).join(" · ") || "Chưa có contact active"}</small>
+            <small>{[...item.contacts.map(contact =>
+              (contact.identifierType === "PHONE" ? "SĐT" : "Email") + " · " + contact.normalizedValue), ...(item.contactChannels ?? []).map(channel => (channel.type === "FACEBOOK" ? "Facebook" : "Zalo") + " · " + channel.value)].join(" · ") || "Chưa có contact active"}</small>
           </button>) : null}
       </div>,
     },
@@ -260,18 +264,18 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
       id: "student-create-contact-type", value: contactType, onChange: v => setContactType(v as typeof contactType),
       control: <select id="student-create-contact-type" className="edit-input"
         aria-label="Loại liên hệ" value={contactType} disabled={locked}
-        onChange={e => { setContactType(e.target.value as typeof contactType); setContactValue(""); }}>
-        <option value="PHONE">Số điện thoại</option><option value="EMAIL">Email</option>
+        onChange={e => { setContactType(e.target.value as typeof contactType); setContactValue(""); setError(""); }}>
+        <option value="PHONE">Số điện thoại</option><option value="EMAIL">Email</option><option value="FACEBOOK">Facebook</option><option value="ZALO">Zalo</option>
       </select>,
     },
     contactValue: {
       id: "student-create-contact-value", value: contactValue, required: true, onChange: setContactValue,
       control: <input id="student-create-contact-value" className="edit-input"
-        type={contactType === "PHONE" ? "tel" : "email"}
-        aria-label={contactType === "PHONE" ? "Số điện thoại phụ huynh" : "Email phụ huynh"}
-        value={contactValue} disabled={locked} required
+        type={contactType === "FACEBOOK" ? "text" : contactType === "EMAIL" ? "email" : "tel"}
+        aria-label={contactType === "FACEBOOK" ? "Facebook phụ huynh" : contactType === "ZALO" ? "Số điện thoại Zalo" : contactType === "PHONE" ? "Số điện thoại phụ huynh" : "Email phụ huynh"}
+        value={contactValue} disabled={locked} required maxLength={320}
         onChange={e => { setContactValue(e.target.value); setError(""); }}
-        placeholder={contactType === "PHONE" ? "Số điện thoại" : "Email"} />,
+        placeholder={contactType === "FACEBOOK" ? "Tên hoặc link Facebook" : contactType === "ZALO" ? "Số điện thoại Zalo" : contactType === "PHONE" ? "Số điện thoại" : "Email"} />,
     },
   };
   const studentModule: BoModule = { label: "học viên", group: "School", fields: studentFields };
@@ -280,11 +284,12 @@ function BoStudentCreateScoped({ centerId, onClose, onCreated }: {
     create={{
       draft: record, fields: studentFields, createFields: studentCreateFields, busy: busy || !centerId, error, title: "Tạo học viên", path: "Students",
       editable: field => !locked && studentKeys.includes(field.key),
-      editorField: field => field.key === "relationshipType"
+      editorField: field => field.key === "gender" ? { ...field, readonly: false, options: ["Nam", "Nữ"] } : field.key === "relationshipType"
         ? { ...field, readonly: false, options: Object.values(relationshipLabels) }
         : { ...field, readonly: false },
       onChange: (key: string, value: BoValue) => {
         if (key === "name") setStudentName(String(value ?? ""));
+        if (key === "gender") setGender(value === "Nam" ? "MALE" : value === "Nữ" ? "FEMALE" : null);
         if (key === "relationshipType") {
           const match = (Object.keys(relationshipLabels) as (keyof typeof relationshipLabels)[])
             .find(k => relationshipLabels[k] === value);

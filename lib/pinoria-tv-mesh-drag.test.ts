@@ -18,9 +18,9 @@ test("PAP-1262 lane drag commits immutable geometry and moves its attached emerg
   const lane = before.graph.horizontalLanes.find(l => l.id === "lane-01")!;
   const next = applyMeshDrag(before, {kind:"lane",id:lane.id},{x:400,y:400},{x:400,y:410});
   assert.equal(next.graph.horizontalLanes.find(l => l.id === lane.id)!.y,lane.y+10);
-  assert.equal(next.emergencePins[0]!.y,941);
-  assert.equal(before.emergencePins[0]!.y,931);
-  assert.equal(before.graph.horizontalLanes.find(l => l.id === lane.id)!.y,931);
+  assert.equal(next.emergencePins[0]!.y,lane.y+10);
+  assert.equal(before.emergencePins[0]!.y,lane.y);
+  assert.equal(before.graph.horizontalLanes.find(l => l.id === lane.id)!.y,graph.horizontalLanes.find(l => l.id === lane.id)!.y);
 });
 
 test("PAP-1262 polygon drag and vertex drag preserve old state for Undo", () => {
@@ -34,7 +34,7 @@ test("PAP-1262 polygon drag and vertex drag preserve old state for Undo", () => 
 
 test("PAP-1262 pin drag clamps to lane bounds and does not mutate source",()=>{
   const before=seed();const pin=before.emergencePins[0]!;
-  const next=applyMeshDrag(before,{kind:"pin",id:pin.id},{x:170,y:931},{x:-500,y:931});
+  const next=applyMeshDrag(before,{kind:"pin",id:pin.id},{x:170,y:pin.y},{x:-500,y:pin.y});
   assert.equal(next.emergencePins[0]!.x,126);
   assert.equal(before.emergencePins[0]!.x,170);
 });

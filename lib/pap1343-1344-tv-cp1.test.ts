@@ -33,7 +33,9 @@ test("PAP-1343 CP1 TV runtime has only ambient artwork/actors, no audience label
   assert.match(tv,/data-tv-connection-state/);
   assert.doesNotMatch(tv,/<header className=\{styles\.status\}>|<footer>|<section className=\{styles\.idle\}>/);
   assert.doesNotMatch(tv,/Piner đang ở House|PINORIA HOUSE IS ALIVE/);
-  assert.doesNotMatch(tv,/<div className=\{styles\.copy\}>|CHÀO ĐẾN|HẸN GẶP LẠI/);
+  // Founder restored cinematic identity for Welcome/Farewell only (PAP-2915).
+  assert.match(tv,/sceneContext\?<div className=\{styles\.copy\} data-tv-scene-context=\{visualScene\.kind\}/);
+  assert.match(tv,/const sceneContext=visualScene\?projectTvSceneContext/);
   assert.match(ambient,/\{showText \? <span>\{actor\.name\}<\/span> : null\}/);
   assert.match(ambient,/showText && dialogues\.filter/);
   assert.match(ambient,/data-ambient-runtime-character/);

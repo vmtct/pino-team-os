@@ -21,6 +21,7 @@ import {isHoTvReadRequest} from "./ho-tv-read-contract";
 import {isHoTvVisibilityRequest} from "./ho-tv-visibility-contract";
 import {billMethodAllowed} from "./bo-bills-paths";
 import {billTableCenter,billTableRoot} from "./bo-bill-table-contract";
+import {issuedBillRoot,subscriptionBillsRoot,issuedBillTarget} from "./bo-issued-bill-contract";
 import {tosV4StagingHost} from "./tos-v4-staging-host";
 import {studentHouseIngress,isStudentHouseStagePage} from "./pap2768-student-house-stage-ingress";
 import {resolveTosVNextStaticPath,resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
@@ -70,6 +71,12 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   }
   if (pathname.startsWith("/api/bo/") && (matchStaffRegistrationEvidencePath(pathname.slice("/api/bo/".length)) || matchStaffCurrentProfilePath(pathname.slice("/api/bo/".length)))) {
     return { action: hostname === BO_STAGING_HOSTNAME && method === "GET" ? "next" : "not_found" };
+  }
+  // PAP-2524: only the dedicated, authenticated lesson-mapping field on BO Staging.
+  // The route and Core retain exact QA fixture, actor, Center, root, CAS and audit checks.
+  if (/^\/api\/bo\/learning\/missions\/[^/]*\/lesson-source(?:\/|$)/i.test(pathname)) {
+    const exact = /^\/api\/bo\/learning\/missions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/lesson-source$/.test(pathname);
+    return { action: hostname === BO_STAGING_HOSTNAME && exact && (method === "GET" || method === "PATCH") ? "next" : "not_found" };
   }
   // PAP-2489 exact Checklist ingress; facade independently checks runtime, actor and scope.
   const checklist = checklistRuntimeHostDecision(hostname, pathname, method);
@@ -230,6 +237,11 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     const exact = /^\/api\/bo\/subscriptions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/center-detail$/i.test(pathname);
     return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&exact?"next":"not_found"};
   }
+  // PAP-1351/PAP-1352: exact native contractual routes, BO Staging only.
+  if (/^\/api\/bo\/subscriptions\/[^/]+\/(?:diary-consumption|contractual-end)(?:\/|$)/i.test(pathname)) {
+    const exact=/^\/api\/bo\/subscriptions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/(diary-consumption|contractual-end)$/.exec(pathname);
+    return {action:hostname===BO_STAGING_HOSTNAME&&exact&&(method==="GET"||(exact[1]==="contractual-end"&&method==="PATCH"))?"next":"not_found"};
+  }
   // PAP-1035: exact native Enrollment aperture, staging-only; no legacy writer expansion.
   if (/^\/api\/bo\/subscriptions\/[^/]+\/enrollment(?:\/|$)/i.test(pathname)) {
     const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
@@ -253,6 +265,9 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
        (method === "PATCH" && completion));
     return { action: allowed ? "next" : "not_found" };
   }
+  // PAP-2942: exact issued-only and reverse relation GET; deny all other host/verb paths.
+  if([issuedBillRoot,subscriptionBillsRoot].some(root=>pathname===root||pathname.startsWith(root+"/")))
+    return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&issuedBillTarget(pathname)!==null?"next":"not_found"};
   // PAP-1526: fence the entire namespace; admit only this exact Center GET.
   if(pathname===billTableRoot||pathname.startsWith(billTableRoot+"/"))
     return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&billTableCenter(pathname)!==null?"next":"not_found"};
@@ -452,7 +467,7 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     const itemUpload = p === "/api/ho/pinoria/items/uploads";
     const itemRecord = /^\/api\/ho\/pinoria\/items\/[0-9a-f-]{36}$/.test(p);
     const itemPublish = /^\/api\/ho\/pinoria\/items\/[0-9a-f-]{36}\/(?:publish|unpublish|delete-draft)$/.test(p);
-    const itemMedia = /^\/api\/ho\/pinoria\/items\/[0-9a-f-]{36}\/(?:media|draft-media)$/.test(p);
+    const itemMedia = /^\/api\/ho\/pinoria\/items\/[0-9a-f-]{36}\/(?:media|draft-media|close-eye-media|draft-close-eye-media)$/.test(p);
     if (itemBase || itemUpload || itemRecord || itemPublish || itemMedia) {
       const allowed = (itemBase && (method === "GET" || method === "POST"))
         || (itemUpload && method === "POST")

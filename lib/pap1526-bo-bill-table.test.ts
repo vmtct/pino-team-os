@@ -131,3 +131,42 @@ test("PAP-2477 exact fresh BO Draft Detail linked receipt only, without list lab
   assert.equal(projectBill({...draftRecord,linkedIdentity:{...receipt,...patch}}).parent,"Đã ẩn");
  }
 });
+
+
+import {createIssuedBillSource} from "../app/bo/bills/issued-bill-provider";
+import {billDefinition} from "../app/bo/bills/schema";
+test("PAP-2942 BO issued-only native read and redaction preserve actual Bill ID",async()=>{
+ const source=createIssuedBillSource(),draftOnly={...row(),draftId:"01900000-0000-7000-8000-000000000009",billId:null,status:"DRAFT",financialSource:"DRAFT_SNAPSHOT",freshness:{...row().freshness,billVersion:null}};let calls=0;
+ const issuedPage={...page(),coverage:"CENTER_BOUND_ISSUED_SUBSCRIPTION_BILLS"};
+ const fetcher:typeof fetch=async input=>{calls++;return Response.json({data:String(input).includes("/bill/")?row():issuedPage})};
+ const result=await source.provider.list(billQuery,{surface:"BO",centerId:center},fetcher,new AbortController().signal);
+ assert.equal(result.total,1);assert.equal(result.records[0]!.row.id,bill);assert.equal(result.records[0]!.row.parent,"Đã ẩn");assert.equal(source.lookup(bill)?.parent[0]?.target,undefined);assert.equal(calls,1);assert.equal(source.resolveAlias(draft),bill);assert.equal(source.resolveAlias(draftOnly.draftId),undefined);assert.equal(billDefinition.group,"SCHOOL");assert.deepEqual(billDefinition.capabilities,{read:"billing.view"});assert.deepEqual(billDefinition.actions,[]);assert.equal(source.provider.mutation,undefined);
+ await assert.rejects(source.provider.detail(draft,{surface:"BO",centerId:center},fetcher,new AbortController().signal),/Invalid Center-bound/);assert.equal(calls,2);
+ await assert.rejects(source.provider.list(billQuery,{surface:"BO",centerId:center},async()=>Response.json({data:{...issuedPage,items:[row(),draftOnly]}}),new AbortController().signal),/Invalid Center-bound/);
+});
+
+
+test("PAP-2942 detail and reverse match exact BillItem, preserve scoped links, deny mismatch",async()=>{
+ const subscription="01900000-0000-7000-8000-000000000004",item="01900000-0000-7000-8000-000000000005";
+ const draftRow:BillDraft={id:draft,centerId:center,payerParentUserId:bill,status:"ISSUED",currency:"VND",billDiscountMinor:0,dueOn:null,note:"",issuedBillId:bill,createdAt:at,updatedAt:at,version:2,items:[{id:item,subscriptionId:subscription,studentProfileId:bill,productPlanId:bill,quantity:1,unitPriceMinor:100,discountAmountMinor:0,descriptionSnapshot:"Synthetic plan"}]};
+ const receipt={draftId:draft,billId:bill,centerId:center,payerParentUserId:bill,draftVersion:2,billVersion:1,payerDisplay:{state:"AVAILABLE",label:"Synthetic parent"},students:[{studentProfileId:bill,display:{state:"AVAILABLE",label:"Synthetic student"}}],studentsTruncated:false,distinctStudentCount:1};
+ const summary={bill:{id:bill,payerParentUserId:bill,currency:"VND",billDiscountMinor:0,version:1},items:[{...draftRow.items[0],billId:bill}],transactions:[],netAmountMinor:100,collectedAmountMinor:0,balanceMinor:100,paymentState:"OPEN",linkedIdentity:receipt};
+ const source=createIssuedBillSource({itemId:item,subscriptionId:subscription}),urls:string[]=[];
+ const fetcher:typeof fetch=async(input,init)=>{assert.equal(init?.method,"GET");const p=String(input);urls.push(p);return Response.json({data:p.includes("/issued-bill-table/")?{...row(),subscriptionLineCount:1,payerDisplay:receipt.payerDisplay,students:receipt.students}:
+ p.includes("/subscription-bills/")?{scopeCenterId:center,subscriptionId:p.includes("/subscription/"+subscription)?subscription:center,items:p.includes("/subscription/"+subscription)?[{...draftRow.items[0],itemId:item,billId:bill,netItemAmountMinor:100}]:[]}:
+ p.includes("/bill-drafts/")?draftRow:summary});};
+ const result=await source.provider.detail(bill,{surface:"BO",centerId:center},fetcher,new AbortController().signal);
+ assert.equal(result?.row.id,bill);assert.equal(result?.row.lines,"Synthetic plan · SL 1 · 100 ₫");assert.equal(source.lookup(bill,true)?.parent[0]?.target?.id,bill);assert.equal(source.lookup(bill,true)?.lines[0]?.target?.id,subscription);assert.equal(urls.length,4);
+ const wrong=createIssuedBillSource({itemId:item,subscriptionId:center});assert.equal(await wrong.provider.detail(bill,{surface:"BO",centerId:center},fetcher,new AbortController().signal),null);assert.equal(wrong.lookup(bill,true),undefined);
+ const denied=createIssuedBillSource();await assert.rejects(denied.provider.detail(bill,{surface:"BO",centerId:center},async(input,init)=>String(input).includes("/bill-drafts/")?Response.json({data:{...draftRow,issuedBillId:center}}):fetcher(input,init),new AbortController().signal),/Liên kết Bill không khớp/);
+});
+
+import {issuedBillProvider,bindIssuedBillSource} from "../app/bo/bills/schema";
+test("PAP-2942 canonical provider binds only the exact authenticated adapter scope",async()=>{
+ const a={surface:"BO" as const,centerId:center},b={surface:"BO" as const,centerId:center};
+ const signal=new AbortController().signal;let calls=0;const fetcher:typeof fetch=async()=>{calls++;throw Error("unexpected transport")};
+ const source=bindIssuedBillSource(a,"QA A");assert.equal(source.lookup(bill),undefined);
+ assert.throws(()=>bindIssuedBillSource(a),/Invalid Bill adapter scope/);
+ await assert.rejects(issuedBillProvider.detail(bill,b,fetcher,signal),/Bill adapter not bound/);
+ assert.equal(calls,0);assert.equal(issuedBillProvider.mutation,undefined);
+});

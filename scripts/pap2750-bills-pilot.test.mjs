@@ -7,9 +7,10 @@ test("PAP-2750: ordinary BO/HO Bills render the approved native page, never the 
  assert.match(bo,/if\(host!=="bo\.staging\.pinohouse\.art"\)notFound\(\)/);
  assert.match(bo,/return <BoBillsTdd\/>/);
  assert.match(ho,/return <HoBillsTdd\/>/);
+ assert.match(bo,/if\(reviewRequested\(q\)\)/); assert.match(bo,/authorizeBillsReview\(/);
  for(const route of [bo,ho]){
   assert.doesNotMatch(route,/PAP2487_BILLS_PII_M1_FIXTURE|BillPiiStagingEntry|billPiiStageQuery|billPiiStageLocation/);
-  assert.doesNotMatch(route,/searchParams|createBillPiiM1Fixture/);
+  assert.doesNotMatch(route,/createBillPiiM1Fixture/);
  }
 });
 test("PAP-2750: original server-side authorization, native adapters, and Center scope remain present",()=>{
@@ -20,6 +21,11 @@ test("PAP-2750: original server-side authorization, native adapters, and Center 
  assert.match(ho,/forbidden\(\)/);
  const nativeBo=read("app/bo/bills/BoBillsTdd.tsx"),nativeHo=read("app/ho/billing/bills/HoBillsTdd.tsx");
  assert.match(nativeBo,/createBoTddAdapter\(\{[^}]+centerId:centerId,centerSource/);
- assert.match(nativeBo,/authorize\("billing\.manage"\)/);
+ // PAP-2942 approves BO viewer-only TDD, while original server and Center fences remain.
+ const boSchema=read("app/bo/bills/schema.ts"),relations=read("app/bo/bills/BillRelationWorkspace.tsx");
+ assert.doesNotMatch(nativeBo+relations,/authorize\("billing\.manage"\)|BillDraftEditor|onCreate=|writes=/);
+ assert.match(boSchema,/capabilities:\{read:P\}/);
+ assert.match(boSchema,/inlineEdit:\{fields:\[\],enabled:false\}/);
+ assert.match(relations,/if\(adapter\.mutation\)throw/);
  assert.match(nativeHo,/createHoTddAdapter\(/);
 });

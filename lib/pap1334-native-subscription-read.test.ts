@@ -134,3 +134,29 @@ test("PAP-2789 aborted or late prior-Center catalog is rejected",async()=>{
   const response=catalogResponse(catalog(center));const read=response.text.bind(response);response.text=async()=>{const raw=await read();bodyLate.abort();return raw;};return response;
  }));
 });
+
+test("PAP-2795 null retired balance is not a zero entitlement or a missing Subscription",async()=>{
+ const retired:OwnedSubscriptionItem={...row,historicalBalance:null,effectiveAvailableUnits:null};
+ const result=await loadCenterSubscriptionDirectory(center,new AbortController().signal,async()=>response(page([retired])));
+ assert.deepEqual(result,[retired]);
+ const presentation=subscriptionRecord(result[0]!);
+ assert.deepEqual(presentation,subscriptionRecord(row));
+ assert.equal(presentation.status,"ACTIVE");
+ assert.equal(presentation.end,row.contractualEndsOn);
+ assert.equal(Object.hasOwn(presentation,"effectiveAvailableUnits"),false);
+ assert.equal(Object.hasOwn(presentation,"historicalBalance"),false);
+});
+
+test("PAP-1351 table and quick view distinguish missing, unknown, exhausted and excess sessions",()=>{
+ const cells=(purchasedSessions:number|null,remainingSessions:number|null)=>
+  subscriptionRecord({...row,diaryUsage:{purchasedSessions,consumedSessions:6,remainingSessions}});
+ assert.equal(subscriptionRecord(row).consumedSessions,null);
+ assert.equal(cells(null,null).consumedSessions,6);
+ assert.equal(cells(null,null).remainingSessions,null);
+ assert.equal(cells(8,2).remainingSessions,2);
+ assert.equal(cells(6,0).remainingSessions,0);
+ assert.equal(cells(5,-1).usageNotice,"Học vượt 1 buổi");
+ assert.equal(cells(5,2).remainingSessions,null);
+ for(const key of ["purchasedSessions","consumedSessions","remainingSessions","usageNotice"])
+  assert.equal(nativeSubscriptionModule.fields.find(f=>f.key===key)?.readonly,true);
+});

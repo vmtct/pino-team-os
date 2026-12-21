@@ -4,6 +4,7 @@
 import type { CSSProperties } from "react";
 
 export interface BoWorkforceDayHeadcount {
+  hourly?: { incomplete: boolean; slots: Array<{hour:number; rows: Array<{pathProgramId:string;male:number;female:number;unknown:number}>}> };
   centerId: string;
   localDate: string;
   rows: Array<{ pathProgramId: string; pathDisplayName: string; male: number; female: number; unknown: number; total: number }>;
@@ -31,6 +32,18 @@ export async function fetchWorkforceDayHeadcount(centerId: string, localDate: st
       && r.total === r.male + r.female)) {
     throw new Error("Dữ liệu học viên không khớp Center/ngày hoặc contract.");
   }
+  if (!Array.isArray(data.diagnostics) || !data.diagnostics.every(d => typeof d === "string")) {
+    throw new Error("Thiếu thông tin phạm vi dự phóng.");
+  }
+  const h = data.hourly;
+  if (h !== undefined && (!h || typeof h.incomplete !== "boolean" || !Array.isArray(h.slots)
+    || h.slots.length !== 3 || ![18,19,20].every(hour => h.slots.some(slot => slot?.hour === hour))
+    || !h.slots.every(slot => Array.isArray(slot.rows)
+      && slot.rows.every(row => row && ["AC","PH","LP"].includes(row.pathProgramId)
+        && [row.male,row.female,row.unknown].every(n => Number.isSafeInteger(n) && n >= 0))
+      && new Set(slot.rows.map(row => row.pathProgramId)).size === slot.rows.length))) {
+    return { ...data, hourly: { incomplete: true, slots: [] } };
+  }
   return data;
 }
 
@@ -52,34 +65,40 @@ const head: CSSProperties = {
   letterSpacing: "normal",
 };
 const first: CSSProperties = { ...cell, textAlign: "left", width: "auto", minWidth: 0, fontWeight: 600, whiteSpace: "normal", overflowWrap: "anywhere" };
-const number: CSSProperties = { ...cell, width: 28, textAlign: "center", whiteSpace: "nowrap", overflow: "visible", textOverflow: "clip" };
-const total: CSSProperties = { ...number, width: 34, fontWeight: 700 };
 const caption: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)", whiteSpace: "nowrap" };
 
 export function BoWorkforceDayHeadcount({ state, scope }: { state: DayHeadcountLoad; scope: string }) {
   const ready = state.scope === scope && state.status === "ready" ? state.data : null;
-  const rows = ready?.rows ?? [];
   const emptyMessage = state.scope !== scope || state.status === "loading"
-    ? "Đang tải số học viên…" : state.status === "error" ? "Không thể tải số học viên" : "Chưa có học viên dự kiến";
+    ? "Đang tải số học viên…" : state.status === "error" ? "Không thể tải số học viên" : "Chưa có dữ liệu theo giờ";
+  const forecast=ready?.hourly;
+  const partial=ready?.diagnostics.some(d => d !== "BOOKINGS_AND_SWAPS_REQUIRE_SESSION_RETIREMENT");
   return <div style={shell}>
-    <table style={table} aria-label="Học viên dự kiến theo Path và giới tính">
-      <caption style={caption}>
-        Roster dự kiến theo ngày, chưa gồm Booking hoặc đổi lịch kiểu cũ; không phải điểm danh thực tế.
-      </caption>
-      <thead><tr>
-        <th scope="col" style={{ ...head, textAlign: "left", width: "auto" }}>Path</th>
-        <th scope="col" style={{ ...head, width: 28, textAlign: "center" }}><span aria-label="Nam" style={{ color: "var(--bo-palette-blue-34)" }}>♂</span></th>
-        <th scope="col" style={{ ...head, width: 28, textAlign: "center" }}><span aria-label="Nữ" style={{ color: "var(--bo-palette-rose-01)" }}>♀</span></th>
-        <th scope="col" style={{ ...head, width: 34, textAlign: "center" }}>Tổng</th>
+    {!forecast && <div role="status" style={{padding:8}}>{emptyMessage}</div>}
+    {forecast && <table style={table} aria-label="Dự phóng học viên theo giờ buổi tối">
+      <caption style={caption}>Số học viên nam, nữ theo khung giờ từ 18 đến 21 giờ</caption>
+      <thead><tr><th scope="col" style={{...head,width:40}}>Path</th>
+        {[18,19,20].map(h=><th scope="col" key={h} style={{...head,textAlign:"center"}} title={h+"–"+(h+1)+" giờ"}>{h-12}–{h-11}</th>)}
       </tr></thead>
-      <tbody>{rows.length
-        ? rows.map(row => <tr key={row.pathProgramId}>
-            <th scope="row" style={first}>{row.pathDisplayName}</th>
-            <td style={number}>{row.male}</td><td style={number}>{row.female}</td>
-            <td style={total} title={row.unknown ? "Có " + row.unknown + " học viên chưa xác định giới tính; tổng chỉ tính nam và nữ." : undefined}>{row.total}</td>
-          </tr>)
-        : <tr><td style={{ ...cell, textAlign: "left", color: "var(--bo-color-muted)", whiteSpace: "normal" }} colSpan={4}>{emptyMessage}</td></tr>}
-      </tbody>
-    </table>
+      <tbody>{["AC","PH","LP"].map(path=><tr key={path}>
+        <th scope="row" style={first}>{path}</th>
+        {[18,19,20].map(h=>{
+          const slot=forecast.slots.find(s=>s.hour===h);
+          const row=slot?.rows.find(r=>r.pathProgramId===path);
+          const unavailable=!slot||(!row&&(partial||forecast.incomplete));
+          return <td key={h} style={{...cell,textAlign:"center",whiteSpace:"nowrap"}} aria-label={unavailable ? "Chưa đủ dữ liệu" : (row?.male ?? 0)+" nam, "+(row?.female ?? 0)+" nữ, "+(row?.unknown ?? 0)+" chưa rõ giới tính"}
+            title={row?.unknown?row.unknown+" chưa rõ giới tính":undefined}>
+            {unavailable ? "—" : (
+              <span aria-hidden="true" style={{display:"inline-flex",gap:8,fontWeight:700}}>
+                <span style={{color:"var(--bo-palette-blue-34)",fontWeight:700}}>{row?.male ?? 0}</span>
+                <span style={{color:"var(--bo-palette-rose-01)",fontWeight:700}}>{row?.female ?? 0}</span>
+              </span>
+            )}
+          </td>;
+        })}
+      </tr>)}</tbody>
+    </table>}
+    {forecast&&(partial||forecast.incomplete)&&<small>Dự phóng chưa đầy đủ. Dấu — nghĩa là chưa đủ dữ liệu.</small>}
   </div>;
 }
+

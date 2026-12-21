@@ -66,7 +66,7 @@ export function MissionAssignmentM1Content({navigation}:{navigation:AdapterNavig
   openComplete:{kind:"navigation",visible:detail&&!form&&scope.showCompletionProposal,run:()=>setForm("complete")},
   openReopen:{kind:"navigation",visible:detail&&!form&&scope.showReopenProposal,run:()=>setForm("reopen")},
   cancelReopen:{kind:"navigation",visible:!!form,run:close},
-  confirmReopen:{kind:"navigation",visible:!!form,disabled:form==="reopen"&&(reason.trim().length<10||reason.trim().length>500),run:()=>{if(form==="complete")apply(true);else if(form==="reopen"&&reason.trim().length>=10&&reason.trim().length<=500)apply(false);}},
+  confirmEdit:{kind:"navigation",visible:!!form,disabled:form==="reopen"&&(reason.trim().length<10||reason.trim().length>500),run:()=>{if(form==="complete")apply(true);else if(form==="reopen"&&reason.trim().length>=10&&reason.trim().length<=500)apply(false);}},
 
  };
  return <section data-testid="bo-missions-tdd" aria-label="Nhiệm vụ tại Center">

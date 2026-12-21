@@ -92,7 +92,9 @@ test("every saved raw connector resolves without dropping short lanes or raw geo
     }
     assert.ok(resolvedLength >= rawLength - 0.01, `${raw.id} collapsed raw connector geometry`);
   }
-  assert.equal(byId.get("connector-07")?.toLaneId, "lane-08");
+  assert.ok(!byId.has("connector-07"), "Founder removed this connector in the approved mesh");
+  assert.equal(byId.get("connector-11")?.toLaneId, "lane-7d6e4e2e-af51-4a30-9218-cdf6765daed4");
+  assert.equal(actual.horizontalLanes.find(lane => lane.id === "lane-01")?.y, 1001);
   assert.equal(byId.get("connector-08")?.fromLaneId, "lane-09");
 });
 
@@ -179,5 +181,19 @@ test("population reconcile preserves an existing frozen reservation while later 
     assert.ok(agents.every((agent) => ambientAgentIsInsideGraph(agent, graph)));
     assertLaneReservations(agents, graph, `reconcile ${index}`);
     agents = stepAmbientAgents(agents, graph, 40, { frozenIds: frozen });
+  }
+});
+
+test("House connector preserves each sprite's lane speed including effect multipliers", () => {
+  const routes: AmbientMotionGraph = {
+    ...graph,
+    rawConnectors: [{id:"stairs",from:{x:500,y:520},to:{x:500,y:610}}],
+  };
+  for (const rate of [18,25,32]) for (const multiplier of [0.5,1,1.4]) {
+    const actor: AmbientAgent = {...createAmbientAgents(["probe"],routes)[0]!,
+      x:500,y:520,laneId:"lane-1",speed:rate,motionState:"walk",activityRemainingMs:5000,
+      connectorId:"stairs",connectorFromLaneId:"lane-1",connectorToLaneId:"lane-2",connectorProgress:0};
+    const [next] = stepAmbientAgents([actor],routes,50,{speedMultipliers:new Map([[actor.id,multiplier]])});
+    assert.ok(Math.abs(next!.y-520-rate*multiplier*.05)<1e-6);
   }
 });
