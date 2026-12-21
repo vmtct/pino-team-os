@@ -6,7 +6,7 @@ import styles from "./classroom.module.css";
 
 type Seed={itemId:string;name:string;revision:number;quantity:number};
 type Plant={canHarvest:boolean;slot:string;id:string;locked:boolean;seed:string};
-type Garden={selfId:string;worldInstanceId:string;version:number;worldVersion:number;
+type Garden={emptySlots:string[];selfId:string;worldInstanceId:string;version:number;worldVersion:number;
   windows:{windowId:string;actions:string[]}[];placements:Plant[];seeds:Seed[]};
 type Props={studentId:string;name:string;centerId:string;runningClassId:string;teachingContextKey:string};
 
@@ -38,6 +38,27 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     finally{setBusy(false);}
   }
   const activity=garden?.windows.find(w=>w.actions.includes("replace"));
+  const plantWindow=garden?.windows.find(w=>w.actions.includes("plant"));
+  async function plantSeed(slot:string,seed:Seed){
+    if(!garden||!plantWindow||busy||!garden.emptySlots.includes(slot))return;
+    setBusy(true);
+    setMessage("");
+    try{
+      await post("learners/"+encodeURIComponent(garden.selfId)+"/worlds/"+encodeURIComponent(garden.worldInstanceId)+"/execute",{
+        kind:"plant",slot,seed:seed.itemId,revision:seed.revision,windowId:plantWindow.windowId,
+        version:garden.version,worldVersion:garden.worldVersion,reason:"Trồng cây trong lớp"
+      },crypto.randomUUID());
+      const next=await snapshot();
+      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||
+        !next.placements.some(p=>p.slot===slot&&p.seed===seed.itemId)||next.emptySlots.includes(slot)||
+        (next.seeds.find(s=>s.itemId===seed.itemId)?.quantity??0)!==seed.quantity-1)throw new Error("Refresh required");
+      setGarden(next);
+      setMessage("Đã trồng "+seed.name+" ở ô "+slot+".");
+    }catch{
+      setGarden(null);
+      setMessage("Chưa xác minh được kết quả trồng cây. Hãy mở lại vườn để kiểm tra.");
+    }finally{setBusy(false);}
+  }
   const harvestWindow=garden?.windows.find(w=>w.actions.includes("harvest"));
   async function harvest(plant:Plant){
     if(!garden||!harvestWindow||!plant.canHarvest||busy)return;
@@ -80,7 +101,28 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     </button>
     <p role="status">{message}</p>
     {garden&&<button type="button" disabled={busy} onClick={open}>Làm mới</button>}
-    {garden&&(!activity&&!harvestWindow?<p>Hoạt động hiện tại không cho phép thay cây hoặc thu hoạch.</p>:
+    {garden&&plantWindow&&(!garden.emptySlots?.length?<p>Không có ô trống đã mở.</p>:
+      !garden.seeds.length?<p>Đã hết hạt giống.</p>:
+      <form key={garden.version} onSubmit={event=>{
+        event.preventDefault();
+        const form=new FormData(event.currentTarget);
+        const seed=garden.seeds.find(s=>s.itemId===form.get("seed"));
+        if(seed)void plantSeed(String(form.get("slot")),seed);
+      }}>
+        <fieldset disabled={busy}>
+          <legend>Trồng cây</legend>
+          <label>Ô trống <select required name="slot" defaultValue="">
+            <option disabled value="">Chọn ô</option>
+            {garden.emptySlots.map(slot=><option key={slot} value={slot}>{slot}</option>)}
+          </select></label>
+          <label>Hạt giống <select required name="seed" defaultValue="">
+            <option disabled value="">Chọn hạt giống</option>
+            {garden.seeds.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · còn {s.quantity}</option>)}
+          </select></label>
+          <button type="submit">Trồng 1 hạt</button>
+        </fieldset>
+      </form>)}
+    {garden&&(!activity&&!harvestWindow?(plantWindow?null:<p>Chưa có thao tác khả dụng.</p>):
       !garden.placements.length?<p>Vườn chưa có cây.</p>:
       garden.placements.map(plant=><div key={plant.id} className={styles.assignFooter}>
         <strong>Ô {plant.slot}</strong>
