@@ -38,6 +38,31 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     finally{setBusy(false);}
   }
   const activity=garden?.windows.find(w=>w.actions.includes("replace"));
+  const swapWindow=garden?.windows.find(w=>w.actions.includes("swap"));
+  const movable=garden?.placements.filter(p=>!p.locked)??[];
+  const destinations=[...movable.map(p=>p.slot),...(garden?.emptySlots??[])].sort();
+  async function swap(source:Plant,to:string){
+    if(!garden||!swapWindow||busy||source.locked||to===source.slot||!destinations.includes(to))return;
+    const other=garden.placements.find(p=>p.slot===to);
+    setBusy(true);
+    setMessage("");
+    try{
+      await post("learners/"+encodeURIComponent(garden.selfId)+"/worlds/"+encodeURIComponent(garden.worldInstanceId)+"/execute",{
+        kind:"swap",slot:source.slot,to,windowId:swapWindow.windowId,version:garden.version,
+        worldVersion:garden.worldVersion,reason:"Đổi vị trí cây"
+      },crypto.randomUUID());
+      const next=await snapshot();
+      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||
+        next.placements.find(p=>p.slot===to)?.id!==source.id||
+        next.placements.find(p=>p.slot===source.slot)?.id!==other?.id||
+        (!other&&!next.emptySlots.includes(source.slot)))throw new Error("Refresh required");
+      setGarden(next);
+      setMessage(other?"Đã đổi cây giữa ô "+source.slot+" và "+to+".":"Đã chuyển cây sang ô "+to+".");
+    }catch{
+      setGarden(null);
+      setMessage("Chưa xác minh được vị trí mới. Hãy mở lại vườn để kiểm tra.");
+    }finally{setBusy(false);}
+  }
   const plantWindow=garden?.windows.find(w=>w.actions.includes("plant"));
   async function plantSeed(slot:string,seed:Seed){
     if(!garden||!plantWindow||busy||!garden.emptySlots.includes(slot))return;
@@ -122,7 +147,22 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
           <button type="submit">Trồng 1 hạt</button>
         </fieldset>
       </form>)}
-    {garden&&(!activity&&!harvestWindow?(plantWindow?null:<p>Chưa có thao tác khả dụng.</p>):
+    {garden&&swapWindow&&destinations.length>1&&movable.map(source=>
+      <form key={source.id+"-"+garden.version} onSubmit={event=>{
+        event.preventDefault();
+        void swap(source,String(new FormData(event.currentTarget).get("to")));
+      }}>
+        <fieldset disabled={busy}>
+          <legend>Chuyển cây từ ô {source.slot}</legend>
+          <label>Ô đích <select name="to" required defaultValue="">
+            <option value="" disabled>Chọn ô</option>
+            {destinations.filter(slot=>slot!==source.slot).map(slot=>
+              <option key={slot} value={slot}>{slot} · {garden.emptySlots.includes(slot)?"Ô trống":"Đổi chỗ hai cây"}</option>)}
+          </select></label>
+          <button type="submit">Đổi vị trí</button>
+        </fieldset>
+      </form>)}
+    {garden&&(!activity&&!harvestWindow?(plantWindow||swapWindow?null:<p>Chưa có thao tác khả dụng.</p>):
       !garden.placements.length?<p>Vườn chưa có cây.</p>:
       garden.placements.map(plant=><div key={plant.id} className={styles.assignFooter}>
         <strong>Ô {plant.slot}</strong>
