@@ -657,7 +657,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     setCenterId(value);
   }
 
-  const tvAvatar=useTvPresenceAvatar(centerId,staffPolicyRef,inside,connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId);
+  // PAP-2936: keep the existing host, pilot Center and staff policy guard in useTvPresenceAvatar.
+  const tvAvatar=useTvPresenceAvatar(centerId,staffPolicyRef,inside,connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId,2);
   const ambientAvatarFrame=(selfId:string)=>{const actor=inside.find(a=>a.pinoriaSelfId===selfId);const source=actor?.sources.find(s=>s.actorType===actor.actorType)??actor?.sources[0];return source?tvAvatar.frame({selfId,sourceType:source.sourceType,sourceId:source.sourceId}):undefined;};
   const ambientActors = useMemo(() => inside.map((actor) => ({ id: actor.pinoriaSelfId, actorType: actor.actorType, name: displayNameForSharedTv(policy,actor.displayName), config: actor.character, wardRender: actor.wardRender, experience: actor.experience })), [inside,policy]);
   const wardLearner = useMemo(() => { const newest = [...inside].reverse(); return newest.find((actor) => actor.wardSession?.status === "OPEN") ?? newest.find((actor) => actor.wardSession) ?? null; }, [inside]);
