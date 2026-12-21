@@ -6,7 +6,7 @@ import styles from "./classroom.module.css";
 
 type Seed={itemId:string;name:string;revision:number;quantity:number};
 type Plant={canHarvest:boolean;slot:string;id:string;locked:boolean;seed:string};
-type Garden={emptySlots:string[];selfId:string;worldInstanceId:string;version:number;worldVersion:number;
+type Garden={potStock:Seed[];pots:Record<string,{itemId:string;revision:number}>;emptySlots:string[];selfId:string;worldInstanceId:string;version:number;worldVersion:number;
   windows:{windowId:string;actions:string[]}[];placements:Plant[];seeds:Seed[]};
 type Props={studentId:string;name:string;centerId:string;runningClassId:string;teachingContextKey:string};
 
@@ -38,6 +38,27 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     finally{setBusy(false);}
   }
   const activity=garden?.windows.find(w=>w.actions.includes("replace"));
+  const potWindow=garden?.windows.find(w=>w.actions.includes("pot"));
+  async function equip(slot:string,pot:Seed|null){
+    if(!garden||!potWindow||busy)return;
+    setBusy(true);
+    setMessage("");
+    try{
+      await post("learners/"+encodeURIComponent(garden.selfId)+"/worlds/"+encodeURIComponent(garden.worldInstanceId)+"/execute",{
+        kind:"pot",slot,potId:pot?.itemId??null,revision:pot?.revision??null,windowId:potWindow.windowId,
+        version:garden.version,worldVersion:garden.worldVersion,reason:"Chỉnh chậu trong lớp"
+      },crypto.randomUUID());
+      const next=await snapshot();
+      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||
+        !next.windows.some(w=>w.actions.includes("pot"))||next.pots[slot]?.itemId!==pot?.itemId||
+        (pot&&(next.potStock.find(s=>s.itemId===pot.itemId)?.quantity??0)!==pot.quantity-1))throw new Error("Refresh required");
+      setGarden(next);
+      setMessage((pot?"Đã đặt chậu ở ô ":"Đã tháo chậu ở ô ")+slot+".");
+    }catch{
+      setGarden(null);
+      setMessage("Chưa xác minh được chậu. Hãy mở lại vườn để kiểm tra.");
+    }finally{setBusy(false);}
+  }
   const swapWindow=garden?.windows.find(w=>w.actions.includes("swap"));
   const movable=garden?.placements.filter(p=>!p.locked)??[];
   const destinations=[...movable.map(p=>p.slot),...(garden?.emptySlots??[])].sort();
@@ -147,6 +168,18 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
           <button type="submit">Trồng 1 hạt</button>
         </fieldset>
       </form>)}
+    {garden&&potWindow&&[...(garden.emptySlots??[]),...movable.map(p=>p.slot)].sort().map(slot=>{
+      const equipped=garden.pots?.[slot];
+      const stock=garden.potStock?.filter(p=>p.itemId!==equipped?.itemId)??[];
+      if(!equipped&&!stock.length)return null;
+      return <details key={garden.version+"-pot-"+slot}>
+        <summary>Ô {slot} · {equipped?"Đã đặt chậu":"Đặt chậu"}</summary>
+        {stock.map(p=><button type="button" key={p.itemId} disabled={busy} onClick={()=>equip(slot,p)}>
+          {equipped?"Đổi sang ":"Đặt "}{p.name} · còn {p.quantity}
+        </button>)}
+        {equipped&&<button type="button" disabled={busy} onClick={()=>equip(slot,null)}>Tháo chậu</button>}
+      </details>;
+    })}
     {garden&&swapWindow&&destinations.length>1&&movable.map(source=>
       <form key={source.id+"-"+garden.version} onSubmit={event=>{
         event.preventDefault();
@@ -162,7 +195,7 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
           <button type="submit">Đổi vị trí</button>
         </fieldset>
       </form>)}
-    {garden&&(!activity&&!harvestWindow?(plantWindow||swapWindow?null:<p>Chưa có thao tác khả dụng.</p>):
+    {garden&&(!activity&&!harvestWindow?(plantWindow||swapWindow||potWindow?null:<p>Chưa có thao tác khả dụng.</p>):
       !garden.placements.length?<p>Vườn chưa có cây.</p>:
       garden.placements.map(plant=><div key={plant.id} className={styles.assignFooter}>
         <strong>Ô {plant.slot}</strong>
