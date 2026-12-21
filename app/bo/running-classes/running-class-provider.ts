@@ -3,7 +3,7 @@ import type {BoContext} from "@/lib/bo-model";
 import {scopedClassesFetcher} from "../components/registration/BoScopedClassRead";
 import {CLASS_TOPOLOGIES,validateClassDraft,type ClassCatalog,type ClassCreate} from "./running-class-draft";
 import {CLASS_STATUSES,CLASS_EDIT_KEYS,projectClassRow,projectClassProperties,validateClassEdit,type ClassRecord,type ClassEditCommand} from "./running-class-presentation";
-import {createRunningClassCommandClient} from "./running-class-command-client";
+import {RunningClassWindowConflict,createRunningClassCommandClient} from "./running-class-command-client";
 import {createRunningClassRecovery,runningClassJournalScope} from "./running-class-recovery";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -77,7 +77,7 @@ export async function openRunningClassProvider(options:{centerId:string;expected
  const run=async<T>(fn:()=>Promise<T>,write=false):Promise<T>=>{
   if(write&&!writable)return fail("Running Class is read-only.");
   if(busy||disposed)return fail("Running Class provider busy.");
-  busy=true;try{await verify();return await fn();}catch(e){state=undefined;throw e;}finally{busy=false;}
+  busy=true;try{await verify();return await fn();}catch(e){if(!(e instanceof RunningClassWindowConflict) || recovery.state().pending || options.selectedCenter()!==centerId)state=undefined;throw e;}finally{busy=false;}
  };
  async function load(){
   const response=await scopedClassesFetcher(guardedFetch,centerId)("/api/bo/delivery/bootstrap-state",{method:"GET",cache:"no-store"});

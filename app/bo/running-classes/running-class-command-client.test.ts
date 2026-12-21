@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareClassCreate,createRunningClassCommandClient} from "./running-class-command-client";
+import {RunningClassWindowConflict,prepareClassCreate,createRunningClassCommandClient} from "./running-class-command-client";
 import type {ClassCreate} from "./running-class-draft";
 const id=(n:number)=>"01234567-89ab-7abc-8def-"+String(n).padStart(12,"0");
 const center=id(1),other=id(9);
@@ -49,4 +49,14 @@ test("stale edit and foreign Center readback fail closed",async()=>{
  const n=mock([{status:200,data:next},read({...next,centerId:other})]);
  await assert.rejects(n.client.edit(row,{id:row.id,expectedVersion:1,changes:{operationalName:"Art"}}));
  assert.equal(n.calls.length,2);
+});
+
+test("only an explicit seat-window conflict allows inline correction",async()=>{
+ for(const code of ["DELIVERY_RUNNING_CLASS_WINDOW_CONFLICT","DELIVERY_RUNNING_CLASS_STRUCTURE_LOCKED","STALE_VERSION"]){
+  const client=createRunningClassCommandClient(center,async()=>Response.json({error:{code,message:"Rejected"}},{status:409}));
+  await assert.rejects(client.edit(row,{id:row.id,expectedVersion:1,changes:{windowEndsLocal:"19:15"}}), (e:unknown)=>{
+   if(code==="DELIVERY_RUNNING_CLASS_WINDOW_CONFLICT")return e instanceof RunningClassWindowConflict && e.message.includes("Chưa lưu");
+   return e instanceof Error && !(e instanceof RunningClassWindowConflict);
+  });
+ }
 });
