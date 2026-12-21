@@ -1,9 +1,8 @@
-/** PAP-1380: read-only Cần Thơ Staging logical TV Self composition. */
+/** PAP-1380: read-only Center-scoped Staging logical TV Self composition. */
 import {avatarItemGeometry} from "./pinoria-avatar-calibration";
 export {avatarItemGeometry} from "./pinoria-avatar-calibration";
 import {WEARING_RENDER_STACK} from "./pap2768-student-house-wearing-projection";
 import type {PresenceActor,PresenceActorType,PresenceSourceType} from "../app/pinoria-tv/presence-contract";
-const CENTER="01a208c1-8909-7aee-891b-109558e986f9";
 const ROOT="/api/tos-learning/pinoria/tv-policies/house-ambient/avatar-frame";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SLOT=WEARING_RENDER_STACK.filter(s=>s!=="CHAR_BASE");
@@ -20,7 +19,7 @@ const exact=(x:Record<string,unknown>,keys:string[])=>Object.keys(x).length===ke
 const number=(x:unknown):x is number=>typeof x==="number"&&Number.isFinite(x);
 const hash=(x:unknown):x is string=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
 export function canReadTvAvatar(centerId:string,policyRef:string|undefined,host:string):boolean{
- return host==="tos.staging.pinohouse.art"&&centerId===CENTER&&policyRef==="tvp2-house-ambient-"+CENTER;
+ return host==="tos.staging.pinohouse.art"&&uuid.test(centerId)&&policyRef==="tvp2-house-ambient-"+centerId;
 }
 export function tvAvatarKey(s:Pick<AvatarScope,"selfId"|"sourceType"|"sourceId">){return s.selfId+":"+s.sourceType+":"+s.sourceId}
 export function presenceAvatarScopes(centerId:string,policyRef:string,actors:readonly PresenceActor[]):AvatarScope[]{

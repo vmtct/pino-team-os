@@ -2,6 +2,7 @@
  * native QA scope. No Station command, synthetic seed, or request receipt.
  * Use actual Presence, published policy, Dressing and canonical Wearing.
  */
+import {createAvatarReaderV2Port,readGiftFaceBlink,type GiftFaceBlinkCache} from "./pap2936-avatar-frame-v2";
 import {readNativeAsyncTvSnapshot,type NativeAsyncTvReadAdmission} from "./pap2768-student-house-native-async-tv-read";
 import type {NativeAsyncTvView} from "./pap2768-student-house-native-async-tv";
 import {createGiftCoreClient,discoverGiftWearing,type GiftLiveWearing,type GiftTvDiscoveryScope} from "./pap2768-student-house-core-client";
@@ -37,6 +38,7 @@ export function createLiveGiftTvPort(a:NativeAsyncTvReadAdmission,port:Port,cloc
  };
  const nativePort={...port,verifyViewer:verify};
  const discoveryPort={fetch:port.fetch,verify:async(signal:AbortSignal)=>{await verify(signal);return scope;}};
+ let blink:GiftFaceBlinkCache|undefined;
  let cache=new Map<string,CacheEntry>(),last:GiftLiveWearing|null=null,cursor=0,present=false,retired=false,running=false;
  const read=async(signal:AbortSignal,minimumCursor=0):Promise<NativeAsyncTvView|null>=>{
   if(retired||running)return null;
@@ -60,6 +62,12 @@ export function createLiveGiftTvPort(a:NativeAsyncTvReadAdmission,port:Port,cloc
      next.set(layer.itemId,{key,media});
     }));
    }
+   const face=next.get(projection.wearing.slots.FACE??"")?.media;
+   const paired=face?.slot==="FACE"?await readGiftFaceBlink({
+    centerId:a.centerId,policyRef:a.policyRef,selfId:a.selfId,sourceId:a.visitId,actorType:"LEARNER",sourceType:"STUDENT_VISIT"
+   },{src:"data:"+face.image.mimeType+";base64,"+face.image.bytesBase64,
+    positionX:face.positionX,positionY:face.positionY,scale:face.scale,rotationDegrees:face.rotationDegrees
+   },signal,createAvatarReaderV2Port(port.fetch),blink):null;
    const final=await readNativeAsyncTvSnapshot(a,nativePort,signal,cursor,projection.phase==="UNRESOLVED");
    cursor=final.cursor;
    if(!final.present){retired=true;cache.clear();return null;}
@@ -71,8 +79,11 @@ export function createLiveGiftTvPort(a:NativeAsyncTvReadAdmission,port:Port,cloc
    // observed on the next complete cycle, never partial-equip this frame.
    if(!equal(current,projection))return null;
    await verify(signal);
-   const layers=projectLiveGiftWearing(current.wearing,[...next.values()].map(v=>v.media));
-   if(!layers)return deny();
+   const baseLayers=projectLiveGiftWearing(current.wearing,[...next.values()].map(v=>v.media));
+   if(!baseLayers)return deny();
+   blink=paired??undefined;
+   const layers=baseLayers.map(layer=>layer.slot==="FACE"&&paired?.closeEyeSrc&&layer.src===paired.defaultFace.src
+    ?{...layer,closeEyeSrc:paired.closeEyeSrc}:layer);
    const policy=final.published.data.configuration;
    const unresolved=current.phase==="UNRESOLVED"&&eligibleTvEvent(policy,"ARRIVAL",opened(actor)!,clock());
    const offered=unresolved?final.dressing?.data.items??[]:[];
