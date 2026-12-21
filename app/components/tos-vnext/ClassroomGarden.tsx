@@ -6,7 +6,8 @@ import styles from "./classroom.module.css";
 
 type Seed={itemId:string;name:string;revision:number;quantity:number};
 type Plant={canHarvest:boolean;slot:string;id:string;locked:boolean;seed:string};
-type Garden={potStock:Seed[];pots:Record<string,{itemId:string;revision:number}>;emptySlots:string[];selfId:string;worldInstanceId:string;version:number;worldVersion:number;
+type Assignment={lane:number;expertId:string};
+type Garden={team:{unlocked:number[];experts:{id:string;name:string}[];formation:{version:number;lanes:Assignment[]}}|null;potStock:Seed[];pots:Record<string,{itemId:string;revision:number}>;emptySlots:string[];selfId:string;worldInstanceId:string;version:number;worldVersion:number;
   windows:{windowId:string;actions:string[]}[];placements:Plant[];seeds:Seed[]};
 type Props={studentId:string;name:string;centerId:string;runningClassId:string;teachingContextKey:string};
 
@@ -38,6 +39,31 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     finally{setBusy(false);}
   }
   const activity=garden?.windows.find(w=>w.actions.includes("replace"));
+  const team=garden?.team;
+  const formationWindow=garden?.windows.find(w=>w.actions.includes("formation"));
+  async function arrange(form:FormData){
+    if(!garden||!team||!formationWindow||busy)return;
+    const desired=team.unlocked.map(lane=>({lane,expertId:String(form.get("lane-"+lane)??"")})).filter(x=>x.expertId);
+    if(new Set(desired.map(x=>x.expertId)).size!==desired.length){
+      setMessage("Mỗi chuyên gia chỉ được phụ trách một luống.");return;
+    }
+    const matches=(rows:Assignment[])=>rows.length===desired.length&&desired.every(d=>
+      rows.some(r=>r.lane===d.lane&&r.expertId===d.expertId));
+    if(matches(team.formation.lanes)){setMessage("Đội hình chưa thay đổi.");return;}
+    setBusy(true);setMessage("");
+    try{
+      await post("learners/"+encodeURIComponent(garden.selfId)+"/worlds/"+encodeURIComponent(garden.worldInstanceId)+"/execute",{
+        kind:"formation",desired,expectedFormation:team.formation.version,windowId:formationWindow.windowId,
+        version:garden.version,worldVersion:garden.worldVersion,reason:"Sắp xếp chuyên gia trong lớp"
+      },crypto.randomUUID());
+      const next=await snapshot();
+      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||
+        next.team?.formation.version!==team.formation.version+1||!matches(next.team.formation.lanes))throw new Error("Refresh required");
+      setGarden(next);setMessage("Đã lưu đội hình chuyên gia.");
+    }catch{
+      setGarden(null);setMessage("Chưa xác minh được đội hình. Hãy mở lại vườn để kiểm tra.");
+    }finally{setBusy(false);}
+  }
   const potWindow=garden?.windows.find(w=>w.actions.includes("pot"));
   async function equip(slot:string,pot:Seed|null){
     if(!garden||!potWindow||busy)return;
@@ -168,6 +194,24 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
           <button type="submit">Trồng 1 hạt</button>
         </fieldset>
       </form>)}
+    {garden&&team&&formationWindow&&<details key={"team-"+garden.version}>
+      <summary>Đội hình chuyên gia</summary>
+      {!team.unlocked.length?<p>Chưa mở luống cho chuyên gia.</p>:
+        <form onSubmit={event=>{event.preventDefault();void arrange(new FormData(event.currentTarget));}}>
+          <fieldset disabled={busy}>
+            <legend>Mỗi chuyên gia phụ trách tối đa một luống</legend>
+            {team.unlocked.map(lane=>{
+              const id=team.formation.lanes.find(row=>row.lane===lane)?.expertId??"";
+              return <label key={lane}>Luống {lane} <select name={"lane-"+lane} defaultValue={id}>
+                <option value="">Không phân công</option>
+                {id&&!team.experts.some(e=>e.id===id)&&<option value={id}>Chuyên gia không còn khả dụng</option>}
+                {team.experts.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
+              </select></label>;
+            })}
+            <button type="submit">Lưu đội hình</button>
+          </fieldset>
+        </form>}
+    </details>}
     {garden&&potWindow&&[...(garden.emptySlots??[]),...movable.map(p=>p.slot)].sort().map(slot=>{
       const equipped=garden.pots?.[slot];
       const stock=garden.potStock?.filter(p=>p.itemId!==equipped?.itemId)??[];
@@ -195,7 +239,7 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
           <button type="submit">Đổi vị trí</button>
         </fieldset>
       </form>)}
-    {garden&&(!activity&&!harvestWindow?(plantWindow||swapWindow||potWindow?null:<p>Chưa có thao tác khả dụng.</p>):
+    {garden&&(!activity&&!harvestWindow?(plantWindow||swapWindow||potWindow||formationWindow?null:<p>Chưa có thao tác khả dụng.</p>):
       !garden.placements.length?<p>Vườn chưa có cây.</p>:
       garden.placements.map(plant=><div key={plant.id} className={styles.assignFooter}>
         <strong>Ô {plant.slot}</strong>
