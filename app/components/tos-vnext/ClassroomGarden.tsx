@@ -5,7 +5,7 @@ import {GardenReplacementDialog} from "./GardenReplacementDialog";
 import styles from "./classroom.module.css";
 
 type Seed={itemId:string;name:string;revision:number;quantity:number};
-type Plant={slot:string;id:string;locked:boolean;seed:string};
+type Plant={canHarvest:boolean;slot:string;id:string;locked:boolean;seed:string};
 type Garden={selfId:string;worldInstanceId:string;version:number;worldVersion:number;
   windows:{windowId:string;actions:string[]}[];placements:Plant[];seeds:Seed[]};
 type Props={studentId:string;name:string;centerId:string;runningClassId:string;teachingContextKey:string};
@@ -38,6 +38,26 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     finally{setBusy(false);}
   }
   const activity=garden?.windows.find(w=>w.actions.includes("replace"));
+  const harvestWindow=garden?.windows.find(w=>w.actions.includes("harvest"));
+  async function harvest(plant:Plant){
+    if(!garden||!harvestWindow||!plant.canHarvest||busy)return;
+    setBusy(true);
+    setMessage("");
+    try{
+      await post("learners/"+encodeURIComponent(garden.selfId)+"/worlds/"+encodeURIComponent(garden.worldInstanceId)+"/execute",{
+        kind:"harvest",slot:plant.slot,windowId:harvestWindow.windowId,version:garden.version,
+        worldVersion:garden.worldVersion,reason:"Thu hoạch trong lớp"
+      },crypto.randomUUID());
+      const next=await snapshot();
+      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||
+        next.placements.some(p=>p.slot===plant.slot))throw new Error("Refresh required");
+      setGarden(next);
+      setMessage("Đã thu hoạch ô "+plant.slot+".");
+    }catch{
+      setGarden(null);
+      setMessage("Chưa xác minh được kết quả thu hoạch. Hãy mở lại vườn để kiểm tra.");
+    }finally{setBusy(false);}
+  }
   async function confirm(consent:{confirmLoss:true}){
     if(!garden||!choice||!activity)throw new Error("Selection expired");
     const {plant,seed}=choice;
@@ -56,14 +76,18 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
   }
   return <section aria-label={"Sky Garden của "+name}>
     <button type="button" disabled={busy} aria-expanded={!!garden} onClick={garden?()=>{setGarden(null);setMessage("");}:open}>
-      {busy?"Đang mở vườn…":garden?"Đóng vườn":"Sky Garden"}
+      {busy?"Đang xử lý…":garden?"Đóng vườn":"Sky Garden"}
     </button>
     <p role="status">{message}</p>
-    {garden&&(!activity?<p>Hoạt động hiện tại không cho phép thay cây.</p>:
-      !garden.placements.length?<p>Vườn chưa có cây.</p>:!garden.seeds.length?<p>Đã hết hạt giống.</p>:
+    {garden&&<button type="button" disabled={busy} onClick={open}>Làm mới</button>}
+    {garden&&(!activity&&!harvestWindow?<p>Hoạt động hiện tại không cho phép thay cây hoặc thu hoạch.</p>:
+      !garden.placements.length?<p>Vườn chưa có cây.</p>:
       garden.placements.map(plant=><div key={plant.id} className={styles.assignFooter}>
         <strong>Ô {plant.slot}</strong>
-        {plant.locked?"Đang khóa":garden.seeds.map(seed=><button type="button" key={seed.itemId} onClick={()=>setChoice({plant,seed})}>
+        {harvestWindow&&!plant.locked&&(plant.canHarvest?
+          <button type="button" disabled={busy} onClick={()=>harvest(plant)}>Thu hoạch ô {plant.slot}</button>:
+          <span>Chưa thể thu hoạch thủ công</span>)}
+        {plant.locked?"Đang khóa":!activity?null:!garden.seeds.length?"Đã hết hạt giống":garden.seeds.map(seed=><button disabled={busy} type="button" key={seed.itemId} onClick={()=>setChoice({plant,seed})}>
           Thay bằng {seed.name} · còn {seed.quantity}
         </button>)}
       </div>))}
