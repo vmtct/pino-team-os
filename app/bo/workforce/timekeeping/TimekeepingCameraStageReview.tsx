@@ -4,7 +4,7 @@ import {useSearchParams} from "next/navigation";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import {verifyCameraStageClient,type CameraReviewProof} from "@/lib/pap1612-camera-stage-client";
 import type {BoEvidenceRuntimeProof} from "@/lib/pap1432-bo-evidence-admission.server";
-import {PAP2906_QA_CENTER} from "@/lib/pap2906-unscheduled-stage";
+import {unscheduledReviewUrl} from "@/lib/pap2906-unscheduled-stage";
 import {createTimekeepingCameraReview} from "./timekeeping-camera-local-review";
 import {TimekeepingReviewContent,TimekeepingView} from "./TimekeepingView";
 export function TimekeepingCameraStageReview({proof}:{proof:CameraReviewProof}){
@@ -33,14 +33,16 @@ function AdmittedReview({proof}:{proof:CameraReviewProof}){
 export function UnscheduledTimekeepingStageReview({proof}:{proof:BoEvidenceRuntimeProof}){
  const center=useBoCenterSelection(),query=useSearchParams();
  if(center?.loading)return <p role="status">Đang xác thực cơ sở…</p>;
- if(proof.centerId!==PAP2906_QA_CENTER||!center||center.error||center.selected!==proof.centerId||query.size!==1||query.get("centerId")!==proof.centerId)return <TimekeepingView runtimeEvidence={proof}/>;
+ if(!center||center.error||center.selected!==proof.centerId||query.size!==2||query.get("unscheduledReview")!=="pap2906"||query.get("centerId")!==proof.centerId)return <TimekeepingView runtimeEvidence={proof}/>;
  return <AdmittedUnscheduledReview key={proof.actorId+":"+proof.centerId} proof={proof}/>;
 }
 function AdmittedUnscheduledReview({proof}:{proof:BoEvidenceRuntimeProof}){
  const [status,setStatus]=useState<"pending"|"ready"|"denied">("pending");
  useEffect(()=>{
   const controller=new AbortController();
-  void verifyCameraStageClient("BO",new URL(location.href),{actorId:proof.actorId,centerId:proof.centerId,canonical:true},controller.signal).then(()=>{if(!controller.signal.aborted)setStatus("ready");}).catch(()=>{if(!controller.signal.aborted)setStatus("denied");});
+  const url=unscheduledReviewUrl(new URL(location.href));
+  if(!url||url.searchParams.get("centerId")!==proof.centerId){setStatus("denied");return;}
+  void verifyCameraStageClient("BO",url,{actorId:proof.actorId,centerId:proof.centerId,canonical:true},controller.signal).then(()=>{if(!controller.signal.aborted)setStatus("ready");}).catch(()=>{if(!controller.signal.aborted)setStatus("denied");});
   return ()=>controller.abort();
  },[proof]);
  const [review]=useState(()=>{
