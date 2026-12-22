@@ -1,4 +1,5 @@
 "use client";
+import {prepareEvidence} from "@/lib/tos-photo-recovery";
 import {isTosChecklistLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {checklistTosStageLocation,type TosChecklistStageProof} from "@/lib/pap2451-tos-checklist-stage-client";
 
@@ -350,11 +351,13 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
   const key=correctionDraft.key,generation=++correctionGeneration.current;
   setCorrectionDraft(prev=>prev?.key===key?beginCorrectionPhoto(prev,itemId,generation):prev);
   const finish=(data:string|null)=>setCorrectionDraft(prev=>prev?finishCorrectionPhoto(prev,key,itemId,generation,data):null);
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>2*1024*1024){finish(null);return;}
-  const reader=new FileReader();
-  reader.onerror=()=>finish(null);reader.onabort=()=>finish(null);
-  reader.onload=()=>{if(typeof reader.result!=="string"){finish(null);return;}const src=reader.result,image=new Image();image.onload=()=>finish(image.naturalWidth&&image.naturalHeight?src:null);image.onerror=()=>finish(null);image.src=src;};
-  reader.readAsDataURL(file);
+  void prepareEvidence(file,"legacy").then(finish,(error:unknown)=>{
+   finish(null);
+   if(correctionGeneration.current===generation){
+    notify(error instanceof Error && !(error instanceof DOMException)
+     ? error.message : "Không xử lý được ảnh. Vui lòng chọn lại.");
+   }
+  });
  };
  const submitChecklistCorrection=async()=>{
   if(!correctionAdmitted||!correctionDraft||!proofClass||!proofChecklist||!proofOpening||appendBusy||appendWriteLock.current||draftNote.trim().length>1000)return;
