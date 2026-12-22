@@ -58,3 +58,20 @@ export function bindVisual(v:Visual){
  return {v,lanes,pots,crops,rows}
 }
 export const baseline=bindVisual(reference);
+
+// Portrait sprites have transparent padding. Align the visible feet with the
+// upper face of the pedestal, retaining edits relative to each S8.1 lane.
+export function portraitPlacement(v:Visual,lane:Visual["lanes"][number],feet:number){
+ const c=v.characterConfig,b=lane.base,e=lane.expert;
+ const original=reference.lanes[v.lanes.indexOf(lane)];
+ const x=lane.x+(c.x+b.x)*lane.scale;
+ const y=(b.y+c.y-reference.characterConfig.y)*lane.scale;
+ const pedestalWidth=19*lane.scale*b.scale;
+ const surface=y+(.45-.5)*pedestalWidth;
+ return {
+  base:{x,y,width:pedestalWidth},
+  expert:{x:x+(e.x-original.expert.x)*lane.scale,
+   y:surface+(e.y-original.expert.y)*lane.scale,
+   anchorY:feet+(e.anchorY-original.expert.anchorY)}
+ };
+}

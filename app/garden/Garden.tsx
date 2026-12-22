@@ -1,6 +1,6 @@
 "use client";
 /* PAP-2904 Sky Garden. Isolated Staging presentation, no live commands. */
-import {baseline,bindVisual,parseVisual} from "./visual";
+import {baseline,bindVisual,parseVisual,portraitPlacement} from "./visual";
 import {makeScene,mountHarvest} from "./harvest.mjs";
 import {plantKeys,potKeys} from "./visual";
 import {useEffect,useRef,useState} from "react";
@@ -9,7 +9,10 @@ import "./garden.css";
 
 const plants=data.plants.filter(p=>p.art);
 const phases=["Hạt giống","Cây mầm","Cây non","Đang lớn","Trưởng thành","Tái sinh"];
-const experts=[data.art["expert.butterfly-girl"],data.art["expert.star-boy"]];
+const experts=[
+ {src:data.art["expert.butterfly-girl"],feet:1467/1920},
+ {src:data.art["expert.star-boy"],feet:1488/1920}
+];
 import {arrivalSnapshot} from "./snapshot";
 const makeSlots=()=>arrivalSnapshot(plants).slots;
 type Slot=ReturnType<typeof makeSlots>[number];
@@ -39,11 +42,12 @@ function Scene({slots,tv,selected,onPick,visual}:{visual:Bound;slots:Slot[];tv:b
  const space=tv?r.spacing/19.2:l.spacing*l.scale;
  const width=tv?r.width/19.2:l.artSize*l.scale;
  const size=tv?r.size/19.2:l.plantSize*l.scale;
- const e=l.expert,b=l.base,baseX=left+c.x*l.scale,cs=v.characterShadow;
+ const e=l.expert,cs=v.characterShadow,sprite=experts[i%experts.length];
+ const {base,expert}=portraitPlacement(v,l,sprite.feet);
  return <div key={i} className="sg-row" style={{top:pct(top),opacity:l.opacity/100,filter:`brightness(${l.brightness}%) saturate(${l.saturation}%) blur(${l.blur}px)`}}>
  <img className="sg-lane" src={data.art["region.chromia.lane"]} alt="" style={{width:pct(width),left:pct(tv?left:left+l.visual.x),top:pct(tv?(r.y-r.ground)/10.8:l.visual.y),opacity:l.visual.opacity/100}}/>
- {!tv&&<><img className="sg-base" src={data.art["region.chromia.base"]} alt="" style={{left:pct(baseX+b.x),top:pct(b.y),width:pct(19*l.scale*b.scale)}}/>
- <img className="sg-expert" alt="" src={experts[i%2]} style={{left:pct(baseX+e.x),top:pct((c.y+e.y)*l.scale),width:pct(c.size*l.scale*e.scale),opacity:e.opacity*c.opacity/10000,transform:`translate(${-100*e.anchorX}%,${-100*e.anchorY}%)`,filter:cs.enabled?`drop-shadow(${cs.x}cqw ${cs.y}cqw ${cs.blur}cqw ${cs.color})`:"none"}}/></>}
+ {!tv&&<><img className="sg-base" src={data.art["region.chromia.base"]} alt="" style={{left:pct(base.x),top:pct(base.y),width:pct(base.width)}}/>
+ <img className="sg-expert" alt="" src={sprite.src} style={{left:pct(expert.x),top:pct(expert.y),width:pct(c.size*l.scale*e.scale),opacity:e.opacity*c.opacity/10000,transform:`translate(${-100*e.anchorX}%,${-100*expert.anchorY}%)`,filter:cs.enabled?`drop-shadow(${cs.x}cqw ${cs.y}cqw ${cs.blur}cqw ${cs.color})`:"none"}}/></>}
  {slots.slice(i*5,i*5+5).map((s,j)=>{
  const n=i*5+j;
  return <button key={n} className="sg-slot" data-slot={n} aria-label={"Tầng "+(i+1)+" ô "+(j+1)} aria-pressed={selected===n} onClick={()=>onPick(n)} style={{left:pct(left+(j-2)*space),aspectRatio:"9/16",width:"100%"}}>
