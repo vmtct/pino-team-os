@@ -1,5 +1,5 @@
 /** PAP-2031 actor-pinned, same-origin Wish host. Server authenticates the same credential before dispatch. */
-import {indexedWishJournal,type WishAttemptJournal,type WishScope} from "./pls-wish-attempt-journal";
+import {equivalent,indexedWishJournal,type WishAttemptJournal,type WishScope} from "./pls-wish-attempt-journal";
 import {wishAttemptRequest,type WishAttempt} from "./pls-wish-tos-contract";
 import type {WishRevealScope} from "./pls-wish-reveal-contract";
 const root="/api/tos-learning/pinoria/pls-wish/";
@@ -24,7 +24,7 @@ export function createTosWishHost(actor:string,scope:WishScope,journal:WishAttem
  return {
   journal:{async read(s:WishScope){pin(s);await verify();return journal.read(s);},async reserve(a:WishAttempt){pin(a.payload);await verify();return journal.reserve(a);},async complete(a:WishAttempt){pin(a.payload);await verify();return journal.complete(a);}},
   async quote(s:WishScope,signal:AbortSignal){pin(s);return read(fetcher,"quote?"+new URLSearchParams({centerId:s.centerId,learnerId:s.learnerId}),{signal},actor);},
-  async draw(a:WishAttempt){pin(a.payload);await verify();const persisted=await journal.read(scope);if(!persisted||persisted.key!==a.key||JSON.stringify(persisted.payload)!==JSON.stringify(a.payload))throw Error("Giao dịch chưa được giữ chỗ.");return read(fetcher,"draw",wishAttemptRequest(a),actor);},
+  async draw(a:WishAttempt){pin(a.payload);await verify();const persisted=await journal.read(scope);if(!persisted||!equivalent(persisted,a))throw Error("Giao dịch chưa được giữ chỗ.");return read(fetcher,"draw",wishAttemptRequest(persisted),actor);},
   async reveal(s:WishRevealScope,signal:AbortSignal){pin(s);if(!id.test(s.eventId))throw Error("Giao dịch Wish không hợp lệ.");return read(fetcher,"reveal?"+new URLSearchParams({centerId:s.centerId,learnerId:s.learnerId,eventId:s.eventId}),{signal},actor);}
  };
 }

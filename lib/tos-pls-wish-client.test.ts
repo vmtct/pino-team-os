@@ -9,7 +9,13 @@ test("TOS runtime pins actor scope and durable attempt before draw; same key on 
  const h=createTosWishHost(id,scope,journal,fetcher),a={key:"immutable",payload:{...scope,count:1,expectedCost:100,policyRevisionId:id,bannerRevisionId:other}};
  assert.equal(await readWishActor(new AbortController().signal,fetcher),id);
  await assert.rejects(h.draw(a));assert.equal(requests.filter(r=>r.path.endsWith("/draw")).length,0);
- await h.journal.reserve(a);await h.draw(a);await h.draw(a);
+ await h.journal.reserve(a);
+ const reordered={key:a.key,payload:{...scope,policyRevisionId:id,bannerRevisionId:other,expectedCost:100,count:1}};
+ await assert.rejects(h.draw({...reordered,key:"other"}));
+ for(const change of [{count:10},{expectedCost:200},{policyRevisionId:other},{bannerRevisionId:id}]){
+   await assert.rejects(h.draw({...reordered,payload:{...reordered.payload,...change}}));
+ }
+ await h.draw(reordered);await h.draw(a);
  const draws=requests.filter(r=>r.path.endsWith("/draw"));assert.equal(draws.length,2);for(const r of draws){assert.equal(new Headers(r.init?.headers).get("idempotency-key"),"immutable");assert.equal(new Headers(r.init?.headers).get("x-pino-expected-actor"),id);assert.deepEqual(JSON.parse(String(r.init?.body)),a.payload);}
  await assert.rejects(h.quote({...scope,learnerId:id},new AbortController().signal));
  actor=other;await assert.rejects(h.draw(a));await assert.rejects(h.journal.complete(a));assert.equal(pending,a);assert.equal(requests.filter(r=>r.path.endsWith("/draw")).length,2);
