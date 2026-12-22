@@ -20,7 +20,7 @@ export function ChecklistOpeningForm({styles,slot,rows,sample,admitted,busy,over
  const ready=!disabled&&!overCapacity&&complete===rows.length&&!rows.some(row=>row.pending||row.invalidPhoto);
  const photoControl=(row:ChecklistOpeningFormRow,label:string)=><>
   <label className={styles.photoPicker} data-tos-slot={slot(styles.photoPicker)}><FontAwesomeIcon icon={faCamera}/>{row.photoPreview?"Thay ảnh":"Chụp / chọn ảnh"}<input aria-label={label} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" capture="environment" disabled={disabled} onChange={event=>{if(!disabled)onPhoto(row.itemId,event.target.files?.[0]);event.target.value="";}}/></label>
-  {row.pending&&<p role="status">Đang xử lý ảnh…</p>}
+  {row.pending&&<p role="status">Đang đọc ảnh…</p>}
   {row.photoPreview?(
    // eslint-disable-next-line @next/next/no-img-element
    <img className={styles.openPreview} data-tos-slot={slot(styles.openPreview)} src={row.photoPreview} alt={label}/>
