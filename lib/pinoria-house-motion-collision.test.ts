@@ -78,3 +78,27 @@ test("forty-learner departure transition remains collision-safe", () => {
   }
   assert.notEqual(agents.find((agent) => agent.id === departingAgent.id)!.x, startX);
 });
+
+test("nine House residents keep roaming for a minute without crowd deadlocks", () => {
+  let agents = createAmbientAgents(Array.from({ length: 9 }, (_, i) => "qa-" + i), actual);
+  assert.equal(agents.length, 9);
+  const still = agents.map(() => 0);
+  let moving = 0;
+  for (let tick = 0; tick < 1200; tick++) {
+    const next = stepAmbientAgents(agents, actual, 50);
+    assert.ok(ambientMinimumVisibleSeparation(next) >= 71.999);
+    next.forEach((actor, i) => {
+      assert.ok(actor.speed >= 60 && actor.speed <= 90);
+      const previous = agents[i]!;
+      if (Math.hypot(actor.x - previous.x, actor.y - previous.y) > 0.1) {
+        moving++;
+        still[i] = 0;
+      } else {
+        still[i] = still[i]! + 50;
+        assert.ok(still[i]! <= 3000, actor.id + " stalled at tick " + tick);
+      }
+    });
+    agents = next;
+  }
+  assert.ok(moving / 1200 >= 6 && moving / 1200 <= 8);
+});

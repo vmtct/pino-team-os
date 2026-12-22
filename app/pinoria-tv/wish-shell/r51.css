@@ -1,0 +1,16 @@
+.tvWish .wish .screen:before{display:none}
+.tvWish .wish .depart{animation:leave51 .21s ease-in forwards}
+.tvWish .wish .arrival>.burst5{animation:atmos51 .38s both;isolation:isolate}
+.tvWish .burst5 span{animation:focus51 calc(var(--beat) + .21s) cubic-bezier(.24,.58,.3,1) both}
+.tvWish .burst5:before,.tvWish .burst5:after{content:"";position:absolute;left:50%;top:42%;width:23cqw;height:23cqw;margin:-11.5cqw;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 .9cqw var(--accent),inset 0 0 .6cqw var(--accent);animation:orbit51 .95s calc(var(--beat) - .1s) both}
+.tvWish .burst5:after{display:none}
+.tvWish [data-rank="3"] .burst5:before{border:none;box-shadow:none;background:radial-gradient(#efffff 0%,#7ffaff55 32%,transparent 69%)}
+.tvWish [data-rank="5"] .burst5:after{display:block;rotate:-30deg;transform-origin:center;animation-delay:var(--beat)}
+.tvWish .burst5 em:after{animation-duration:.82s;width:.18cqw;height:1.3cqw}
+.tvWish .wish .arrival>img{animation:open51 .49s calc(var(--beat) - .09s) both;filter:drop-shadow(0 0 .6cqw var(--accent))}
+.tvWish .arrival>h2,.tvWish .arrival>small,.tvWish .arrival>.stars{animation:label5 .25s calc(var(--beat) + .08s) both}
+@keyframes focus51{0%{opacity:0;transform:translateX(8cqw) scale(.32) rotate(14deg)}35%{opacity:1;transform:translateX(0) scale(.95)}57%{opacity:1;transform:scale(.84)}100%{opacity:0;transform:scale(1.36)}}
+@keyframes open51{0%{opacity:0;transform:scale(.27)}27%{opacity:.95;transform:scale(.74)}63%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes orbit51{0%{opacity:0;transform:rotate(-12deg) scale(.2,.08)}23%{opacity:.9}100%{opacity:0;transform:rotate(10deg) scale(1.92,.63)}}
+@keyframes atmos51{from{opacity:0}to{opacity:1}}
+@keyframes leave51{to{opacity:0;transform:translateX(-19cqw) scale(.86)}}

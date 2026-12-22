@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {selectAvatarMediaPath,selectAvatarLayers,avatarLayerSource,nextBlinkCycle} from "./pap2936-avatar-presentation";
+import {selectAvatarMediaPath,selectAvatarLayers,avatarLayerSource,nextBlinkCycle,blinkTimerDelay} from "./pap2936-avatar-presentation";
 test("SET WebM is a single exclusive media path; no SET or failed/unsupported media selects layers",()=>{
   const set={setId:"set-a",revision:"r1",src:"blob:verified",ready:true,supportsLean:false};
   assert.deepEqual(selectAvatarMediaPath("aura",set),{kind:"set-webm",src:set.src,revision:set.revision});
@@ -33,4 +33,10 @@ test("blink swaps only FACE with decoded, current alternate, preserving fallback
 test("blink timing and independently chosen double blink",()=>{
   assert.deepEqual(nextBlinkCycle(()=>.9999),[{closed:false,durationMs:5000},{closed:true,durationMs:300}]);
   assert.deepEqual(nextBlinkCycle(()=>0),[{closed:false,durationMs:3000},{closed:true,durationMs:150},{closed:false,durationMs:130},{closed:true,durationMs:150}]);
+});
+
+test("paint allowance affects only closures, preserving open time and double gap",()=>{
+ assert.deepEqual(nextBlinkCycle(()=>0).map(blinkTimerDelay),[3000,167,130,167]);
+ assert.deepEqual(nextBlinkCycle(()=>.9999).map(blinkTimerDelay),[5000,283]);
+ assert.equal(blinkTimerDelay({closed:true,durationMs:225}),225);
 });

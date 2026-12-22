@@ -1,4 +1,5 @@
 "use client";
+import { prepareEvidence } from "@/lib/tos-photo-recovery";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
 import { readReceptionReady,confirmReceptionReady,appendReceptionEvidence,newReceptionCorrectionKey,receptionEvidencePhoto,type ReceptionReadyState,type ReceptionReadySlot,type ReceptionReadyReceipt } from "@/lib/tos-reception-ready-client";
@@ -7,11 +8,7 @@ import { faCamera, faCheckCircle, faCloudArrowUp, faImage, faShieldHalved, faTra
 import { OpsFrame } from "./OpsV4Body";
 import { formatPinoDateTime } from "@/lib/pino-datetime";
 import {openingReviewActorLabel} from "@/lib/opening-review-actor-label";
-async function shrinkPhoto(file:File):Promise<string>{
- if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Chọn ảnh JPEG, PNG hoặc WebP.");
- if(file.size>2*1024*1024)throw new Error("Ảnh vượt quá 2 MB.");
- return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Không đọc được ảnh"));reader.readAsDataURL(file)});
-}
+const shrinkPhoto = (file: File) => prepareEvidence(file, "reception");
 import css from "./ops.module.css";
 
 function PrivateReceptionImage({slot,receiptId,assetId}:{slot:ReceptionReadySlot;receiptId:string;assetId:string}){
@@ -32,7 +29,15 @@ function ReadyEvidence({slot,server,onSaved}:{slot:ReceptionReadySlot;server:Ext
     if(!files||!files.length||lock.current)return;
     if(photos.length+files.length>10){setError("Tối đa 10 ảnh mỗi lượt.");return;}
     lock.current=true;setBusy(true);setError("");
-    try{const values=await Promise.all(Array.from(files).map(shrinkPhoto));setPhotos(prev=>[...prev,...values]);}
+    try {
+      const values: string[] = [], failures: string[] = [];
+      for (const [index, file] of Array.from(files).entries()) {
+        try { values.push(await shrinkPhoto(file)); }
+        catch (error) { failures.push("Ảnh " + (index+1) + " — " + (error instanceof Error ? error.message : "Không đọc được ảnh.")); }
+      }
+      if (values.length) setPhotos(prev=>[...prev,...values]);
+      if (failures.length) setError(failures.join(" "));
+    }
     catch(e){setError(e instanceof Error?e.message:"Không đọc được ảnh.");}
     finally{lock.current=false;setBusy(false);}
   }
@@ -54,7 +59,7 @@ function ReadyEvidence({slot,server,onSaved}:{slot:ReceptionReadySlot;server:Ext
       {e.privateAssetIds.map(assetId=><PrivateReceptionImage key={assetId} slot={slot} receiptId={server.receipt.receipt_id} assetId={assetId}/>)}
     </div>)}
     {server.canAppend?<div>
-      <label className={css.confirmRow}><span>Bổ sung ảnh setup</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={e=>{void select(e.target.files);e.target.value="";}}/></label>
+      <label className={css.confirmRow}><span>Bổ sung ảnh setup</span><input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple disabled={busy} onChange={e=>{void select(e.target.files);e.target.value="";}}/></label>
       {photos.map((p,i)=><div key={i}><img className={css.capturePreview} src={p} alt={"Ảnh bổ sung "+(i+1)}/><button className={css.secondary} disabled={busy} onClick={()=>setPhotos(a=>a.filter((_,j)=>j!==i))}>Bỏ ảnh</button></div>)}
       <label className={css.confirmRow}><span>Ghi chú</span><textarea maxLength={1000} disabled={busy} value={note} onChange={e=>setNote(e.target.value)}/></label>
       <button className={css.primary} type="button" disabled={busy||!photos.length} onClick={()=>void send()}>{busy?"Đang xử lý…":latest?.verdict==="REJECTED"?"Gửi bổ sung để duyệt lại":"Gửi ảnh bổ sung"}</button>
@@ -109,7 +114,7 @@ function ReceptionOpenShiftContent(props:OpeningProps & {slot?:ReceptionReadySlo
     setError(""); setBusy(true);
     try {
       const data=await shrinkPhoto(file);
-      setPhoto(data);setFilename(file.name);
+      setConfirmed(false);setPhoto(data);setFilename(file.name);
     } catch(e){setError(e instanceof Error?e.message:"Không đọc được ảnh");}
     finally{setBusy(false);}
   }

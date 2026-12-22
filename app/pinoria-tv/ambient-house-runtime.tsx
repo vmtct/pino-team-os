@@ -67,7 +67,6 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
   const frozenKey = JSON.stringify(frozenIds);
   const [agents, setAgents] = useState<AmbientAgent[]>(() => reconcileAmbientAgents([], actors.map((actor) => actor.id), GRAPH, preferredLaneIds, preferredEmergencePins));
   const previousFrame = useRef<number | null>(null);
-  const lastCommit = useRef(0);
   const [dialogues, setDialogues] = useState<ActiveDialogue[]>([]);
   const dialogueAgentsRef = useRef(agents);
   dialogueAgentsRef.current = agents;
@@ -100,12 +99,12 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     const frozen = new Set(JSON.parse(frozenKey) as string[]);
     let frame = 0;
     const tick = (now: number) => {
-      const previous = previousFrame.current ?? now;
-      previousFrame.current = now;
-      if (now - lastCommit.current >= 40) {
-        const elapsed = now - previous;
+      // Count all frames since the last motion update, including skipped frames.
+      previousFrame.current ??= now;
+      const elapsed = now - previousFrame.current;
+      if (elapsed >= 40) {
         setAgents((current) => stepAmbientAgents(current, GRAPH, elapsed, { departingIds: departing, frozenIds: frozen, speedMultipliers, preferredLaneIds }));
-        lastCommit.current = now;
+        previousFrame.current = now;
       }
       frame = requestAnimationFrame(tick);
     };

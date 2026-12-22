@@ -16,4 +16,14 @@ test("PAP-2524 guarded native BO mapping; default off, wrong actor scope and mal
  assert.equal(authCalls,0);assert.equal(coreCalls,0);
  assert.equal((await handleBoPrivateLessonMapping(req(),env,credential)).status,200);
  assert.equal(authCalls,1);assert.equal(coreCalls,1);
+
+ const qa="01a2724a-8c36-7c8f-ad95-d9e3521fff6d";
+ const pilotEnv={...env,LESSON_M1_REVIEW_CENTER_ID:qa};
+ for(const pilot of ["01a29290-ac79-7b5c-8515-b03336b59b57","01a29290-aa48-7f99-8880-5fec047644df"]){
+  const request=(c:string)=>new Request("https://"+host+path.replace(mission,pilot)+"?centerId="+c,{headers:{host}});
+  assert.equal((await handleBoPrivateLessonMapping(request(center),env,credential)).status,404);
+  assert.equal((await handleBoPrivateLessonMapping(request(qa),{...pilotEnv,APP_ENV:"production"},credential)).status,404);
+  assert.equal((await handleBoPrivateLessonMapping(request(qa),pilotEnv,credential)).status,200);
+ }
+ assert.equal(coreCalls,3);
 });

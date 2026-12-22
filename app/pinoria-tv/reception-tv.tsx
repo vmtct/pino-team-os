@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {parseDialogueConfig,type DialogueConfig} from "../../lib/pap657-dialogue-config";
 import { LayeredCharacter, pinoriaAssetUrl, type PinoriaCharacterConfig } from "./layered-character";
 import { useTvPresenceAvatar, TvPresenceAvatarSprite } from "./tv-presence-avatar";
-import { canReadTvAvatar,shouldWaitForCanonicalArrival } from "@/lib/pap1380-tv-presence-avatar";
+import { canReadTvAvatar,receptionWelcomeKey,shouldWaitForCanonicalArrival } from "@/lib/pap1380-tv-presence-avatar";
 import { WardSessionTv } from "./ward-session-tv";
 import { AmbientHouseRuntime, HOUSE_ASSETS } from "./ambient-house-runtime";
 import type { AmbientHouseArea } from "./ambient-house-area";
@@ -20,6 +20,7 @@ import {readAppliedSpatialRevision} from "../../lib/pinoria-house-spatial-runtim
 import { advanceHouseSnapshotCursor, housePresenceSceneIsCurrent, houseRefreshSnapshotIsCurrent, selectUnseenHouseEvents } from "./house-event-sequence";
 import { actorFromArrival, actorHasSource, parsePresenceEventPage, parsePresenceSnapshot, type PresenceActor, type PresenceActorType, type PresenceEvent, type PresenceSourceType } from "./presence-contract";
 import { claimPresentation, completePresentation, presentationStatus, shouldReleaseTvScene, isCurrentTvPresentationClaim, completionAlreadyReleased } from "./presentation-client";
+import { readAmbientWish } from "./wish-shell/ambient";
 import { WishRevealScene, wishRevealSceneMs } from "./wish-reveal-scene";
 import type { PinoriaPresentation } from "./presentation-types";
 import { pollPendingReplay, loadReplayProjection, acknowledgeRenderedReplay, type PendingTvReplay } from "./replay-runtime-client";
@@ -87,10 +88,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const [inside, setInside] = useState<PresenceActor[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [presentation, setPresentation] = useState<PinoriaPresentation | null>(null);
+  const [ambientQueue, queueWish] = useState<PinoriaPresentation[]>([]);
+  const pendingWish = ambientQueue[0];
+  const lastAmbientWish = useRef("");
   const activePresentationIdRef = useRef<string | null>(null);
   activePresentationIdRef.current = presentation?.id ?? null;
   const runtimeDisplayId=runtimeIdentity?.displayId ?? "";
   const runtimeSessionId=runtimeIdentity?.sessionId ?? "";
+  // Local cache identity only. Never send this key to the staff policy endpoint.
+  const departureScope=runtimeIdentity
+    ? runtimeDisplayId&&runtimeSessionId?JSON.stringify(["display",runtimeDisplayId,runtimeSessionId]):undefined
+    : staffPolicyRef;
   const runtimeDeviceId=runtimeIdentity?.deviceId ?? null;
   const appliedRevision=readAppliedSpatialRevision(spatial);
   const fallbackConfirmed=fallbackProof===centerId+":"+runtimeSessionId&&!spatial.active&&!spatial.pending;
@@ -278,6 +286,13 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         wasConnected.current = false;
         return;
       }
+      if (staffPolicyRef && !runtimeDisplayId) {
+        const candidate = readAmbientWish(json.data, centerId, staffPolicyRef);
+        if (candidate && candidate.id !== lastAmbientWish.current) {
+          lastAmbientWish.current = candidate.id;
+          queueWish(previous => previous.some(x => x.id === candidate.id) ? previous : [...previous.slice(-9), candidate]);
+        }
+      }
       cursor.current = Math.max(cursor.current, page.cursor);
       presentedSequence.current = Math.max(presentedSequence.current, unseen.lastSequence);
       if (unseen.events.some((event) => event.kind === "RECONCILE_REQUIRED")) {
@@ -313,12 +328,12 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     } finally {
       if (generation === houseGeneration.current) housePollInFlight.current = false;
     }
-  }, [apiBase, centerId, policy, staffPolicyRef, revoked]);
+  }, [apiBase, centerId, policy, staffPolicyRef, revoked, departureScope, runtimeDisplayId]);
   function enqueuePresenceEvents(events: PresenceEvent[]) {
     const displayTime=Date.now();
     const departureDisplays=new Map(events.map(event=>[event.sequence,captureDepartureDisplay(event,
       liveDepartureFrames.current.get(departureFrameKey(event.pinoriaSelfId,event.sourceType,event.sourceId)),
-      centerId,staffPolicyRef,displayTime)]));
+      centerId,departureScope,displayTime)]));
     setScenes((queue) => [
       ...queue,
       ...events.filter((event,index)=>events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
@@ -385,7 +400,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
 
   // Observe Core release while a scene is displayed. Never claim a new event for status.
   useEffect(() => {
-    if (!centerId || !presentation) return;
+    if (staffPolicyRef || !centerId || !presentation) return;
     let disposed = false;
     let inFlight = false;
     const currentId = presentation.id;
@@ -405,7 +420,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     };
     const timer = window.setInterval(() => void check(), 1500);
     return () => { disposed = true; window.clearInterval(timer); };
-  }, [apiBase, centerId, presentation]);
+  }, [apiBase, centerId, presentation, staffPolicyRef]);
   // The TV runtime cookie is HttpOnly. Never fall back to the shared center-only relay.
   useEffect(() => {
     const scope=runtimeDisplayId&&runtimeSessionId?`${centerId}:${runtimeDisplayId}:${runtimeSessionId}`:"";
@@ -506,12 +521,32 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     return () => window.clearInterval(timer);
   }, [centerId, pollPresentation]);
 
+  // Staff policies mirror Core events. They never claim or acknowledge the device queue.
+  useEffect(() => {
+    if (!staffPolicyRef || runtimeDisplayId || !connected || revoked || presentation ||
+        scenes.length || onboardingPreview || pendingWish?.kind !== "WISH_REVEAL" ||
+        !pendingWish.projection) return;
+    const timer = window.setTimeout(() => {
+      queueWish(previous => previous.filter(x => x.id !== pendingWish.id));
+      if (pendingWish.projection.centerId === centerId && Date.now() - Date.parse(pendingWish.claimedAt) <= 30000 &&
+          eligibleTvEvent(policy, "WISH_REVEAL", pendingWish.claimedAt, new Date())) setPresentation(pendingWish);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [staffPolicyRef, runtimeDisplayId, connected, revoked, presentation, scenes.length,
+      onboardingPreview, pendingWish, centerId, policy]);
+  useEffect(() => {
+    if (!staffPolicyRef || presentation?.kind !== "WISH_REVEAL") return;
+    const delay = connected && !revoked && presentation.projection.centerId === centerId
+      ? wishRevealSceneMs(presentation.projection) : 0;
+    const timer = window.setTimeout(() => setPresentation(null), delay);
+    return () => window.clearTimeout(timer);
+  }, [staffPolicyRef, presentation, connected, revoked, centerId]);
   const scene = scenes[0] ?? null;
   const sceneActor = scene ? inside.find((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId) ?? null : null;
   const sceneHasMatchingSource = Boolean(scene && sceneActor && actorHasSource(sceneActor, scene.sourceType, scene.sourceId));
   const sceneIsCurrent = !scene || (scene.kind === "departure" && sceneActor && !sceneHasMatchingSource ? false : housePresenceSceneIsCurrent(scene.kind, Boolean(sceneActor), sceneHasMatchingSource));
-  const departureDisplay=activeDepartureDisplay(scene?.departureDisplay,scene,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId,current:sceneIsCurrent,now:Date.now()});
-  const sceneExperience=sceneHasMatchingSource?sceneActor?.experience??null:departureDisplay?.experience??null;
+  const departureDisplay=activeDepartureDisplay(scene?.departureDisplay,scene,{centerId,policyRef:departureScope,connected:connected&&!revoked&&fixedCenterId===centerId,current:sceneIsCurrent,now:Date.now()});
+  const sceneExperience=sceneHasMatchingSource?sceneActor?.experience??null:runtimeIdentity?null:departureDisplay?.experience??null;
   const arrivalCompanion = scene?.actorType === "LEARNER" && policy.visibleContext.companion && scene?.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.experience?.companion ?? null : null;
   // Departure context only comes from the matching canonical presence source and policy.
   const departurePath = policy.visibleContext.path && scene?.kind === "departure" && (sceneHasMatchingSource||departureDisplay) && scene.actorType === "LEARNER" ? sceneExperience?.path ?? null : null;
@@ -593,7 +628,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     });
   }, [scene]);
   useEffect(() => {
-    if (!presentation || !centerId) return;
+    if (!presentation || !centerId || staffPolicyRef) return;
     const presentationId = presentation.id;
     let cancelled = false;
     let timer = 0;
@@ -635,7 +670,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [apiBase, centerId, presentation]);
+  }, [apiBase, centerId, presentation, staffPolicyRef]);
 
   function saveCenter() {
     const value = draft.trim();
@@ -652,13 +687,16 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     setInside([]);
     setScenes([]);
     setPresentation(null);
+    queueWish([]);
     setOnboardingPreview(null);
     setPolicy(defaultSharedTvPolicy());
     setCenterId(value);
   }
 
   // PAP-2936: keep the existing host, pilot Center and staff policy guard in useTvPresenceAvatar.
-  const tvAvatar=useTvPresenceAvatar(centerId,staffPolicyRef,inside,connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId,2);
+  const displayReader=runtimeIdentity&&runtimeSessionId&&runtimeDisplayId?runtimeIdentity:undefined;
+  const avatarPolicy=displayReader?"tvp2-house-ambient-"+centerId:staffPolicyRef;
+  const tvAvatar=useTvPresenceAvatar(centerId,avatarPolicy,inside,connected&&!revoked&&fixedCenterId===centerId&&(!runtimeIdentity||!!displayReader),2,displayReader);
   const ambientAvatarFrame=(selfId:string)=>{const actor=inside.find(a=>a.pinoriaSelfId===selfId);const source=actor?.sources.find(s=>s.actorType===actor.actorType)??actor?.sources[0];return source?tvAvatar.frame({selfId,sourceType:source.sourceType,sourceId:source.sourceId}):undefined;};
   const ambientActors = useMemo(() => inside.map((actor) => ({ id: actor.pinoriaSelfId, actorType: actor.actorType, name: displayNameForSharedTv(policy,actor.displayName), config: actor.character, wardRender: actor.wardRender, experience: actor.experience })), [inside,policy]);
   const wardLearner = useMemo(() => { const newest = [...inside].reverse(); return newest.find((actor) => actor.wardSession?.status === "OPEN") ?? newest.find((actor) => actor.wardSession) ?? null; }, [inside]);
@@ -679,7 +717,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   // exact entry into its short-lived display scene before the next House snapshot removes it.
   useLayoutEffect(()=>{
     const live=new Map<string,LiveDepartureFrame>();
-    if(canonicalTvSurface&&connected&&!revoked&&staffPolicyRef){
+    if(tvAvatar.enabled&&connected&&!revoked&&departureScope){
       const stage=stageRef.current;
       const bounds=stage?.getBoundingClientRect();
       const elements=Array.from(stage?.querySelectorAll<HTMLElement>("[data-ambient-runtime-character]")??[]);
@@ -691,19 +729,33 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         if(!frame||target?.dataset.suppressed==="true"||!target?.querySelector('[data-character-state="canonical-self"]'))continue;
         const rect=target.getBoundingClientRect();
         const origin=bounds?.width&&bounds.height&&rect.width&&rect.height?{left:((rect.left+rect.width/2-bounds.left)/bounds.width*100)+"%",top:((rect.top+rect.height/2-bounds.top)/bounds.height*100)+"%",width:rect.width*1920/bounds.width+"px",height:rect.height*1080/bounds.height+"px"}:null;
-        live.set(departureFrameKey(actor.pinoriaSelfId,source.sourceType,source.sourceId),{centerId,policyRef:staffPolicyRef,selfId:actor.pinoriaSelfId,actorType:source.actorType,sourceType:source.sourceType,sourceId:source.sourceId,frame,experience:actor.experience,origin});
+        live.set(departureFrameKey(actor.pinoriaSelfId,source.sourceType,source.sourceId),{centerId,policyRef:departureScope,selfId:actor.pinoriaSelfId,actorType:source.actorType,sourceType:source.sourceType,sourceId:source.sourceId,frame,experience:actor.experience,origin});
       }
     }
     liveDepartureFrames.current=live;
   });
   const sceneAvatarFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):departureDisplay?.frame;
-  const waitForCanonicalArrival=shouldWaitForCanonicalArrival(canonicalTvSurface,giftArrival,scene?.kind,scene?.phase,sceneAvatarFrame);
+  // Give the display its own bounded preload window. Never restart a running
+  // Welcome when a frame refreshes or disappears.
+  const welcomeKey=receptionWelcomeKey(tvAvatar.enabled&&!!displayReader&&!giftArrival&&!presentation&&sceneIsCurrent,
+    runtimeSessionId,scene);
+  const [startedWelcome,setStartedWelcome]=useState("");
+  const frameReady=!!sceneAvatarFrame;
+  useEffect(()=>{
+    if(!welcomeKey||startedWelcome===welcomeKey)return;
+    if(frameReady){setStartedWelcome(welcomeKey);return;}
+    const timer=window.setTimeout(()=>setStartedWelcome(welcomeKey),2000);
+    return ()=>window.clearTimeout(timer);
+  },[welcomeKey,startedWelcome,frameReady]);
+  const waitForReception=!!welcomeKey&&startedWelcome!==welcomeKey;
+  const waitForCanonicalArrival=waitForReception||shouldWaitForCanonicalArrival(canonicalTvSurface,giftArrival,scene?.kind,scene?.phase,sceneAvatarFrame);
   useEffect(() => {
     if (!scene || presentation) return;
     if (!sceneIsCurrent) {
       setScenes((queue) => queue[0]?.id === scene.id ? queue.slice(1) : queue);
       return;
     }
+    if(waitForReception)return;
     // Pending avatar cannot start animation or consume its performance window.
     // Bounded fail-closed timeout: skip only visual welcome; never block attendance.
     if(waitForCanonicalArrival){
@@ -746,7 +798,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       setScenes((queue) => queue[0]?.id === scene.id ? queue.slice(1) : queue);
     }, duration);
     return () => window.clearTimeout(timer);
-  }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival]);
+  }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival, waitForReception]);
   if (revoked) return <main className={styles.setup} role="alert">TV unavailable</main>;
   if (!centerId) {
     return <main className={styles.setup}>
@@ -778,7 +830,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     "--arrival-target-width": arrivalHandoffTarget.width,
     "--arrival-target-height": arrivalHandoffTarget.height,
   } as CSSProperties) : undefined;
-  const visiblePresentation = presentation && eligibleTvEvent(policy,presentation.kind,presentation.claimedAt,new Date()) ? presentation : null;
+  const visiblePresentation = presentation && (!staffPolicyRef || (connected && !revoked && presentation.kind === "WISH_REVEAL" && presentation.projection.centerId === centerId)) && eligibleTvEvent(policy,presentation.kind,presentation.claimedAt,new Date()) ? presentation : null;
   const visibleDressing = !giftArrival && scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
   const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing || giftDressing);
   const arrivalActive = visualScene?.kind === "arrival";
@@ -790,7 +842,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     <div className={styles.sky} />
     <div className={styles.orbOne} />
     <div className={styles.orbTwo} />
-    <div className={styles.houseCanvas}><AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient||canonicalTvSurface?(actor,className)=>{if(giftAmbient&&actor.id===giftAmbient.selfId)return <StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className} houseSquare/>;const frame=ambientAvatarFrame(actor.id);return frame?<TvPresenceAvatarSprite frame={frame} className={className} houseSquare/>:canonicalTvSurface?null:<LayeredCharacter className={className} config={actor.config??{}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>;}:undefined} /></div>
+    <div className={styles.houseCanvas}><AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient||canonicalTvSurface||tvAvatar.enabled?(actor,className)=>{if(giftAmbient&&actor.id===giftAmbient.selfId)return <StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className} houseSquare/>;const frame=ambientAvatarFrame(actor.id);return frame?<TvPresenceAvatarSprite frame={frame} className={className} houseSquare/>:canonicalTvSurface?null:<LayeredCharacter className={className} config={actor.config??{}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>;}:undefined} /></div>
 
     {visualScene ? <section
       key={visualScene.id}
@@ -817,7 +869,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       </div>:null}
 
       {visualScene.kind === "arrival" ? <><div className={styles.heroLight} /><div className={styles.footShadow} /><div className={styles.contactShadow} /><div className={styles.radiance} /></> : null}
-      {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:arrivalAvatarFrame?<TvPresenceAvatarSprite frame={arrivalAvatarFrame} className={styles.character}/>:canonicalTvSurface&&!giftArrival?null:<LayeredCharacter className={styles.character} config={tvAvatar.enabled?{}:visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={tvAvatar.enabled?null:visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
+      {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:arrivalAvatarFrame?<TvPresenceAvatarSprite frame={arrivalAvatarFrame} className={styles.character}/>:canonicalTvSurface&&!giftArrival?null:<LayeredCharacter className={styles.character} config={canonicalTvSurface?{}:visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={canonicalTvSurface?null:visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
       {sceneEquipment.length>0&&!isArrivalHandoff?<div className={styles.equipmentRail} aria-label="Thần khí và phụ kiện đang trang bị">{sceneEquipment.map(layer=><div key={layer.slot}><img src={layer.src} alt="" data-scene-equipment-slot={layer.slot}/></div>)}</div>:null}
       {visibleArrivalCompanionAsset ? <><div className={styles.moriShadow} /><img className={styles.mori} src={visibleArrivalCompanionAsset} onError={() => { setFailedArrivalCompanionIdentity(arrivalCompanionIdentity);setAssetEvidence(previous=>recordAssetFailure(previous,"arrival-companion")); }} alt="" /></> : null}
     </section> : null}

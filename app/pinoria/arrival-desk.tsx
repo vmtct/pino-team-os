@@ -1,4 +1,5 @@
 "use client";
+import {GardenEntry} from "@/app/garden/GardenEntry";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TosShell } from "@/app/components/tos-shell/TosShell";
@@ -18,7 +19,7 @@ type WardChoiceState = { learnerName: string; studentProfileId: string; session:
 const CENTER_STORAGE = "pino.arrival.centerId";
 const INSUFFICIENT_WARD = "PINORIA_WARD_SESSION_INSUFFICIENT_CANDIDATES";
 
-export function ArrivalDesk() {
+export function ArrivalDesk({gardenCenters=[]}:{gardenCenters?:string[]}={}) {
   const [centerId, setCenterId] = useState("");
   const [query, setQuery] = useState("");
   const [learners, setLearners] = useState<Learner[]>([]);
@@ -163,7 +164,7 @@ export function ArrivalDesk() {
 
   return <TosShell title="PINO Arrival Desk" subtitle="Hiện diện toàn House · Staff only" theme="pinoria" footerItems={TOS_PINORIA_FOOTER} activeFooterId="presence">
     <div className={styles.page}>
-      <section className={styles.toolbar}><div><span className={styles.eyebrow}>HOUSE-WIDE SEARCH</span><strong>Tìm học viên theo tên</strong></div><a className={styles.refresh} href="/staff-login">Đổi staff</a></section>
+      <section className={styles.toolbar}><div><span className={styles.eyebrow}>HOUSE-WIDE SEARCH</span><strong>Tìm học viên theo tên</strong></div>{centerId&&gardenCenters.includes(centerId)&&<GardenEntry key={centerId} surface="tos"/>}<a className={styles.refresh} href="/staff-login">Đổi staff</a></section>
       <input className={styles.search} autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nhập tên học viên…" />
       {error ? <div className={styles.error}>{error}</div> : null}
       <section className={styles.list}>

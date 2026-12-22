@@ -1,0 +1,1669 @@
+{
+  "schema": "pinoria.visual/2",
+  "renderer": 2,
+  "region": "CHROMIA",
+  "width": 1080,
+  "height": 1920,
+  "slotsPerLane": 5,
+  "media": {
+    "background": "region.chromia.background",
+    "lane": "region.chromia.lane",
+    "base": "region.chromia.base"
+  },
+  "title": {
+    "x": 50,
+    "y": 8.5,
+    "size": 2.75,
+    "weight": "700",
+    "font": "Segoe UI",
+    "color": "#ffffff",
+    "show": true,
+    "contrast": 86,
+    "light": 96
+  },
+  "lanes": [
+    {
+      "x": 60.5,
+      "y": 71.5,
+      "scale": 0.86,
+      "saturation": 100,
+      "opacity": 100,
+      "blur": 0,
+      "brightness": 100,
+      "spacing": 18,
+      "plantSize": 24,
+      "artSize": 90,
+      "visual": {
+        "mode": "shared",
+        "x": 0,
+        "y": 0,
+        "opacity": 100,
+        "art": null
+      },
+      "base": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "mode": "shared",
+        "art": null
+      },
+      "expert": {
+        "x": 0,
+        "y": -8,
+        "scale": 1,
+        "anchorX": 0.5,
+        "anchorY": 1,
+        "opacity": 100
+      },
+      "auraCalibration": {
+        "x": 0,
+        "y": 0,
+        "scale": 0.97
+      }
+    },
+    {
+      "x": 60.5,
+      "y": 39.166666666666664,
+      "scale": 0.86,
+      "saturation": 100,
+      "opacity": 100,
+      "blur": 0,
+      "brightness": 100,
+      "spacing": 17.2,
+      "plantSize": 24,
+      "artSize": 90,
+      "visual": {
+        "mode": "shared",
+        "x": 0,
+        "y": 0,
+        "opacity": 100,
+        "art": null
+      },
+      "base": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "mode": "shared",
+        "art": null
+      },
+      "expert": {
+        "x": 0,
+        "y": 11,
+        "scale": 1,
+        "anchorX": 0.5,
+        "anchorY": 1,
+        "opacity": 100
+      },
+      "auraCalibration": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      }
+    },
+    {
+      "x": 60.5,
+      "y": 55.33333333333333,
+      "scale": 0.86,
+      "saturation": 100,
+      "opacity": 100,
+      "blur": 0,
+      "brightness": 106,
+      "spacing": 17.2,
+      "plantSize": 24,
+      "artSize": 90,
+      "visual": {
+        "mode": "shared",
+        "x": 0,
+        "y": -1,
+        "opacity": 100,
+        "art": null
+      },
+      "base": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "mode": "shared",
+        "art": null
+      },
+      "expert": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "anchorX": 0.5,
+        "anchorY": 1,
+        "opacity": 100
+      }
+    },
+    {
+      "x": 60.5,
+      "y": 23,
+      "scale": 0.86,
+      "saturation": 100,
+      "opacity": 100,
+      "blur": 0,
+      "brightness": 109,
+      "spacing": 17.2,
+      "plantSize": 24,
+      "artSize": 90,
+      "visual": {
+        "mode": "shared",
+        "x": 0,
+        "y": 0,
+        "opacity": 100,
+        "art": null
+      },
+      "base": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "mode": "shared",
+        "art": null
+      },
+      "expert": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "anchorX": 0.5,
+        "anchorY": 1,
+        "opacity": 100
+      }
+    }
+  ],
+  "calibration": {
+    "region.chromia.background": {},
+    "region.chromia.lane": {},
+    "region.chromia.base": {},
+    "plant.6f3c847148058168": {
+      "anchorX": 0.5,
+      "anchorY": 1.04,
+      "scale": 0.66
+    },
+    "plant.4fbdd4a878f87c92": {
+      "anchorX": 0.5,
+      "anchorY": 1.04,
+      "scale": 0.66
+    },
+    "plant.60ffa4af8e620c67": {
+      "anchorX": 0.5,
+      "anchorY": 1.04,
+      "scale": 0.66
+    },
+    "plant.0184390842d2e379": {
+      "anchorX": 0.5,
+      "anchorY": 1.06,
+      "scale": 0.66
+    },
+    "plant.27065e8a430d74b6": {
+      "anchorX": 0.5,
+      "anchorY": 1.06,
+      "scale": 0.66
+    },
+    "plant.5239db7d3d61e1c1": {
+      "anchorX": 0.48,
+      "anchorY": 1.04,
+      "scale": 0.66
+    },
+    "plant.75a998083bce9a00": {
+      "anchorX": 0.5,
+      "anchorY": 1.04,
+      "scale": 0.66
+    },
+    "plant.2515bbe16edbc69f": {
+      "anchorX": 0.48,
+      "anchorY": 1.06,
+      "scale": 0.66
+    },
+    "pot.8c4df8cf8a2e9f2e": {
+      "anchorX": 0.615,
+      "anchorY": 0.865,
+      "scale": 0.5
+    },
+    "pot.40e9dd37205fa1dd": {
+      "anchorX": 0.5,
+      "anchorY": 0.865,
+      "scale": 0.44
+    },
+    "pot.480b173f2ff622c6": {
+      "anchorX": 0.5,
+      "anchorY": 1,
+      "scale": 0.36
+    },
+    "pot.c13bd39e39693cd3": {
+      "anchorX": 0.5,
+      "anchorY": 0.925,
+      "scale": 0.42
+    },
+    "pot.40593174abb3301f": {
+      "anchorX": 0.5,
+      "anchorY": 0.83,
+      "scale": 0.5
+    },
+    "expert.e9ae13fab2600c8c": {},
+    "expert.d59d7c8e6e1038b4": {}
+  },
+  "characterConfig": {
+    "x": -52,
+    "y": 12,
+    "size": 27.5,
+    "anchorX": 0.5,
+    "anchorY": 1,
+    "opacity": 100
+  },
+  "potShadow": {
+    "enabled": true,
+    "x": 0,
+    "y": 0.65,
+    "blur": 0.8,
+    "opacity": 28,
+    "color": "#173657"
+  },
+  "characterShadow": {
+    "enabled": true,
+    "x": 0,
+    "y": 0.65,
+    "blur": 0.8,
+    "opacity": 28,
+    "color": "#173657"
+  },
+  "light41": {
+    "presets": {
+      "2": {
+        "bright": 68,
+        "sat": 62,
+        "contrast": 100,
+        "tint": "#364a72",
+        "opacity": 22,
+        "vignette": 24,
+        "haze": 9,
+        "temp": -20,
+        "base": 82,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ],
+        "tone": {
+          "bright": 78,
+          "sat": 97,
+          "contrast": 55,
+          "hue": 0,
+          "sepia": 0,
+          "gray": 49
+        }
+      },
+      "4": {
+        "bright": 92,
+        "sat": 55,
+        "contrast": 100,
+        "tint": "#c1e7f6",
+        "opacity": 20,
+        "vignette": 10,
+        "haze": 46,
+        "temp": -12,
+        "base": 88,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ],
+        "tone": {
+          "bright": 100,
+          "sat": 100,
+          "contrast": 74,
+          "hue": 0,
+          "sepia": 0,
+          "gray": 0
+        }
+      },
+      "5": {
+        "bright": 105,
+        "sat": 70,
+        "contrast": 100,
+        "tint": "#b9edff",
+        "opacity": 16,
+        "vignette": 8,
+        "haze": 10,
+        "temp": -24,
+        "base": 95,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ],
+        "tone": {
+          "bright": 147,
+          "sat": 42,
+          "contrast": 54,
+          "hue": -9,
+          "sepia": 0,
+          "gray": 0
+        }
+      },
+      "6": {
+        "bright": 45,
+        "sat": 50,
+        "contrast": 100,
+        "tint": "#200e50",
+        "opacity": 35,
+        "vignette": 45,
+        "haze": 13,
+        "temp": -30,
+        "base": 65,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ],
+        "tone": {
+          "bright": 1,
+          "sat": 100,
+          "contrast": 70,
+          "hue": 0,
+          "sepia": 0,
+          "gray": 100
+        }
+      },
+      "7": {
+        "bright": 14,
+        "sat": 64,
+        "contrast": 100,
+        "tint": "#342174",
+        "opacity": 31,
+        "vignette": 71,
+        "haze": 7,
+        "temp": -31,
+        "base": 72,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ]
+      },
+      "8": {
+        "bright": 82,
+        "sat": 115,
+        "contrast": 100,
+        "tint": "#ff7645",
+        "opacity": 28,
+        "vignette": 28,
+        "haze": 6,
+        "temp": 46,
+        "base": 90,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ],
+        "tone": {
+          "bright": 63,
+          "sat": 100,
+          "contrast": 100,
+          "hue": 0,
+          "sepia": 0,
+          "gray": 0
+        }
+      },
+      "9": {
+        "bright": 36,
+        "sat": 65,
+        "contrast": 100,
+        "tint": "#142259",
+        "opacity": 38,
+        "vignette": 48,
+        "haze": 4,
+        "temp": -36,
+        "base": 60,
+        "particle": true,
+        "layers": [
+          {
+            "weight": 100,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 80,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 45,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 30,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          },
+          {
+            "weight": 25,
+            "bright": 100,
+            "sat": 100,
+            "contrast": 100
+          }
+        ],
+        "tone": {
+          "bright": 10,
+          "sat": 100,
+          "contrast": 114,
+          "hue": 180,
+          "sepia": 0,
+          "gray": 0
+        }
+      }
+    }
+  },
+  "effects": {
+    "speed": 200,
+    "quality": 2
+  },
+  "mutationStyle": [
+    [
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    [
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    [
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    [
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
+  ],
+  "harvest": {
+    "bg": "scene.chromia",
+    "lane": "region.chromia.lane",
+    "badge": "ui.badge",
+    "brightness": 100,
+    "saturation": 100,
+    "contrast": 100,
+    "hue": 0,
+    "blur": 0,
+    "wash": 9,
+    "bgScale": 100,
+    "bgX": 0,
+    "bgY": 0,
+    "bubbles": 16,
+    "rays": 14,
+    "weather": "Mặc định",
+    "title": "",
+    "titleX": 960,
+    "titleY": 93,
+    "titleSize": 43,
+    "titleWidth": 547,
+    "font": "Georgia",
+    "stroke": 6,
+    "studentSize": 26,
+    "studentY": 171,
+    "studentColor": "#fff4c8",
+    "titleColor": "#ffffff",
+    "gardenX": 960,
+    "firstY": 411,
+    "gap": 201,
+    "laneWidth": 938,
+    "spacing": 180,
+    "plant": 92,
+    "pot": 100,
+    "leftX": 250,
+    "rightX": 1670,
+    "panelY": 568,
+    "panelW": 410,
+    "panelH": 870,
+    "opacity": 78,
+    "radius": 42,
+    "border": 3,
+    "panelColor": "#072447",
+    "expertScale": 100,
+    "expertX": 0,
+    "expertY": 0,
+    "aura": 85,
+    "rowGap": 186,
+    "badgeSize": 60,
+    "labelSize": 32,
+    "fill": true,
+    "columns": 3,
+    "rows": 4,
+    "cell": 108,
+    "mode": "Hybrid",
+    "count": 26,
+    "icon": 82,
+    "flight": 850,
+    "stagger": 112,
+    "arc": 170,
+    "fruit": 100,
+    "trail": 88,
+    "impact": 95,
+    "bounce": 16,
+    "parallel": 6,
+    "limit": 3,
+    "start": 1.85,
+    "hold": 2,
+    "fade": 0.45,
+    "welcomeTime": 2.5,
+    "tint": "#ffe27f",
+    "intensity": 95,
+    "fxSpeed": 1,
+    "density": 12,
+    "asset:region.chromia.background": "region.chromia.background",
+    "asset:region.chromia.lane": "region.chromia.lane",
+    "asset:region.chromia.base": "region.chromia.base",
+    "asset:plant.6f3c847148058168": "plant.6f3c847148058168",
+    "asset:plant.4fbdd4a878f87c92": "plant.4fbdd4a878f87c92",
+    "asset:plant.60ffa4af8e620c67": "plant.60ffa4af8e620c67",
+    "asset:plant.0184390842d2e379": "plant.0184390842d2e379",
+    "asset:plant.27065e8a430d74b6": "plant.27065e8a430d74b6",
+    "asset:plant.5239db7d3d61e1c1": "plant.5239db7d3d61e1c1",
+    "asset:plant.75a998083bce9a00": "plant.75a998083bce9a00",
+    "asset:plant.2515bbe16edbc69f": "plant.2515bbe16edbc69f",
+    "asset:pot.8c4df8cf8a2e9f2e": "pot.8c4df8cf8a2e9f2e",
+    "asset:pot.40e9dd37205fa1dd": "pot.40e9dd37205fa1dd",
+    "asset:pot.480b173f2ff622c6": "pot.480b173f2ff622c6",
+    "asset:pot.c13bd39e39693cd3": "pot.c13bd39e39693cd3",
+    "asset:pot.40593174abb3301f": "pot.40593174abb3301f",
+    "asset:expert.e9ae13fab2600c8c": "expert.e9ae13fab2600c8c",
+    "asset:expert.d59d7c8e6e1038b4": "expert.d59d7c8e6e1038b4",
+    "asset:crop.B01": "crop.B01",
+    "asset:crop.B07": "crop.B07",
+    "asset:crop.B09": "crop.B09",
+    "asset:crop.B08": "crop.B08",
+    "asset:crop.B18": "crop.B18",
+    "asset:crop.B23": "crop.B23",
+    "asset:crop.B02": "crop.B02",
+    "asset:crop.B03": "crop.B03",
+    "asset:element.fire": "element.fire",
+    "asset:element.water": "element.water",
+    "asset:element.wind": "element.wind",
+    "asset:element.lightning": "element.lightning",
+    "asset:element.nature": "element.nature",
+    "asset:element.ice": "element.ice",
+    "asset:element.earth": "element.earth",
+    "asset:element.metal": "element.metal",
+    "asset:ui.badge": "ui.badge",
+    "asset:ui.crown": "ui.crown",
+    "asset:ui.top": "ui.top",
+    "asset:ui.bottom": "ui.bottom",
+    "asset:ui.divider": "ui.divider",
+    "asset:ui.footer": "ui.footer",
+    "asset:ui.reward": "ui.reward",
+    "asset:fx.star": "fx.star",
+    "asset:fx.dust": "fx.dust",
+    "asset:fx.glow": "fx.glow",
+    "asset:fx.trail": "fx.trail",
+    "asset:fx.burst": "fx.burst",
+    "asset:fx.ring": "fx.ring",
+    "asset:fx.shaft": "fx.shaft",
+    "asset:fx.sweep": "fx.sweep",
+    "asset:scene.chromia": "scene.chromia",
+    "asset:region.chromia.still": "region.chromia.still",
+    "dx0": 0,
+    "dy0": 0,
+    "scale0": 100,
+    "hero0": "Tự động",
+    "el0": "element.nature",
+    "name0": "Lumi",
+    "rank0": 2,
+    "dx1": 0,
+    "dy1": 0,
+    "scale1": 100,
+    "hero1": "Tự động",
+    "el1": "element.water",
+    "name1": "Marin",
+    "rank1": 1,
+    "dx2": 0,
+    "dy2": 0,
+    "scale2": 100,
+    "hero2": "Tự động",
+    "el2": "element.lightning",
+    "name2": "Volt",
+    "rank2": 1,
+    "dx3": 0,
+    "dy3": 0,
+    "scale3": 100,
+    "hero3": "Tự động",
+    "el3": "element.fire",
+    "name3": "Mộc",
+    "rank3": 3,
+    "crop.B01": "crop.B01",
+    "crop.B07": "crop.B07",
+    "crop.B09": "crop.B09",
+    "crop.B08": "crop.B08",
+    "crop.B18": "crop.B18",
+    "crop.B23": "crop.B23",
+    "crop.B02": "crop.B02",
+    "crop.B03": "crop.B03",
+    "ui.badge": "ui.badge",
+    "ui.badgeSize": 100,
+    "ui.badgeAlpha": 100,
+    "ui.badgeX": 0,
+    "ui.badgeY": 0,
+    "ui.crown": "ui.crown",
+    "ui.crownSize": 100,
+    "ui.crownAlpha": 100,
+    "ui.crownX": 0,
+    "ui.crownY": 0,
+    "ui.top": "ui.top",
+    "ui.topSize": 100,
+    "ui.topAlpha": 100,
+    "ui.topX": 0,
+    "ui.topY": 0,
+    "ui.bottom": "ui.bottom",
+    "ui.bottomSize": 100,
+    "ui.bottomAlpha": 100,
+    "ui.bottomX": 0,
+    "ui.bottomY": 0,
+    "ui.divider": "ui.divider",
+    "ui.dividerSize": 100,
+    "ui.dividerAlpha": 100,
+    "ui.dividerX": 0,
+    "ui.dividerY": 0,
+    "ui.footer": "ui.footer",
+    "ui.footerSize": 100,
+    "ui.footerAlpha": 100,
+    "ui.footerX": 0,
+    "ui.footerY": 0,
+    "ui.reward": "ui.reward",
+    "ui.rewardSize": 100,
+    "ui.rewardAlpha": 100,
+    "ui.rewardX": 0,
+    "ui.rewardY": 0,
+    "fx.star": "fx.star",
+    "fx.starSize": 100,
+    "fx.starAlpha": 100,
+    "fx.starX": 0,
+    "fx.starY": 0,
+    "fx.dust": "fx.dust",
+    "fx.dustSize": 100,
+    "fx.dustAlpha": 100,
+    "fx.dustX": 0,
+    "fx.dustY": 0,
+    "fx.glow": "fx.glow",
+    "fx.glowSize": 100,
+    "fx.glowAlpha": 100,
+    "fx.glowX": 0,
+    "fx.glowY": 0,
+    "fx.trail": "fx.trail",
+    "fx.trailSize": 100,
+    "fx.trailAlpha": 100,
+    "fx.trailX": 0,
+    "fx.trailY": 0,
+    "fx.burst": "fx.burst",
+    "fx.burstSize": 100,
+    "fx.burstAlpha": 100,
+    "fx.burstX": 0,
+    "fx.burstY": 0,
+    "fx.ring": "fx.ring",
+    "fx.ringSize": 100,
+    "fx.ringAlpha": 100,
+    "fx.ringX": 0,
+    "fx.ringY": 0,
+    "fx.shaft": "fx.shaft",
+    "fx.shaftSize": 100,
+    "fx.shaftAlpha": 100,
+    "fx.shaftX": 0,
+    "fx.shaftY": 0,
+    "fx.sweep": "fx.sweep",
+    "fx.sweepSize": 100,
+    "fx.sweepAlpha": 100,
+    "fx.sweepX": 0,
+    "fx.sweepY": 0,
+    "fx.starTint": "#ffffff",
+    "fx.starTime": 1,
+    "fx.starBlend": "lighter",
+    "fx.dustTint": "#ffffff",
+    "fx.dustTime": 1,
+    "fx.dustBlend": "lighter",
+    "fx.glowTint": "#ffffff",
+    "fx.glowTime": 1,
+    "fx.glowBlend": "lighter",
+    "fx.trailTint": "#ffffff",
+    "fx.trailTime": 1,
+    "fx.trailBlend": "lighter",
+    "fx.burstTint": "#ffffff",
+    "fx.burstTime": 1,
+    "fx.burstBlend": "lighter",
+    "fx.ringTint": "#ffffff",
+    "fx.ringTime": 1,
+    "fx.ringBlend": "lighter",
+    "fx.shaftTint": "#ffffff",
+    "fx.shaftTime": 1,
+    "fx.shaftBlend": "lighter",
+    "fx.sweepTint": "#ffffff",
+    "fx.sweepTime": 1,
+    "fx.sweepBlend": "lighter",
+    "fx.shaftCropY": 17
+  },
+  "calibrationLab": {
+    "version": 1,
+    "surface": 0.4061,
+    "plants": {
+      "plant.6f3c847148058168": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "garden/plants/shared/regrowing-flower-11fb6d6c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.709375,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.6f3c847148058168",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.733,
+            "scale": 0.735,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "garden/plants/shared/regrowing-flower-11fb6d6c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.709375,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 1.066,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.4fbdd4a878f87c92": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "plant.4fbdd4a878f87c92",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.728125,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.4fbdd4a878f87c92",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.735,
+            "scale": 0.61,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "plant.4fbdd4a878f87c92",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.728125,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.60ffa4af8e620c67": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "plant.60ffa4af8e620c67",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.725,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.60ffa4af8e620c67",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.736,
+            "scale": 0.68,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "plant.60ffa4af8e620c67",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.725,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.0184390842d2e379": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "plant.0184390842d2e379",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.759375,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.0184390842d2e379",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.759375,
+            "scale": 0.61,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "plant.0184390842d2e379",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.759375,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.27065e8a430d74b6": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "plant.27065e8a430d74b6",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.771875,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.27065e8a430d74b6",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.757,
+            "scale": 0.61,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "plant.27065e8a430d74b6",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.771875,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.5239db7d3d61e1c1": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "garden/plants/B23-banana/regrowing-a584e23c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.746875,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.5239db7d3d61e1c1",
+            "mode": "scale",
+            "mask": [
+              [
+                0.4999,
+                0.8145,
+                0.08
+              ],
+              [
+                0.4964,
+                0.9597,
+                0.08
+              ],
+              [
+                0.4789,
+                0.9812,
+                0.08
+              ],
+              [
+                0.7474,
+                0.8283,
+                0.08
+              ]
+            ],
+            "x": 0,
+            "y": 0,
+            "ax": 0.485,
+            "ay": 0.739,
+            "scale": 0.61,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "garden/plants/B23-banana/regrowing-a584e23c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.746875,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.75a998083bce9a00": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "garden/plants/shared/regrowing-flower-11fb6d6c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.734375,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.75a998083bce9a00",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.739,
+            "scale": 0.61,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "garden/plants/shared/regrowing-flower-11fb6d6c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.734375,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      },
+      "plant.2515bbe16edbc69f": {
+        "originX": 0.5,
+        "originY": 0.48,
+        "spread": 0.12,
+        "fxX": 0.5,
+        "fxY": 0.5,
+        "max": 1.18,
+        "phases": {
+          "seedling": {
+            "media": "garden/plants/shared/sprout-157cc329.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.94,
+            "scale": 0.415,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "growing": {
+            "media": "garden/plants/shared/regrowing-flower-11fb6d6c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.728125,
+            "scale": 0.42,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "mature": {
+            "media": "plant.2515bbe16edbc69f",
+            "mode": "scale",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.481,
+            "ay": 0.746,
+            "scale": 0.61,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          },
+          "regrowing": {
+            "media": "garden/plants/shared/regrowing-flower-11fb6d6c.webp",
+            "mode": "inherit",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.728125,
+            "scale": 0.44,
+            "light": 100,
+            "sat": 75,
+            "shadow": 0
+          },
+          "seed": {
+            "media": "garden/plants/shared/seed-ef9f9be8.png",
+            "mode": "custom",
+            "mask": [],
+            "x": 0,
+            "y": 0,
+            "ax": 0.5,
+            "ay": 0.993,
+            "scale": 0.4,
+            "light": 100,
+            "sat": 100,
+            "shadow": 0
+          }
+        }
+      }
+    },
+    "pots": {
+      "pot.8c4df8cf8a2e9f2e": {
+        "gx": 0.5832,
+        "gy": 0.6647,
+        "mx": 0.5795,
+        "my": 0.4214,
+        "scale": 0.54,
+        "depth": 7,
+        "rim": 0.47,
+        "sx": 0,
+        "sy": 3,
+        "blur": 5,
+        "alpha": 34
+      },
+      "pot.40e9dd37205fa1dd": {
+        "gx": 0.5006,
+        "gy": 0.7138,
+        "mx": 0.5253,
+        "my": 0.3591,
+        "scale": 0.48,
+        "depth": 7,
+        "rim": 0,
+        "sx": 0,
+        "sy": 3,
+        "blur": 5,
+        "alpha": 34
+      },
+      "pot.480b173f2ff622c6": {
+        "gx": 0.5114,
+        "gy": 0.7604,
+        "mx": 0.5063,
+        "my": 0.4081,
+        "scale": 0.395,
+        "depth": 7,
+        "rim": 0,
+        "sx": 0,
+        "sy": 3,
+        "blur": 5,
+        "alpha": 34
+      },
+      "pot.c13bd39e39693cd3": {
+        "gx": 0.496,
+        "gy": 0.7308,
+        "mx": 0.5151,
+        "my": 0.3823,
+        "scale": 0.46,
+        "depth": 7,
+        "rim": 0,
+        "sx": 0,
+        "sy": 0,
+        "blur": 5,
+        "alpha": 34
+      },
+      "pot.40593174abb3301f": {
+        "gx": 0.5005,
+        "gy": 0.6618,
+        "mx": 0.5,
+        "my": 0.3851,
+        "scale": 0.545,
+        "depth": 7,
+        "rim": 0,
+        "sx": 0,
+        "sy": 3,
+        "blur": 5,
+        "alpha": 34
+      }
+    },
+    "sproutFX": {
+      "on": 1,
+      "stretch": 8,
+      "squash": 2,
+      "period": 2.8,
+      "offset": 0,
+      "auto": 1,
+      "ease": 0
+    }
+  }
+}

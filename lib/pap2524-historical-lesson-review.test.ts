@@ -40,3 +40,28 @@ test("historical route does not mount today's classroom or writers",()=>{
  assert.match(view,/<LessonReader lesson=\{state\.lesson\} source=\{readLessonReviewDocument\}/);
  assert.doesNotMatch(view,/ClassroomV4Presentation|MissionAssignmentTab|DiaryCapturePanel|method:"(?:POST|PUT|PATCH|DELETE)"/);
 });
+test("pilot fixture and private document require one matching native QA assignment",async()=>{
+ const centerId="01a2724a-8c36-7c8f-ad95-d9e3521fff6d",studentId="01a277a6-91f7-76ff-ba63-c6f6830a6a59",runningClassId="01a27766-520e-76e7-8652-a3bba4d3de07",localDate="2026-12-15";
+ const scope={centerId,runningClassId,localDate};
+ const cfg={...env,LESSON_M2_RUNTIME:"qa-private",LESSON_M1_REVIEW_CENTER_ID:centerId,LESSON_M1_REVIEW_CLASS_ID:runningClassId,LESSON_M1_REVIEW_STUDENT_ID:studentId,LESSON_M1_REVIEW_DATE:localDate,LESSON_M1_REVIEW_MISSION_NAME:"QA Original",LESSON_M1_REVIEW_ASSIGNMENT_ID:"01a27886-4c5d-7df2-9585-11cdfbc6d930"};
+ const contextKey=runningClassId+":"+localDate;
+ const session={...occurrence,runningClassId,teachingContextKey:contextKey,occurrence:{...occurrence.occurrence,localDate},roster:[{studentProfileId:studentId,status:"CANDIDATE"}]};
+ for(const [pilot,missionId,missionNameSnapshot] of [
+  ["fixed","01a29290-ac79-7b5c-8515-b03336b59b57","Động vật rừng — Dựng khối nhân vật"],
+  ["elective","01a29290-aa48-7f99-8880-5fec047644df","Dấu chân bí ẩn"]
+ ] as const){
+  const current={...row,centerId,studentId,missionId,missionNameSnapshot,contextKey};
+  let reads=0;
+  const live={...ports(),actor:async()=>({...actor,centers:[{id:centerId}]}),day:async()=>({centerId,localDate,occurrences:[session]}),assigned:async()=>[current],assignment:async()=>current,privateDocument:async()=>{reads++;return {title:missionNameSnapshot,sections:{}} as import("../app/components/tos-vnext/LessonReader").LessonDocument}};
+  const fixture=()=>req("fixture",{...scope,pilot});
+  const docReq=()=>req("document",{...scope,studentId,missionId,assignmentId:assignment});
+  assert.equal((await handleLessonReview(fixture(),cfg,live)).status,200);
+  assert.equal((await handleLessonReview(docReq(),cfg,live)).status,200);
+  for(const rows of [[],[current,current],[{...current,missionId:m}],[{...current,studentId:s}]]){
+   assert.equal((await handleLessonReview(docReq(),cfg,{...live,assigned:async()=>rows})).status,403);
+  }
+  assert.equal((await handleLessonReview(docReq(),cfg,{...live,assignment:async()=>({...current,status:"CANCELLED"} as TosMissionAssignmentRecord)})).status,403);
+  assert.equal((await handleLessonReview(docReq(),{...cfg,LESSON_M2_RUNTIME:"off"},live)).status,403);
+  assert.equal(reads,1);
+ }
+});

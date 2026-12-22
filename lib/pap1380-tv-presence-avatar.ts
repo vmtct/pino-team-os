@@ -97,3 +97,8 @@ export async function loadAvatarFrame(scope:AvatarScope,signal:AbortSignal,previ
   return composeAvatarFrame(frame,new Map(decoded));
  }catch{return null}
 }
+
+export function receptionWelcomeKey(enabled:boolean,session:string,scene:{id:string;sourceId:string;kind:string;phase:string}|null|undefined){
+ return enabled&&session&&scene?.kind==="arrival"&&scene.phase==="performance"
+  ?JSON.stringify([session,scene.id,scene.sourceId]):"";
+}

@@ -1,4 +1,5 @@
 "use client";
+import { encodeEvidence } from "@/lib/tos-photo-recovery";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createCameraStreamLease } from "@/lib/pap1612-camera-stream";
 import { recoverDesktopUsbCamera } from "@/lib/pap1431-desktop-camera";
@@ -13,6 +14,7 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allo
   const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
   const [reason,setReason]=useState<Exclude<CameraMissingReason,"UPLOAD_FAILED">>("CAPTURE_CANCELLED");
+  const checkoutWarning = useRef<HTMLDialogElement>(null);
   const chosen=useRef(false);
   const desktopCompat=allowDesktopUsbCamera&&!!onChoice;
   const stop = useCallback(() => { lease.release(); if (video.current) video.current.srcObject = null; }, [lease]);
@@ -49,8 +51,9 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allo
     const context = canvas.getContext("2d");
     if (!context) { setError("Không thể chụp ảnh. Vui lòng thử lại."); return; }
     context.drawImage(video.current, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
-    let captured="";for(const quality of [0.86,0.72,0.58,0.44]){const encoded=canvas.toDataURL("image/jpeg",quality);const payload=encoded.split(",")[1];if(payload&&atob(payload).length<=358400){captured=encoded;break;}}
-    if(!captured){setError("Ảnh vượt giới hạn. Vui lòng chụp lại.");return;}
+    let captured: string;
+    try { captured = encodeEvidence(canvas, "attendance"); }
+    catch (e) { setError(e instanceof Error ? e.message : "Không thể chụp ảnh. Vui lòng thử lại."); return; }
     setError(""); setPhoto(captured); stop();
   }
   function retake() { setPhoto(""); void start(); }
@@ -66,7 +69,29 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allo
       {!photo ? <button type="button" className={styles.primary} onClick={capture}>Chụp ảnh</button> : <button type="button" className={styles.primary} onClick={retake}>Chụp lại</button>}
       {error && !photo && <button type="button" className={styles.secondary} onClick={() => void start()}>Thử lại camera</button>}
       {showConfirmation && <button type="button" className={styles.secondary} disabled={!onChoice||!photo} title={!onChoice?"Chưa xác minh kết nối Core":undefined} onClick={confirm}>Xác nhận ảnh</button>}
-      {onChoice&&allowFallback&&!photo&&<button type="button" className={styles.secondary} onClick={()=>choose({kind:"fallback",reason})}>{phase==="CHECK_OUT"?"Check-out":"Check-in"} không có ảnh</button>}
+      {onChoice && allowFallback && !photo && <>
+        <button type="button" className={styles.secondary} onClick={() => {
+          if (phase === "CHECK_OUT") checkoutWarning.current?.showModal();
+          else choose({kind:"fallback",reason});
+        }}>{phase==="CHECK_OUT"?"Check-out":"Check-in"} không có ảnh</button>
+        {phase === "CHECK_OUT" && (
+          <dialog className={styles.checkoutWarning} ref={checkoutWarning} role="alertdialog"
+            aria-labelledby="checkout-warning-title" aria-describedby="checkout-warning-copy"
+            onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}>
+            <svg aria-hidden="true" width="42" height="42" viewBox="0 0 42 42">
+              <circle cx="21" cy="21" r="21" fill="#ffedcf"/>
+              <path d="M21 10 33 31H9Z M21 18v5m0 4v.2" fill="none" stroke="#98450d" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round"/>
+            </svg>
+            <h2 id="checkout-warning-title">Bạn chưa chụp ảnh checkout</h2>
+            <p id="checkout-warning-copy">Bạn chưa cung cấp bằng chứng checkout. Nếu tiếp tục, quản lý sẽ được thông báo về việc này và ca làm của bạn có thể không hợp lệ.</p>
+            <button type="button" className={styles.primary} onClick={() => checkoutWarning.current?.close()}>Chụp ảnh</button>
+            <button type="button" className={styles.checkoutLink} onClick={() => {
+              checkoutWarning.current?.close();
+              choose({kind:"fallback",reason});
+            }}>Checkout không ảnh</button>
+          </dialog>
+        )}
+      </>}
     </div>
     {photo && <p role="status">Ảnh chỉ được xem trước trên thiết bị. Chưa gửi bằng chứng hoặc ghi nhận giờ công.</p>}
   </>;

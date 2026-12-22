@@ -1,0 +1,10 @@
+.cinema4{position:absolute;left:50%;top:50%;width:3840px;height:2160px;transform:translate(-50%,-50%) scale(.5);overflow:hidden;pointer-events:none;z-index:70;isolation:isolate}
+/* House owns the viewport transform. Its logical stage is 1920 x 1080. */
+.cinema4 video,.flash4{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
+.cinema4[data-step=base] video:first-child,.cinema4[data-step=join] video:last-of-type,.cinema4[data-step=end] video:last-of-type{opacity:1}
+.cinema4[data-step=base] .flash4{background:white;animation:lift4 .2s both}
+.fx4{position:absolute;inset:0;overflow:hidden;zoom:2;width:1920px;height:1080px}
+@keyframes lift4{from{opacity:1}to{opacity:0}}
+
+.cinema4[data-step=join] .wave41{position:absolute;z-index:2;left:50%;top:55%;width:560px;height:560px;border-radius:50%;background:radial-gradient(closest-side,transparent 65%,#82ffe925 81%,#ccfff962 89%,#50ebed22 94%,transparent 100%);mask-image:radial-gradient(closest-side,transparent 72%,black 90%,transparent 100%);animation:wave41 .65s ease-out both}
+@keyframes wave41{from{transform:translate(-50%,-50%) scale(.2);opacity:0}26%{opacity:.92}to{transform:translate(-50%,-50%) scale(9);opacity:0}}

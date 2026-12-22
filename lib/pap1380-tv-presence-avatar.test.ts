@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {canReadTvAvatar,avatarFrameUrl,parseAvatarDescriptor,parseAvatarMedia,composeAvatarFrame,loadAvatarFrame,tvAvatarKey,avatarItemGeometry,shouldWaitForCanonicalArrival} from "./pap1380-tv-presence-avatar";
+import {receptionWelcomeKey,canReadTvAvatar,avatarFrameUrl,parseAvatarDescriptor,parseAvatarMedia,composeAvatarFrame,loadAvatarFrame,tvAvatarKey,avatarItemGeometry,shouldWaitForCanonicalArrival} from "./pap1380-tv-presence-avatar";
 import type {AvatarScope} from "./pap1380-tv-presence-avatar";
 const C="01a208c1-8909-7aee-891b-109558e986f9",id=(n:number)=>"019a0000-0000-7000-8000-"+String(n).padStart(12,"0");
 const scope:AvatarScope={centerId:C,policyRef:"tvp2-house-ambient-"+C,selfId:id(1),actorType:"LEARNER",sourceType:"STUDENT_VISIT",sourceId:id(2)};
@@ -73,4 +73,15 @@ test("PAP-2936 Center parity requires an exact policy match",()=>{
  assert(avatarFrameUrl({...scope,centerId,policyRef}));
  assert.equal(avatarFrameUrl({...scope,centerId}),null);
  assert(!canReadTvAvatar("bad","tvp2-house-ambient-bad","tos.staging.pinohouse.art"));
+});
+
+test("Reception preload is isolated by event, source and session and never delays Farewell or handoff",()=>{
+ const scene={kind:"arrival",phase:"performance",sourceId:"visit",id:"1"};
+ const key=receptionWelcomeKey(true,"a",scene);
+ assert.ok(key);
+ for(const change of [{id:"2"},{sourceId:"next"}])assert.notEqual(receptionWelcomeKey(true,"a",{...scene,...change}),key);
+ assert.notEqual(receptionWelcomeKey(true,"b",scene),key);
+ for(const change of [{kind:"departure"},{phase:"handoff"},{phase:"dressing"}])assert.equal(receptionWelcomeKey(true,"a",{...scene,...change}),"");
+ assert.equal(receptionWelcomeKey(false,"a",scene),"");
+ assert.equal(receptionWelcomeKey(true,"",scene),"");
 });

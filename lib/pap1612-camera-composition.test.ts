@@ -39,7 +39,11 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(host,/onInteractionChange=\{holdShiftInteraction\}/);
  assert.match(panel,/facingMode: \{ exact: "user" \}/);
  assert.match(panel,/showConfirmation && <button[^>]*disabled=\{!onChoice\|\|!photo\}/);
- assert.match(panel,/onChoice&&allowFallback&&!photo&&<button/);
+ assert.match(panel,/onChoice && allowFallback && !photo && <>\s*<button/);
+ assert.ok(panel.includes('if (phase === "CHECK_OUT") checkoutWarning.current?.showModal();'));
+ assert.ok(panel.includes('else choose({kind:"fallback",reason});'));
+ assert.ok(panel.includes('onClick={() => checkoutWarning.current?.close()}>Chụp ảnh</button>'));
+ assert.match(panel,/choose\(\{kind:"fallback",reason\}\);\s*\}\}>Checkout không ảnh<\/button>/);
  const recovery=readFileSync("app/components/tos-vnext/TosShiftCameraRecovery.tsx","utf8");
  assert.match(shift,/runtimeCameraAdmission&&!localCameraReview&&!data\.warnings\.timekeeping&&current\?\.status==="OPEN"/);
  assert.match(recovery,/allowFallback=\{false\}/);

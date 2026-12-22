@@ -1,11 +1,14 @@
 "use client";
 
+import { Runtime } from "./wish-shell/Runtime";
+import { valid, duration, type Scene } from "./wish-shell/model";
 import type { CSSProperties } from "react";
 import { LayeredCharacter, pinoriaAssetUrl } from "./layered-character";
 import type { WishRevealItem, WishRevealProjection, WishRevealPull } from "./wish-reveal-types";
 import styles from "./wish-reveal.module.css";
 
-export function wishRevealSceneMs(reveal: WishRevealProjection) {
+export function wishRevealSceneMs(reveal: WishRevealProjection | Scene) {
+  if (reveal.schemaVersion === 2) return valid(reveal) ? duration(reveal) : 3000;
   if (reveal.pulls.some((pull) => pull.revealKind === "PERFECT_MEMORY")) return 14_000;
   return reveal.pulls.length > 1 ? 17_000 : 11_500;
 }
@@ -72,7 +75,8 @@ function PullCard({ pull, index }: { pull: WishRevealPull; index: number }) {
   </article>;
 }
 
-export function WishRevealScene({ reveal }: { reveal: WishRevealProjection }) {
+export function WishRevealScene({ reveal }: { reveal: WishRevealProjection | Scene }) {
+  if (reveal.schemaVersion === 2) return valid(reveal) ? <Runtime key={reveal.eventId} scene={reveal}/> : <p role="alert">Không thể hiển thị Wish.</p>;
   const perfect = reveal.pulls.some((pull) => pull.revealKind === "PERFECT_MEMORY");
   const featured = reveal.pulls.some((pull) => pull.revealKind === "FEATURED_MEMORY" || pull.revealKind === "PERFECT_MEMORY");
   const lastPull = reveal.pulls.at(-1);

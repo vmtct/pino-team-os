@@ -19,12 +19,14 @@ export default function HistoricalLessonReview({centerId,route}:{centerId:string
   setOpened("");setState({key,phase:"loading"});
   if(window.location.hostname!=="tos.staging.pinohouse.art"){setState({key,phase:"denied"});return}
   const query=new URLSearchParams({mode:"fixture",centerId,runningClassId,localDate});
+  const pilot=new URLSearchParams(window.location.search).get("lessonPilot");
+  if(pilot!==null)query.set("pilot",pilot);
   void fetch("/api/workforce/lesson-review?"+query,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal})
    .then(async response=>{
     if(!response.ok)throw Error("Denied");
     const result=await response.json() as {data?:{admitted?:boolean;lesson?:LessonRef}};
     const l=result.data?.lesson;
-    if(result.data?.admitted!==true||!l||l.centerId!==centerId||l.runningClassId!==runningClassId||l.localDate!==localDate||l.teachingContextKey!==teachingContextKey||!l.assignmentId||!l.missionId||!l.studentId||typeof l.name!=="string"||!/^(\[QA\b|QA\b)/.test(l.name))throw Error("Scope mismatch");
+    if(result.data?.admitted!==true||!l||l.centerId!==centerId||l.runningClassId!==runningClassId||l.localDate!==localDate||l.teachingContextKey!==teachingContextKey||!l.assignmentId||!l.missionId||!l.studentId||typeof l.name!=="string"||(!pilot&&!/^(\[QA\b|QA\b)/.test(l.name)))throw Error("Scope mismatch");
     if(!controller.signal.aborted)setState({key,phase:"ready",lesson:l});
    }).catch(()=>{if(!controller.signal.aborted)setState({key,phase:"denied"})});
   return ()=>controller.abort();

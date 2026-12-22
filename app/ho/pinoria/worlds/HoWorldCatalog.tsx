@@ -1,4 +1,5 @@
 "use client";
+import {GardenEntry} from "@/app/garden/GardenEntry";
 /** PAP-2096 / PAP-8 — native S2 Create/View, retaining admitted S1 shell and legacy list/detail. */
 import {useContext,useEffect,useRef,useState} from "react";
 import {TddHostMenu} from "@/app/components/workspace-adapters/SurfaceWorkspace";
@@ -14,7 +15,7 @@ const legacyModule=hoA1Modules.worlds;
 type Mode="create"|"view"|"detail"|null;
 const detailTab=()=>{const t=new URL(location.href).searchParams.get("tab");return t&&["overview","scenes","preview","history"].includes(t)?t:null};
 export type WorldPreviewBoundary={transport:typeof fetch;readRef:()=>{id:string|null;tab:string|null};writeRef:(id:string|null,tab?:string,push?:boolean)=>void};
-export function HoWorldCatalog({canManage,preview}:{canManage:boolean;preview?:WorldPreviewBoundary}){
+export function HoWorldCatalog({canManage,preview,gardenEnabled=false}:{gardenEnabled?:boolean;canManage:boolean;preview?:WorldPreviewBoundary}){
  const menu=useContext(TddHostMenu);
  const [rows,setRows]=useState<BoRecord[]>([]),[load,setLoad]=useState("loading"),[refresh,setRefresh]=useState(0);
  const [tab,setTab]=useState("overview");const [mode,setMode]=useState<Mode>(null),[selected,setSelected]=useState<BoRecord|null>(null),[notice,setNotice]=useState("");
@@ -42,7 +43,7 @@ export function HoWorldCatalog({canManage,preview}:{canManage:boolean;preview?:W
  function reload(){setLoad("loading");setRefresh(x=>x+1);}
  if(mode==="detail"&&selected)return <HoWorldRuntimeDetail key={selected.id} record={selected} tab={tab} onTab={t=>{setTab(t);writeRef(selected.id,t,true)}} canManage={canManage} previewTransport={preview?.transport} onBack={()=>{setMode("view");writeRef(selected.id)}} onConfirmed={row=>{setSelected(row);setRows(old=>old.map(r=>r.id===row.id?row:r))}}/>;
  return <section id="list-screen" data-pap2096-native-dsa="">
-  <div className="page-heading"><div className="page-heading-left">{menu("menu-btn")}<h1>Danh mục thế giới</h1></div><div className="heading-actions">{!preview&&canManage&&load==="ready"&&<button id="add-record" type="button" className="primary-btn" onClick={e=>{opener.current=e.currentTarget;setNotice("");setSelected(null);setMode("create");}}>Tạo World</button>}</div></div>
+  <div className="page-heading"><div className="page-heading-left">{menu("menu-btn")}<h1>Danh mục thế giới</h1></div><div className="heading-actions">{gardenEnabled&&!preview&&load==="ready"&&<GardenEntry surface="ho"/>}{!preview&&canManage&&load==="ready"&&<button id="add-record" type="button" className="primary-btn" onClick={e=>{opener.current=e.currentTarget;setNotice("");setSelected(null);setMode("create");}}>Tạo World</button>}</div></div>
   {notice&&<p role="status" className="settings-hint">{notice}</p>}
   {load!=="ready"&&load!=="loading"&&<div role="alert">{load} <button type="button" className="secondary-btn" onClick={reload}>Thử lại</button></div>}
   <BoDataTable legacyStyles minimal module={legacyModule} rows={rows} loadState={load} value={table} update={next=>{setTable(s=>({...s,...next}));setPage(1)}} page={page} setPage={setPage} onOpen={choose} selected={selected?.id} onSettings={()=>{}} filterOpen={filter} setFilterOpen={setFilter} views={views} changeViews={setViews} activeView={activeView} applyView={v=>{setTable(v?.state??defaultTable(legacyModule.fields));setActiveView(v?.id??null);setPage(1)}} reset={()=>{setTable(defaultTable(legacyModule.fields));setPage(1)}} undo={()=>{}} canUndo={false}/>

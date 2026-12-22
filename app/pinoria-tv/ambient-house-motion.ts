@@ -79,7 +79,7 @@ function laneCapacity(lane: AmbientLane) {
 
 function activityDurationMs(id: string, state: "walk" | "idle", epoch: number) {
   const seed = hash(`${id}:${state}:${epoch}`);
-  return state === "walk" ? 1200 + (seed % 2800) : 600 + (seed % 800);
+  return state === "walk" ? 3000 + (seed % 4001) : 500 + (seed % 1501);
 }
 
 function usableLanes(graph: AmbientMotionGraph) {
@@ -245,15 +245,18 @@ function pathIsClear(path: readonly { x: number; y: number }[], agents: readonly
 }
 
 function furthestClearX(currentX: number, proposedX: number, y: number, agents: readonly AmbientAgent[], agentId: string) {
+  // Slots can start exactly MIN_GAP_PX apart, inside the rounding buffer.
+  // A horizontal step away from a neighbour only increases their separation.
+  const obstacles = agents.filter((other) => (other.x - currentX) * (proposedX - currentX) > 0);
   const path = (x: number) => [{ x: currentX, y }, { x, y }];
-  if (currentX === proposedX || pathIsClear(path(proposedX), agents, agentId)) return proposedX;
+  if (currentX === proposedX || pathIsClear(path(proposedX), obstacles, agentId)) return proposedX;
   let safe = currentX;
   let low = 0;
   let high = 1;
   for (let attempt = 0; attempt < 16; attempt += 1) {
     const ratio = (low + high) / 2;
     const x = currentX + (proposedX - currentX) * ratio;
-    if (pathIsClear(path(x), agents, agentId)) {
+    if (pathIsClear(path(x), obstacles, agentId)) {
       safe = x;
       low = ratio;
     } else {
@@ -385,7 +388,7 @@ function createAmbientAgentAtSlot(id: string, slot: AmbientPlacementSlot): Ambie
     x: slot.x,
     y: slot.y,
     direction: seed % 2 === 0 ? 1 : -1,
-    speed: 18 + (seed % 15),
+    speed: 60 + (seed % 31),
     depth: slot.lane.midLayer,
     motionState: "walk" as const,
     activityEpoch: 0,
@@ -623,6 +626,17 @@ export function stepAmbientAgents(
       };
     }
   }
+  // A blocked walker must yield even if a connector reservation or the
+  // final pairwise safety check rolled back its proposed step.
+  next.forEach((agent, index) => {
+    const before = previous[index]!;
+    if (!elapsed || agent.motionState !== "walk" || agent.connectorId || before.connectorId ||
+        options.departingIds?.has(agent.id) || options.frozenIds?.has(agent.id) ||
+        Math.abs(agent.x - before.x) > 0.001) return;
+    agent.direction = before.direction === 1 ? -1 : 1;
+    agent.targetConnectorId = undefined;
+    agent.connectorCooldownMs = Math.max(agent.connectorCooldownMs ?? 0, 1500);
+  });
   for (const agent of next) {
     if (!agent.connectorId) agent.x = Math.round(agent.x * 1_000_000) / 1_000_000;
   }

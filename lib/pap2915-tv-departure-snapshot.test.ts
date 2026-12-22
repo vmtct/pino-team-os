@@ -24,3 +24,12 @@ test("disconnect, superseding presence and scope changes fail closed",()=>{
  assert.equal(activeDepartureDisplay(s,{...scene,id:"43"},scope),undefined);
  assert.equal(activeDepartureDisplay(s,{...scene,sourceId:"new"},scope),undefined);
 });
+test("Reception Farewell keeps decoded FACE only within the same display session",()=>{
+ const key=JSON.stringify(["display","reception","a"]);
+ const snapshot=captureDepartureDisplay(event,{...live,policyRef:key},"cantho",key,now);
+ assert.ok(snapshot);
+ assert.equal(activeDepartureDisplay(snapshot,scene,{...scope,policyRef:key})?.frame,live.frame);
+ for(const policyRef of ["house",JSON.stringify(["display","reception","b"]),JSON.stringify(["display","other","a"])]){
+  assert.equal(activeDepartureDisplay(snapshot,scene,{...scope,policyRef}),undefined);
+ }
+});
