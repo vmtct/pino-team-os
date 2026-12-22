@@ -350,10 +350,12 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
   const key=correctionDraft.key,generation=++correctionGeneration.current;
   setCorrectionDraft(prev=>prev?.key===key?beginCorrectionPhoto(prev,itemId,generation):prev);
   const finish=(data:string|null)=>setCorrectionDraft(prev=>prev?finishCorrectionPhoto(prev,key,itemId,generation,data):null);
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>2*1024*1024){finish(null);return;}
+  // ChecklistCorrectionForm already decoded and normalized this JPEG.
+  // Read its bytes unchanged so that replacing a photo never re-encodes it.
+  if(file.type!=="image/jpeg"||file.size<128||file.size>512000){finish(null);return;}
   const reader=new FileReader();
-  reader.onerror=()=>finish(null);reader.onabort=()=>finish(null);
-  reader.onload=()=>{if(typeof reader.result!=="string"){finish(null);return;}const src=reader.result,image=new Image();image.onload=()=>finish(image.naturalWidth&&image.naturalHeight?src:null);image.onerror=()=>finish(null);image.src=src;};
+  reader.onerror=reader.onabort=()=>finish(null);
+  reader.onload=()=>finish(typeof reader.result==="string"?reader.result:null);
   reader.readAsDataURL(file);
  };
  const submitChecklistCorrection=async()=>{

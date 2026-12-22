@@ -1,4 +1,5 @@
 "use client";
+import { encodeEvidence } from "@/lib/tos-photo-recovery";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createCameraStreamLease } from "@/lib/pap1612-camera-stream";
 import { recoverDesktopUsbCamera } from "@/lib/pap1431-desktop-camera";
@@ -50,8 +51,9 @@ function LiveFrontCameraEvidenceContent({ showConfirmation = false,onChoice,allo
     const context = canvas.getContext("2d");
     if (!context) { setError("Không thể chụp ảnh. Vui lòng thử lại."); return; }
     context.drawImage(video.current, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
-    let captured="";for(const quality of [0.86,0.72,0.58,0.44]){const encoded=canvas.toDataURL("image/jpeg",quality);const payload=encoded.split(",")[1];if(payload&&atob(payload).length<=358400){captured=encoded;break;}}
-    if(!captured){setError("Ảnh vượt giới hạn. Vui lòng chụp lại.");return;}
+    let captured: string;
+    try { captured = encodeEvidence(canvas, "attendance"); }
+    catch (e) { setError(e instanceof Error ? e.message : "Không thể chụp ảnh. Vui lòng thử lại."); return; }
     setError(""); setPhoto(captured); stop();
   }
   function retake() { setPhoto(""); void start(); }
