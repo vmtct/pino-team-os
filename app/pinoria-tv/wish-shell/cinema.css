@@ -1,5 +1,5 @@
-.cinema4{position:absolute;left:50%;top:50%;width:3840px;height:2160px;transform:translate(-50%,-50%) scale(var(--scale4,.5));overflow:hidden;pointer-events:none;z-index:70;isolation:isolate}
-@supports(transform:scale(calc(100vw / 3840px))){.cinema4{transform:translate(-50%,-50%) scale(min(calc(100vw / 3840px),calc(100dvh / 2160px)))}}
+.cinema4{position:absolute;left:50%;top:50%;width:3840px;height:2160px;transform:translate(-50%,-50%) scale(.5);overflow:hidden;pointer-events:none;z-index:70;isolation:isolate}
+/* House owns the viewport transform. Its logical stage is 1920 x 1080. */
 .cinema4 video,.flash4{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
 .cinema4[data-step=base] video:first-child,.cinema4[data-step=join] video:last-of-type,.cinema4[data-step=end] video:last-of-type{opacity:1}
 .cinema4[data-step=base] .flash4{background:white;animation:lift4 .2s both}

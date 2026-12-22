@@ -11,7 +11,7 @@ test('ordered batch allows repeated items and picks one ending',()=>{
  assert.equal(movie({...scene,outcomes:scene.outcomes.slice(0,2)})?.ending,url+'4.mp4')
  assert.equal(movie({...scene,outcomes:scene.outcomes.slice(0,1)})?.ending,url+'3.mp4')
  assert.deepEqual(scene.outcomes.map(o=>o.rarity),ranks)
- assert.equal(duration(scene),22000+6000+4*1150+4*1800+2*3000)
+ assert.equal(duration(scene),26000+6000+4*1150+4*1800+2*3000)
 })
 test('scope, ordinal, count and per-copy identity',()=>{
  assert.equal(valid(scene,'other'),false)

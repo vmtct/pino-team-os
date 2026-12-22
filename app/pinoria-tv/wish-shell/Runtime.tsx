@@ -10,7 +10,7 @@ export function Runtime({scene}:{scene:Scene}){
  const finish=useCallback(()=>set(null),[])
  const [skip,show]=useState(false)
  useEffect(()=>{warm([...scene.catalog,...scene.layers])},[scene])
- useEffect(()=>{if(job){const timer=setTimeout(finish,22000);return ()=>clearTimeout(timer)}},[job,finish])
+ useEffect(()=>{if(job){const timer=setTimeout(finish,26000);return ()=>clearTimeout(timer)}},[job,finish])
  return <div className="tvWish" style={{position:'absolute',inset:0,zIndex:90,display:'grid',alignItems:'center',overflow:'hidden'}}>
  <AudioGate/>
  {job?<><Cinema job={job} finish={finish}/><button style={{position:'absolute',right:'4%',top:'4%',zIndex:99}} onClick={()=>{show(true);finish()}}>Bỏ qua</button></>:<WishReveal receipt={scene} p={scene} summaryOnly={skip}/>}
