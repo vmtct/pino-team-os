@@ -1,4 +1,5 @@
 "use client";
+import { prepareEvidence } from "@/lib/tos-photo-recovery";
 // PAP-2439: actual admitted requirements use the same native form as M1.
 // This component does not create a receipt or send requests; its parent
 // supplies the existing scoped Core confirmation callback.
@@ -22,18 +23,11 @@ export function RuntimeClassOpeningChecklistPanel({scope,requirements,admitted,b
   const next=beginChecklistPhoto(current.current,itemId);
   update(next.draft);setLocalError("");
   const finish=(data:string|null)=>{if(!mounted.current)return;const value=finishChecklistPhoto(current.current,next.selection,data);if(value!==current.current)update(value);};
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>2*1024*1024){finish(null);return;}
-  const reader=new FileReader();
-  reader.onerror=()=>finish(null);
-  reader.onabort=()=>finish(null);
-  reader.onload=()=>{
-   if(!mounted.current)return;
-   if(typeof reader.result!=="string"){finish(null);return;}
-   const src=reader.result,image=new Image();
-   image.onload=()=>finish(image.naturalWidth&&image.naturalHeight?src:null);
-   image.onerror=()=>finish(null);image.src=src;
-  };
-  reader.readAsDataURL(file);
+  void prepareEvidence(file, "checklist").then(finish, error => {
+   const previous = current.current;
+   finish(null);
+   if(mounted.current && previous !== current.current) setLocalError(error instanceof Error ? error.message : "Không đọc được ảnh.");
+  });
  };
  const view=checklistDraftView(draft);
  return <ChecklistOpeningForm styles={styles} slot={slot} rows={view.rows} sample={false} admitted={valid} busy={busy} overCapacity={view.overCapacity} error={error||localError} onTick={(itemId,checked)=>{if(valid&&!busy){update(tickChecklistItem(current.current,itemId,checked));setLocalError("");}}} onPhoto={photo} onConfirm={()=>{if(!valid||busy)return;try{onConfirm(checklistDraftAnswers(current.current,scope,requirements));}catch{setLocalError("Checklist đã thay đổi hoặc chưa đủ yêu cầu. Kiểm tra lại.");}}} onCancel={onCancel}/>;
