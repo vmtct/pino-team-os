@@ -21,4 +21,4 @@ export function movie(r:Scene){
  const base=r.film?.base,ending=r.film?.endings?.[star]
  return base&&ending&&asset(base)&&asset(ending)&&[base,ending].every(v=>/\.(mp4|webm)$/i.test(v))?{base,ending}:null
 }
-export function duration(r:Scene){return (movie(r)?22000:0)+6000+r.outcomes.reduce((t,x)=>t+[1150,1800,3000][x.rarity-3],0)}
+export function duration(r:Scene){return (movie(r)?26000:0)+6000+r.outcomes.reduce((t,x)=>t+[1150,1800,3000][x.rarity-3],0)}
