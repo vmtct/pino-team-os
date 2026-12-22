@@ -1,16 +1,13 @@
 "use client";
 /* PAP-2904 Sky Garden. Isolated Staging presentation, no live commands. */
 import {baseline,bindVisual,parseVisual} from "./visual";
-import {useState} from "react";
+import {makeScene,mountHarvest} from "./harvest.mjs";
+import {plantKeys,potKeys} from "./visual";
+import {useEffect,useRef,useState} from "react";
 import data from "./chromia.json";
 import "./garden.css";
 
 const plants=data.plants.filter(p=>p.art);
-// Verified visually on i3. The two S9 binaries are mislabeled. Preserve original IDs and R2.
-function cropIcon(id:string){
- const key=id==="B08"?"B23":id==="B23"?"B08":id;
- return plants.find(v=>v.id===key)?.art?.crop;
-}
 const phases=["Hạt giống","Cây mầm","Cây non","Đang lớn","Trưởng thành","Tái sinh"];
 const experts=[data.art["expert.butterfly-girl"],data.art["expert.star-boy"]];
 import {arrivalSnapshot} from "./snapshot";
@@ -54,6 +51,23 @@ function Scene({slots,tv,selected,onPick,visual}:{visual:Bound;slots:Slot[];tv:b
  </button>})}</div>})}
  </div>
 }
+function Harvest({visual,slots,bag,ho,weather,glow,gift}:{visual:Bound;slots:Slot[];bag:number[];ho:boolean;weather:boolean;glow:boolean;gift:boolean}){
+ const ref=useRef<HTMLCanvasElement>(null);
+ const [state,set]=useState("loading");
+ useEffect(()=>{
+  const canvas=ref.current!;
+  const plots=slots.map(s=>({key:s.open&&s.plant>=0?plantKeys[s.plant]:undefined,pot:potKeys[s.pot],
+   mutation:glow?"gold":"",phase:["seed","seedling","seedling","growing","mature","regrowing"][s.phase]}));
+  const inventory=Object.fromEntries(plants.map((p,i)=>["crop."+p.id,bag[i]]));
+  const scene=makeScene(visual.v,plots,inventory,ho,weather,gift);
+  return mountHarvest(canvas,visual.v,scene,()=>set("ready"),()=>set("error"))
+ },[visual,slots,bag,ho,weather,glow,gift]);
+ return <>
+ <canvas ref={ref} width={1920} height={1080} data-state={state} aria-label="Vườn Mây · Đội hình và Nhà kho" style={{width:"100%",height:"100%",display:"block"}}/>
+ {state!=="ready"&&<div className="sg-gift" role="status">{state==="loading"?"Đang tải Chromia…":"Không tải được hình ảnh. Hãy mở lại Harvest TV."}</div>}
+ {!ho&&state==="ready"&&gift&&<div className="sg-welcome-gift">Quà chào mừng<img alt="" src={plants[0].art!.urls[0]}/>Hạt giống × 1</div>}
+ </>
+}
 export function Garden({surface}:{surface:"ho"|"bo"|"tos"}){
  const [slots,setSlots]=useState(makeSlots),[idx,pick]=useState(0),[mode,setMode]=useState("desk");
  const [query,search]=useState(""),[id,choose]=useState("B01"),[candidate,select]=useState(1);
@@ -89,37 +103,13 @@ export function Garden({surface}:{surface:"ho"|"bo"|"tos"}){
  }
  const [visual,show]=useState(baseline);
  const [feedback,report]=useState("");
- const h=visual.v.harvest;
- const unit=(x:number)=>x/19.2+"cqw";
- const panel=(x:number)=>({
-  left:pct((x-h.panelW/2)/19.2),top:pct((h.panelY-h.panelH/2)/10.8),
-  width:pct(h.panelW/19.2),height:pct(h.panelH/10.8),borderRadius:unit(h.radius),
-  background:h.panelColor+Math.round(h.opacity*2.55).toString(16).padStart(2,"0"),
-  borderWidth:unit(h.border),borderColor:"#f8dda4bd",fontSize:unit(h.labelSize)
- });
  const scene=<div className={"sg-sky"+(weather?" rain":"")+(glow?" glow":"")}><Scene visual={visual} slots={slots} tv={tv} selected={wide?-1:idx} onPick={wide?()=>{}:focus}/></div>;
  const view=(value:string,label:string)=><button aria-pressed={mode===value} onClick={()=>{if(tv&&value!=="tv")welcome(false);setMode(value);confirm(false);move(null)}}>{label}</button>;
  const phaseControls=<div className="sg-buttons">{phases.map((name,i)=><button key={name} disabled={!p||!s.open||s.locked||i===5&&!p.cycle} aria-pressed={s.phase===i} onClick={()=>patch({phase:i})}>{name}</button>)}</div>;
  return <section className={"sg "+(wide?"sg-full":"")} aria-label="Sky Garden" onKeyDown={e=>{if(e.key==="Escape")setMode("desk")}}>
  <header><div><small>PINORIA　 /　 CHROMIA　 ·　 DỮ LIỆU THỬ · KHÔNG LƯU</small><h2>{ho?"Thư viện cây":bo?"Vườn Mây":"Chăm vườn"}</h2></div>
  <nav>{view("desk",ho?"Danh mục":"Quản lý")}{view("monitor","Monitor")}{view("tv","Harvest TV")}</nav></header>
- {wide?<div className={tv?"sg-tv":"sg-monitor"}>{scene}
- {tv&&<><h1 style={{left:pct(visual.v.harvest.titleX/19.2),top:pct(visual.v.harvest.titleY/10.8),width:pct(visual.v.harvest.titleWidth/19.2),transform:"translateX(-50%)",fontSize:visual.v.harvest.titleSize/19.2+"cqw",fontFamily:visual.v.harvest.font,color:visual.v.harvest.titleColor}}>{visual.v.harvest.title||"Vườn Mây"}</h1><div className="sg-welcome">✦　Chào mừng đến Chromia　✦</div>{bag.map((n,i)=>n>0&&<img className="sg-flight" key={i} alt="" src={cropIcon(plants[i].id)} style={{animationDelay:((gift?2.3:0)+h.start+i*h.stagger/1000)+"s",animationDuration:h.flight+"ms",width:unit(h.icon),top:pct(29+i*6)}}/>)}<aside style={panel(h.leftX)}><strong>Đội hình</strong>
- {visual.lanes.map((l,i)=>{
-  const n=i as 0|1|2|3;
-  return <div key={i} style={{maxHeight:unit(h.rowGap)}}>
-   <img src={experts[i%2]} alt="" style={{transform:`translate(${unit(h.expertX)},${unit(h.expertY)}) scale(${h.expertScale/100})`,filter:`drop-shadow(0 0 ${unit(h.aura*(l.auraCalibration?.scale??1)*.15)} #ffe69e)`}}/>
-   <span>{h[`name${n}`]}<small>★ {h[`rank${n}`]} · Tầng {i+1}</small></span>
-  </div>
- })}</aside>
- <aside className="sg-bag" style={panel(h.rightX)}><strong>Nhà kho</strong>
- <section className="sg-cells" style={{gridTemplateColumns:`repeat(${h.columns},minmax(0,1fr))`,gridAutoRows:unit(h.cell)}}>
- {Array.from({length:Math.max(plants.length,h.rows*h.columns)},(_,i)=>{
-  const a=plants[i];
-  return <div key={i}>{a&&<><img src={cropIcon(a.id)} alt={a.name}/><b>×{bag[i]}</b></>}</div>
- })}
- </section></aside>
- <div className="sg-gift" role="status">{notice||"Đã nhận sản phẩm khi check-in"}</div>{gift&&<div className="sg-welcome-gift">Quà chào mừng<img alt="" src={plants[0].art!.urls[0]}/>Hạt giống × 1</div>}</>}
+ {wide?<div className={tv?"sg-tv":"sg-monitor"}>{tv?<Harvest visual={visual} slots={slots} bag={bag} ho={ho} weather={weather} glow={glow} gift={gift}/>:scene}
  </div>:ho?<div className="sg-grid"><div>
  <details><summary>Cấu hình Chromia</summary>
  <label>Xem trước JSON Studio<input type="file" accept=".json,application/json" onChange={async e=>{
