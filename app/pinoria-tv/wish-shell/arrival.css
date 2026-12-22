@@ -1,0 +1,19 @@
+.arrival36{position:absolute;inset:0;z-index:95;overflow:hidden;pointer-events:none;animation:shade36 2.2s var(--lag) both}
+.arrival36.fade{animation:fade36 .2s ease-out forwards;background:white}
+.path36,.bloom36{position:absolute;left:50%;top:50%}
+.path36{animation:rise36 2.2s var(--lag) both}
+.path36 svg{position:absolute;left:-135px;top:-135px;width:270px;filter:drop-shadow(0 0 12px #2fffff) drop-shadow(0 0 44px #06faff)}
+.comet36{position:absolute;left:-34px;top:0;width:68px;height:580px;background:linear-gradient(#eaffff,#00fffba6,transparent);clip-path:polygon(0 0,100% 0,50% 100%);animation:tail36 2.2s var(--lag) both}
+.ring36{position:absolute;inset:-150px;border:4px solid #baffff;box-shadow:0 0 24px cyan,inset 0 0 12px cyan;border-radius:50%;animation:ring36 .76s calc(var(--lag) + .92s) both}
+.echo36{animation-delay:calc(var(--lag) + 1.12s)}
+.path36 i{position:absolute}.path36 b{position:absolute;width:14px;height:14px;background:#eeffff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:dust36 2.2s var(--lag) both}
+.bloom36{margin:-180px;width:360px;height:360px;border-radius:50%;background:radial-gradient(white 38%,#caffff 53%,#16ffff80 67%,transparent 71%);animation:white36 2.2s var(--lag) both}
+@keyframes shade36{0%{background:transparent}22%{background:#00252b55}88%,100%{background:#001a27bb}}
+@keyframes rise36{0%,17%{transform:translate(0,730px) scale(.38) rotate(-18deg)}32%{transform:translate(-70px,140px) rotate(-12deg)}47%{transform:translateY(-28px)}64%{transform:translateY(4px) rotate(14deg)}90%,100%{transform:translate(var(--dx),var(--dy)) scale(.9)}}
+@keyframes tail36{0%,30%{opacity:.9}49%,100%{opacity:0;transform:scaleY(.1)}}
+@keyframes ring36{from{transform:scale(.5);opacity:0}26%{opacity:.85}to{opacity:0;transform:scale(2.6)}}
+@keyframes dust36{0%,38%{opacity:0;transform:translateY(70px)}65%{opacity:1;transform:translateY(var(--rad))}92%,100%{transform:translateY(0);opacity:0}}
+@keyframes white36{0%,65%{opacity:0;transform:scale(.1)}89%{opacity:.87;transform:translate(var(--dx),var(--dy)) scale(.76)}100%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(24)}}
+@keyframes fade36{to{opacity:0}}
+
+.arrival36.fade>*{display:none}.arrival36.white{background:white!important}.arrival36.white>*{visibility:hidden}
