@@ -8,3 +8,14 @@
 
 .cinema4[data-step=join] .wave41{position:absolute;z-index:2;left:50%;top:55%;width:560px;height:560px;border-radius:50%;background:radial-gradient(closest-side,transparent 65%,#82ffe925 81%,#ccfff962 89%,#50ebed22 94%,transparent 100%);mask-image:radial-gradient(closest-side,transparent 72%,black 90%,transparent 100%);animation:wave41 .65s ease-out both}
 @keyframes wave41{from{transform:translate(-50%,-50%) scale(.2);opacity:0}26%{opacity:.92}to{transform:translate(-50%,-50%) scale(9);opacity:0}}
+
+/* Arrival and reveal retain the House. Skip/unmount restores it without a timer. */
+main:has(.cinema4:is([data-step=base],[data-step=join],[data-step=end])) [data-house-ambient-layer] {
+  content-visibility: hidden;
+  visibility: hidden;
+}
+.cinema4 video { will-change: opacity; transform: translateZ(0); }
+.cinema4[data-step=mask] video,
+.cinema4[data-step=base] video:last-of-type { opacity: .001; }
+.cinema4 .flash4, .cinema4 .wave41 { will-change: transform, opacity; }
+.cinema4[data-step=base]:not([data-running]) .flash4 { animation: none; opacity: 1; }

@@ -135,7 +135,7 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     </div>;
   };
 
-  return <div className={styles.viewport} aria-label={`${actors.length} actors moving in Pinoria House`}>
+  return <div data-house-ambient-layer="" className={styles.viewport} aria-label={`${actors.length} actors moving in Pinoria House`}>
     <img className={`${styles.houseLayer} ${styles.back}`} src={HOUSE_ASSETS.back} alt="" />
     <div className={`${styles.agentPlane} ${styles.behind}`}>{behind.map(renderAgent)}</div>
     <img className={`${styles.houseLayer} ${styles.mid}`} src={HOUSE_ASSETS.mid} alt="" />
