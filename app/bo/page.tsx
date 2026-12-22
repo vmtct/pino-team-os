@@ -1,3 +1,6 @@
+import {unscheduledBoTarget,unscheduledReviewUrl,type UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
+import {authorizeBoEvidenceRuntime,type BoEvidenceRuntimeEnv} from "@/lib/pap1432-bo-evidence-admission.server";
+import {CAMERA_STAGE_HOST} from "@/lib/pap1612-camera-stage-route";
 import {subscriptionReviewQuery} from "./bills/bills-review-admission";
 import type {BoReadEnv} from "@/lib/bo-read-handler";
 import { notFound, redirect } from "next/navigation";
@@ -15,6 +18,18 @@ import {assignmentStageReviewEnabled,assignmentStageReviewRequested,assignmentSt
 
 export default async function BoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
+  if(query.module==="timekeeping"&&query.unscheduledReview==="pap2906"){
+    const incoming=new Headers(await headers());
+    if(incoming.get("host")!==CAMERA_STAGE_HOST.BO)notFound();
+    const {env}=await getCloudflareContext({async:true}) as unknown as {env:BoEvidenceRuntimeEnv&UnscheduledReviewEnv};
+    const target=unscheduledBoTarget(query,env);
+    if(!target)notFound();
+    const runtime=unscheduledReviewUrl(new URL(target,"https://"+CAMERA_STAGE_HOST.BO));
+    if(!runtime)notFound();
+    const proof=await authorizeBoEvidenceRuntime(runtime,incoming,env).catch(()=>null);
+    if(!proof||proof.centerId!==query.centerId)notFound();
+    redirect(target);
+  }
   const review = subscriptionReviewQuery(query);
   if (review) {
     const {authorizeBillsReview} = await import("./bills/bills-review-admission.server");

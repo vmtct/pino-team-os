@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {issuedBillTarget,issuedBillQuery,parseIssuedBillRow,parseIssuedBillPage,parseSubscriptionBillRelation} from "./bo-issued-bill-contract";
 const id=(n:number)=>`019a0000-0000-7000-8000-${String(n).padStart(12,"0")}`;
@@ -78,4 +79,36 @@ test("BFF denies missing auth, foreign host or origin, non-GET and mismatched sc
  assert.equal((await handleBoIssuedBillRequest(request(undefined,undefined,"POST"),env)).status,405);
  assert.equal((await handleBoIssuedBillRequest(request(undefined,"centerId="+id(9)),env)).status,400);
  assert.equal(calls.length,0);
+});
+
+test("issued ledger follows complete pages and rejects overlap",async()=>{
+ const {loadIssuedLedger}=await import("../app/bo/bills/issued-bill-provider");
+ const run=(last:number)=>loadIssuedLedger(center,async url=>{
+  const after=new URL(String(url),"https://local.invalid").searchParams.get("after");
+  if(after)assert.equal(after,"ISSUED~"+at+"~"+id(101));
+  return Response.json({data:{scopeCenterId:center,coverage:"CENTER_BOUND_ISSUED_SUBSCRIPTION_BILLS",snapshot:"SINGLE_SQL_STATEMENT",items:after?[{...row,billId:id(last)}]:Array.from({length:100},(_,i)=>({...row,billId:id(200-i)})),hasMore:!after,nextCursor:after?null:"ISSUED~"+at+"~"+id(101)}});
+ },new AbortController().signal);
+ assert.equal((await run(100)).length,101);
+ await assert.rejects(run(101));
+});
+test("independent Sale opens without Draft and rejects unrelated reverse BillItem",async()=>{
+ const {createIssuedBillSource}=await import("../app/bo/bills/issued-bill-provider");
+ const scope={surface:"BO" as const,centerId:center},signal=new AbortController().signal;
+ const fetcher:typeof fetch=async url=>{
+  const path=String(url);
+  if(path.includes("/subscription-bills/"))return Response.json({data:{scopeCenterId:center,subscriptionId:id(8),items:[]}});
+  if(path.includes("/issued-bill-table/"))return Response.json({data:row});
+  assert.equal(path,"/api/bo/billing/bills/"+billId);
+  return Response.json({data:{bill:{id:billId,payerParentUserId:payer,version:1,dueOn:null,updatedAt:at},items:[{id:id(7),billId,studentProfileId:student,subscriptionId:id(8),quantity:1,descriptionSnapshot:"Course",unitPriceMinor:100}],transactions:[],netAmountMinor:100,balanceMinor:100,collectedAmountMinor:0}});
+ };
+ const source=createIssuedBillSource();
+ assert.equal((await source.provider.detail(billId,scope,fetcher,signal))?.row.id,billId);
+ assert.equal(source.lookup(billId,true)?.lines[0]?.target,undefined);
+ assert.equal(await createIssuedBillSource({itemId:id(7),subscriptionId:id(8)}).provider.detail(billId,scope,fetcher,signal),null);
+});
+
+test("native Subscription Detail binds reverse BillItems to the exact selected Center and record",()=>{
+ const native=readFileSync("app/bo/subscriptions/SubscriptionDirectoryDsa.tsx","utf8");
+ assert.ok(native.includes('detailTab==="Detail"&&detail.row.centerId===centerId?<SubscriptionBillItems key={centerId+":"+detail.id} centerId={centerId} subscriptionId={detail.id}/>:null'));
+ assert.equal(native.split("<SubscriptionBillItems ").length,2);
 });

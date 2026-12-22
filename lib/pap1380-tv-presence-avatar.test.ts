@@ -67,3 +67,10 @@ test("all equipped effects preserve order and opacity while calibration referenc
  assert.deepEqual(result.layers.map(l=>l.slot),["AURA_GROUND","AURA_BACK","BACK","OUTFIT","HAIR","FACE","HEADWEAR","PATH_MARK"]);
  assert(result.layers.every(l=>l.opacity===1));
 });
+
+test("PAP-2936 Center parity requires an exact policy match",()=>{
+ const centerId=id(8),policyRef="tvp2-house-ambient-"+centerId;
+ assert(avatarFrameUrl({...scope,centerId,policyRef}));
+ assert.equal(avatarFrameUrl({...scope,centerId}),null);
+ assert(!canReadTvAvatar("bad","tvp2-house-ambient-bad","tos.staging.pinohouse.art"));
+});

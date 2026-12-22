@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import {readReceptionDay,receptionShiftActivity,receptionShiftScope,type ReceptionDayReadModel} from "@/lib/tos-reception-day-api";
 import {unavailableOpsReadModel} from "@/lib/tos-ops-v4-view-model";
 import type { Assignment, TimekeepingSession } from "@/lib/workforce-api";
-import { ownReceptionAssignments } from "@/lib/tos-vnext-reception";
+import { ownReceptionAssignments, receptionSlots } from "@/lib/tos-vnext-reception";
 import ReceptionV4Presentation from "./ReceptionV4Presentation";
 import { OpenStudioReceptionPanel } from "./OpenStudioReceptionPanel";
 import { ReceptionHouseCheckIn } from "./ReceptionHouseCheckIn";
@@ -53,14 +53,14 @@ export function TosVNextReception({
     void readReceptionWishCount(centerId,workDate,c.signal).then(count=>{if(!c.signal.aborted)setWishSnapshot({key:wishKey,count});}).catch(()=>{if(!c.signal.aborted)setWishSnapshot({key:wishKey,count:null});});
     return ()=>c.abort();
   },[wishEnabled,centerId,workDate,wishKey]);
-  const [snapshot,setSnapshot]=useState<{key:string;day:ReceptionDayReadModel|null}|null>(null);
+  const [snapshot,setSnapshot]=useState<{key:string;loadedAt?:Date;day:ReceptionDayReadModel|null}|null>(null);
   const key=JSON.stringify([centerId,workDate,revision]);
   const refresh=useCallback(()=>setRevision(v=>v+1),[]);
   useEffect(()=>{
     if(!centerId||!workDate)return;
     const controller=new AbortController();
     void readReceptionDay(centerId,workDate,controller.signal).then(day=>{
-      if(!controller.signal.aborted)setSnapshot({key,day});
+      if(!controller.signal.aborted)setSnapshot({key,day,loadedAt:new Date()});
     }).catch(()=>{if(!controller.signal.aborted)setSnapshot({key,day:null});});
     return ()=>controller.abort();
   },[centerId,workDate,key]);
@@ -87,8 +87,7 @@ export function TosVNextReception({
     profileLabel={profileLabel}
     workDate={workDate}
     shiftTime={shiftTime}
-    slots={Array.from(new Map(today.map(a=>[a.shiftTemplateId,{centerId,workDate,shiftTemplateId:a.shiftTemplateId,
-      label:(a.shift?.displayLabel??"Ca tiếp tân")+" · "+(a.shift?.startLocalTime??"")+" — "+(a.shift?.endLocalTime??"")}])).values())}
+    slots={receptionSlots(today,day?.timeZone,snapshot?.loadedAt)}
     compactArrivalIntro
     model={model}
     activityLoaded={activity!==null}

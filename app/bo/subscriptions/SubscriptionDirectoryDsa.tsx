@@ -17,6 +17,7 @@ import {defaultTable,type BoRecord,type BoTableState} from "@/lib/bo-registratio
 import type {BoPathProgram} from "@/lib/bo-model";
 import {SubscriptionCreateDrawer} from "./SubscriptionCreateDrawer";
 import {BoSubscriptionEnrollmentTab} from "./BoSubscriptionEnrollmentTab";
+import {SubscriptionBillItems} from "../bills/BoBillReverseLink";
 import {BoSubscriptionDiaryProgress} from "./BoSubscriptionDiaryProgress";
 import {BoSubscriptionSpecialtyTab} from "./BoSubscriptionSpecialtyTab";
 import {BoLinkedSpecialtyDrawer,type LinkedSpecialtyBinding,type LinkedSpecialtySubject} from "./BoLinkedSpecialtyDrawer";
@@ -253,6 +254,7 @@ function ScopedSubscriptions({centerId,centerName,centerSource,menu,enrollmentCo
           fields={nativeSubscriptionModule.fields}
           sections={detailTab==="Detail"?[detailSections[0]]:[detailSections[1]]}
           centerId={centerId} subscriptionId={detail.id} history={detailTab==="Lịch Sử"} onReload={message=>{detailController.current?.abort();setNotice(message);setDrawer(null);setDetail(null);setRevision(n=>n+1);}}/>
+          {detailTab==="Detail"&&detail.row.centerId===centerId?<SubscriptionBillItems key={centerId+":"+detail.id} centerId={centerId} subscriptionId={detail.id}/>:null}
           {detailTab==="Detail"&&detail.row.centerId===centerId?<BoSubscriptionDiaryProgress key={detail.id+":"+centerId} record={detail.row} subscriptionId={detail.id} centerId={centerId}/>:null}</> : detailTab==="Chuyên đề" ?
         <BoSubscriptionSpecialtyTab key={detail.id+":"+centerId} subscriptionId={detail.id} centerId={centerId} centerReady={detail.row.centerId===centerId} linkedSpecialty={linkedSpecialty??runtimeLinked}/> :
         detailTab==="Enrollment"&&detail.row.centerId===centerId ?

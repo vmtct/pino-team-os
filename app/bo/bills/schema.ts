@@ -68,8 +68,8 @@ export const billDefinition={
 } as const satisfies SurfaceDefinition<F>;
 
 export type BillRow=ModuleRow<F>;
-export function projectBillTable(d:BillTableItem):BillRow {
- return {id:d.draftId,code:unavailableBillCode,parent:billLinkedLabel(d.payerDisplay),students:d.students.map(s=>billLinkedLabel(s.display)).join(", ")||maskedBillIdentity,center:null,
+export function projectBillTable(d:BillTableItem|import("@/lib/bo-issued-bill-contract").IssuedBillRow):BillRow {
+ return {id:d.draftId??d.billId!,code:unavailableBillCode,parent:billLinkedLabel(d.payerDisplay),students:d.students.map(s=>billLinkedLabel(s.display)).join(", ")||maskedBillIdentity,center:null,
  subscriptionCount:d.subscriptionLineCount,total:d.netAmountMinor,collected:d.collectedAmountMinor,balance:d.balanceMinor,
  status:d.status==="DRAFT"?"Bản nháp":d.status,latestPaymentAt:d.latestConfirmedPaymentAt,createdAt:d.createdAt,createdBy:null,updatedAt:null,updatedBy:null,
  due:null,note:null,lines:"Mở chi tiết để xem Subscriptions.",payments:d.status==="DRAFT"?"Bill chưa phát hành.":"Mở chi tiết để tải sổ thanh toán."};
