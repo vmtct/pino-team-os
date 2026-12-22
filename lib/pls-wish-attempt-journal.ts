@@ -9,7 +9,7 @@ function valid(a:unknown):WishAttempt{
  if(typeof key!=="string"||!p||![p.centerId,p.learnerId,p.policyRevisionId,p.bannerRevisionId].every(x=>typeof x==="string"&&id.test(x))||!Number.isSafeInteger(p.count)||p.count<1||p.count>10||!Number.isSafeInteger(p.expectedCost)||p.expectedCost<1||p.expectedCost>1000000)throw Error("Invalid Wish journal");
  return createWishAttempt({centerId:p.centerId,learnerId:p.learnerId,policyRevisionId:p.policyRevisionId,bannerRevisionId:p.bannerRevisionId,count:p.count,expectedCost:p.expectedCost},key);
 }
-const equivalent=(a:WishAttempt,b:WishAttempt)=>a.key===b.key&&a.payload.centerId===b.payload.centerId&&a.payload.learnerId===b.payload.learnerId&&a.payload.policyRevisionId===b.payload.policyRevisionId&&a.payload.bannerRevisionId===b.payload.bannerRevisionId&&a.payload.count===b.payload.count&&a.payload.expectedCost===b.payload.expectedCost;
+export const equivalent=(a:WishAttempt,b:WishAttempt)=>a.key===b.key&&a.payload.centerId===b.payload.centerId&&a.payload.learnerId===b.payload.learnerId&&a.payload.policyRevisionId===b.payload.policyRevisionId&&a.payload.bannerRevisionId===b.payload.bannerRevisionId&&a.payload.count===b.payload.count&&a.payload.expectedCost===b.payload.expectedCost;
 /** Actor must be the current verified principal; only attempt identifiers are stored. One pending attempt per actor on this browser origin. */
 export function indexedWishJournal(actorId:string,factory:IDBFactory=indexedDB):WishAttemptJournal{
  if(!id.test(actorId))throw Error("Invalid Wish principal");
