@@ -51,7 +51,7 @@ export type PinoriaPresentation =
   | {
       id: string;
       kind: "WISH_REVEAL";
-      projection: WishRevealProjection;
+      projection: WishRevealProjection | import("./wish-shell/model").Scene;
       claimedAt: string;
     }
   | {

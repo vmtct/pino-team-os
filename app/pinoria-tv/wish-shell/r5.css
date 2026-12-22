@@ -1,0 +1,15 @@
+.tvWish .wish .arrival{animation:none}
+.tvWish .arrival>img{animation:unveil5 .34s var(--beat) both cubic-bezier(.13,.66,.23,1)}
+.tvWish .arrival>h2,.tvWish .arrival>small,.tvWish .arrival>.stars{animation:label5 .22s var(--beat) both}
+.tvWish .arrival .stars{color:var(--accent)}
+.burst5{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--accent) 46%,transparent),transparent 54%)}
+.burst5 span,.burst5 em{position:absolute;left:50%;top:42%}
+.burst5 span{width:13cqw;height:13cqw;margin:-6.5cqw;background:radial-gradient(white 2%,var(--accent) 50%,transparent 90%);animation:crest5 calc(var(--beat) + .21s) both}
+[data-rank="3"] .burst5 span{border-radius:100% 0 100% 100%;rotate:-45deg;scale:.65}
+[data-rank="4"] .burst5 span{clip-path:polygon(50% 0,96% 50%,50% 100%,4% 50%);background:conic-gradient(from 0deg,white,#bd73ff 25%,#8954fc 26%,#e5baff 50%,white 51%,#a663ff 75%,#eccfff 76%,white)}
+[data-rank="5"] .burst5 span{clip-path:polygon(50% 0,62% 34%,100% 38%,71% 60%,81% 98%,50% 76%,19% 98%,29% 60%,0 38%,38% 34%)}
+.burst5 em:after{content:"";display:block;position:absolute;width:.32cqw;height:2.2cqw;border-radius:100%;background:var(--accent);box-shadow:0 0 .8cqw var(--accent);animation:ray5 .65s var(--beat) both}
+@keyframes ray5{from{opacity:0;transform:translateY(-3cqw)}25%{opacity:1}to{opacity:0;transform:translateY(calc(-1 * var(--reach))) scaleY(.05)}}
+@keyframes crest5{0%{transform:scale(.2);opacity:0}38%,64%{transform:scale(1);opacity:1}100%{transform:scale(2);opacity:0}}
+@keyframes unveil5{0%{filter:brightness(0);transform:translateX(5cqw) scale(.74)}52%{filter:brightness(1.5);transform:scale(1.06)}100%{filter:none;transform:none}}
+@keyframes label5{from{opacity:0;transform:translateY(1cqw)}to{opacity:1;transform:none}}

@@ -1,3 +1,4 @@
+import {valid} from './wish-shell/model';
 import type { PinoriaPresentation } from "./presentation-types";
 
 type Envelope = {
@@ -28,6 +29,7 @@ export async function claimPresentation(centerId: string, apiBase?: string) {
   if (!isValidClaimedTvPresentation(candidate)) {
     throw new Error("Pinoria TV claimed presentation invalid");
   }
+  if(candidate.kind==="WISH_REVEAL" && candidate.projection.schemaVersion===2 && !valid(candidate.projection,centerId)) throw Error("Invalid Wish scope");
   return candidate;
 }
 

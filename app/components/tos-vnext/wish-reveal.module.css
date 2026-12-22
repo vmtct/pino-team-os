@@ -1,1 +1,6 @@
 .revealVideo { width: 100%; max-height: 50vh; }
+
+.crystal{text-align:center;padding:2rem;overflow:hidden}
+.crystal:before{content:"";display:block;width:48px;height:48px;margin:20px auto;transform:rotate(45deg);border:3px solid var(--tos-color-inverse);background:conic-gradient(var(--tos-color-accent-bg),var(--tos-color-accent),var(--tos-color-accent-text),var(--tos-color-accent-bg));box-shadow:0 0 20px var(--tos-color-accent);animation:sendWish 1.55s ease-in both}
+@keyframes sendWish{60%{transform:rotate(135deg) scale(1.2)}100%{transform:translateY(-90px) rotate(225deg) scale(.25);opacity:0}}
+@media(prefers-reduced-motion:reduce){.crystal:before{animation:none}}
