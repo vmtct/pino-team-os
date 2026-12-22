@@ -91,6 +91,10 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   activePresentationIdRef.current = presentation?.id ?? null;
   const runtimeDisplayId=runtimeIdentity?.displayId ?? "";
   const runtimeSessionId=runtimeIdentity?.sessionId ?? "";
+  // Local cache identity only. Never send this key to the staff policy endpoint.
+  const departureScope=runtimeIdentity
+    ? runtimeDisplayId&&runtimeSessionId?JSON.stringify(["display",runtimeDisplayId,runtimeSessionId]):undefined
+    : staffPolicyRef;
   const runtimeDeviceId=runtimeIdentity?.deviceId ?? null;
   const appliedRevision=readAppliedSpatialRevision(spatial);
   const fallbackConfirmed=fallbackProof===centerId+":"+runtimeSessionId&&!spatial.active&&!spatial.pending;
@@ -313,12 +317,12 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     } finally {
       if (generation === houseGeneration.current) housePollInFlight.current = false;
     }
-  }, [apiBase, centerId, policy, staffPolicyRef, revoked]);
+  }, [apiBase, centerId, policy, staffPolicyRef, revoked, departureScope]);
   function enqueuePresenceEvents(events: PresenceEvent[]) {
     const displayTime=Date.now();
     const departureDisplays=new Map(events.map(event=>[event.sequence,captureDepartureDisplay(event,
       liveDepartureFrames.current.get(departureFrameKey(event.pinoriaSelfId,event.sourceType,event.sourceId)),
-      centerId,staffPolicyRef,displayTime)]));
+      centerId,departureScope,displayTime)]));
     setScenes((queue) => [
       ...queue,
       ...events.filter((event,index)=>events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
@@ -510,8 +514,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const sceneActor = scene ? inside.find((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId) ?? null : null;
   const sceneHasMatchingSource = Boolean(scene && sceneActor && actorHasSource(sceneActor, scene.sourceType, scene.sourceId));
   const sceneIsCurrent = !scene || (scene.kind === "departure" && sceneActor && !sceneHasMatchingSource ? false : housePresenceSceneIsCurrent(scene.kind, Boolean(sceneActor), sceneHasMatchingSource));
-  const departureDisplay=activeDepartureDisplay(scene?.departureDisplay,scene,{centerId,policyRef:staffPolicyRef,connected:connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId,current:sceneIsCurrent,now:Date.now()});
-  const sceneExperience=sceneHasMatchingSource?sceneActor?.experience??null:departureDisplay?.experience??null;
+  const departureDisplay=activeDepartureDisplay(scene?.departureDisplay,scene,{centerId,policyRef:departureScope,connected:connected&&!revoked&&fixedCenterId===centerId,current:sceneIsCurrent,now:Date.now()});
+  const sceneExperience=sceneHasMatchingSource?sceneActor?.experience??null:runtimeIdentity?null:departureDisplay?.experience??null;
   const arrivalCompanion = scene?.actorType === "LEARNER" && policy.visibleContext.companion && scene?.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.experience?.companion ?? null : null;
   // Departure context only comes from the matching canonical presence source and policy.
   const departurePath = policy.visibleContext.path && scene?.kind === "departure" && (sceneHasMatchingSource||departureDisplay) && scene.actorType === "LEARNER" ? sceneExperience?.path ?? null : null;
@@ -681,7 +685,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   // exact entry into its short-lived display scene before the next House snapshot removes it.
   useLayoutEffect(()=>{
     const live=new Map<string,LiveDepartureFrame>();
-    if(canonicalTvSurface&&connected&&!revoked&&staffPolicyRef){
+    if(tvAvatar.enabled&&connected&&!revoked&&departureScope){
       const stage=stageRef.current;
       const bounds=stage?.getBoundingClientRect();
       const elements=Array.from(stage?.querySelectorAll<HTMLElement>("[data-ambient-runtime-character]")??[]);
@@ -693,7 +697,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         if(!frame||target?.dataset.suppressed==="true"||!target?.querySelector('[data-character-state="canonical-self"]'))continue;
         const rect=target.getBoundingClientRect();
         const origin=bounds?.width&&bounds.height&&rect.width&&rect.height?{left:((rect.left+rect.width/2-bounds.left)/bounds.width*100)+"%",top:((rect.top+rect.height/2-bounds.top)/bounds.height*100)+"%",width:rect.width*1920/bounds.width+"px",height:rect.height*1080/bounds.height+"px"}:null;
-        live.set(departureFrameKey(actor.pinoriaSelfId,source.sourceType,source.sourceId),{centerId,policyRef:staffPolicyRef,selfId:actor.pinoriaSelfId,actorType:source.actorType,sourceType:source.sourceType,sourceId:source.sourceId,frame,experience:actor.experience,origin});
+        live.set(departureFrameKey(actor.pinoriaSelfId,source.sourceType,source.sourceId),{centerId,policyRef:departureScope,selfId:actor.pinoriaSelfId,actorType:source.actorType,sourceType:source.sourceType,sourceId:source.sourceId,frame,experience:actor.experience,origin});
       }
     }
     liveDepartureFrames.current=live;
