@@ -35,7 +35,8 @@ test("farewell palette is independent and does not recolor official loadout; amb
  assert.match(css,/\.departure\{filter:none\}/);
  assert.match(css,/\.departureBackdrop\{[^}]*radial-gradient/);
  assert.match(tsx,/showText=\{false\}/);
- assert.match(tsx,/sceneHasMatchingSource\?sceneActor\?\.experience\?\?null:departureDisplay\?\.experience\?\?null/);
+ // The display may retain the decoded avatar, but never stale learner context.
+ assert.match(tsx,/sceneHasMatchingSource\?sceneActor\?\.experience\?\?null:runtimeIdentity\?null:departureDisplay\?\.experience\?\?null/);
  assert.match(tsx,/visualScene = connected && sceneIsCurrent &&/);
 });
 test("equipment rail cannot fabricate items, only optional exact decoded wearing layers",()=>{
