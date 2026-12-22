@@ -1,4 +1,5 @@
 "use client";
+import {GardenEntry} from "@/app/garden/GardenEntry";
 /** PAP-1810 · Epic PAP-1705 / PNR-AVATAR-CRUD.
  * Native PINO BO DSA controller, independent of the retired schema/controller engine.
  * Core BFF authorizes each request.
@@ -271,6 +272,7 @@ function ScopedAvatarDirectory({centerId,menu,review,worldReviewEnabled,worldLiv
       <div className="page-heading">
         <div className="page-heading-left">{menu}<h1>Pinoria Avatar</h1></div>
         <div className="heading-actions">
+          {worldLiveEnabled&&!review&&ready&&authority?.centerId===centerId&&WORLD_REVIEW_PERMISSIONS.every(key=>grants.has(key))&&<GardenEntry key={centerId} surface="bo"/>}
           {canReviewWorld&&<BoActionButton type="button" onClick={()=>{
             const query=new URLSearchParams({record:avatarWorldReviewMarker,centerId});
             router.push("/bo/pinoria-avatars?"+query.toString());
