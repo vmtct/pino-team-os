@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {nextBlinkCycle} from "@/lib/pap2936-avatar-presentation";
+import {nextBlinkCycle,blinkTimerDelay} from "@/lib/pap2936-avatar-presentation";
 
 /** One clock per mounted avatar. The alternate is decoded before the first blink. */
 export function useAvatarBlink(closeEyeSrc:string|undefined, enabled=true, revisionKey?:string){
@@ -15,7 +15,7 @@ export function useAvatarBlink(closeEyeSrc:string|undefined, enabled=true, revis
       if(index===cycle.length){cycle=nextBlinkCycle();index=0;}
       const step=cycle[index++];
       setFrame({src,revisionKey,closed:step.closed});
-      timer=window.setTimeout(advance,step.durationMs);
+      timer=window.setTimeout(advance,blinkTimerDelay(step));
     };
     const image=new Image();
     image.src=src;

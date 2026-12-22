@@ -28,3 +28,8 @@ export function nextBlinkCycle(random:()=>number=Math.random):readonly BlinkStep
   if(random()<.5)result.push({closed:false,durationMs:130},{closed:true,durationMs:duration()});
   return result;
 }
+
+// Reserve one 60 Hz paint interval at each edge of the approved closed-eye window.
+export function blinkTimerDelay(step:BlinkStep):number{
+  return step.closed?Math.min(283,Math.max(167,step.durationMs)):step.durationMs;
+}

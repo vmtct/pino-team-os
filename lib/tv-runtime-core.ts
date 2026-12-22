@@ -3,6 +3,7 @@ export interface TvRuntimeCoreBinding{
   context(token:string,displayId:string):Promise<TvRuntimeResponse>;
   projectionPolicy(token:string,displayId:string):Promise<TvRuntimeResponse>;
   validateRuntimeObservation(token:string,displayId:string,report:unknown):Promise<TvRuntimeResponse>;
+  avatarFrame(token:string,displayId:string,sessionId:string,query:Record<string,string>,media:boolean):Promise<TvRuntimeResponse>;
   snapshot(token:string,displayId:string):Promise<TvRuntimeResponse>;
   spatialConfig(token:string,displayId:string):Promise<TvRuntimeResponse>;
   socialDialogueConfig(token:string,displayId:string):Promise<TvRuntimeResponse>;

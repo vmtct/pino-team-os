@@ -64,11 +64,16 @@ export async function loadAvatarFrameV2(scope:AvatarScope,signal:AbortSignal,pre
 }
 
 /** Explicit v2 same-origin port. No implicit negotiation or denial fallback. */
-export function createAvatarReaderV2Port(fetcher:typeof fetch=fetch):AvatarReaderV2Port{
+export function createAvatarReaderV2Port(fetcher:typeof fetch=fetch,display?:{displayId:string;sessionId:string}):AvatarReaderV2Port{
  async function read(scope:AvatarScope,signal:AbortSignal,media?:{fingerprint:string;slot:Slot;variant:Variant}){
   const base=avatarFrameUrl(scope,media?{fingerprint:media.fingerprint,slot:media.slot}:undefined);if(!base||signal.aborted||media?.variant==="CLOSE_EYE"&&media.slot!=="FACE")return null;
   const i=base.indexOf("?"),path=base.slice(0,i),query=new URLSearchParams(base.slice(i+1));
   if(media)query.set("variant",media.variant);
+  if(display){
+   const target="/api/tv/runtime/"+encodeURIComponent(display.displayId)+"/pinoria-house/avatar-frame?"+query.toString();
+   const response=await fetcher(target,{signal,cache:"no-store",credentials:"same-origin",redirect:"error",headers:{"x-tv-session":display.sessionId}});
+   return response.ok?await response.json():null;
+  }
   const target=(media?path.slice(0,-"/media".length)+"/v2/media":path+"/v2")+"?"+query.toString();
   const r=await fetcher(target,{signal,cache:"no-store",credentials:"same-origin"});return r.ok?await r.json():null;
  }
