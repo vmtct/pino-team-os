@@ -20,6 +20,7 @@ import {readAppliedSpatialRevision} from "../../lib/pinoria-house-spatial-runtim
 import { advanceHouseSnapshotCursor, housePresenceSceneIsCurrent, houseRefreshSnapshotIsCurrent, selectUnseenHouseEvents } from "./house-event-sequence";
 import { actorFromArrival, actorHasSource, parsePresenceEventPage, parsePresenceSnapshot, type PresenceActor, type PresenceActorType, type PresenceEvent, type PresenceSourceType } from "./presence-contract";
 import { claimPresentation, completePresentation, presentationStatus, shouldReleaseTvScene, isCurrentTvPresentationClaim, completionAlreadyReleased } from "./presentation-client";
+import { readAmbientWish } from "./wish-shell/ambient";
 import { WishRevealScene, wishRevealSceneMs } from "./wish-reveal-scene";
 import type { PinoriaPresentation } from "./presentation-types";
 import { pollPendingReplay, loadReplayProjection, acknowledgeRenderedReplay, type PendingTvReplay } from "./replay-runtime-client";
@@ -87,6 +88,9 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const [inside, setInside] = useState<PresenceActor[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [presentation, setPresentation] = useState<PinoriaPresentation | null>(null);
+  const [ambientQueue, queueWish] = useState<PinoriaPresentation[]>([]);
+  const pendingWish = ambientQueue[0];
+  const lastAmbientWish = useRef("");
   const activePresentationIdRef = useRef<string | null>(null);
   activePresentationIdRef.current = presentation?.id ?? null;
   const runtimeDisplayId=runtimeIdentity?.displayId ?? "";
@@ -282,6 +286,13 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         wasConnected.current = false;
         return;
       }
+      if (staffPolicyRef && !runtimeDisplayId) {
+        const candidate = readAmbientWish(json.data, centerId, staffPolicyRef);
+        if (candidate && candidate.id !== lastAmbientWish.current) {
+          lastAmbientWish.current = candidate.id;
+          queueWish(previous => previous.some(x => x.id === candidate.id) ? previous : [...previous.slice(-9), candidate]);
+        }
+      }
       cursor.current = Math.max(cursor.current, page.cursor);
       presentedSequence.current = Math.max(presentedSequence.current, unseen.lastSequence);
       if (unseen.events.some((event) => event.kind === "RECONCILE_REQUIRED")) {
@@ -317,7 +328,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     } finally {
       if (generation === houseGeneration.current) housePollInFlight.current = false;
     }
-  }, [apiBase, centerId, policy, staffPolicyRef, revoked, departureScope]);
+  }, [apiBase, centerId, policy, staffPolicyRef, revoked, departureScope, runtimeDisplayId]);
   function enqueuePresenceEvents(events: PresenceEvent[]) {
     const displayTime=Date.now();
     const departureDisplays=new Map(events.map(event=>[event.sequence,captureDepartureDisplay(event,
@@ -389,7 +400,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
 
   // Observe Core release while a scene is displayed. Never claim a new event for status.
   useEffect(() => {
-    if (!centerId || !presentation) return;
+    if (staffPolicyRef || !centerId || !presentation) return;
     let disposed = false;
     let inFlight = false;
     const currentId = presentation.id;
@@ -409,7 +420,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     };
     const timer = window.setInterval(() => void check(), 1500);
     return () => { disposed = true; window.clearInterval(timer); };
-  }, [apiBase, centerId, presentation]);
+  }, [apiBase, centerId, presentation, staffPolicyRef]);
   // The TV runtime cookie is HttpOnly. Never fall back to the shared center-only relay.
   useEffect(() => {
     const scope=runtimeDisplayId&&runtimeSessionId?`${centerId}:${runtimeDisplayId}:${runtimeSessionId}`:"";
@@ -510,6 +521,26 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     return () => window.clearInterval(timer);
   }, [centerId, pollPresentation]);
 
+  // Staff policies mirror Core events. They never claim or acknowledge the device queue.
+  useEffect(() => {
+    if (!staffPolicyRef || runtimeDisplayId || !connected || revoked || presentation ||
+        scenes.length || onboardingPreview || pendingWish?.kind !== "WISH_REVEAL" ||
+        !pendingWish.projection) return;
+    const timer = window.setTimeout(() => {
+      queueWish(previous => previous.filter(x => x.id !== pendingWish.id));
+      if (pendingWish.projection.centerId === centerId && Date.now() - Date.parse(pendingWish.claimedAt) <= 30000 &&
+          eligibleTvEvent(policy, "WISH_REVEAL", pendingWish.claimedAt, new Date())) setPresentation(pendingWish);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [staffPolicyRef, runtimeDisplayId, connected, revoked, presentation, scenes.length,
+      onboardingPreview, pendingWish, centerId, policy]);
+  useEffect(() => {
+    if (!staffPolicyRef || presentation?.kind !== "WISH_REVEAL") return;
+    const delay = connected && !revoked && presentation.projection.centerId === centerId
+      ? wishRevealSceneMs(presentation.projection) : 0;
+    const timer = window.setTimeout(() => setPresentation(null), delay);
+    return () => window.clearTimeout(timer);
+  }, [staffPolicyRef, presentation, connected, revoked, centerId]);
   const scene = scenes[0] ?? null;
   const sceneActor = scene ? inside.find((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId) ?? null : null;
   const sceneHasMatchingSource = Boolean(scene && sceneActor && actorHasSource(sceneActor, scene.sourceType, scene.sourceId));
@@ -597,7 +628,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     });
   }, [scene]);
   useEffect(() => {
-    if (!presentation || !centerId) return;
+    if (!presentation || !centerId || staffPolicyRef) return;
     const presentationId = presentation.id;
     let cancelled = false;
     let timer = 0;
@@ -639,7 +670,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [apiBase, centerId, presentation]);
+  }, [apiBase, centerId, presentation, staffPolicyRef]);
 
   function saveCenter() {
     const value = draft.trim();
@@ -656,6 +687,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     setInside([]);
     setScenes([]);
     setPresentation(null);
+    queueWish([]);
     setOnboardingPreview(null);
     setPolicy(defaultSharedTvPolicy());
     setCenterId(value);
@@ -798,7 +830,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     "--arrival-target-width": arrivalHandoffTarget.width,
     "--arrival-target-height": arrivalHandoffTarget.height,
   } as CSSProperties) : undefined;
-  const visiblePresentation = presentation && eligibleTvEvent(policy,presentation.kind,presentation.claimedAt,new Date()) ? presentation : null;
+  const visiblePresentation = presentation && (!staffPolicyRef || (connected && !revoked && presentation.kind === "WISH_REVEAL" && presentation.projection.centerId === centerId)) && eligibleTvEvent(policy,presentation.kind,presentation.claimedAt,new Date()) ? presentation : null;
   const visibleDressing = !giftArrival && scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
   const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing || giftDressing);
   const arrivalActive = visualScene?.kind === "arrival";
