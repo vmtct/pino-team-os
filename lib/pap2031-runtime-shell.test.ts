@@ -25,3 +25,14 @@ test('missing or unsafe movie skips to results',()=>{
  assert.equal(movie({...scene,film:{base:'https://invalid.example/base.mp4',endings:{5:url+'5.mp4'}}}),null)
  assert.equal(movie({...scene,film:{base:url+'base.mp4',endings:{3:url+'3.mp4'}}}),null)
 })
+
+import {readAmbientWish} from '../app/pinoria-tv/wish-shell/ambient'
+test('ambient live projection is read-only, fresh and bound to center and policy',()=>{
+ const now=Date.now()
+ const data={wishPresentation:{projection:scene,kind:'WISH_REVEAL',claimedAt:new Date(now).toISOString(),policyRef:'house'}}
+ assert.equal(readAmbientWish(data,'ct','house',now)?.id,scene.eventId)
+ assert.equal(readAmbientWish(data,'wrong','house',now),null)
+ assert.equal(readAmbientWish(data,'ct','other',now),null)
+ assert.equal(readAmbientWish(data,'ct','house',now+31000),null)
+ assert.equal(readAmbientWish({},'ct','house',now),null)
+})
