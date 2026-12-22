@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {parseDialogueConfig,type DialogueConfig} from "../../lib/pap657-dialogue-config";
 import { LayeredCharacter, pinoriaAssetUrl, type PinoriaCharacterConfig } from "./layered-character";
 import { useTvPresenceAvatar, TvPresenceAvatarSprite } from "./tv-presence-avatar";
-import { canReadTvAvatar,shouldWaitForCanonicalArrival } from "@/lib/pap1380-tv-presence-avatar";
+import { canReadTvAvatar,receptionWelcomeKey,shouldWaitForCanonicalArrival } from "@/lib/pap1380-tv-presence-avatar";
 import { WardSessionTv } from "./ward-session-tv";
 import { AmbientHouseRuntime, HOUSE_ASSETS } from "./ambient-house-runtime";
 import type { AmbientHouseArea } from "./ambient-house-area";
@@ -703,13 +703,27 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     liveDepartureFrames.current=live;
   });
   const sceneAvatarFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):departureDisplay?.frame;
-  const waitForCanonicalArrival=shouldWaitForCanonicalArrival(canonicalTvSurface,giftArrival,scene?.kind,scene?.phase,sceneAvatarFrame);
+  // Give the display its own bounded preload window. Never restart a running
+  // Welcome when a frame refreshes or disappears.
+  const welcomeKey=receptionWelcomeKey(tvAvatar.enabled&&!!displayReader&&!giftArrival&&!presentation&&sceneIsCurrent,
+    runtimeSessionId,scene);
+  const [startedWelcome,setStartedWelcome]=useState("");
+  const frameReady=!!sceneAvatarFrame;
+  useEffect(()=>{
+    if(!welcomeKey||startedWelcome===welcomeKey)return;
+    if(frameReady){setStartedWelcome(welcomeKey);return;}
+    const timer=window.setTimeout(()=>setStartedWelcome(welcomeKey),2000);
+    return ()=>window.clearTimeout(timer);
+  },[welcomeKey,startedWelcome,frameReady]);
+  const waitForReception=!!welcomeKey&&startedWelcome!==welcomeKey;
+  const waitForCanonicalArrival=waitForReception||shouldWaitForCanonicalArrival(canonicalTvSurface,giftArrival,scene?.kind,scene?.phase,sceneAvatarFrame);
   useEffect(() => {
     if (!scene || presentation) return;
     if (!sceneIsCurrent) {
       setScenes((queue) => queue[0]?.id === scene.id ? queue.slice(1) : queue);
       return;
     }
+    if(waitForReception)return;
     // Pending avatar cannot start animation or consume its performance window.
     // Bounded fail-closed timeout: skip only visual welcome; never block attendance.
     if(waitForCanonicalArrival){
@@ -752,7 +766,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       setScenes((queue) => queue[0]?.id === scene.id ? queue.slice(1) : queue);
     }, duration);
     return () => window.clearTimeout(timer);
-  }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival]);
+  }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival, waitForReception]);
   if (revoked) return <main className={styles.setup} role="alert">TV unavailable</main>;
   if (!centerId) {
     return <main className={styles.setup}>
