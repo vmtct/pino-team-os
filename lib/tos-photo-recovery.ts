@@ -42,28 +42,36 @@ export async function prepareEvidence(file: File, flow: Exclude<EvidenceFlow, "a
   }
   const url = URL.createObjectURL(file);
   const image = new Image();
+  let bitmap: ImageBitmap | undefined;
   try {
     image.src = url;
     try {
       await image.decode();
     } catch {
-      return failure(flow, "decode", heic
-        ? "Thiết bị không đọc được ảnh HEIC. Chọn ảnh JPEG hoặc chụp lại."
-        : "Không đọc được ảnh. Vui lòng chọn ảnh khác.");
+      if (!heic) return failure(flow, "decode", "Không đọc được ảnh. Vui lòng chọn ảnh khác.");
+      try {
+        const { heicTo } = await import("heic-to/csp");
+        bitmap = await heicTo({ blob: file, type: "bitmap" });
+      } catch {
+        return failure(flow, "decode", "Thiết bị không đọc được ảnh HEIC. Chọn ảnh JPEG hoặc chụp lại.");
+      }
     }
-    const edge = Math.max(image.naturalWidth, image.naturalHeight);
+    const width = bitmap?.width ?? image.naturalWidth;
+    const height = bitmap?.height ?? image.naturalHeight;
+    const edge = Math.max(width, height);
     if (!edge) return failure(flow, "dimensions", "Ảnh không có kích thước hợp lệ.");
     const ratio = Math.min(1, 1600 / edge);
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
     const ctx = canvas.getContext("2d");
     if (!ctx) return failure(flow, "canvas", "Không đủ bộ nhớ để xử lý ảnh. Vui lòng thử lại.");
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap ?? image, 0, 0, canvas.width, canvas.height);
     return encodeEvidence(canvas, flow);
   } finally {
+    bitmap?.close();
     URL.revokeObjectURL(url);
   }
 }
