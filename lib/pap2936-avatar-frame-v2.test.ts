@@ -54,3 +54,21 @@ test("PAP-2936 gift FACE must match exact authorized Default bytes and calibrati
  assert.equal(await readGiftFaceBlink(scope,{...face,src:"data:image/png;base64,Ag=="},signal,port,undefined,size),null);assert.equal(count,3);
  const bad=await readGiftFaceBlink(scope,face,signal,port,undefined,async(src)=>({width:src.endsWith("AQ==")?300:100,height:300}));assert(bad);assert(!bad.closeEyeSrc);
 });
+
+test("PAP-2974 headwear requires both authorized layers and matching geometry",async()=>{
+ const data=descriptor(hash,false).data;
+ data.layers.push(layer("HEADWEAR"));
+ const signal=new AbortController().signal;
+ const port:AvatarReaderV2Port={readDescriptor:async()=>({data:{...data,headwearAvailable:true}}),readMedia:async(_,r)=>{
+   const value=media(r.fingerprint,r.slot,r.variant);
+   if(r.variant==="HEAD_FRONT")value.data.image.bytesBase64="Ag==";
+   if(r.variant==="HEAD_BACK")value.data.image.bytesBase64="Aw==";
+   return value;
+ }};
+ const result=await loadAvatarFrameV2(scope,signal,undefined,port,()=>{},size);
+ const hat=result?.layers.find(l=>l.slot==="HEADWEAR");
+ assert.ok(hat?.src.endsWith("Ag==")&&hat.rearHeadwearSrc?.endsWith("Aw=="));
+ assert.equal(await loadAvatarFrameV2(scope,signal,undefined,port,()=>{},async src=>({width:src.endsWith("Aw==")?99:100,height:300})),null);
+ assert.equal(parseAvatarMediaV2(media(hash,"FACE","HEAD_BACK"),hash,"FACE","HEAD_BACK"),null);
+ assert.equal(parseAvatarDescriptorV2({data:{...descriptor().data,headwearAvailable:true}}),null);
+});
