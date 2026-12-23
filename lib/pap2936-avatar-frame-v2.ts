@@ -5,9 +5,9 @@
  */
 import {avatarFrameUrl,composeAvatarFrame,decodeAvatarMedia,parseAvatarDescriptor,parseAvatarMedia,type AvatarDescriptor,type AvatarFrame,type AvatarScope,type DecodedAvatarMedia} from "./pap1380-tv-presence-avatar";
 type Slot=AvatarDescriptor["layers"][number]["slot"];
-type Variant="DEFAULT"|"CLOSE_EYE";
-type DescriptorV2=AvatarDescriptor&{closeEyeAvailable:boolean};
-export type AvatarFrameV2=Omit<AvatarFrame,"layers">&{contractVersion:2;scopeKey:string;closeEyeAvailable:boolean;layers:(AvatarFrame["layers"][number]&{closeEyeSrc?:string})[]};
+type Variant="DEFAULT"|"CLOSE_EYE"|"HEAD_FRONT"|"HEAD_BACK";
+type DescriptorV2=AvatarDescriptor&{closeEyeAvailable:boolean;headwearAvailable?:true};
+export type AvatarFrameV2=Omit<AvatarFrame,"layers">&{contractVersion:2;scopeKey:string;closeEyeAvailable:boolean;layers:(AvatarFrame["layers"][number]&{closeEyeSrc?:string;rearHeadwearSrc?:string})[]};
 export type AvatarReaderV2Port=Readonly<{
  readDescriptor:(scope:AvatarScope,signal:AbortSignal)=>Promise<unknown>;
  readMedia:(scope:AvatarScope,request:{fingerprint:string;slot:Slot;variant:Variant},signal:AbortSignal)=>Promise<unknown>;
@@ -17,11 +17,13 @@ const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===ke
 export function parseAvatarDescriptorV2(raw:unknown):DescriptorV2|null{
  if(!record(raw)||!record(raw.data))return null;
  const v=raw.data;
- if(!exact(v,["contractVersion","fingerprint","layers","closeEyeAvailable"])||v.contractVersion!==2||typeof v.closeEyeAvailable!=="boolean")return null;
+ if(!exact(v,["contractVersion","fingerprint","layers","closeEyeAvailable",...(v.headwearAvailable===true?["headwearAvailable"]:[])])||v.contractVersion!==2||typeof v.closeEyeAvailable!=="boolean")return null;
  const base=parseAvatarDescriptor({data:{fingerprint:v.fingerprint,layers:v.layers}});
- return base?{...base,closeEyeAvailable:v.closeEyeAvailable}:null;
+ if(v.headwearAvailable===true&&!base?.layers.some(l=>l.slot==="HEADWEAR"))return null;
+ return base?{...base,closeEyeAvailable:v.closeEyeAvailable,...(v.headwearAvailable===true?{headwearAvailable:true as const}:{})}:null;
 }
 export function parseAvatarMediaV2(raw:unknown,fingerprint:string,slot:Slot,variant:Variant):string|null{
+ if((variant==="HEAD_FRONT"||variant==="HEAD_BACK")&&slot!=="HEADWEAR")return null;
  if(variant==="CLOSE_EYE"&&slot!=="FACE")return null;
  if(!record(raw)||!record(raw.data))return null;
  const v=raw.data;
@@ -48,6 +50,20 @@ export async function loadAvatarFrameV2(scope:AvatarScope,signal:AbortSignal,pre
   if(signal.aborted)return null;
   const map=new Map(entries),base=composeAvatarFrame(frame,map);
   if(!base)return null;
+  let pair:{src:string;rearHeadwearSrc:string}|undefined;
+  if(frame.headwearAvailable){
+   const original=map.get("HEADWEAR");
+   if(!original)throw Error("Missing HEADWEAR");
+   const readPart=async(variant:"HEAD_FRONT"|"HEAD_BACK")=>{
+    const part=parseAvatarMediaV2(await port.readMedia(scope,{fingerprint:frame.fingerprint,slot:"HEADWEAR",variant},signal),frame.fingerprint,"HEADWEAR",variant);
+    if(!part||signal.aborted)throw Error("Incomplete headwear");
+    const size=await decode(part,signal);
+    if(size.width!==original.width||size.height!==original.height)throw Error("Headwear dimensions");
+    return part;
+   };
+   const [src,rearHeadwearSrc]=await Promise.all([readPart("HEAD_FRONT"),readPart("HEAD_BACK")]);
+   pair={src,rearHeadwearSrc};
+  }
   let closeEyeSrc:string|undefined;
   if(frame.closeEyeAvailable){
    try{
@@ -59,7 +75,7 @@ export async function loadAvatarFrameV2(scope:AvatarScope,signal:AbortSignal,pre
    }catch{/* Optional image unavailable: retain only the authorized Default. */}
   }
   if(signal.aborted)return null;
-  return {...base,contractVersion:2,scopeKey,closeEyeAvailable:frame.closeEyeAvailable,layers:base.layers.map(l=>l.slot==="FACE"&&closeEyeSrc?{...l,closeEyeSrc}:l)};
+  return {...base,contractVersion:2,scopeKey,closeEyeAvailable:frame.closeEyeAvailable,layers:base.layers.map(l=>l.slot==="HEADWEAR"&&pair?{...l,...pair}:l.slot==="FACE"&&closeEyeSrc?{...l,closeEyeSrc}:l)};
  }catch{if(!signal.aborted)invalidate();return null;}
 }
 
