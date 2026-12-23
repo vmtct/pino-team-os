@@ -40,3 +40,11 @@ test("renderer only consumes exact Wearing projection and embedded media",()=>{
  assert.match(s,/wearingVersion:wearing.version/);
  assert.doesNotMatch(s,/giftReceipt|selectedItem|fetch\(|localStorage|sessionStorage|https?:\/\//);
 });
+
+test("headwear keeps front and rear on the same calibrated layer",()=>{
+ const parts={front:{...image,bytesBase64:"Ag=="},back:{...image,bytesBase64:"Aw=="}};
+ const layers=projectGiftWearing(wearing,{...media,items:media.items.map(i=>i===hat?{...i,parts}:i)});
+ const head=layers?.find(i=>i.slot==="HEADWEAR");
+ assert.equal(head?.src,"data:image/png;base64,Ag==");
+ assert.equal(head?.rearHeadwearSrc,"data:image/png;base64,Aw==");
+});
