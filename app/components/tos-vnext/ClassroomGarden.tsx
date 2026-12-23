@@ -166,7 +166,8 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
       },crypto.randomUUID());
       const next=await snapshot();
       const updated=next.placements.find(p=>p.slot===plant.slot);
-      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||!updated||updated.id===plant.id||updated.seed!==seed.itemId)throw new Error("Refresh required");
+      if(next.worldInstanceId!==garden.worldInstanceId||next.version!==garden.version+1||!updated||updated.id===plant.id||updated.seed!==seed.itemId||
+        (next.seeds.find(s=>s.itemId===seed.itemId)?.quantity??0)!==seed.quantity-1)throw new Error("Refresh required");
       setChoice(null);
       setGarden(next);
       setMessage("Đã thay cây ở ô "+plant.slot+".");
