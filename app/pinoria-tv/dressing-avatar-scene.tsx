@@ -14,14 +14,6 @@ export function TvSparkles() {
   </div>;
 }
 
-function giftLabel(label:string) {
-  switch(label.trim().toLowerCase()){
-    case "birthday-hat": return "Mũ tiệc";
-    case "conical-hat": return "Nón lá";
-    case "hologram-wings": return "Cánh tiên";
-    default: return label;
-  }
-}
 
 /** PAP-2041 approved display-only scene. Failed images are omitted, never substituted. */
 export function DressingAvatarScene({name,items,giftReceipt}:{name:string;items:readonly DressingItem[];giftReceipt?:DressingItem|null}) {
@@ -40,13 +32,13 @@ export function DressingAvatarScene({name,items,giftReceipt}:{name:string;items:
     <div className={styles.frame} data-empty={visible.length===0}>
       <header className={styles.copy}>
       {received?<h1>Chúc mừng {name}!</h1>:<h1>{visible.length ? "Chọn một món quà nhé!" : "Hôm nay không có vật phẩm mới rồi!"}</h1>}
-      {received && <p>Con đã nhận {giftLabel(received.displayName)}!</p>}
+      {received && <p>Con đã nhận {received.displayName}!</p>}
       </header>
       {presented.length>0?<div className={styles.items} data-item-count={presented.length} data-gift-received={received?"true":"false"}>
         {presented.map(item=><div key={item.itemId} data-dressing-item-id={item.itemId} className={styles.card}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={"data:"+item.image.mimeType+";base64,"+item.image.bytesBase64} alt="" onError={()=>setFailed(previous=>new Set([...previous,item.itemId]))} />
-          <strong>{giftLabel(item.displayName)}</strong>
+          <strong>{item.displayName}</strong>
         </div>)}
       </div>:null}
     </div>
