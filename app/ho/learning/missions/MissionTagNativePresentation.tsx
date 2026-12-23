@@ -21,7 +21,7 @@ import {createMissionTagProvider,filterMissionTagAdapter,missionTagDefinition,mi
 import {missionTagRequestKey} from "./mission-tag-request-key";
 export async function openMissionTagNativeWorkspace(admission:MissionTagNativeAdmission,signal:AbortSignal){
  const session=surfaceSession("HO",undefined);
- const review=bindMissionTagNativeReview(admission,session);
+ const review=bindMissionTagNativeReview(admission,session,fetch,true);
  const projection=createMissionTagProvider(missionIntegratedProvider,review,session.context.authorize);
  try{
   const adapter=await bindSurface(session,{registry:new TddRegistry(),definition:missionTagDefinition,provider:projection.provider},signal);
@@ -109,7 +109,7 @@ export function MissionTagNativePresentation({ready,canEdit,canRenderEdit,acquir
  tableHeaderActions={<>{tableHeaderActions}{canView&&<details onToggle={e=>{if(e.currentTarget.open)void refresh()}} className="pap2822-filter">
  <summary>Lọc nhãn{filter.length?" ("+filter.length+")":""}</summary>
 
- <p>Phạm vi nhãn M1B: hai Mission QA đã xác minh.</p>
+ <p>Phạm vi kiểm thử: hai Mission QA.</p>
  {state==="error"?<p role="alert">Không tải được danh mục nhãn.</p>:<TagFilter options={matchingChoices(choices,search)} value={filter} query={search} onQueryChange={setSearch} loading={state==="loading"} disabled={state!=="ready"} onChange={ids=>setFilter(ids)}/>}
  </details>}</>}
  renderReadOnlyCell={(r,f)=>f.key==="tagIds"?<Labels snapshot={ready.projection.snapshotFor(r)}/>:undefined}
