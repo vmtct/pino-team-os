@@ -29,10 +29,14 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
   async function snapshot():Promise<Garden>{
     const data:Garden=await post("students/"+encodeURIComponent(studentId)+"/snapshot",{});
     if(!Array.isArray(data?.placements)||!Array.isArray(data.windows)||!Array.isArray(data.seeds))throw new Error("Invalid snapshot");
+    if(garden&&(data.selfId!==garden.selfId||data.worldInstanceId!==garden.worldInstanceId))throw new Error("Garden scope changed");
     return data;
   }
   async function open(){
+    if(busy)return;
     setBusy(true);
+    setChoice(null);
+    setGarden(null);
     setMessage("");
     try{setGarden(await snapshot());}
     catch{setMessage("Chưa mở được vườn. Hãy kiểm tra ca và hoạt động của lớp.");}
@@ -152,7 +156,8 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
     }finally{setBusy(false);}
   }
   async function confirm(consent:{confirmLoss:true}){
-    if(!garden||!choice||!activity)throw new Error("Selection expired");
+    if(busy||!garden||!choice||!activity)throw new Error("Selection expired");
+    setBusy(true);
     const {plant,seed}=choice;
     try{
       await post("learners/"+encodeURIComponent(garden.selfId)+"/worlds/"+encodeURIComponent(garden.worldInstanceId)+"/execute",{
@@ -165,7 +170,12 @@ export function ClassroomGarden({studentId,name,...scope}:Props){
       setChoice(null);
       setGarden(next);
       setMessage("Đã thay cây ở ô "+plant.slot+".");
-    }catch(error){setGarden(null);throw error;}
+    }catch(error){
+      setGarden(null);
+      setChoice(null);
+      setMessage("Chưa xác minh được kết quả thay cây. Hãy mở lại vườn để kiểm tra.");
+      throw error;
+    }finally{setBusy(false);}
   }
   return <section aria-label={"Sky Garden của "+name}>
     <button type="button" disabled={busy} aria-expanded={!!garden} onClick={garden?()=>{setGarden(null);setMessage("");}:open}>
