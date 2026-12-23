@@ -63,7 +63,7 @@ export function CenterGift({centerId,localDate}:{centerId:string;localDate:strin
      const current=(await roster()).find(v=>v.id===visit.id);
      if(!current||current.studentProfileId!==visit.studentProfileId||current.version!==visit.version||current.checkedInAt!==visit.checkedInAt)throw Error();
      const key=["gift",visit.id,choice.offerToken,next.action,next.itemId??"skip"].join(":");
-     const client=createGiftCoreClient(scope,{fetch,verify:async()=>{signal.throwIfAborted();return scope;}});
+     const client=createGiftCoreClient(scope,{fetch:(input,init)=>window.fetch(input,init),verify:async()=>{signal.throwIfAborted();return scope;}});
      const receipt=await client.submit(choice,next.action,next.itemId,key,signal);
      signal.throwIfAborted();
      show(undefined);
