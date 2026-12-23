@@ -5,7 +5,7 @@ export type ItemRarity=3|4|5;
 export const isItemRarity=(v:unknown):v is ItemRarity=>v===3||v===4||v===5;
 export function itemRarityLabel(v:ItemRarity|null|undefined){return isItemRarity(v)?`${v}★`:v===null?"Chưa cấu hình":undefined;}
 export function parseItemRarityLabel(v:unknown):ItemRarity|null{if(v===""||v==="Chưa cấu hình")return null;if(v==="3★")return 3;if(v==="4★")return 4;if(v==="5★")return 5;throw Error("Rarity không hợp lệ.");}
-export type ItemInput={key:string;displayName:string;type:"WEARABLE"|"ACCESSORY";slot:Slot;asset:ItemAsset;closeEyeAsset?:ItemAsset|null;positionX:number;positionY:number;scale:number;rotationDegrees:number|null;variantOfItemId?:string|null;checkInItem?:boolean;rarity?:ItemRarity|null};
+export type ItemInput={key:string;displayName:string;type:"WEARABLE"|"ACCESSORY";slot:Slot;asset:ItemAsset;headwearLayers?:{sourceSha256:string;front:ItemAsset;back:ItemAsset}|null;closeEyeAsset?:ItemAsset|null;positionX:number;positionY:number;scale:number;rotationDegrees:number|null;variantOfItemId?:string|null;checkInItem?:boolean;rarity?:ItemRarity|null};
 export type SetInput={key:string;displayName:string;type:"SET";starterEligible:boolean;memberItemIds:string[];description?:string|null;variantOfItemId?:string|null};
 type Common={id:string;key:string;displayName:string;status:"DRAFT"|"PUBLISHED"|"UNPUBLISHED";revision:number;createdAt:string;updatedAt:string;publishedAt:string|null;unpublishedAt:string|null;variantOfItemId?:string|null};
 export type HoItem=Common&ItemInput&{pendingDraft?:ItemInput&{revision:number}};

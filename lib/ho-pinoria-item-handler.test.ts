@@ -115,3 +115,18 @@ test("PAP-2934 alternate media retains exact HO read-only authorization",async()
   const r=await handleHoPinoriaItemRequest(req(url),e);assert.equal(r.status,200);assert.equal(r.headers.get("cache-control"),"private, no-store");assert.equal((await r.arrayBuffer()).byteLength,8);
  }
 });
+
+test("PAP-2974 HO paired media keeps read grant and exact draft scope",async()=>{
+ for(const draft of ["","draft-"])for(const layer of ["front","back"]){
+  const url=base+path+"/"+id+"/"+draft+"media?revision=2&layer="+layer;
+  const e=env();e.PINO_HO_ITEM_CORE={async executeWithStaffPassword(request,token){
+   assert.equal(token,"valid");assert.equal(request.path,"pinoria/items/"+id+"/"+draft+"headwear-"+layer+"-media");
+   return {status:200,requestId:"hat",body:{data:{mimeType:"image/png",byteSize:8,bytesBase64:"iVBORw0KGgo="}}};
+  }};
+  assert.equal((await handleHoPinoriaItemRequest(req(url),e)).status,200);
+  assert.equal((await handleHoPinoriaItemRequest(req(url),env({grant:false}))).status,403);
+  assert.equal((await handleHoPinoriaItemRequest(req(url+"&layer=back"),e)).status,400);
+  assert.equal((await handleHoPinoriaItemRequest(req(url+"bad"),e)).status,400);
+  assert.equal((await handleHoPinoriaItemRequest(req(url,"POST","valid",{}),e)).status,405);
+ }
+});

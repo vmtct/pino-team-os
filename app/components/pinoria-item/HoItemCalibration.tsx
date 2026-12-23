@@ -38,6 +38,8 @@ export function HoItemCalibration({itemId,canManage,onChange}:{itemId:string;can
  catch(e){setError(e instanceof Error?e.message:"Không thể cập nhật trạng thái.")}finally{setBusy(false)}};
  if(!item)return <p role={error?"alert":"status"}>{error||"Đang tải Calibration…"}</p>;
  const media=assetUrl(item.pendingDraft?.asset??item.asset,item.id,Boolean(item.pendingDraft));
+ const activeItem=item.pendingDraft??item;
+ const paired=!localAsset&&activeItem.slot==="HEADWEAR"&&activeItem.headwearLayers?.sourceSha256===activeItem.asset.sha256;
  const src=localAsset||(media?media+"?revision="+item.revision:null);
  const edit=draft&&!busy;
  const num=(label:string,key:keyof Position,min:number,max:number,step:number)=> {
@@ -56,8 +58,10 @@ export function HoItemCalibration({itemId,canManage,onChange}:{itemId:string;can
       aria-label="Canvas Calibration 9:16: nền R2 và ảnh Item đang chọn">
      <div className="ho-pi-stage-base" style={{opacity:baseVisible?opacity:0}}>
       <img className="ho-pi-char-base" src={BASE_URL} alt="Nhân vật nền Pinoria" draggable={false}/></div>
+     {paired&&src&&!failedImage?<div className="ho-pi-layer" style={{zIndex:40,transform:"translate("+(value.positionX*100)+"%,"+(value.positionY*100)+"%) scale("+value.scale+") rotate("+(value.rotationDegrees??0)+"deg)"}}>
+       <img className="ho-pi-layer-image" src={src+"&layer=back"} alt="" draggable={false} onError={()=>setFailedImage(true)}/></div>:null}
      {src&&!failedImage?<div className="ho-pi-layer" style={{transform:"translate("+(value.positionX*100)+"%,"+(value.positionY*100)+"%) scale("+value.scale+") rotate("+(value.rotationDegrees??0)+"deg)"}}>
-       <img className="ho-pi-layer-image" src={src} alt={"Asset "+item.displayName} draggable={false} onError={()=>setFailedImage(true)}/></div>:null}
+       <img className="ho-pi-layer-image" src={paired?src+"&layer=front":src} alt={"Asset "+item.displayName} draggable={false} onError={()=>setFailedImage(true)}/></div>:null}
      {!src||failedImage?<p className="ho-pi-stage-missing" role="status">{failedImage?"Asset R2 chưa thể hiển thị. Kiểm tra đường dẫn media thật.":"Item chưa có ảnh khả dụng."}</p>:null}
     </div>
     <div className="ho-pi-base-controls"><button className="secondary-btn" type="button" onClick={()=>setBaseVisible(v=>!v)}>{baseVisible?"Ẩn":"Hiện"} nền</button>
