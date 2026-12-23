@@ -4,6 +4,7 @@ import {projectReceptionDay,type ReceptionDayVisit} from "@/lib/tos-reception-da
 import {GIFT_STATION,createGiftCoreClient,parseGiftStation} from "@/lib/pap2768-student-house-core-client";
 import {giftIntent,type GiftTurn} from "@/lib/pap2768-student-house-gift";
 import {StationHouseGift,type StationGiftAdapter} from "./StationHouseGift";
+import {giftChannel} from "@/lib/pap2768-center-gift";
 import ops from "./ops.module.css";
 
 export function CenterGift({centerId,localDate}:{centerId:string;localDate:string}){
@@ -14,6 +15,13 @@ export function CenterGift({centerId,localDate}:{centerId:string;localDate:strin
  const [status,note]=useState("");
  const [busy,lock]=useState(false);
  const pending=useRef(false);
+ useEffect(()=>{
+  if(!adapter||!selected||typeof BroadcastChannel==="undefined")return;
+  const channel=new BroadcastChannel(giftChannel(centerId));
+  channel.postMessage(selected);
+  const heartbeat=setInterval(()=>channel.postMessage(selected),12000);
+  return ()=>{clearInterval(heartbeat);channel.close();};
+ },[adapter,selected,centerId]);
  useEffect(()=>{
   const life=new AbortController(),{signal}=life;
   const options={signal,credentials:"same-origin",cache:"no-store",redirect:"error"} as const;
