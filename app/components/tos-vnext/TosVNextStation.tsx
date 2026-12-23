@@ -5,6 +5,7 @@ import { faBolt, faChevronRight, faDesktop, faGear, faShieldHalved, faStar, faTa
 import StationDesktopFrame from "./StationV4Frame";
 import { Initials } from "./OpsInitials";
 import { StationLogicalTv } from "./StationLogicalTv";
+import { CenterGift } from "./CenterGift";
 import { StationHouseGift, type StationGiftAdapter } from "./StationHouseGift";
 import { readStaffStationTvs } from "@/lib/pnr-tv-station-read";
 import type { LogicalTvListItem } from "@/lib/pnr-tv-logical-visibility";
@@ -16,7 +17,7 @@ type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
-export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",giftAdapter,localReview=false}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;giftAdapter?:StationGiftAdapter;localReview?:boolean}){
+export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",giftContext,giftAdapter,localReview=false}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;giftContext?:{actor:string;day:string};giftAdapter?:StationGiftAdapter;localReview?:boolean}){
  const state=model,guests=model.guests,assetNames=model.assetNames,outfits=model.outfits;
  const [tab,setTab]=useState<Tab>(initialTab);
  const [studentId,setStudentId]=useState<string|null>(model.guests[0]?.id??null);
@@ -52,6 +53,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  return <StationDesktopFrame desktop={desktop} centerName={centerName} tab={tab} onTab={navigate} onHome={onHome} query={query} onQuery={setQuery}
   onReset={()=>{}} notice={notice} localReview={localReview}>
   {tab==="overview"&&<>
+    {giftContext&&centerId&&authorizedCenterIds.includes(centerId)&&!localReview&&<CenterGift key={[giftContext.actor,centerId,giftContext.day].join(":")} centerId={centerId} localDate={giftContext.day}/>}
     {giftAdapter&&<StationHouseGift adapter={giftAdapter} centerId={centerId} authorizedCenterIds={authorizedCenterIds}/>}
     <div className={desk.metricGrid}>
       <div className={desk.metricCard}><FontAwesomeIcon icon={faUsers}/><strong>{model.loaded?arrived.length:"—"}</strong><span>Học viên tại PINO</span></div>
