@@ -36,8 +36,9 @@ test("mount tied to the matching learner Arrival only, no write or old Quick Cho
  assert.match(source,/dressingReady\.current\?\.key === dressingKey \? "dressing" : "handoff"/);
  assert.match(source,/scene\?\.phase === "dressing" && dressingKey && dressing\?\.key === dressingKey/);
  assert.match(scene,/Chọn một món quà nhé!/);
- for(const label of ["Mũ tiệc","Nón lá","Cánh tiên"]) assert.ok(scene.includes(label));
- assert.match(scene,/giftLabel\(item.displayName\)/);
+ assert.doesNotMatch(scene,/giftLabel|birthday-hat|conical-hat|hologram-wings/);
+ assert.ok(scene.includes("<strong>{item.displayName}</strong>"));
+ assert.ok(scene.includes("{received.displayName}"));
  assert.doesNotMatch(scene,/fetch\(|onClick|button|localStorage|price|balance/i);
 });
 
