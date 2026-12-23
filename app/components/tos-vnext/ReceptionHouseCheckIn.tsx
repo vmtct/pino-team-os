@@ -32,11 +32,17 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!optionsOpen) return;
-    const closeOutside = (event: PointerEvent) => {
+    // A mobile keyboard can blur the input with no next target before the row click.
+    // Close on a confirmed outside interaction, including keyboard navigation.
+    const closeOutside = (event: Event) => {
       if (event.target instanceof Node && !searchArea.current?.contains(event.target)) setOptionsOpen(false);
     };
     document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
   }, [optionsOpen]);
   const [learners, setLearners] = useState<ReceptionLearner[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -70,7 +76,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
             : reason instanceof Error ? reason.message : "Không thể tải học viên từ Core.");
         }
       } finally { if (!controller.signal.aborted) setLoading(false); }
-    }, recent || refresh ? 0 : 250);
+    }, recent ? 0 : 250);
     return () => { window.clearTimeout(timeout); controller.abort(); };
   }, [centerId, query, refresh, loadRecentLearners, visitRevision, houseApi]);
 
@@ -213,9 +219,8 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     </div>
 
     <div ref={searchArea} className={styles.searchArea}
-      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOptionsOpen(false); }}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); searchInput.current?.focus(); setOptionsOpen(false); } }}>
-      <input ref={searchInput} className={styles.searchInput} type="search" value={query} autoComplete="off"
+      <input ref={searchInput} className={styles.searchInput} type="search" disabled={submitting || guestSubmitting} value={query} autoComplete="off"
         placeholder={guestEnabled?"Tìm học viên hoặc khách":"Tìm Học Viên"} aria-label={guestEnabled?"Tìm học viên hoặc khách":"Tìm Học Viên"} aria-controls={optionsOpen && (learners.length+guests.length)>0 ? "reception-learner-options" : undefined}
         onFocus={() => setOptionsOpen(true)} onClick={() => setOptionsOpen(true)}
         onChange={event => { const value = event.target.value; setQuery(value); setOptionsOpen(true); setError(""); setNotice(""); intent.current = null; setLearners([]); setSelectedId(null); setSelectedGuestId(null); setLoading(false); }}
