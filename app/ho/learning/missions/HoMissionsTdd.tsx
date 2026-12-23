@@ -138,11 +138,14 @@ export function HoMissionsContent({boundary=liveBoundary,detailApprovedExtension
     const controller = new AbortController();
     let dispose:(()=>void)|undefined;
     const open=async():Promise<ActiveReady>=>{
+      // PAP-2900: ordinary canonical HO always selects real read-only associations.
+      // A pre-existing Staging review flag must never override this scope with a picker/filter or synthetic adapter.
+      if(boundary.integratedMetadata===true&&!boundary.preview){
+        const readOnlyReady=await openMissionReadOnlyWorkspace(controller.signal);
+        if(readOnlyReady){dispose=readOnlyReady.dispose;return {adapter:readOnlyReady.adapter,navigation:readOnlyReady.navigation,readOnlyReady};}
+        const value=await boundary.open(controller.signal);dispose=()=>value.adapter.dispose();return value;
+      }
       if(!admission){
-        if(boundary.integratedMetadata===true&&!boundary.preview){
-          const readOnlyReady=await openMissionReadOnlyWorkspace(controller.signal);
-          if(readOnlyReady){dispose=readOnlyReady.dispose;return {adapter:readOnlyReady.adapter,navigation:readOnlyReady.navigation,readOnlyReady};}
-        }
         const value=await boundary.open(controller.signal);dispose=()=>value.adapter.dispose();return value;
       }
       const tagReady=await openMissionTagNativeWorkspace(admission,controller.signal);dispose=tagReady.dispose;
