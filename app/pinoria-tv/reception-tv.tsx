@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {parseDialogueConfig,type DialogueConfig} from "../../lib/pap657-dialogue-config";
 import { LayeredCharacter, pinoriaAssetUrl, type PinoriaCharacterConfig } from "./layered-character";
 import { useTvPresenceAvatar, TvPresenceAvatarSprite } from "./tv-presence-avatar";
-import { canReadTvAvatar,receptionWelcomeKey,shouldWaitForCanonicalArrival } from "@/lib/pap1380-tv-presence-avatar";
+import { canReadTvAvatar,receptionWelcomeKey } from "@/lib/pap1380-tv-presence-avatar";
 import { WardSessionTv } from "./ward-session-tv";
 import { AmbientHouseRuntime, HOUSE_ASSETS } from "./ambient-house-runtime";
 import type { AmbientHouseArea } from "./ambient-house-area";
@@ -39,6 +39,7 @@ import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncT
 import {useCenterGiftTv} from "@/app/components/tos-vnext/useCenterGiftTv";
 import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
+import {welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 
@@ -557,6 +558,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const [failedArrivalCompanionIdentity, setFailedArrivalCompanionIdentity] = useState<string | null>(null);
   const visibleArrivalCompanionAsset = arrivalCompanionIdentity !== failedArrivalCompanionIdentity ? arrivalCompanionAsset : null;
 
+  const canonicalTvSurface=typeof window!=="undefined"&&!runtimeIdentity&&fixedCenterId===centerId&&canReadTvAvatar(centerId,staffPolicyRef,window.location.host);
+  const centerGiftSurface=canonicalTvSurface&&!admittedGiftMount;
   // PAP-2041: only a current learner arrival on a logical Staff TV; never a physical player or ward session.
   const dressingVisit = staffPolicyRef && connected && !revoked && sceneIsCurrent &&
     scene?.kind === "arrival" && scene.actorType === "LEARNER" && scene.sourceType === "STUDENT_VISIT" &&
@@ -568,7 +571,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   useEffect(()=>{
     dressingReady.current=null;
     setDressing(null);
-    if(!dressingKey||!dressingVisit||!staffPolicyRef)return;
+    if(centerGiftSurface||!dressingKey||!dressingVisit||!staffPolicyRef)return;
     const scope={centerId,policyRef:staffPolicyRef,visitId:dressingVisit};
     const url=dressingReadUrl(scope);
     if(!url)return;
@@ -584,7 +587,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       }catch{/* Optional scene fails closed; ordinary arrival continues. */}
     })();
     return()=>{controller.abort();dressingReady.current=null;};
-  },[centerId,staffPolicyRef,dressingVisit,dressingKey]);
+  },[centerId,staffPolicyRef,dressingVisit,dressingKey,centerGiftSurface]);
 
 
 
@@ -700,8 +703,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const ambientAvatarFrame=(selfId:string)=>{const actor=inside.find(a=>a.pinoriaSelfId===selfId);const source=actor?.sources.find(s=>s.actorType===actor.actorType)??actor?.sources[0];return source?tvAvatar.frame({selfId,sourceType:source.sourceType,sourceId:source.sourceId}):undefined;};
   const ambientActors = useMemo(() => inside.map((actor) => ({ id: actor.pinoriaSelfId, actorType: actor.actorType, name: displayNameForSharedTv(policy,actor.displayName), config: actor.character, wardRender: actor.wardRender, experience: actor.experience })), [inside,policy]);
   const wardLearner = useMemo(() => { const newest = [...inside].reverse(); return newest.find((actor) => actor.wardSession?.status === "OPEN") ?? newest.find((actor) => actor.wardSession) ?? null; }, [inside]);
-  // PAP-2768: opt-in only for a pinned, authenticated Staging QA viewer.
-  // Real viewer presence and cursor still own actor lifecycle.
+  // Live presence and the current cursor own actor lifecycle.
   const stageGiftMount=useCenterGiftTv(centerId,staffPolicyRef,inside,scene,!admittedGiftMount&&connected&&!revoked&&!runtimeIdentity&&fixedCenterId===centerId);
   const nativeGiftReview=stageGiftMount??admittedGiftMount;
   const giftConfigured=!!nativeGiftReview&&!runtimeIdentity&&fixedCenterId===centerId&&nativeGiftMountScope(nativeGiftReview.admission,centerId,staffPolicyRef);
@@ -710,9 +712,29 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const giftView=nativeGiftReview&&"readLive" in nativeGiftReview?liveGiftTvScene(scopedGiftView,scene):scopedGiftView;
   const giftScene=!!nativeGiftReview&&giftConfigured&&isPinnedGiftScene(nativeGiftReview.admission,scene);
   const giftArrival=giftScene&&scene?.kind==="arrival";
-  const giftDressing=giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival)?giftView:null;
+  // Predecode without exposing choices before Welcome finishes. Bound the
+  // cache to this exact authorized projection, including its media bytes.
+  const offers=scopedGiftView?.phase==="CHOICE"?scopedGiftView.offers:null;
+  const offerScope=offers&&scopedGiftView?JSON.stringify([centerId,staffPolicyRef,scopedGiftView.visitId,scopedGiftView.selfId]):"";
+  const [decoded,setDecoded]=useState<{scope:string;items:readonly DressingItem[]}|null>(null);
+  const mediaReady=!!offers?.length&&decoded?.scope===offerScope&&decoded.items.length===offers.length&&
+    offers.every((item,index)=>item.itemId===decoded.items[index].itemId&&item.image.mimeType===decoded.items[index].image.mimeType&&
+      item.image.bytesBase64===decoded.items[index].image.bytesBase64);
+  useEffect(()=>{
+    if(!offers?.length||mediaReady)return;
+    let active=true;
+    const images=offers.map(({image})=>{
+      const img=new Image();
+      img.src="data:"+image.mimeType+";base64,"+image.bytesBase64;
+      return img;
+    });
+    void Promise.all(images.map(img=>img.decode())).then(()=>{
+      if(active)setDecoded({scope:offerScope,items:offers});
+    },()=>{ /* Leave unavailable media out of the transition. */ });
+    return ()=>{active=false;};
+  },[offers,offerScope,mediaReady]);
+  const giftDressing=(!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null;
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
-  const canonicalTvSurface=typeof window!=="undefined"&&!runtimeIdentity&&fixedCenterId===centerId&&canReadTvAvatar(centerId,staffPolicyRef,window.location.host);
   // Commit only frames still authorized for a live actor. A checkout event may copy one
   // exact entry into its short-lived display scene before the next House snapshot removes it.
   useLayoutEffect(()=>{
@@ -748,7 +770,12 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     return ()=>window.clearTimeout(timer);
   },[welcomeKey,startedWelcome,frameReady]);
   const waitForReception=!!welcomeKey&&startedWelcome!==welcomeKey;
-  const waitForCanonicalArrival=waitForReception||shouldWaitForCanonicalArrival(canonicalTvSurface,giftArrival,scene?.kind,scene?.phase,sceneAvatarFrame);
+  const waitForCanonicalArrival=waitForReception||waitForWelcomeFrame(canonicalTvSurface,scene?.kind==="arrival",scene?.phase,frameReady);
+  const liveArrival=centerGiftSurface&&!!dressingKey;
+  const readiness:OfferReadiness=(!giftArrival||!scopedGiftView)?"pending":
+    scopedGiftView.phase==="AMBIENT"?"resolved":scopedGiftView.phase==="HELLO"||!scopedGiftView.offers.length?"empty":mediaReady?"ready":"pending";
+  const latest=useRef<{key:string|null;state:OfferReadiness}>({key:null,state:"pending"});
+  useLayoutEffect(()=>{latest.current={key:dressingKey,state:readiness};},[dressingKey,readiness]);
   useEffect(() => {
     if (!scene || presentation) return;
     if (!sceneIsCurrent) {
@@ -772,8 +799,22 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     const duration = scene.kind === "arrival"
       ? scene.phase === "performance" ? ARRIVAL_PERFORMANCE_MS : scene.phase === "dressing" ? DRESSING_MS : ARRIVAL_HANDOFF_MS
       : scene.phase === "transition" ? DEPARTURE_TRANSITION_MS : DEPARTURE_PERFORMANCE_MS;
-    const timer = window.setTimeout(() => {
+    // Keep the existing scene mounted through a bounded read delay. A
+    // projection refresh must never reset the Welcome performance timer.
+    let timer:number;
+    const finishWelcome=(elapsed:number)=>{
+      const now=latest.current;
+      if(now.key!==dressingKey)return;
+      const phase=welcomeExit(now.state,elapsed);
+      if(phase==="wait"){
+        timer=window.setTimeout(()=>finishWelcome(elapsed+100),100);
+        return;
+      }
+      setScenes(queue=>queue[0]?.id===scene.id?[{...queue[0],phase},...queue.slice(1)]:queue);
+    };
+    timer = window.setTimeout(() => {
       if (scene.kind === "arrival" && scene.phase === "performance") {
+        if(liveArrival){finishWelcome(0);return;}
         setScenes((queue) => queue[0]?.id === scene.id
           ? [{ ...queue[0], phase: dressingKey && dressingReady.current?.key === dressingKey ? "dressing" : "handoff" }, ...queue.slice(1)]
           : queue);
@@ -798,7 +839,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       setScenes((queue) => queue[0]?.id === scene.id ? queue.slice(1) : queue);
     }, duration);
     return () => window.clearTimeout(timer);
-  }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival, waitForReception]);
+  }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival, waitForReception, liveArrival]);
   if (revoked) return <main className={styles.setup} role="alert">TV unavailable</main>;
   if (!centerId) {
     return <main className={styles.setup}>
@@ -831,7 +872,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     "--arrival-target-height": arrivalHandoffTarget.height,
   } as CSSProperties) : undefined;
   const visiblePresentation = presentation && (!staffPolicyRef || (connected && !revoked && presentation.kind === "WISH_REVEAL" && presentation.projection.centerId === centerId)) && eligibleTvEvent(policy,presentation.kind,presentation.claimedAt,new Date()) ? presentation : null;
-  const visibleDressing = !giftArrival && scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
+  const visibleDressing = !centerGiftSurface && !giftArrival && scene?.phase === "dressing" && dressingKey && dressing?.key === dressingKey ? dressing : null;
   const active = Boolean(visualScene || visiblePresentation || onboardingPreview || visibleDressing || giftDressing);
   const arrivalActive = visualScene?.kind === "arrival";
   const arrivalAvatarFrame=visualScene?sceneAvatarFrame:undefined;
@@ -869,7 +910,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       </div>:null}
 
       {visualScene.kind === "arrival" ? <><div className={styles.heroLight} /><div className={styles.footShadow} /><div className={styles.contactShadow} /><div className={styles.radiance} /></> : null}
-      {giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:arrivalAvatarFrame?<TvPresenceAvatarSprite frame={arrivalAvatarFrame} className={styles.character}/>:canonicalTvSurface&&!giftArrival?null:<LayeredCharacter className={styles.character} config={canonicalTvSurface?{}:visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={canonicalTvSurface?null:visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
+      {!centerGiftSurface&&giftArrival&&giftView?.phase==="HELLO"?<StudentHouseProjectedWearingSprite wearing={giftView.wearing} layers={giftView.layers} className={styles.character}/>:arrivalAvatarFrame?<TvPresenceAvatarSprite frame={arrivalAvatarFrame} className={styles.character}/>:canonicalTvSurface?null:<LayeredCharacter className={styles.character} config={canonicalTvSurface?{}:visualScene.kind === "arrival" && sceneHasMatchingSource && sceneActor?.character ? sceneActor.character : visualScene.config} wardRender={canonicalTvSurface?null:visualScene.kind === "arrival" && sceneHasMatchingSource ? sceneActor?.wardRender ?? undefined : undefined} />}
       {sceneEquipment.length>0&&!isArrivalHandoff?<div className={styles.equipmentRail} aria-label="Thần khí và phụ kiện đang trang bị">{sceneEquipment.map(layer=><div key={layer.slot}><img src={layer.src} alt="" data-scene-equipment-slot={layer.slot}/></div>)}</div>:null}
       {visibleArrivalCompanionAsset ? <><div className={styles.moriShadow} /><img className={styles.mori} src={visibleArrivalCompanionAsset} onError={() => { setFailedArrivalCompanionIdentity(arrivalCompanionIdentity);setAssetEvidence(previous=>recordAssetFailure(previous,"arrival-companion")); }} alt="" /></> : null}
     </section> : null}
