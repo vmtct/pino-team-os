@@ -12,11 +12,11 @@ export const WEARING_RENDER_STACK=["AURA_GROUND","AURA_BACK","BACK","CHAR_BASE",
 type ImageBytes=DressingItem["image"];
 export type WearingMedia=Readonly<{
  itemId:string;slot:GiftWearSlot;revision:number;status:"PUBLISHED";
- image:ImageBytes;positionX:number;positionY:number;scale:number;rotationDegrees:number|null;
+ parts?:Readonly<{front:ImageBytes;back:ImageBytes}>;image:ImageBytes;positionX:number;positionY:number;scale:number;rotationDegrees:number|null;
 }>;
 export type WearingRenderMedia=Readonly<{base:ImageBytes;items:readonly WearingMedia[]}>;
 export type WearingRenderLayer=Readonly<{
- key:string;slot:GiftWearSlot|"CHAR_BASE";itemId:string|null;src:string;opacity:number;
+ key:string;slot:GiftWearSlot|"CHAR_BASE";itemId:string|null;src:string;rearHeadwearSrc?:string;opacity:number;
  x:number;y:number;scale:number;rotation:number;
 }>;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -50,7 +50,8 @@ function projectWithBase(wearing:GiftWearing|null,items:readonly WearingMedia[],
   if(slot==="CHAR_BASE"){out.push({key:"CHAR_BASE",slot,itemId:null,src:base,opacity:.35,x:135,y:240,scale:1,rotation:0});continue;}
   const itemId=wearing.slots[slot];if(itemId===null)continue;
   const i=map.get(itemId);if(!i||i.slot!==slot)return null;
-  out.push({key:slot+":"+i.itemId+":"+i.revision,slot,itemId,src:src(i.image),opacity:1,...avatarItemGeometry(i)!,scale:i.scale,rotation:i.rotationDegrees??0});
+  if(i.parts&&(slot!=="HEADWEAR"||!validImage(i.parts.front)||!validImage(i.parts.back)))return null;
+  out.push({key:slot+":"+i.itemId+":"+i.revision,slot,itemId,src:src(i.parts?.front??i.image),...(i.parts?{rearHeadwearSrc:src(i.parts.back)}:{}),opacity:1,...avatarItemGeometry(i)!,scale:i.scale,rotation:i.rotationDegrees??0});
  }
  return out;
 }

@@ -48,6 +48,15 @@ test("media bound to exact canonical slot, version and verified bytes",async()=>
  const p=parseGiftWearing(wearing(2,"AMBIENT"),s);assert(p);
  const layer=p.layers.find(x=>x.slot==="BACK")!;
  const payload={data:{centerId:s.centerId,visitId:s.visitId,visitVersion:1,wearingVersion:2,itemId:gift.itemId,itemRevision:1,sha256:digest,image:media}};
+ const hat={...layer,slot:"HEADWEAR" as const};
+ const projection={...p,layers:[hat]};
+ const part={sha256:digest,image:media};
+ const paired={...payload.data,parts:{front:part,back:part}};
+ assert.deepEqual((await parseGiftMedia({data:paired},projection,hat))?.parts,{front:media,back:media});
+ assert.equal(await parseGiftMedia({data:paired},p,layer),null);
+ for(const back of [null,{...part,sha256:"0".repeat(64)}]){
+  assert.equal(await parseGiftMedia({data:{...paired,parts:{front:part,back}}},projection,hat),null);
+ }
  assert.equal((await parseGiftMedia(payload,p,layer))?.itemId,gift.itemId);
  for(const bad of [{...payload.data,wearingVersion:1},{...payload.data,itemRevision:2},{...payload.data,sha256:"0".repeat(64)},{...payload.data,image:{...media,bytesBase64:"eQ=="}},{...payload.data,assetKey:"private"}])assert.equal(await parseGiftMedia({data:bad},p,layer),null);
 });
