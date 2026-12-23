@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {GIFT_GRACE_MS,waitForWelcomeFrame,welcomeExit} from "./pap2973-welcome";
+import {GIFT_GRACE_MS,LIVE_GIFT_GRACE_MS,waitForWelcomeFrame,welcomeExit} from "./pap2973-welcome";
 
 test("canonical Welcome cannot spend its performance window on a missing frame",()=>{
  for(const phase of ["performance","handoff"]){
@@ -26,4 +26,15 @@ test("unavailable, skipped, settled or empty offers do not block the queue",()=>
  assert.equal(welcomeExit("pending",GIFT_GRACE_MS),"handoff");
  assert.equal(welcomeExit("resolved",0),"handoff");
  assert.equal(welcomeExit("empty",0),"handoff");
+});
+
+test("live choice stays in Welcome across both observed Staging delays, bounded by the queue",()=>{
+ for(const ms of [4700,7700]){
+  assert.equal(welcomeExit("pending",ms,true),"wait");
+  assert.equal(welcomeExit("ready",ms,true),"dressing");
+  assert.equal(welcomeExit("pending",ms,false),"handoff");
+  assert.equal(welcomeExit("resolved",ms,true),"handoff");
+  assert.equal(welcomeExit("empty",ms,true),"handoff");
+ }
+ assert.equal(welcomeExit("pending",LIVE_GIFT_GRACE_MS,true),"handoff");
 });

@@ -3,9 +3,14 @@
 export type OfferReadiness = "pending" | "ready" | "empty" | "resolved";
 export const GIFT_GRACE_MS = 2000;
 
-export function welcomeExit(readiness:OfferReadiness, elapsedAfterWelcome:number){
+// Two Staging captures needed ~4.7s and ~7.7s after Welcome to decode live offers.
+// Never extend an unmounted reader or delay the next queued event.
+export const LIVE_GIFT_GRACE_MS = 10000;
+
+export function welcomeExit(readiness:OfferReadiness, elapsedAfterWelcome:number, singleLiveVisit=false){
+ const limit=singleLiveVisit?LIVE_GIFT_GRACE_MS:GIFT_GRACE_MS;
  if(readiness==="ready")return "dressing";
- if(readiness==="pending" && elapsedAfterWelcome<GIFT_GRACE_MS)return "wait";
+ if(readiness==="pending" && elapsedAfterWelcome<limit)return "wait";
  return "handoff";
 }
 

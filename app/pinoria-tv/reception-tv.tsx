@@ -61,7 +61,7 @@ type Scene = {
 const CENTER_STORAGE = "pino.arrival.centerId";
 const ARRIVAL_PERFORMANCE_MS = 5200;
 const ARRIVAL_HANDOFF_MS = 1800;
-const DRESSING_MS = 8000;
+const DRESSING_MS = 12000;
 const DEPARTURE_TRANSITION_MS = 1200;
 const DEPARTURE_PERFORMANCE_MS = 5200;
 
@@ -774,8 +774,9 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const liveArrival=centerGiftSurface&&!!dressingKey;
   const readiness:OfferReadiness=(!giftArrival||!scopedGiftView)?"pending":
     scopedGiftView.phase==="AMBIENT"?"resolved":scopedGiftView.phase==="HELLO"||!scopedGiftView.offers.length?"empty":mediaReady?"ready":"pending";
-  const latest=useRef<{key:string|null;state:OfferReadiness}>({key:null,state:"pending"});
-  useLayoutEffect(()=>{latest.current={key:dressingKey,state:readiness};},[dressingKey,readiness]);
+  const latest=useRef<{key:string|null;state:OfferReadiness;singleLiveVisit:boolean}>({key:null,state:"pending",singleLiveVisit:false});
+  const singleLiveVisit=!!giftArrival && liveArrival && scenes.length===1;
+  useLayoutEffect(()=>{latest.current={key:dressingKey,state:readiness,singleLiveVisit};},[dressingKey,readiness,singleLiveVisit]);
   useEffect(() => {
     if (!scene || presentation) return;
     if (!sceneIsCurrent) {
@@ -802,19 +803,19 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     // Keep the existing scene mounted through a bounded read delay. A
     // projection refresh must never reset the Welcome performance timer.
     let timer:number;
-    const finishWelcome=(elapsed:number)=>{
+    const finishWelcome=(started:number)=>{
       const now=latest.current;
       if(now.key!==dressingKey)return;
-      const phase=welcomeExit(now.state,elapsed);
+      const phase=welcomeExit(now.state,performance.now()-started,now.singleLiveVisit);
       if(phase==="wait"){
-        timer=window.setTimeout(()=>finishWelcome(elapsed+100),100);
+        timer=window.setTimeout(()=>finishWelcome(started),100);
         return;
       }
       setScenes(queue=>queue[0]?.id===scene.id?[{...queue[0],phase},...queue.slice(1)]:queue);
     };
     timer = window.setTimeout(() => {
       if (scene.kind === "arrival" && scene.phase === "performance") {
-        if(liveArrival){finishWelcome(0);return;}
+        if(liveArrival){finishWelcome(performance.now());return;}
         setScenes((queue) => queue[0]?.id === scene.id
           ? [{ ...queue[0], phase: dressingKey && dressingReady.current?.key === dressingKey ? "dressing" : "handoff" }, ...queue.slice(1)]
           : queue);
