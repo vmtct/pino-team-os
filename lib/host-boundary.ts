@@ -184,6 +184,20 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   if (isNativePayrollNamespace(pathname)) return {action:hostname===BO_STAGING_HOSTNAME &&
     ((Boolean(nativePayrollModule(pathname))&&(method==="GET"||method==="HEAD")) || (isNativePayrollApi(pathname)&&method==="GET"))?"next":"not_found"};
   // PAP-767: exact Opening Evidence admission before generic TOS/BO host fallthrough.
+  // PAP-2946 BO Center Operations and PAP-2947 TOS PA Execution.
+  const gardenPage="/bo/pinoria-garden";
+  const gardenBo="/api/bo/pinoria/garden";
+  const gardenTos="/api/tos-learning/pinoria/garden";
+  if(isPathWithin(pathname,gardenPage)||isPathWithin(pathname,gardenBo)||isPathWithin(pathname,gardenTos)){
+    const bo=hostname===BO_STAGING_HOSTNAME&&(
+      (pathname===gardenPage&&(method==="GET"||method==="HEAD"))||
+      (pathname===gardenBo+"/activities"&&(method==="GET"||method==="POST"))
+    );
+    const gardenId="[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+    const tos=hostname===TOS_STAGING_HOSTNAME&&method==="POST"&&
+      new RegExp("^"+gardenTos+"/(?:students/"+gardenId+"/snapshot|learners/"+gardenId+"/worlds/"+gardenId+"/execute)$").test(pathname);
+    return {action:bo||tos?"next":"not_found"};
+  }
   const plsWishBo=boPlsWishHostDecision(hostname,pathname,method);
   if(plsWishBo)return {action:plsWishBo};
   const openingEvidence = openingEvidenceHostDecision(hostname, pathname, method);
