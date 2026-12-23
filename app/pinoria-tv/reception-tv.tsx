@@ -61,7 +61,7 @@ type Scene = {
 const CENTER_STORAGE = "pino.arrival.centerId";
 const ARRIVAL_PERFORMANCE_MS = 5200;
 const ARRIVAL_HANDOFF_MS = 1800;
-const DRESSING_MS = 8000;
+const DRESSING_MS = 12000;
 const DEPARTURE_TRANSITION_MS = 1200;
 const DEPARTURE_PERFORMANCE_MS = 5200;
 
