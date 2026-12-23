@@ -19,7 +19,7 @@ async function viewer(centerId:string,signal:AbortSignal){
 
 export function useCenterGiftTv(centerId:string,policyRef:string|undefined,inside:readonly PresenceActor[],scene:NativeTvSceneScope|null,enabled:boolean){
  const [hint,setHint]=useState<{center:string;visit:string}|null>(null);
- const [live,setLive]=useState<{key:string;mount:NativeLiveGiftTvMount}|null>(null);
+ const [live,setLive]=useState<{key:string;signal:AbortSignal;mount:NativeLiveGiftTvMount}|null>(null);
  const active=enabled&&!!centerId&&policyRef==="tvp2-house-ambient-"+centerId&&
   typeof window!=="undefined"&&window.location.origin==="https://"+STUDENT_HOUSE_STAGE_HOST;
  useEffect(()=>{
@@ -54,7 +54,7 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
     actorId:actor.actorId,staffMemberId:actor.staffMemberId,selfId:self,visitId:visit,studentProfileId:profile} as const;
    // The existing read port independently validates published policy, current
    // presence and Core Wearing before displaying any item. No command path.
-   const port=createLiveGiftTvPort(admission,{origin:window.location.origin,fetch,
+   const port=createLiveGiftTvPort(admission,{origin:window.location.origin,fetch:(input,init)=>window.fetch(input,init),
     verifyViewer:async s=>{
      signal.throwIfAborted();
      const current=await viewer(centerId,s);
@@ -62,10 +62,10 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
      if(current.actorId!==actor.actorId||current.staffMemberId!==actor.staffMemberId)throw Error();
      return {...admission,surface:"TV" as const};
     }});
-   setLive({key,mount:{admission,readLive:port.read}});
+   setLive({key,signal,mount:{admission,readLive:port.read}});
   }
   void mount(visitId,selfId,policyRef).catch(()=>{if(!signal.aborted)setLive(null);});
   return ()=>life.abort();
  },[key,centerId,policyRef,visitId,selfId,openedAt,studentProfileId]);
- return key&&live?.key===key?live.mount:undefined;
+ return key&&live?.key===key&&!live.signal.aborted?live.mount:undefined;
 }
