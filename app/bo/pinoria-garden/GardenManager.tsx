@@ -1,4 +1,5 @@
 "use client";
+import {formatPinoDateTime} from "@/lib/pino-datetime";
 import {useState} from "react";
 import {BoActionButton} from "@pino/design-system/react";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
@@ -48,7 +49,7 @@ function Windows({id,name}:{id:string;name:string}){
    void refresh(row,reason);
   }}>
    <h2>{row.name}</h2>
-   <p>{row.enabled?(row.end_ms?"Kết thúc lúc "+new Date(row.end_ms).toLocaleString("vi-VN"):"Đang mở đến khi đóng thủ công"):row.version?"Đã đóng":"Chưa mở"}</p>
+   <p>{row.enabled?(row.end_ms?"Kết thúc lúc "+formatPinoDateTime(new Date(row.end_ms).toISOString()):"Đang mở đến khi đóng thủ công"):row.version?"Đã đóng":"Chưa mở"}</p>
    {row.enabled||row.published?<><label className={bo.field}>Lý do
     <input name="reason" required maxLength={1000} disabled={busy}/>
    </label>
