@@ -1,3 +1,5 @@
+import {selectLessonReviewProof,type LessonReviewEnv} from "@/lib/pap2524-lesson-review-adapter";
+import {privatePilot} from "@/lib/pap2524-lesson-runtime-guard";
 import {configuredChecklistStage,CHECKLIST_STAGE_HOST} from "@/lib/pap2451-checklist-stage-route";
 import {authorizeTosChecklistStage} from "@/lib/pap2451-tos-checklist-admission.server";
 import {TosChecklistStageReview} from "@/app/components/tos-vnext/TosChecklistStageReview";
@@ -56,15 +58,19 @@ export default async function TosCanonicalPage({params,searchParams}:{
  let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
  let giftProof:NativeGiftStageProof|undefined;
  let unscheduledReview=false;
+ let assignedLessons=false;
  let pathwayProof:Awaited<ReturnType<typeof authorizePathwayReview>>|null=null;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv&UnscheduledReviewEnv&PathwayReviewServerEnv};
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv&UnscheduledReviewEnv&PathwayReviewServerEnv&LessonReviewEnv};
 
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
   // Exact server-configured synthetic M1B review, no URL toggle or ordinary classroom change.
   if(pathwayReviewCandidate(configuredPathwayReview(env),pathname,incoming.get("host")??"",entry.centerId,actor)&&entry.centerId){
    pathwayProof=await authorizePathwayReview(incoming,env,entry.centerId,pathname);
+   const reader=selectLessonReviewProof(env,actor,incoming.get("host")??"",entry.centerId);
+   assignedLessons=!!reader&&reader.runningClassId===pathwayProof.classId&&reader.localDate===pathwayProof.date&&
+    !!privatePilot(env,reader,"fixed")&&!!privatePilot(env,reader,"elective");
   }
   if("view" in entry.route&&(actor.founderMode===true||typeof actor.staffMemberId!=="string"||!actor.staffMemberId||typeof actor.userId!=="string"||!actor.userId))forbidden();
   const giftConfig=configuredNativeGiftStage(env);
@@ -96,7 +102,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
   forbidden();
  }
  if(pathname!==entry.route.path)redirect(tosVNextScopedHref(entry.route.path,entry.centerId));
- if(pathwayProof)return <TosPathwayStageReview key={pathname} classContext={pathwayProof}/>;
+ if(pathwayProof)return <TosPathwayStageReview key={pathname} classContext={pathwayProof} assignedLessons={assignedLessons}/>;
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
  return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview}/>;
