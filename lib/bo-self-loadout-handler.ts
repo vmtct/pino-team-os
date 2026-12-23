@@ -31,9 +31,9 @@ async function setBody(request: Request, apply: boolean, starter: boolean) {
       (apply && (typeof r.setItemId !== "string" || !ID.test(r.setItemId)))) throw new InvalidInput("Invalid Set command");
   return { ...r, reason: r.reason.trim() };
 }
-function centerIdOf(request: Request): string {
+function centerIdOf(request: Request, paired=false): string {
   const qs=[...new URL(request.url).searchParams.entries()];
-  if(qs.length!==1 || qs[0]?.[0]!=="centerId" || !ID.test(qs[0][1])) throw new InvalidInput("Exactly one canonical centerId required");
+  if(qs.length!==(paired?3:1) || qs[0]?.[0]!=="centerId" || !ID.test(qs[0][1])) throw new InvalidInput("Exactly one canonical centerId required");
   return qs[0][1];
 }
 function idempotencyKeyOf(request: Request): string {
@@ -82,9 +82,17 @@ export async function handleBoSelfLoadoutRequest(request:Request,env:BoSelfLoado
     const isMedia=MEDIA.test(path)||SET_MEDIA.test(path);
     if ((SET.test(path) && request.method !== "GET") || (SET_COMMAND.test(path) && request.method !== "POST")) return json({error:{code:"PLATFORM_METHOD_NOT_ALLOWED"}},405);
     if((isMedia && request.method!=="GET") || (request.method!=="GET" && request.method!=="POST")) return json({error:{code:"PLATFORM_METHOD_NOT_ALLOWED"}},405);
-    const centerId=centerIdOf(request);
+    const params=new URL(request.url).searchParams;
+    let selection:{layer:string;version:number}|undefined;
+    if(params.has("layer")){
+      const layer=params.get("layer"),v=params.get("version");
+      if(request.method!=="GET" || !(SET_MEDIA.test(path)||MEDIA.test(path)&&path.endsWith("/HEADWEAR")) ||
+         (layer!=="front"&&layer!=="back")||!v||!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw new InvalidInput("Invalid layer");
+      selection={layer,version:Number(v)};
+    }
+    const centerId=centerIdOf(request,!!selection);
     const key=request.method==="POST"?idempotencyKeyOf(request):undefined;
-    const body=request.method==="POST"?(SET_COMMAND.test(path)?await setBody(request,path.endsWith("/apply") || path.endsWith("/starter"),path.endsWith("/starter")):await saveBody(request)):undefined;
+    const body=request.method==="POST"?(SET_COMMAND.test(path)?await setBody(request,path.endsWith("/apply") || path.endsWith("/starter"),path.endsWith("/starter")):await saveBody(request)):selection;
     const credential=await teamCredential(request,env,"BO",keyResolver);
     const coreRequest:BoAccessRequest={method:request.method,path,resource:{centerId},...(body?{body}:{}),...(key?{idempotencyKey:key}:{})};
     const result=await callBoAccessCoreWithCredential(env.PINO_BO_CORE,coreRequest,credential);
