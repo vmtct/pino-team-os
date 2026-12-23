@@ -55,3 +55,16 @@ test("PAP-1356 BO media rejects inconsistent upstream base64, byte length, MIME 
     assert.equal((await r.json() as {error:{code:string}}).error.code,"PLATFORM_UPSTREAM_INVALID_MEDIA");
   }
 });
+
+test("PAP-2974 BO front/back selector is exact and read-only",async()=>{
+ const f=fixture();
+ for(const target of [path.replace("HAIR","HEADWEAR"),path.replace("loadout/media/HAIR","set/media/2")]){
+  const u=base.replace(path,target)+"&layer=back&version=7";
+  assert.equal((await handleBoSelfLoadoutRequest(req(u),f.env,target)).status,200);
+  assert.deepEqual(f.sent.at(-1)?.req.body,{layer:"back",version:7});
+  for(const url of [u+"&key=x",u+"&layer=front",u.replace("back","other"),u.replace("version=7","version=-1")])
+    assert.equal((await handleBoSelfLoadoutRequest(req(url),f.env,target)).status,400);
+ }
+ assert.equal((await handleBoSelfLoadoutRequest(req(base+"&layer=front&version=7"),f.env,path)).status,400);
+ assert.equal(f.sent.length,2);
+});
