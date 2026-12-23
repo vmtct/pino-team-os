@@ -30,6 +30,10 @@ export async function handleHoPinoriaItemRequest(request:Request,env:HoItemEnv):
   if(deleteDraft&&method!=="POST")return json(405,{error:{code:"METHOD_NOT_ALLOWED",message:"Method not allowed"}});
   const mediaRequest=/\/(?:media|draft-media|close-eye-media|draft-close-eye-media)$/.test(localPath);
   if(mediaRequest&&method!=="GET")return json(405,{error:{code:"METHOD_NOT_ALLOWED",message:"Read-only media endpoint"}});
+  const layer=url.searchParams.get("layer");
+  if(layer!==null && (url.searchParams.getAll("layer").length!==1 ||
+     !/\/(?:draft-)?media$/.test(localPath) || (layer!=="front" && layer!=="back")))
+    return json(400,{error:{code:"INVALID_LAYER",message:"Invalid headwear layer"}});
   try{
     const session=await authorizeHoShell(request.headers,env);
     const required=method==="GET"?"pinoria.item.view":"pinoria.item.manage";
@@ -41,7 +45,7 @@ export async function handleHoPinoriaItemRequest(request:Request,env:HoItemEnv):
     const length=Number(request.headers.get("content-length")??0);
     if(!Number.isFinite(length)||length>14*1024*1024)return json(413,{error:{code:"PAYLOAD_TOO_LARGE",message:"Item request is too large"}});
     const body=method==="GET"?undefined:await parseBody(request);
-    const path=localPath.slice("/api/ho/".length);
+    const path=localPath.slice("/api/ho/".length).replace(/media$/,layer===null?"media":"headwear-"+layer+"-media");
     const result=await env.PINO_HO_ITEM_CORE.executeWithStaffPassword(
       {method,path,body,idempotencyKey:request.headers.get("idempotency-key")??undefined},
       credential.token);

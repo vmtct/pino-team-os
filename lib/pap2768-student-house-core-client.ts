@@ -100,14 +100,27 @@ const image=(v:unknown):v is DressingItem["image"]=>keys(v,["mimeType","bytesBas
 export async function parseGiftMedia(raw:unknown,p:GiftLiveWearing,layer:Layer):Promise<WearingMedia|null>{
  if(!keys(raw,["data"])||!p.layers.some(l=>JSON.stringify(l)===JSON.stringify(layer)))return null;
  const v=raw.data,s=p.scope;
- if(!keys(v,["centerId","visitId","visitVersion","wearingVersion","itemId","itemRevision","sha256","image"])||
+ if(!keys(v,["centerId","visitId","visitVersion","wearingVersion","itemId","itemRevision","sha256","image",...(record(v)&&Object.hasOwn(v,"parts")?["parts"]:[])])||
   v.centerId!==s.centerId||v.visitId!==s.visitId||v.visitVersion!==s.visitVersion||v.wearingVersion!==p.wearing.version||
   v.itemId!==layer.itemId||v.itemRevision!==layer.revision||v.sha256!==layer.mediaSha256||!image(v.image))return null;
  try{
   const bytes=Uint8Array.from(atob(v.image.bytesBase64),c=>c.charCodeAt(0));
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
   if(digest!==layer.mediaSha256)return null;
-  return {itemId:layer.itemId,slot:layer.slot,revision:layer.revision,status:"PUBLISHED",image:v.image,positionX:layer.positionX,positionY:layer.positionY,scale:layer.scale,rotationDegrees:layer.rotationDegrees};
+  let parts;
+  if(Object.hasOwn(v,"parts")){
+   if(layer.slot!=="HEADWEAR"||!keys(v.parts,["front","back"]))return null;
+   const read=async(a:unknown)=>{
+    if(!keys(a,["sha256","image"])||!image(a.image)||a.image.mimeType!=="image/png")return null;
+    const data=Uint8Array.from(atob(a.image.bytesBase64),c=>c.charCodeAt(0));
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),b=>b.toString(16).padStart(2,"0")).join("");
+    return hash===a.sha256?a.image:null;
+   };
+   const [front,back]=await Promise.all([read(v.parts.front),read(v.parts.back)]);
+   if(!front||!back)return null;
+   parts={front,back};
+  }
+  return {...(parts?{parts}:{}),itemId:layer.itemId,slot:layer.slot,revision:layer.revision,status:"PUBLISHED",image:v.image,positionX:layer.positionX,positionY:layer.positionY,scale:layer.scale,rotationDegrees:layer.rotationDegrees};
  }catch{return null;}
 }
 /** Discover the version from the exact authorized open Visit. The caller must

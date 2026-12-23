@@ -10,7 +10,7 @@ import {finishAtomicSelfFrame,type AtomicSelfFrame} from "./atomic-self-preview-
 
 const SLOTS=["AURA_GROUND","AURA_BACK","BACK","OUTFIT","HAIR","FACE","HEADWEAR","PATH_MARK"] as const;
 type Slot=typeof SLOTS[number];
-type Snapshot={itemId:string;displayName:string;positionX:number;positionY:number;scale:number;rotationDegrees:number|null};
+type Snapshot={headwearPaired?:boolean;itemId:string;displayName:string;positionX:number;positionY:number;scale:number;rotationDegrees:number|null};
 type PreviewData={version:number;slots:Record<Slot,Snapshot|null>;renderStack:readonly string[]};
 type SetPreviewData={setItemId:string;version:number;members:readonly (Snapshot & {slot:string})[]};
 const isSlot=(layer:string):layer is Slot=>(SLOTS as readonly string[]).includes(layer);
@@ -76,6 +76,18 @@ export function SelfLoadoutEditorLayout({preview,children}:{preview:ReactNode;ch
 }
 
 /** Render the immutable Core layer order. BO and TV may supply different authorized slot URLs. */
+async function headwearPair(url:string,version:number,signal:AbortSignal){
+  const u=new URL(url,window.location.href);
+  if(u.origin!==window.location.origin)throw Error("INVALID_MEDIA_ORIGIN");
+  const [back,front]=await Promise.all(["back","front"].map(layer=>{
+    const part=new URL(u);part.searchParams.set("layer",layer);part.searchParams.set("version",String(version));
+    return imageFrom(part.href,signal);
+  }));
+  signal.throwIfAborted();
+  if(!back||!front||back.naturalWidth!==front.naturalWidth||back.naturalHeight!==front.naturalHeight||
+     opaqueForeground(back)||opaqueForeground(front))throw Error("INVALID_HEADWEAR_PAIR");
+  return {front,back};
+}
 export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
   loadout:PreviewData|null;mediaSrc:(slot:Slot)=>string;
   activeSet?:SetPreviewData|null;setMemberSrc?:(index:number)=>string;
@@ -105,6 +117,10 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
           const painter=backing.getContext("2d");
           if(!painter)throw Error("SET_CANVAS_UNAVAILABLE");
           painter.fillStyle="white";painter.fillRect(0,0,WIDTH,HEIGHT);
+          const hatIndex=activeSet.members.findIndex(m=>m.slot==="HEADWEAR"&&m.headwearPaired);
+          const hat=activeSet.members[hatIndex];
+          const pair=hat&&safe(hat)?await headwearPair(setMemberSrc(hatIndex),activeSet.version,ctl.signal):null;
+          if(hat&&pair)drawCalibratedItem(painter,pair.back,hat);
           const base=await imageFrom(BASE_URL,ctl.signal);
           if(ctl.signal.aborted)return;
           painter.save();painter.globalAlpha=.35;painter.drawImage(base,0,0,WIDTH,HEIGHT);painter.restore();
@@ -116,7 +132,7 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
             seen.add(member.slot);
             const url=setMemberSrc(index);
             if(new URL(url,window.location.href).origin!==window.location.origin)throw Error("SET_ORIGIN_INVALID");
-            const img=await imageFrom(url,ctl.signal);
+            const img=index===hatIndex&&pair?pair.front:await imageFrom(url,ctl.signal);
             if(ctl.signal.aborted)return;
             // Set members are calibrated transparent sprites. A fully opaque
             // member would hide other members and be an unapproved full-frame asset.
@@ -134,6 +150,12 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
         return;
       }
       if(!loadout)return;
+      const hat=loadout.slots.HEADWEAR;
+      let pair:Awaited<ReturnType<typeof headwearPair>>|null=null;
+      if(hat?.headwearPaired&&safe(hat)){
+        try{pair=await headwearPair(mediaSrc("HEADWEAR"),loadout.version,ctl.signal)}
+        catch{if(!ctl.signal.aborted)setMissing(["HEADWEAR"]);return}
+      }
       for(const layer of loadout.renderStack){
         if(ctl.signal.aborted)return;
         const base=layer==="CHAR_BASE";
@@ -148,7 +170,7 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
           if(!base&&new URL(url,window.location.href).origin!==window.location.origin){
             unavailable.push(layer);continue;
           }
-          const img=await imageFrom(url,ctl.signal);
+          const img=layer==="HEADWEAR"&&pair?pair.front:await imageFrom(url,ctl.signal);
           if(ctl.signal.aborted)return;
           if(!base&&afterBase&&layer!=="AURA_GROUND"&&layer!=="AURA_BACK"){
             try{
@@ -159,6 +181,7 @@ export function SelfLoadoutPreview({loadout,mediaSrc,activeSet,setMemberSrc}:{
           }
           if(base){
             ctx.save();
+            if(hat&&pair)drawCalibratedItem(ctx,pair.back,hat);
             ctx.globalAlpha=.35; // S1 confirmed CHAR_BASE treatment.
             ctx.drawImage(img,0,0,WIDTH,HEIGHT);
             ctx.restore();
