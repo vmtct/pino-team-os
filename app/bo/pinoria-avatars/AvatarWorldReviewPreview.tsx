@@ -1,6 +1,6 @@
 "use client";
 /** PAP-2153 original-reference synthetic geometry; never a live media adapter. */
-import {WorldStage} from "@/app/ho/pinoria/worlds/WorldDetailPanels";
+import {WorldStage} from "@/app/shared/pinoria/worlds/WorldStage";
 import type {BoRecord} from "@/lib/bo-registration";
 import type {AvatarWorldState} from "./avatar-world-contract";
 export function AvatarWorldReviewPreview({instance}:{instance:AvatarWorldState["instances"][number]}){

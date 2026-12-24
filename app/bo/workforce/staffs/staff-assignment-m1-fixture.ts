@@ -1,6 +1,6 @@
 /** PAP-2492: isolated, approved Staff synthetic Access assignment; no real grant or transport. */
 import {STAFF_DIRECTORY_MOCK_ID,staffDirectoryFixture} from "./staff-directory-m1-fixture";
-import {prepareAssignment,prepareRemoval,type Scope,type Snapshot,type RoleChoice,type ScopeTarget} from "@/app/ho/staff/staff-access-presentation-model";
+import {prepareAssignment,prepareRemoval,type Scope,type Snapshot,type RoleChoice,type ScopeTarget} from "@/app/shared/staff/staff-access-presentation-model";
 export const STAFF_ASSIGNMENT_MOCK_ID="STAFF-ASSIGNMENT-MOCK-001";
 const accountId="STAFF-ACCOUNT-MOCK-001";
 const roles:readonly RoleChoice[]=[

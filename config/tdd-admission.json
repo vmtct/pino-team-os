@@ -195,6 +195,11 @@
         "app/ho/staff/staff-stage-review-route.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/staff/staff-access-presentation-model.ts","owner":"PAP-2987"},
+        {"file":"app/shared/staff/staff-local-route-state.ts","owner":"PAP-2987"},
+        {"file":"app/shared/staff/staff-stage-review-client.ts","owner":"PAP-2987"},
+        {"file":"app/shared/staff/staff-stage-review-admission.server.ts","owner":"PAP-2987"},
+        {"file":"app/shared/staff/staff-stage-review-route.ts","owner":"PAP-2987"},
         {"file":"lib/bo-model.ts","owner":"PAP-2795"},
         {
           "file": "lib/ho-render-auth.server.ts",
@@ -768,6 +773,7 @@
         "lib/mission-tag-native-review-session.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/learning/missions/mission-category.ts","owner":"PAP-2987"},
         {
           "file": "app/ho/HoWorkspace.tsx",
           "owner": "PAP-1606"
@@ -836,6 +842,7 @@
         "app/bo/missions/assignment-subject-presentation.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/learning/missions/mission-category.ts","owner":"PAP-2987"},
         {
           "file": "lib/bo-mission-audit-projection.ts",
           "owner": "PAP-1792"
@@ -1244,6 +1251,7 @@
         "lib/ho-routes.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/learning/specialties/fields.ts","owner":"PAP-2987"},
         {
           "file": "app/ho/HoWorkspace.tsx",
           "owner": "PAP-1148"

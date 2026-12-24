@@ -7,7 +7,7 @@ import {TddDrawer,TddDetail,RecordState} from "@/app/components/workspace-render
 import {DrawerFrame} from "@/app/components/workspace-renderer/DrawerFrame";
 import type {AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import type {ModuleRow} from "@/lib/workspace-schema";
-import type {specialtyFields} from "@/app/ho/learning/specialties/schema";
+import type {specialtyFields} from "@/app/shared/learning/specialties/fields";
 import {BoApiError} from "@/lib/bo-api-error";
 type F=typeof specialtyFields;
 export type LinkedSpecialtySubject={specialtyId:string;pathProgramId:string;subscriptionId:string;centerId:string};

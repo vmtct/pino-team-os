@@ -1,5 +1,5 @@
 /** PAP-2425 / MISSION-ASSIGNMENT: local M1 presentation contract, not authorization or a Core writer. */
-import { missionCategories, isMissionCategory, type MissionCategory } from "../../ho/learning/missions/mission-category";
+import { missionCategories, isMissionCategory, type MissionCategory } from "../../shared/learning/missions/mission-category";
 
 export const assignmentCategoryOptions = missionCategories;
 export type AssignmentSubject = Readonly<{ kind: "Student" | "Staff" | "MyTime participant"; displayName: string | null }>;
