@@ -20,3 +20,8 @@ export function activeDepartureDisplay(snapshot:DepartureDisplaySnapshot|undefin
   snapshot.sourceType!==scene.sourceType||snapshot.sourceId!==scene.sourceId||!Number.isFinite(scope.now)||scope.now>=snapshot.expiresAt)return;
  return snapshot;
 }
+// Presence can still hold the departing actor after the live avatar reader
+// has invalidated its frame. Only accept a snapshot vetted by activeDepartureDisplay.
+export function sceneFrame(live:AvatarFrame|undefined,active:DepartureDisplaySnapshot|undefined){
+ return live??active?.frame;
+}
