@@ -4,7 +4,7 @@ import { HO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import { callBoAccessCoreWithStaffPassword, type BoAccessCoreBinding } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
 import { parseRoleInlineRequest, type RoleInlineRequest } from "./workspace-adapters/ho-inline-command-contract";
-import { prepareRoleMetadataEdit, verifyRoleMetadataEdit } from "../app/ho/system/roles/role-metadata-edit";
+import { prepareRoleMetadataEdit, verifyRoleMetadataEdit } from "../app/shared/system/roles/role-metadata-edit";
 
 export interface HoRoleEditEnv extends HoEnv { PINO_BO_CORE: BoAccessCoreBinding }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

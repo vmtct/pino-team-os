@@ -1,6 +1,6 @@
 // PAP-2358 · WFM-STAFF. Feature-owned in-memory retry lifecycle.
 // An uncertain commit keeps the same key. No retained password, token, or password hash.
-import type { StaffCreateCommand } from "../app/ho/staff/manual-create-contract";
+import type { StaffCreateCommand } from "../app/shared/staff/manual-create-contract";
 import { HoManualStaffCreateError, createHoManualStaff } from "./ho-manual-staff-create-client";
 import { readHoManualStaffReceipt, type HoManualStaffReadback } from "./ho-manual-staff-readback-client";
 import type { HoManualStaffReceipt } from "./ho-manual-staff-create-receipt";

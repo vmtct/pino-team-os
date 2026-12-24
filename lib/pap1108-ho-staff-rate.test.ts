@@ -30,7 +30,7 @@ test("Rate BFF never issues a salary write before real HO staff-password authent
  assert.equal(denied.headers.get("cache-control"),"no-store");
 });
 test("HO Staff Rate only consumes typed TDD provider; legacy salary shell is retired",()=>{
- const schema=readFileSync("app/ho/staff/schema.ts","utf8");
+ const schema=readFileSync("app/ho/staff/schema.ts","utf8")+readFileSync("app/shared/staff/schema.ts","utf8");
  const workspace=readFileSync("app/ho/staff/StaffTdd.tsx","utf8");
  const provider=readFileSync("app/ho/staff/staff-rate-provider.ts","utf8");
  assert.match(schema,/TddRegistry/);

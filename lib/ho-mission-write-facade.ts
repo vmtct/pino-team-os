@@ -3,8 +3,8 @@ import { BoShellGateError } from "./bo-shell-gate";
 import { HO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import { callFounderCoreWithStaffPassword, type PinoCoreBinding } from "./founder-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
-import { isMissionCategory, type MissionCategory } from "../app/ho/learning/missions/mission-category";
-import { normalizeMissionSupplementalUrl } from "../app/ho/learning/missions/mission-supplemental-url";
+import { isMissionCategory, type MissionCategory } from "../app/shared/learning/missions/mission-category";
+import { normalizeMissionSupplementalUrl } from "../app/shared/learning/missions/mission-supplemental-url";
 
 /** PAP-1207 Core GLOBAL writer transport. No BO catalog writes and no Production admission. */
 export interface HoMissionWriteEnv extends HoEnv { PINO_CORE?: PinoCoreBinding }

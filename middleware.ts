@@ -14,7 +14,7 @@ import {parseRunningClassStageQuery} from "@/app/bo/running-classes/running-clas
 import {canonicalLeadStageQuery} from "@/app/bo/sales/leads/native-lead-query";
 import { parseNativePostQuery } from "@/app/bo/piner-posts/native-post-query";
 import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,parseCameraStageReview} from "@/lib/pap1612-camera-stage-route";
-import {invalidStaffPhaseOneRequest} from "@/app/ho/staff/staff-phase-one-route";
+import {invalidStaffPhaseOneRequest} from "@/app/shared/staff/staff-phase-one-route";
 
 export function middleware(request: NextRequest) {
   // Source assets are served only through the authenticated staging controller.

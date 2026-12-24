@@ -20,6 +20,7 @@ test("BO and TOS entry points cannot depend on HO source through shared modules"
     assert.ok(roots.length, "Missing route roots in " + dir);
     for (const root of roots) queue.set(root, root);
   }
+  for (const file of ["middleware.ts", "app/layout.tsx", ...entries("app/api")]) queue.set(file, file);
   const violations: string[] = [];
   for (const [file, chain] of queue) {
     const source = readFileSync(file, "utf8");

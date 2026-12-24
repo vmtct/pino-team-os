@@ -1,5 +1,5 @@
 import { readSpecialtyV2Detail } from "./ho-specialty-v2-reader";
-import { loadMissionForEdit } from "@/app/ho/learning/missions/read-edit";
+import { loadMissionForEdit } from "@/app/shared/learning/missions/read-edit";
 
 /** PAP-1495 / PAP-1491 S4: actual Core IDs and verified Mission read, no writes. */
 export type SpecialtyS4Mission = {

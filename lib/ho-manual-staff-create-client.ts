@@ -1,6 +1,6 @@
 // PAP-2358 · WFM-STAFF. Native HO command client, not mounted.
 // Caller owns the opaque operation key across uncertain results; never persist the password.
-import type { StaffCreateCommand } from "../app/ho/staff/manual-create-contract";
+import type { StaffCreateCommand } from "../app/shared/staff/manual-create-contract";
 import { parseHoManualStaffReceipt, type HoManualStaffReceipt } from "./ho-manual-staff-create-receipt";
 
 // This is a continuity assertion, never a credential or authorization grant.
