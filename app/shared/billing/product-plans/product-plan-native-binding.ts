@@ -1,5 +1,5 @@
 // PAP-2365 / PLT-PRODUCT-PLAN. Bind only the approved Product Plans schema.
-import {TddRegistry,type AuthorizationContext,type ModuleSchema,type HistoryEvent} from "@/lib/workspace-schema";
+import {type AuthorizationContext,type ModuleSchema,type HistoryEvent} from "@/lib/workspace-schema";
 import {planDefinition,PLAN_READ,PLAN_EDIT,type PlanFields} from "./schema";
 import {CatalogRequestError,isPlanId,type createProductPlanClient} from "./product-plan-native-contract";
 export type PlanClient=ReturnType<typeof createProductPlanClient>;
@@ -26,7 +26,7 @@ function scopedClient(incoming:AuthorizationContext){
  if(incoming.surface!=="HO"||!incoming.authorize(PLAN_READ)||!(clientCapability in incoming))return null;
  return (incoming as AuthorizationContext&{readonly [clientCapability]:PlanClient})[clientCapability];
 }
-const definition:ModuleSchema<PlanFields>={...planDefinition,
+export const definition:ModuleSchema<PlanFields>={...planDefinition,
  capabilities:{read:PLAN_READ,edit:PLAN_EDIT,history:PLAN_READ},
  data:{id:"product-plans-native",list:async(_query,incoming,signal)=>{const client=scopedClient(incoming);if(!client)throw new CatalogRequestError(403);const rows=await client.list(signal);return {rows,total:rows.length};},
  detail:async(id,incoming,signal)=>{const client=scopedClient(incoming);if(!client)throw new CatalogRequestError(403);return client.detail(id,signal);}},
@@ -41,5 +41,3 @@ const definition:ModuleSchema<PlanFields>={...planDefinition,
  return {status:"authorized",events,nextCursor:page.nextAfter};
  }catch(e){if(e instanceof CatalogRequestError&&(e.status===401||e.status===403))return {status:"denied"};throw e;}
  }} }};
-export const nativePlanRegistry=new TddRegistry();
-export const nativePlanSchema=nativePlanRegistry.register(definition);

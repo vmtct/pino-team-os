@@ -1,4 +1,4 @@
-import { TddRegistry, type TableQuery } from "@/lib/workspace-schema";
+import { type TableQuery } from "@/lib/workspace-schema";
 import type { ApprovalVerifier } from "@/lib/workspace-schema/registry";
 import type { SurfaceDefinition, SurfaceProvider } from "@/lib/workspace-adapters/contracts";
 import { BoApiError } from "@/lib/bo-api-error";
@@ -121,12 +121,6 @@ export const specialtyProvider: SurfaceProvider<F> = {
 };
 
 /** PAP-1495: explicit route admission schema; runtime uses authenticated adapter. */
-const specialtyRegistry = new TddRegistry(verifySpecialtyExtension);
-export const specialtySchema = specialtyRegistry.register({ ...specialtyDefinition, data: {
-  id: "ho-v2-specialty-reader-unavailable",
-  list: async () => { throw new Error("SPECIALTY_V2_READER_UNAVAILABLE"); },
-  detail: async () => { throw new Error("SPECIALTY_V2_READER_UNAVAILABLE"); },
-}});
 /** PAP-1495 / PAP-1491: display only 4 Founder-approved canonical codes.
  * Actual UUIDs must be fetched from Core (never hardcode staging Path IDs).
  */
