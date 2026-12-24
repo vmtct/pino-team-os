@@ -15,7 +15,7 @@ test("Checklist navigation provider preserves the default and explicit visibilit
 
 test("HO server layout renders a named client component, not a property on a client reference",()=>{
  const layout=readFileSync("app/ho/layout.tsx","utf8");
- const provider=readFileSync("app/ho/checklist/ChecklistNavContext.tsx","utf8");
+ const provider=readFileSync("app/shared/checklist/ChecklistNavContext.tsx","utf8");
  assert.match(provider,/^"use client";/);
  assert.match(provider,/export function ChecklistNavProvider/);
  assert.match(provider,/<ChecklistNavContext\.Provider value=\{enabled\}/);

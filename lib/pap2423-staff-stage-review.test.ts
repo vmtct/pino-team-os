@@ -26,7 +26,7 @@ test("PAP-2411 BO review requires exact scoped fixture, no live identity or impl
  assert.equal(parseStaffStageReview(new URL(bo.replace("https:","http:")+"?staffReview=1")),null);
 });
 test("PAP-2423 existing server authorization and scoped GET proof; no real row result or command transport",()=>{
- const server=readFileSync("app/ho/staff/staff-stage-review-admission.server.ts","utf8");
+ const server=readFileSync("app/shared/staff/staff-stage-review-admission.server.ts","utf8");
  assert.match(server,/authorizeHoShell\(headers,env\)/);
  assert.match(server,/authorizeBoShell\(headers,env\)/);
  assert.match(server,/workforce\/staff-records/);assert.match(server,/workforce\/staff-registration-requests/);

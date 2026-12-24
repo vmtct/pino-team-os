@@ -15,7 +15,7 @@ import {TddPreferencePolicy} from "@/app/components/workspace-renderer/Record";
 import {createStaffDossierInlineM1Fixture,STAFF_PENDING_DOSSIER_MOCK_ID} from "./staff-dossier-inline-m1-fixture";
 import {StaffDossierInlineSection} from "./StaffDossierInlineSection";
 import {createStaffAssignmentM1Fixture} from "./staff-assignment-m1-fixture";
-import type {StaffStageProof} from "@/app/ho/staff/staff-stage-review-admission.server";
+import type {StaffStageProof} from "@/app/shared/staff/staff-stage-review-admission.server";
 export const STAFF_REVIEW_CENTER_ID="STAFF-MOCK-CENTER";
 export function createBoStaffReviewController(centerId=STAFF_REVIEW_CENTER_ID,stageProof?:StaffStageProof){
 const route="/bo/workforce/staffs";

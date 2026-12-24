@@ -7,7 +7,7 @@ import type {BoField} from "@/lib/bo-registration";
 import {DetailFrame} from "@/app/components/workspace-renderer/DetailFrame";
 import {completePost,transitionPost,type PostPreview,type PostStatus} from "./post-preview-contract";
 import {newPost,diarySamples,originalMedia} from "./post-preview-fixture";
-import {HoEditorialTable} from "@/app/ho/content/post-approval/HoEditorialTable";
+import {HoEditorialTable} from "@/app/shared/content/post-approval/HoEditorialTable";
 function PostAction({variant="primary",...props}:ButtonHTMLAttributes<HTMLButtonElement>&{variant?:"primary"|"secondary"}){return <button {...props} className={variant==="secondary"?"secondary-btn":"primary-btn"}/>;}
 const returnField:BoField={key:"returnReason",label:"Lý do trả về",type:"textarea",icon:"Aa",w:180,readonly:true};
 const postFields:BoField[]=[["caption","Caption"],["person","Person"],["center","Center"],["program","Chương trình"],["status","Trạng thái"]].map(([key,label])=>({key,label,type:"text",icon:"Aa",w:180,readonly:true}));

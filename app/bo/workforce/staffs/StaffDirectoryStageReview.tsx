@@ -4,9 +4,9 @@ import {useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSelection";
 import {createBoStaffReviewController,BoStaffReviewContent,type BoStaffReviewController} from "./StaffDirectoryReviewContent";
-import {verifyStaffStageReview} from "@/app/ho/staff/staff-stage-review-client";
-import {STAFF_BO_REVIEW_ORIGIN,STAFF_REVIEW_QUERY,staffStageReviewUrl} from "@/app/ho/staff/staff-stage-review-route";
-import type {StaffStageProof} from "@/app/ho/staff/staff-stage-review-admission.server";
+import {verifyStaffStageReview} from "@/app/shared/staff/staff-stage-review-client";
+import {STAFF_BO_REVIEW_ORIGIN,STAFF_REVIEW_QUERY,staffStageReviewUrl} from "@/app/shared/staff/staff-stage-review-route";
+import type {StaffStageProof} from "@/app/shared/staff/staff-stage-review-admission.server";
 type Proof=Extract<StaffStageProof,{surface:"BO"}>;
 function AdmittedBoStaffReview({proof,view}:{proof:Proof;view:string}){
  const [ready,setReady]=useState<BoStaffReviewController|null>(null),[failed,setFailed]=useState(false);

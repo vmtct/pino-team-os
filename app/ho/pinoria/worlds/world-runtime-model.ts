@@ -1,8 +1,9 @@
 /** PAP-2143 / PAP-8 — runtime adapter for the approved Scene Builder. */
 import type {BoRecord} from "@/lib/bo-registration";
 import {createScene,saveScene,uploadSceneMedia,toUiGeometry,type CoreWorld,type CoreScene,type SceneDraftLayer} from "./world-runtime-client";
-const safeAsset=/^pinoria\/world\/uploads\/[0-9a-f]{64}\.(png|gif|webm)$/;
-export function assetUrl(asset:unknown):string|null{return typeof asset==="string"&&safeAsset.test(asset)?"https://assets.pinohouse.art/"+asset:null}
+import {assetUrl} from "../../../shared/pinoria/worlds/asset-url";
+export {assetUrl};
+
 const noAudit={createdAt:null,updatedAt:null,createdByUser:"—",updatedByUser:"—"};
 export function projectRuntimeWorld(w:CoreWorld){
  const world:BoRecord={...noAudit,id:w.id,name:w.displayName,key:w.key,worldType:w.worldType,status:w.status,description:w.descriptionText,version:w.version,sceneCount:w.scenes.length,layerCount:w.scenes.reduce((n,s)=>n+s.layers.length,0)};

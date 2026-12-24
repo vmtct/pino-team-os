@@ -3,7 +3,7 @@ import {useMemo} from "react";
 import {BoRegistrationWorkspace,type BoWorkspaceSource} from "@/app/bo/components/registration/BoRegistrationWorkspace";
 import {useBoStagingUser} from "@/app/bo/components/registration/BoRuntimeBoundary";
 import {TddPreferencePolicy} from "@/app/components/workspace-renderer/Record";
-import {ChecklistStageBoundary} from "@/app/ho/checklist/ChecklistStageBoundary";
+import {ChecklistStageBoundary} from "@/app/shared/checklist/ChecklistStageBoundary";
 import type {ChecklistStageProof} from "@/lib/pap2451-checklist-stage-client";
 import {classTableModule} from "@/app/bo/running-classes/running-class-presentation";
 import {createRunningClassReview} from "@/app/bo/running-classes/running-class-review";

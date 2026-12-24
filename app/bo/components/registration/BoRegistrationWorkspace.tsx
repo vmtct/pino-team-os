@@ -1,5 +1,5 @@
 "use client";
-import {ChecklistNavContext} from "@/app/ho/checklist/ChecklistNavContext";
+import {ChecklistNavContext} from "@/app/shared/checklist/ChecklistNavContext";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoutButton } from "@/app/components/tos-shell/LogoutButton";
 import Image from "next/image";
