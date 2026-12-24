@@ -16,7 +16,7 @@ export interface HoItemBinding {
 }
 export interface HoItemEnv extends HoEnv { PINO_HO_ITEM_CORE?:HoItemBinding; }
 
-export const HO_ITEM_PATH = /^\/api\/ho\/pinoria\/items(?:\/uploads|\/[0-9a-f-]{36}(?:\/(?:publish|unpublish|delete-draft|media|draft-media|close-eye-media|draft-close-eye-media))?)?$/;
+export const HO_ITEM_PATH = /^\/api\/ho\/pinoria\/items(?:\/gift-audiences|\/uploads|\/[0-9a-f-]{36}(?:\/(?:publish|unpublish|delete-draft|media|draft-media|close-eye-media|draft-close-eye-media))?)?$/;
 
 export async function handleHoPinoriaItemRequest(request:Request,env:HoItemEnv):Promise<Response>{
   const url=new URL(request.url);
