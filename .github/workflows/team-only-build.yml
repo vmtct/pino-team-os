@@ -1,0 +1,23 @@
+name: Team without HO pages
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/pap2995-team-only-build.mjs
+      - .github/workflows/team-only-build.yml
+      - lib/pap2995-team-import-boundary.test.ts
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/pap2995-team-only-build.mjs
