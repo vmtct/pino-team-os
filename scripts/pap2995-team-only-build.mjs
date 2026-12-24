@@ -26,6 +26,7 @@ assert.equal(worker.name,"pino-team-os-staging");
 assert.equal(worker.vars.APP_ENV,"staging");
 assert.equal(worker.main,"worker.team-staging.mjs");
 assert(worker.services.length && worker.services.every(binding=>binding.service==="pino-core-staging"));
+assert(worker.services.every(b=>!b.binding.startsWith("PINO_HO_") && b.entrypoint), "Team requires named Core entrypoints and no private HO bindings");
 assert(!worker.routes && !worker.route && !worker.workers_dev && !worker.preview_urls);
 writeFileSync(join(root,"wrangler.json"),JSON.stringify(worker));
 npm(["exec","--offline","--","opennextjs-cloudflare","build"]);
