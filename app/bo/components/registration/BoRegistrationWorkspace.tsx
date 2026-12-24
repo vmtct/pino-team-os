@@ -1,4 +1,5 @@
 "use client";
+import {RunningClassWindowConflict} from "../../running-classes/running-class-command-client";
 import {ChecklistNavContext} from "@/app/ho/checklist/ChecklistNavContext";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoutButton } from "@/app/components/tos-shell/LogoutButton";
@@ -232,6 +233,7 @@ function BoWorkspace({ moduleKey, options, currentUser, source, content, headerC
       if(kind==="edit")setDetail(current=>current?.id===updated.id?updated:current);
       else {setDrawer(updated);setDetail(null);setRecordUrl(updated.id);}
     }catch(error){
+      if(kind==="edit" && error instanceof RunningClassWindowConflict && classLive.state().loaded)throw error;
       setRows([]);setDrawer(null);setDetail(null);setLoadState("Không thể xác nhận dữ liệu lớp.");
       setClassError(error instanceof Error?error.message:"Không thể xác nhận thao tác.");throw error;
     }finally{setClassPending(false);}

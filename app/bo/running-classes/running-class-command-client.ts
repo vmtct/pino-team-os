@@ -10,6 +10,7 @@ const base="/api/bo/delivery/running-classes";
 const snapshotKeys=["id","version",...createKeys] as const;
 function snapshot(row:ClassRecord){return Object.fromEntries(snapshotKeys.map(k=>[k,row[k]]));}
 export class RunningClassRejected extends BoApiError {}
+export class RunningClassWindowConflict extends RunningClassRejected {}
 const invalid=(message:string):never=>{throw Error(message);};
 function canonical(id:string){if(!uuid.test(id))invalid("Invalid canonical Running Class scope.");return id;}
 function exact(input:object,keys:readonly string[]){if(Object.keys(input).some(k=>!keys.includes(k)))invalid("Unexpected Running Class command field.");}
@@ -28,6 +29,9 @@ async function payload(response:Response,status:number):Promise<unknown>{
  try{body=await response.json() as typeof body;}catch{throw new BoApiError(response.status,"Invalid Running Class response.",response.headers.get("x-request-id"),false);}
  if(response.status!==status||body.data===undefined){
   const E=body.data===undefined&&typeof body.error?.code==="string"&&[400,401,403,409,404].includes(response.status)?RunningClassRejected:BoApiError;
+  if(E===RunningClassRejected && response.status===409 && body.error?.code==="DELIVERY_RUNNING_CLASS_WINDOW_CONFLICT"){
+   throw new RunningClassWindowConflict(409,"Chưa lưu. Khung giờ mới không bao gồm toàn bộ giờ học đã đăng ký. Hãy kiểm tra giờ vào và giờ kết thúc của học viên.",response.headers.get("x-request-id")??body.error.requestId??null);
+  }
   throw new E(response.status,body.error?.message??"Running Class command not confirmed.",response.headers.get("x-request-id")??body.error?.requestId??null);
  }
  return body.data;
