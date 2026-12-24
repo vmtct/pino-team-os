@@ -11,7 +11,7 @@ test("PAP-1612 Ca Lam reuses front camera content and preserves no-write confirm
  assert.match(shift,/if\(!localCameraReview\)return;/);
  assert.match(shift,/setMockSession\(\{\.\.\.mockSession,status:"CLOSED"/);
  assert.match(review,/<CameraReviewContent/);assert.match(review,/Xác nhận \{label\}/);assert.match(review,/CAMERA_UNAVAILABLE/);assert.doesNotMatch(review,/fetch\(|getUserMedia|workforceApi|localStorage|sessionStorage/);
- assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<TosShiftCameraClockReview phase="CHECK_IN"[^\n]*?\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<FrontCameraEvidenceContent showConfirmation\/>\}<\/AppSheet>/);
+ assert.match(shift,/<AppSheet title="Chụp bằng chứng Check-in"[^>]*>\{localCameraReview\?<TosShiftCameraClockReview phase="CHECK_IN"[^\n]*?\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<ShiftVerificationRetry centerId=\{centerId\}\/>\}<\/AppSheet>/);
  assert.match(shift,/onReadback=\{setVerifiedCurrent\}/);
  assert.match(shift,/if\(!cameraLocked\)\{setSheet\(null\);setCheckoutSession\(null\)/);
  assert.match(shift,/runtimeCameraAdmission\?:true/);
@@ -124,4 +124,14 @@ test("PAP-2812 recovery retains parent refresh fence through explicit safe finis
  // The parent tears down the shift tree on unlock; no early unlock may erase a settled result.
  assert.match(submit,/setPending\(unresolved\);if\(unresolved\)/);
  assert.match(submit,/const unresolved=attempt\.current\.mayHaveSent;setPending\(unresolved\);setError/);
+});
+
+test("Missing admission never opens a preview-only camera or posts attendance",()=>{
+ const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
+ assert.doesNotMatch(shift,/FrontCameraEvidenceContent/);
+ assert.ok(shift.includes("!current&&!runtimeCameraAdmission&&currentAssignment"));
+ assert.ok(shift.includes("staleAfterClose||!runtimeCameraAdmission||!currentAssignment"));
+ const retry=shift.slice(shift.indexOf("function ShiftVerificationRetry"),shift.indexOf("function TosVNextShiftBody"));
+ assert.ok(retry.includes('window.location.assign("/tos/shift/today?centerId="+encodeURIComponent(centerId))'));
+ assert.doesNotMatch(retry,/workforceApi|fetch\(|getUserMedia/);
 });

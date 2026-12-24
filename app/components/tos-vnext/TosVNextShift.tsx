@@ -1,7 +1,8 @@
 "use client";
 /** PAP-941/PAP-1136: Core-backed shift reads; only verified Staff Availability writes are enabled. Other write gates remain. */
+import {openShiftDestination,type ShiftCenter} from "@/lib/pap2976-open-shift";
 import {useEffect,useRef,useState} from "react";
-import {FrontCameraEvidenceContent} from "@/app/check-in/FrontCameraEvidence";
+
 import {TosShiftCameraClockReview,type ReviewCameraOutcome} from "./TosShiftCameraClockReview";
 import {TosShiftCameraCheckin} from "./TosShiftCameraCheckin";
 import {uniqueCameraAssignment,type CameraCheckinScope} from "@/lib/workforce-camera-checkin-readiness";
@@ -21,7 +22,7 @@ import styles from "./shift.module.css";
 import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
 const slot=createSlotKeys(styles);
 export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;warnings:TosVNextShiftReadWarnings};
-type TosVNextShiftProps={data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;runtimeCheckoutRecoveryAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
+type TosVNextShiftProps={authorizedCenters?:readonly ShiftCenter[];data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;runtimeCheckoutRecoveryAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
 export function TosVNextShift(props:TosVNextShiftProps){
  const {localCameraReview=false}=props;
  if(localCameraReview&&(typeof window==="undefined"||!isTosCameraLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash)))throw Error("Local camera review only");
@@ -31,7 +32,13 @@ export function TosVNextShift(props:TosVNextShiftProps){
 export function TosCameraReviewContent(props:Omit<TosVNextShiftProps,"localCameraReview">){
  return <TosVNextShiftBody {...props} localCameraReview/>;
 }
-function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,runtimeCameraAdmission,runtimeCheckoutAdmission,runtimeCheckoutRecoveryAdmission,onTabChange,onInteractionChange}:TosVNextShiftProps){
+function ShiftVerificationRetry({centerId}:{centerId:string}){
+ return <div role="alert">
+  <p>Chưa xác minh được ca làm. Bạn chưa được ghi nhận giờ vào ca.</p>
+  <AppButton onClick={()=>window.location.assign("/tos/shift/today?centerId="+encodeURIComponent(centerId))}>Tải lại và xác minh</AppButton>
+ </div>;
+}
+function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,runtimeCameraAdmission,runtimeCheckoutAdmission,runtimeCheckoutRecoveryAdmission,onTabChange,onInteractionChange}:TosVNextShiftProps){
  const [tab,setTab]=useState<string>(initialTab),[selected,setSelected]=useState(localDate),[weekAnchor,setWeekAnchor]=useState(localDate);
  const [sheet,setSheet]=useState<"camera"|"checkout"|"history"|"adjust"|"unscheduled"|null>(null);
  const [mockSession,setMockSession]=useState<TimekeepingSession|null>(null);
@@ -51,6 +58,8 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  const current=reportedCurrent?.id===verifiedClosed?.id?null:reportedCurrent;
  const recentlyClosed=verifiedClosed?.centerId===centerId&&verifiedClosed.workDate===localDate?verifiedClosed:null;
  const checkoutReady=runtimeCheckoutAdmission&&!localCameraReview&&current?.status==="OPEN"&&current.centerId===centerId;
+ const otherCenter=!localCameraReview&&current?.status==="OPEN"&&current.centerId!==centerId;
+ const destination=otherCenter&&!data.warnings.timekeeping?openShiftDestination(current.centerId,authorizedCenters):null;
  const staleAfterClose=!!recentlyClosed&&!current;
  const recoverySession=lockedRecovery??(runtimeCameraAdmission&&!localCameraReview&&!data.warnings.timekeeping&&current?.status==="OPEN"&&current.centerId===centerId&&current.workDate===localDate&&current.assignmentId&&sheet!=="camera"&&sheet!=="checkout"?current:null);
  const closedRecoveryRows=data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history;
@@ -94,6 +103,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
  // Every navigated week is read from the Staff-authenticated Core schedule endpoint.
  // A stale/failed request never reuses rows from a different Center or week.
  useEffect(()=>{
+  if(tab!=="calendar")return;
   let live=true;
   if(localCameraReview)return;
   void workforceApi.schedule({centerId,startDate:weekStart,endDate:weekEnd}).then(result=>{
@@ -102,7 +112,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
    if(live){setWeekResult(null);setWeekError({centerId,start:weekStart,message:reason instanceof Error?reason.message:"Không thể tải lịch ca từ Core."})}
   });
   return()=>{live=false};
- },[centerId,weekStart,weekEnd,localCameraReview]);
+ },[centerId,weekStart,weekEnd,localCameraReview,tab]);
  function moveWeek(direction:-1|1){const date=shiftWeekOffset(selected,direction);setWeekResult(null);setWeekError(null);setSelected(date);setWeekAnchor(date)}
  useEffect(()=>{if(tab==="calendar"&&focusWeek.current){focusWeek.current=false;track.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()}},[tab,selected]);
  const dateText=new Intl.DateTimeFormat("vi-VN",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(localDate+"T12:00:00Z"));
@@ -110,15 +120,27 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
   <div className={styles.content} data-tos-slot={slot(styles.content)}>{localCameraReview&&<p role="status">M1 · Dữ liệu mẫu, không ghi nhận giờ công.</p>}
    {tab==="today"&&<>
     <div className={styles.intro}><span>{dateText}</span><h2>Chào {profileLabel||"bạn"}, sẵn sàng cho ca hôm nay?</h2><p>Thông tin và thao tác chấm công của bạn.</p></div>
-    <section className={styles.hero}><div className={styles.row}><span className={styles.pill}>{data.warnings.timekeeping?"Chưa tải được chấm công":current?"Đang trong ca":mockClosed?"Đã kết thúc ca mẫu":staleAfterClose?"Đã kết thúc ca":ambiguousAssignment?"Có nhiều ca cần xác minh":currentAssignment?"Ca được phân công":"Chưa có ca hôm nay"}</span><span>{currentAssignment?assignmentHours(currentAssignment):"—"}</span></div>
+    <section className={styles.hero}>
+     {otherCenter?<div role="status">
+      <span className={styles.pill}>Ca đang mở ở cơ sở khác</span>
+      <h3>{destination?.label??"Cần xác minh cơ sở"}</h3>
+      <p>Ngày vào ca {current.workDate.split("-").reverse().join("/")}</p>
+      {destination?<><p>Chuyển về cơ sở này để kiểm tra ca và xác nhận giờ ra.</p>
+       <AppButton disabled={cameraLocked||!!lockedRecovery} onClick={()=>window.location.assign(destination.href)}>Chuyển đến {destination.label}</AppButton></>
+       :<p>Chưa xác minh được quyền truy cập cơ sở của ca này. Vui lòng liên hệ quản lý để kiểm tra giờ ra.</p>}
+     </div>:<>
+     <div className={styles.row}><span className={styles.pill}>{data.warnings.timekeeping?"Chưa tải được chấm công":current?"Đang trong ca":mockClosed?"Đã kết thúc ca mẫu":staleAfterClose?"Đã kết thúc ca":ambiguousAssignment?"Có nhiều ca cần xác minh":currentAssignment?"Ca được phân công":"Chưa có ca hôm nay"}</span><span>{currentAssignment?assignmentHours(currentAssignment):"—"}</span></div>
      <h3>{currentAssignment?.shift?.displayLabel||"Ca Làm"}</h3><p><FontAwesomeIcon icon={faLocationDot}/> {centerName}</p><p>{currentAssignment?shiftRoleLabel(currentAssignment):ambiguousAssignment?"Chưa xác định duy nhất ca để check-in.":"Chưa có phân công từ Core"}</p>
      {localCameraReview?<button type="button" className={styles.primary} disabled={!!data.warnings.timekeeping||!!mockClosed} onClick={()=>{if(data.current)setSheet("checkout");else{setMockReason("");setSheet(currentAssignment?"camera":"unscheduled");}}}>{data.current||mockClosed?"Check-out":"Check-in"}</button>:
-      <button type="button" className={styles.primary} disabled={!!data.warnings.timekeeping||cameraLocked||(current?!checkoutReady:staleAfterClose||!currentAssignment)} onClick={()=>{if(current){if(!checkoutReady)return;onInteractionChange?.(true);setCheckoutSession(current);setSheet("checkout")}else{if(runtimeCameraAdmission&&!localCameraReview){if(!currentAssignment||currentAssignment.centerId!==centerId||currentAssignment.workDate!==localDate||currentAssignment.status!=="ACTIVE")return;onInteractionChange?.(true);setCheckinScope({centerId,workDate:localDate,assignmentId:currentAssignment.id});}setSheet("camera")}}}>{current?"Check-out":"Check-in"}</button>}
+      current&&!checkoutReady&&!data.warnings.timekeeping?<AppButton disabled={cameraLocked||!!lockedRecovery} onClick={()=>window.location.assign("/tos/shift/today?centerId="+encodeURIComponent(centerId))}>Tải lại để xác minh ca</AppButton>:
+      !current&&!runtimeCameraAdmission&&currentAssignment&&!staleAfterClose&&!data.warnings.timekeeping?<ShiftVerificationRetry centerId={centerId}/>:
+      <button type="button" className={styles.primary} disabled={!!data.warnings.timekeeping||cameraLocked||(current?!checkoutReady:staleAfterClose||!runtimeCameraAdmission||!currentAssignment)} onClick={()=>{if(current){if(!checkoutReady)return;onInteractionChange?.(true);setCheckoutSession(current);setSheet("checkout")}else if(runtimeCameraAdmission&&!localCameraReview){if(!currentAssignment||currentAssignment.centerId!==centerId||currentAssignment.workDate!==localDate||currentAssignment.status!=="ACTIVE")return;onInteractionChange?.(true);setCheckinScope({centerId,workDate:localDate,assignmentId:currentAssignment.id});setSheet("camera")}}}>{current?"Check-out":"Check-in"}</button>}
      {localCameraReview?<small>{data.current?"Check-out yêu cầu ảnh camera trước và kiểm tra nhiệm vụ.":mockClosed?"Đã hoàn thành phiên mô phỏng.":"Check-in yêu cầu bằng chứng ảnh và xác nhận từ Core."}</small>:
-      <small>{current?checkoutReady?"Kết thúc ca sau khi xác minh nhiệm vụ.":"Check-out chưa được mở trong ứng viên này.":staleAfterClose?"Đã xác minh Check-out. Tải lại để nhận ca mới từ Core.":runtimeCameraAdmission&&!localCameraReview?"Chụp camera trước; nếu không thể chụp, có thể xác nhận thiếu ảnh.":"Check-in yêu cầu bằng chứng ảnh và xác nhận từ Core."}</small>}
+      <small>{current?checkoutReady?"Kết thúc ca sau khi xác minh nhiệm vụ.":"Chưa xác minh được quyền kết thúc ca. Giờ ra chưa được ghi nhận.":staleAfterClose?"Đã xác minh Check-out. Tải lại để nhận ca mới từ Core.":runtimeCameraAdmission&&!localCameraReview?"Chụp camera trước; nếu không thể chụp, có thể xác nhận thiếu ảnh.":null}</small>}
      {localCameraReview&&mockSession&&mockSession.assignmentId===null&&<p role="status">Ngoài lịch · Giờ công chờ Manager đối soát.</p>}
       {localCameraReview&&mockCheckin&&<p role="status">Ảnh Check-in: {mockCheckin==="PHOTO"?"Đã xác nhận mẫu":"Thiếu ảnh · mẫu"}</p>}
      {localCameraReview&&mockCheckout&&<p role="status">Ảnh Check-out: {mockCheckout==="PHOTO"?"Đã xác nhận mẫu":"Thiếu ảnh · mẫu"}</p>}
+     </>}
      {data.warnings.timekeeping&&<p role="alert">{data.warnings.timekeeping}</p>}
      {ambiguousAssignment&&<p role="alert">Có nhiều ca đang hiệu lực. Cần xác minh ca trước khi check-in.</p>}
      {todayRecovery&&<TosShiftCameraRecovery key={todayRecovery.id+":"+todayRecovery.status} session={todayRecovery} phase={todayRecovery.status==="CLOSED"?"CHECK_OUT":"CHECK_IN"} onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?todayRecovery:null);setCameraLocked(locked)}}/>}
@@ -174,7 +196,7 @@ function TosVNextShiftBody({data:inputData,localDate,centerId,centerName,profile
   </div>
   <AppBottomNav label="Điều hướng Ca Làm" active={tab} onChange={id=>{if(cameraLocked)return;if(onTabChange)onTabChange(id);else setTab(id)}} items={[{id:"today",label:"Hôm nay",icon:<FontAwesomeIcon icon={faCircleCheck}/>},{id:"calendar",label:"Lịch ca",icon:<FontAwesomeIcon icon={faCalendarDays}/>},{id:"hours",label:"Giờ công",icon:<FontAwesomeIcon icon={faClock}/>},{id:"pay",label:"Thu nhập",icon:<FontAwesomeIcon icon={faWallet}/>}]} />
   {localCameraReview&&sheet==="unscheduled"&&<AppSheet title="Check-in ngoài lịch" onClose={closeSheet}><p role="alert">Bạn chưa được phân công ca hôm nay. Check-in vẫn hợp lệ; giờ công sẽ chờ Manager đối soát.</p><label className={styles.label}>Lý do check-in ngoài lịch (bắt buộc)<textarea required maxLength={500} value={mockReason} onChange={e=>setMockReason(e.target.value)} placeholder="Nhập lý do bạn đến làm ngoài lịch"/></label><div className={styles.unscheduledActions}><AppButton disabled={!mockReason.trim()} onClick={()=>setSheet("camera")}>Tiếp tục Check-in</AppButton><AppButton variant="secondary" onClick={closeSheet}>Hủy</AppButton></div></AppSheet>}
-   {sheet==="camera"&&<AppSheet title="Chụp bằng chứng Check-in" onClose={closeSheet}>{localCameraReview?<TosShiftCameraClockReview phase="CHECK_IN" onFinish={outcome=>finishMockClock("CHECK_IN",outcome)}/>:checkinScope?<TosShiftCameraCheckin scope={checkinScope} onReadback={setVerifiedCurrent} onLock={setCameraLocked} onFinish={()=>{setCameraLocked(false);setCheckinScope(null);setSheet(null);onInteractionChange?.(false)}}/>:<FrontCameraEvidenceContent showConfirmation/>}</AppSheet>}
+   {sheet==="camera"&&<AppSheet title="Chụp bằng chứng Check-in" onClose={closeSheet}>{localCameraReview?<TosShiftCameraClockReview phase="CHECK_IN" onFinish={outcome=>finishMockClock("CHECK_IN",outcome)}/>:checkinScope?<TosShiftCameraCheckin scope={checkinScope} onReadback={setVerifiedCurrent} onLock={setCameraLocked} onFinish={()=>{setCameraLocked(false);setCheckinScope(null);setSheet(null);onInteractionChange?.(false)}}/>:<ShiftVerificationRetry centerId={centerId}/>}</AppSheet>}
   {localCameraReview&&sheet==="checkout"&&mockSession?.status==="OPEN"&&<AppSheet title="Chụp bằng chứng Check-out" onClose={closeSheet}><TosShiftCameraClockReview phase="CHECK_OUT" onFinish={outcome=>finishMockClock("CHECK_OUT",outcome)}/></AppSheet>}
   {!localCameraReview&&sheet==="checkout"&&checkoutSession&&<AppSheet title={runtimeCameraAdmission?"Chụp bằng chứng Check-out":"Xác nhận Check-out"} onClose={closeSheet}><TosShiftCheckout key={checkoutSession.id} session={checkoutSession} cameraAdmission={runtimeCameraAdmission} onLock={setCameraLocked} onClosed={row=>{setVerifiedClosed(row);setVerifiedCurrent(null);setCheckoutSession(null);setCameraLocked(false);setSheet(null);onInteractionChange?.(false);}}/></AppSheet>}
   {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}<OwnIncomeHistoryRows key={centerId} initial={data.income} centerId={centerId} review={localCameraReview}/></AppSheet>}
