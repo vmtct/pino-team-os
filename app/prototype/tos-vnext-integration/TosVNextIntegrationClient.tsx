@@ -121,6 +121,9 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    .finally(()=>{if(valid)setLoading(false)});
   return()=>{valid=false;media.removeEventListener("change",fn)};
  },[]);
+ // The canonical Staff classroom reads its own authorized day and roster.
+ // Keep the shell identity and Center checks, but skip the unrelated shift bundle.
+ const classroomOnly=canonicalEntry?.route.app==="classroom"&&app==="classroom";
  useEffect(()=>{
   if(interactionHeld.current||!centerId||!ctx)return;
   // Founder has a Core-authenticated global browse context but no self Staff record.
@@ -149,6 +152,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
     .finally(()=>{if(active)setShiftLoading(false)});
    return()=>{active=false};
   }
+  if(classroomOnly)return;
   let active=true;
   setError("");setShiftLoading(true);setData({});setHomeSchedule(null);
   void shiftReadModel(centerId,fromDate.slice(0,8)+"01",today(zone,14),fromDate,progressiveHome?{
@@ -159,7 +163,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   }).catch(e=>{if(active){setHomeSchedule(null);setError(e instanceof Error?e.message:"Không thể tải trạng thái ca.");}})
    .finally(()=>{if(active)setShiftLoading(false)});
   return()=>{active=false};
- },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope]);
+ },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope,classroomOnly]);
  async function choose(next:Section){
   if(interactionHeld.current)return;
   if(next==="home"){
