@@ -1,3 +1,4 @@
+import {gardenPath,gardenRoute} from "./ho-garden-contract";
 import {globalTagDefinitionHostDecision} from "./global-tag-host-contract";
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
 import {matchStaffCurrentProfilePath} from "./staff-current-profile-path";
@@ -281,6 +282,8 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     const write=/^\/api\/ho\/pinoria\/pls-wish\/config\/(?:savePolicy|publishPolicy|retirePolicy|saveBanner|publishBanner|retireBanner)$/.test(pathname);
     return {action:hostname===HO_STAGING_HOSTNAME&&((method==="GET"&&read)||(method==="POST"&&write))?"next":"not_found"};
   }
+  if(pathname.toLowerCase().startsWith(gardenPath))
+    return {action:hostname===HO_STAGING_HOSTNAME && gardenRoute(pathname,method) ? "next" : "not_found"};
   if(pathname==="/api/ho/pinoria/worlds"||pathname.startsWith("/api/ho/pinoria/worlds/"))
     return {action:hostname===HO_STAGING_HOSTNAME&&(
       pathname==="/api/ho/pinoria/worlds"&&(method==="GET"||method==="POST")||
