@@ -25,8 +25,10 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const deny=():never=>{throw Error("Gift TV read not admitted");};
 export async function readNativeAsyncTvSnapshot(a:NativeAsyncTvReadAdmission,port:NativeAsyncTvReadPort,signal:AbortSignal,minimumCursor:number,needsDressing:boolean):Promise<NativeAsyncTvSnapshot>{
- if(a.environment!=="staging"||a.canView!==true||a.isolatedReview!==true||port.origin!=="https://"+STUDENT_HOUSE_STAGE_HOST||
- ![a.actorId,a.staffMemberId,a.centerId,a.studentProfileId,a.visitId,a.selfId].every(id=>uuid.test(id))||
+ const sourceType=a.sourceType??"STUDENT_VISIT";
+ const staff=sourceType==="TIMEKEEPING_SESSION";
+ if((staff?a.studentProfileId!==null:!a.studentProfileId||!uuid.test(a.studentProfileId))||a.environment!=="staging"||a.canView!==true||a.isolatedReview!==true||port.origin!=="https://"+STUDENT_HOUSE_STAGE_HOST||
+ ![a.actorId,a.staffMemberId,a.centerId,a.visitId,a.selfId].every(id=>uuid.test(id))||
  a.policyRef!=="tvp2-house-ambient-"+a.centerId||!Number.isSafeInteger(minimumCursor)||minimumCursor<0||signal.aborted)return deny();
  const check=async()=>{
   const p=await port.verifyViewer(signal);
@@ -49,11 +51,11 @@ export async function readNativeAsyncTvSnapshot(a:NativeAsyncTvReadAdmission,por
   if(!record(raw)||!record(raw.data)||raw.data.centerId!==a.centerId)return deny();
   const snap=parsePresenceSnapshot(raw.data);
   if(!Number.isSafeInteger(snap.cursor)||snap.cursor<floor)return deny();
-  const matching=snap.actors.filter(x=>x.sources.some(s=>s.sourceType==="STUDENT_VISIT"&&s.sourceId===a.visitId));
+  const matching=snap.actors.filter(x=>x.sources.some(s=>s.sourceType===sourceType&&s.sourceId===a.visitId));
   if(matching.length>1)return deny();
   const actor=matching[0];
-  if(actor&&(actor.actorType!=="LEARNER"||actor.pinoriaSelfId!==a.selfId||
-    (actor.experience&&actor.experience.studentProfileId!==a.studentProfileId)))return deny();
+  if(actor&&(actor.actorType!==(staff?"STAFF":"LEARNER")||actor.pinoriaSelfId!==a.selfId||
+    (!staff&&actor.experience&&actor.experience.studentProfileId!==a.studentProfileId)))return deny();
   return {cursor:snap.cursor,actor:actor??null};
  };
  const published=await policy(),first=await presence(minimumCursor);
@@ -70,7 +72,7 @@ export async function readNativeAsyncTvSnapshot(a:NativeAsyncTvReadAdmission,por
  await check();
  if(!first.actor&&last.actor)return deny(); // a fresh cycle must acquire offers
  if(first.actor&&last.actor){
-  const source=(x:PresenceActor)=>x.sources.find(s=>s.sourceType==="STUDENT_VISIT"&&s.sourceId===a.visitId);
+  const source=(x:PresenceActor)=>x.sources.find(s=>s.sourceType===sourceType&&s.sourceId===a.visitId);
   if(source(first.actor)?.openedAt!==source(last.actor)?.openedAt)return deny();
  }
  return {published:{data:finalPolicy},presence:{data:{centerId:a.centerId,cursor:last.cursor,actors:last.actor?[last.actor]:[]}},dressing:last.actor&&items!==null?{data:{centerId:a.centerId,policyRef:a.policyRef,visitId:a.visitId,items}}:null,cursor:last.cursor,present:!!last.actor};

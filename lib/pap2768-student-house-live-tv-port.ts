@@ -11,7 +11,7 @@ import {displayNameForSharedTv,eligibleTvEvent} from "./pinoria-tv-policy-runtim
 import type {NativeGiftStageProof} from "./pap2768-student-house-native-stage";
 import {STUDENT_HOUSE_STAGE_HOST} from "./pap2768-student-house-stage-contract";
 
-type Port=Readonly<{origin:string;verifyViewer:(signal:AbortSignal)=>Promise<NativeGiftStageProof>;fetch:typeof fetch}>;
+type Port=Readonly<{origin:string;verifyViewer:(signal:AbortSignal)=>Promise<Omit<NativeGiftStageProof,"studentProfileId">&{studentProfileId:string|null}>;fetch:typeof fetch}>;
 type Scene=Readonly<{kind:"arrival"|"departure";pinoriaSelfId:string;sourceType:string;sourceId:string;phase:string}>;
 const deny=():never=>{throw Error("Canonical Gift TV unavailable");};
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
@@ -21,7 +21,7 @@ const layerKey=(l:GiftLiveWearing["layers"][number])=>JSON.stringify(l);
  * accepted command (AMBIENT) wins over any pending arrival performance. */
 export function liveGiftTvScene(view:NativeAsyncTvView|null,scene:Scene|null):NativeAsyncTvView|null{
  if(!view)return null;
- const same=!!scene&&scene.pinoriaSelfId===view.selfId&&scene.sourceType==="STUDENT_VISIT"&&scene.sourceId===view.visitId;
+ const same=!!scene&&scene.pinoriaSelfId===view.selfId&&(scene.sourceType==="STUDENT_VISIT"||scene.sourceType==="TIMEKEEPING_SESSION")&&scene.sourceId===view.visitId;
  if(same&&scene.kind==="departure")return null;
  if(same&&scene.kind==="arrival"&&scene.phase==="performance"&&view.phase!=="AMBIENT")return {...view,phase:"HELLO",offers:[]};
  if(view.phase==="HELLO")return {...view,phase:"AMBIENT",offers:[]};
@@ -64,7 +64,7 @@ export function createLiveGiftTvPort(a:NativeAsyncTvReadAdmission,port:Port,cloc
    }
    const face=next.get(projection.wearing.slots.FACE??"")?.media;
    const paired=face?.slot==="FACE"?await readGiftFaceBlink({
-    centerId:a.centerId,policyRef:a.policyRef,selfId:a.selfId,sourceId:a.visitId,actorType:"LEARNER",sourceType:"STUDENT_VISIT"
+    centerId:a.centerId,policyRef:a.policyRef,selfId:a.selfId,sourceId:a.visitId,...(a.sourceType==="TIMEKEEPING_SESSION"?{actorType:"STAFF" as const,sourceType:"TIMEKEEPING_SESSION" as const}:{actorType:"LEARNER" as const,sourceType:"STUDENT_VISIT" as const})
    },{src:"data:"+face.image.mimeType+";base64,"+face.image.bytesBase64,
     positionX:face.positionX,positionY:face.positionY,scale:face.scale,rotationDegrees:face.rotationDegrees
    },signal,createAvatarReaderV2Port(port.fetch),blink):null;
@@ -72,7 +72,7 @@ export function createLiveGiftTvPort(a:NativeAsyncTvReadAdmission,port:Port,cloc
    cursor=final.cursor;
    if(!final.present){retired=true;cache.clear();return null;}
    const firstActor=first.presence.data.actors[0],actor=final.presence.data.actors[0];
-   const opened=(v:typeof actor)=>v.sources.find(s=>s.sourceType==="STUDENT_VISIT"&&s.sourceId===a.visitId)?.openedAt;
+   const opened=(v:typeof actor)=>v.sources.find(s=>s.sourceType===(a.sourceType??"STUDENT_VISIT")&&s.sourceId===a.visitId)?.openedAt;
    if(!opened(actor)||opened(firstActor)!==opened(actor)||!equal(first.published,final.published))return deny();
    const current=await discoverGiftWearing(scope,discoveryPort,signal,projection);
    // A simultaneous settlement, version change or lost authority must be

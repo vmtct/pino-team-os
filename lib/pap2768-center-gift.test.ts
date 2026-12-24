@@ -22,3 +22,10 @@ test("ambiguous and non-learner sources cannot authorize display",()=>{
  assert.equal(giftSubject([{...a,sources:[...a.sources,...b.sources]}],null,"va"),null);
  assert.equal(giftSubject([{...a,actorType:"STAFF"}],null,"va"),null);
 });
+
+test("Staff session requires matching presence and retires on checkout",()=>{
+ const staff={...a,actorType:"STAFF" as const,sources:[{...a.sources[0],actorType:"STAFF" as const,sourceType:"TIMEKEEPING_SESSION" as const}]};
+ assert.equal(giftSubject([staff,b],null,"va")?.selfId,"a");
+ assert.equal(giftSubject([b],null,"va"),null);
+ assert.equal(giftSubject([staff],{...arrival,pinoriaSelfId:"a",sourceId:"va"},null),null);
+});

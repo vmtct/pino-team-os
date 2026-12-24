@@ -6,7 +6,7 @@ import {GIFT_WEAR_SLOTS,type GiftWearSlot,type PublishedGiftItem} from "./pap276
 import type {WearingMedia} from "./pap2768-student-house-wearing-projection";
 const id=(n:number)=>"01800000-0000-7000-8000-"+String(n).padStart(12,"0");
 const img={mimeType:"image/png" as const,bytesBase64:"AAAA"};
-const scope:NativeAsyncTvScope={environment:"staging",canView:true,isolatedReview:true,centerId:id(1),policyRef:"tvp2-house-ambient-"+id(1),visitId:id(2),studentProfileId:id(3),selfId:id(4)};
+const scope:NativeAsyncTvScope&{studentProfileId:string}={environment:"staging",canView:true,isolatedReview:true,centerId:id(1),policyRef:"tvp2-house-ambient-"+id(1),visitId:id(2),studentProfileId:id(3),selfId:id(4)};
 const item:PublishedGiftItem={itemId:id(5),displayName:"Unit-test wings",revision:5,status:"PUBLISHED",checkInItem:true,type:"ACCESSORY",slot:"BACK",image:img,positionX:0,positionY:0,scale:1,rotationDegrees:null};
 const worn:WearingMedia[]=(["HAIR","FACE","OUTFIT"] as const).map((slot,i)=>({itemId:id(20+i),slot,revision:3,status:"PUBLISHED",image:img,positionX:0,positionY:0,scale:1,rotationDegrees:null}));
 const slots=Object.fromEntries(GIFT_WEAR_SLOTS.map(s=>[s,worn.find(i=>i.slot===s)?.itemId??null])) as Record<GiftWearSlot,string|null>;
