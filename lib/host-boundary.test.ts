@@ -648,3 +648,27 @@ test("PAP-2524 exact BO Staging private lesson mapping ingress only", () => {
     assert.equal(decideHostBoundary(BO_STAGING_HOSTNAME, malformed, "PATCH").action, "not_found");
   }
 });
+
+test("PAP-2946 BO Center Operations and PAP-2947 TOS PA Execution isolate Staging Garden routes",()=>{
+  const id="01a1813f-8cb2-7d42-98e8-0a6ba576af92";
+  const page="/bo/pinoria-garden";
+  const api="/api/bo/pinoria/garden/activities";
+  const base="/api/tos-learning/pinoria/garden";
+  const routes=[
+    [BO_STAGING_HOSTNAME,page,["GET","HEAD"]],
+    [BO_STAGING_HOSTNAME,api,["GET","POST"]],
+    [TOS_STAGING_HOSTNAME,base+"/students/"+id+"/snapshot",["POST"]],
+    [TOS_STAGING_HOSTNAME,base+"/learners/"+id+"/worlds/"+id+"/execute",["POST"]]
+  ] as const;
+  assert.equal(requiresBoStaffPasswordSession(BO_STAGING_HOSTNAME,page),true);
+  for(const [allowed,path,verbs] of routes){
+    for(const host of [BO_STAGING_HOSTNAME,TOS_STAGING_HOSTNAME,HO_STAGING_HOSTNAME,BO_HOSTNAME,TOS_HOSTNAME]){
+      for(const verb of ["GET","HEAD","POST","PATCH","DELETE"]){
+        const ok=host===allowed&&verbs.some(v=>v===verb);
+        assert.equal(decideHostBoundary(host,path,verb).action,ok?"next":"not_found",host+" "+verb+" "+path);
+      }
+    }
+    assert.equal(decideHostBoundary(allowed,path+"/extra",verbs[0]).action,"not_found");
+  }
+  assert.equal(decideHostBoundary(TOS_STAGING_HOSTNAME,base+"/students/invalid/snapshot","POST").action,"not_found");
+});

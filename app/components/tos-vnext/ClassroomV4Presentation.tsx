@@ -6,6 +6,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {readClassOpeningForPresentation,confirmClassOpening,confirmChecklistClassOpening,presentChecklistClassOpening,appendClassOpening,appendChecklistClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmissionKey,classOpeningAdmission,type ClassOpeningScope,type ClassOpeningSnapshot,type ClassOpeningCheck} from "@/lib/tos-class-opening-client";
 import {FontAwesomeIcon,faArrowLeft,faBookOpen,faCalendarDays,faCamera,faCheck,faChevronRight,faCircleCheck,faClipboardList,faClock,faFlag,faGraduationCap,faInfoCircle,faLink,faMagnifyingGlass,faMusic,faPalette,faPlay,faPlus,faRotate,faStar,faTriangleExclamation,faUserPlus,faUsers,faXmark} from "./classroom-icons";
 import type {IconDefinition} from "./classroom-icons";
+import {ClassroomGarden} from "./ClassroomGarden";
 import styles from "./classroom.module.css";
 import MissionAssignmentTab from "./MissionAssignmentTab";
 import type {LessonReaderSource} from "./LessonReader";
@@ -398,6 +399,9 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const person=(s:Student)=>{
   const previous=previousClosedDiary(s.id);
   return <article className={styles.personCard} data-tos-slot={tosSlotKeys(styles.personCard)} key={s.id}>{avatar(s)}<div className={styles.personBody} data-tos-slot={tosSlotKeys(styles.personBody)}><div className={styles.personTitle} data-tos-slot={tosSlotKeys(styles.personTitle)}><strong>{s.name}</strong>{typeof s.age==="number"&&s.age>0&&<span className={styles.studentAge}>{s.age} tuổi</span>}{genderBadge(s)}{s.lead&&<em>Lead</em>}</div><p>{s.domain==="art"?"Mỹ thuật":s.domain==="piano"?"Piano":"Chưa có chuyên môn"} · Path {s.path}</p>
+   {current&&currentOpening&&!readOnly&&!localChecklistReview&&!missionOnlyEntry&&tab==="students"&&!model.conflictStudentIds.includes(s.id)&&
+    <ClassroomGarden key={JSON.stringify([model.centerId,current.id,current.runningClassId,s.id])} studentId={s.id} name={s.name}
+      centerId={model.centerId} runningClassId={current.runningClassId} teachingContextKey={current.id}/>}
    {previous?<div className={styles.previousLessonSummary} data-tos-slot={tosSlotKeys(styles.previousLessonSummary)} aria-label={"Buổi học trước của "+s.name} data-previous-lesson={s.id}>
      <div className={styles.previousLessonTop} data-tos-slot={tosSlotKeys(styles.previousLessonTop)}><span className={styles.previousLessonTask} data-tos-slot={tosSlotKeys(styles.previousLessonTask)}><strong>Nhiệm vụ trước:</strong> {previous.missions.at(-1)?.name||"Chưa có nhiệm vụ"}</span><strong className={styles.previousLessonRating} data-tos-slot={tosSlotKeys(styles.previousLessonRating)} aria-label={"Độ hứng thú "+(previous.interest!==null&&previous.interest>=1&&previous.interest<=4?previous.interest:"chưa có")+" trên 4"}>{previous.interest!==null&&previous.interest>=1&&previous.interest<=4?previous.interest:"—"}/4</strong></div>
      <p className={styles.previousLessonNote} data-tos-slot={tosSlotKeys(styles.previousLessonNote)}><strong>{previous.closedBy||previous.registeredBy||"Giáo viên"}:</strong> {previous.notes.trim()||"Chưa có nhận xét."}</p>
