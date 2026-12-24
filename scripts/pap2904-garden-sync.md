@@ -32,3 +32,11 @@ Readback checks the returned record ID, revision ID, version, state, name, kind,
 ## Verification
 
 Run node --import tsx --test lib/ho-garden-handler.test.ts lib/ho-world-handler.test.ts lib/host-boundary.test.ts scripts/pap2904-garden-sync.test.mjs. After authorized Staging deployment, verify the serving revision, Founder read, Manager and Staff denial, one isolated approved synthetic draft and its exact readback. Confirm the two native Studio imports without replacing operational data. This catalog has no Center selector. Center-scoped runtime tests belong to the BO/TOS slices.
+
+## S3.1 exchange
+
+Use previewSnapshot(bundle, snapshot) on a Garden-only Inventory snapshot, or previewPatch(bundle, patch) on local changes. A new local key must be unique, revision 1 and free of UUID collisions. Confirm the destination before any create. Unrecognized edits and mixed wardrobe exports stop the plan. Preserve Core UUIDs in the reconciliation bundle. Imported snapshots carry the local ID and current revision. Review prices from Shop and visual references before saving. Refresh after each write. No automatic deletes.
+
+For Visual or Harvest V2, select the exact LAYOUT root and call layoutDraft(root, visual). The projected config carries numeric capacity 4 by 5 and a complete studioVisual document. Missing nested settings are retained on a partial overlay. Use explicit null for intentional clearing where the Studio accepts it. Validate the result in Studio and compare with the source before publication. Templates are separate. A draft alone does not activate any World.
+
+Use attachStudioDocument(layout, kind, json) and restoreStudioDocument(layout, kind) for metadata, project, master or playlist on an already normalized layout. Only attach approved non-sensitive Studio assets. No automatic media upload. These operations archive a document without applying it to gameplay. The document cap is 8 MiB uncompressed and 48000 bytes compressed. Total config must fit Core's 65536 character limit and the 96 KiB HO request. Reject oversized backups intact and retain the source locally. Do not truncate, publish unreviewed drafts or overwrite unrelated records.
