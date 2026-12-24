@@ -5,11 +5,11 @@ import { BoShellGateError } from "./bo-shell-gate";
 import { HO_STAGING_HOSTNAME, normalizeHostname } from "./host-boundary";
 import { callBoAccessCoreWithStaffPassword, type BoAccessCoreBinding } from "./bo-core";
 import { teamCredential, TeamAuthError } from "./team-auth";
-import { projectHoStaffRow } from "../app/ho/staff/native-staff-provider";
+import { projectHoStaffRow } from "../app/shared/staff/native-staff-provider";
 import {staffExpectedPrincipalHeader,validExpectedStaffPrincipal} from "./ho-manual-staff-create-client";
 import { parseHoManualStaffReceipt } from "./ho-manual-staff-create-receipt";
 export { parseHoManualStaffReceipt } from "./ho-manual-staff-create-receipt";
-import type { StaffCreateCommand } from "../app/ho/staff/manual-create-contract";
+import type { StaffCreateCommand } from "../app/shared/staff/manual-create-contract";
 
 export interface HoManualStaffCreateEnv extends HoEnv { PINO_BO_CORE: BoAccessCoreBinding }
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
