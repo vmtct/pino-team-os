@@ -46,6 +46,7 @@ function today(timeZone:string,offsetDays=0){
 export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,unscheduledReview=false}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean}={}){
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
+ const [homeReturn,setHomeReturn]=useState<{centerId:string}|null>(null);
  const [homeNotice,setHomeNotice]=useState("");
  const [centerId,setCenterId]=useState("");
  const [app,setApp]=useState<Section>(canonicalEntry?.route.app??"home");
@@ -103,10 +104,11 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    if(!valid)return;
    setCtx(value);
    if(canonicalEntry){
-    if(!isTosVNextCenterAuthorized(canonicalEntry.centerId,value.centers)){
+    const requestedCenter=homeReturn?.centerId??canonicalEntry.centerId;
+    if(!isTosVNextCenterAuthorized(requestedCenter,value.centers)){
      setCenterId("");setError("Cơ sở yêu cầu chưa được cấp quyền.");return;
     }
-    setCenterId(canonicalEntry.centerId??value.centers[0]?.id??"");
+    setCenterId(requestedCenter??value.centers[0]?.id??"");
     if(!value.centers.length)setError("Tài khoản không có trung tâm được cấp quyền.");
     return;
    }
@@ -120,7 +122,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   }).catch(e=>{if(valid)setError(e instanceof Error?e.message:"Không thể xác thực người dùng.")})
    .finally(()=>{if(valid)setLoading(false)});
   return()=>{valid=false;media.removeEventListener("change",fn)};
- },[]);
+ },[homeReturn]);
  // The canonical Staff classroom reads its own authorized day and roster.
  // Keep the shell identity and Center checks, but skip the unrelated shift bundle.
  // Canonical navigation loads a fresh route for the income tab. Local tabs still need the full model.
@@ -170,6 +172,12 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
  async function choose(next:Section){
   if(interactionHeld.current)return;
   if(next==="home"){
+   // Reception is already inside Home. Revalidate the selected Center before showing data.
+   if(app==="reception"&&canonicalEntry?.route.app==="home"&&ctx?.founderMode===false&&ctx.staffMemberId&&centerId){
+    setLoading(true);setCtx(null);setProfileLabel(null);setCenterId("");
+    setData({});setHomeSchedule(null);setHomeNotice("");setError("");
+    setApp("home");setHomeReturn({centerId});return;
+   }
    if(canonicalEntry){window.location.assign(tosVNextScopedHref("/tos",centerId||null));return}
    setInitialShiftTab("today");setApp("home");return
   }
