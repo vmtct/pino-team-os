@@ -238,3 +238,27 @@ test("PAP-938 the Staging home never publishes a different actor or denied Cente
   assert.equal(mock.calls.some(c=>c.url.includes("/schedule?")),false);
  }finally{mock.restore()}
 });
+
+test("PAP-938 Home and Reception retain schedule and current session without payroll or history",async()=>{
+ const mock=mockFetch(url=>backend(url));
+ try{
+  const model=await shiftReadModel("center-1","2026-10-01","2026-11-06","2026-10-23",undefined,"home");
+  assert.equal(model.current?.id,"t1");
+  assert.equal(model.assignments[0].id,"a1");
+  assert.equal(model.history,null);
+  assert.equal(model.income,null);
+  assert.equal(model.dailyIncome,null);
+  assert.equal(mock.calls.some(c=>/payroll|history/.test(c.url)),false);
+ }finally{mock.restore()}
+});
+test("PAP-938 Today preserves evidence history and period summary without daily income",async()=>{
+ const mock=mockFetch(url=>backend(url));
+ try{
+  const model=await shiftReadModel("center-1","2026-10-01","2026-11-06","2026-10-23",undefined,"today");
+  assert.equal(model.current?.id,"t1");
+  assert.equal(model.history?.[0].id,"t1");
+  assert.equal(model.income?.data[0].periodId,"sep");
+  assert.equal(model.dailyIncome,null);
+  assert.equal(mock.calls.some(c=>c.url.includes("/income/daily")),false);
+ }finally{mock.restore()}
+});
