@@ -55,6 +55,23 @@ export async function handleHoGardenRequest(request:Request,env:HoWorldEnv) {
         if(!key || key.length>160) return fail(400,"INVALID_IDEMPOTENCY");
         call.idempotencyKey=key;
       }
+      // Store Studio geometry separately from the numeric capacity used by Core publish.
+      if(call.path.startsWith("pinoria/garden/roots") && b.config && typeof b.config==="object"){
+        const cfg=b.config as Record<string,unknown>;
+        const raw=cfg.schema==="pinoria.visual/2";
+        if(raw || Object.hasOwn(cfg,"studioVisual")){
+          const v=(raw?cfg:cfg.studioVisual) as Record<string,unknown>|null;
+          if((route==="collection" && b.kind!=="LAYOUT") ||
+             (!raw && (cfg.lanes!==4 || cfg.slotsPerLane!==5)) ||
+             v?.schema!=="pinoria.visual/2" || v.renderer!==2 || v.width!==1080 ||
+             v.height!==1920 || v.slotsPerLane!==5 || !Array.isArray(v.lanes) ||
+             v.lanes.length!==4 || !v.lanes.every(x=>x && typeof x==="object" && !Array.isArray(x)) ||
+             !v.media || typeof v.media!=="object" || Array.isArray(v.media))
+            return fail(400,"INVALID_GARDEN_VISUAL");
+          if(raw) b.config={lanes:4,slotsPerLane:5,studioVisual:cfg};
+        }
+      }
+      if(b.config && JSON.stringify(b.config).length>65536) return fail(413,"GARDEN_CONFIG_TOO_LARGE");
       call.body=body;
     }
     if(!session.permissionKeys.includes(read?"pinoria.world.view":"pinoria.world.manage"))
