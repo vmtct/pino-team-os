@@ -1,7 +1,7 @@
 /** PAP-1496 / PAP-1491 — canonical Specialty presentation with BO-only read authority. */
 import {BoApiError} from "./bo-api-error";
 import {parseSpecialtyDetail} from "./ho-specialty-v2-reader";
-import {specialtyDefinition,specialtyFields,formatSpecialtyAuditTime,specialtyStatusLabel} from "@/app/ho/learning/specialties/schema";
+import {specialtyDefinition,specialtyFields,formatSpecialtyAuditTime,specialtyStatusLabel} from "@/app/shared/learning/specialties/schema";
 import {createBoTddAdapter,type SurfaceDefinition,type SurfaceProvider} from "./workspace-adapters";
 import {TddRegistry,type ModuleRow} from "./workspace-schema";
 

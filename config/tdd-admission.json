@@ -74,6 +74,12 @@
         "app/ho/billing/product-plans/product-plan-native-contract.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/billing/product-plans/product-plan-http-contract.ts","owner":"PAP-2995"},
+        {"file":"app/shared/billing/product-plans/product-plan-native-contract.ts","owner":"PAP-2995"},
+        {"file":"app/shared/billing/product-plans/schema.ts","owner":"PAP-2995"},
+        {"file":"app/shared/billing/product-plans/product-plan-pending-journal.ts","owner":"PAP-2995"},
+        {"file":"app/shared/billing/product-plans/product-plan-stage-admission.ts","owner":"PAP-2995"},
+        {"file":"app/shared/billing/product-plans/product-plan-native-binding.ts","owner":"PAP-2995"},
         {
           "file": "lib/host-boundary.ts",
           "owner": "PAP-1169"
@@ -195,6 +201,7 @@
         "app/ho/staff/staff-stage-review-route.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/staff/staff-phase-one-route.ts","owner":"PAP-2995"},
         {"file":"app/shared/staff/staff-access-presentation-model.ts","owner":"PAP-2987"},
         {"file":"app/shared/staff/staff-local-route-state.ts","owner":"PAP-2987"},
         {"file":"app/shared/staff/staff-stage-review-client.ts","owner":"PAP-2987"},
@@ -319,6 +326,7 @@
         "app/ho/system/roles/native-role-query.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/system/roles/native-role-query.ts","owner":"PAP-2995"},
         {
           "file": "app/ho/HoWorkspace.tsx",
           "owner": "PAP-990"
@@ -773,6 +781,12 @@
         "lib/mission-tag-native-review-session.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/learning/missions/mission-inline-presentation.ts","owner":"PAP-2995"},
+        {"file":"app/shared/learning/missions/mission-m1-query.ts","owner":"PAP-2995"},
+        {"file":"app/shared/learning/missions/schema.ts","owner":"PAP-2995"},
+        {"file":"app/shared/learning/missions/mission-supplemental-url.ts","owner":"PAP-2995"},
+        {"file":"app/shared/learning/missions/mission-path-options.ts","owner":"PAP-2995"},
+        {"file":"app/shared/learning/missions/command.ts","owner":"PAP-2995"},
         {"file":"app/shared/learning/missions/mission-category.ts","owner":"PAP-2987"},
         {
           "file": "app/ho/HoWorkspace.tsx",
@@ -1251,6 +1265,7 @@
         "lib/ho-routes.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/shared/learning/specialties/schema.ts","owner":"PAP-2995"},
         {"file":"app/shared/learning/specialties/fields.ts","owner":"PAP-2987"},
         {
           "file": "app/ho/HoWorkspace.tsx",

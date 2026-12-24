@@ -11,7 +11,7 @@ import type { BusinessFormProvider, SlotLoaders } from "../workspace-renderer/Sl
 import type { OverviewProperties } from "../workspace-renderer/Properties";
 import type { BoRecord, BoField } from "@/lib/bo-registration";
 import { BoApiError } from "@/lib/bo-api-error";
-import type {MissionMetadataPresentation} from "@/app/ho/learning/missions/mission-inline-presentation";
+import type {MissionMetadataPresentation} from "@/app/shared/learning/missions/mission-inline-presentation";
 import type {RoleMetadataPresentation} from "@/lib/workspace-adapters/ho-inline-command-contract";
 /** Host owns the existing sidebar trigger; domain slots cannot replace it. */
 export const TddHostMenu = createContext<(id: string) => ReactNode>(() => null);

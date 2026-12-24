@@ -33,7 +33,7 @@ export function auditPinoDatetime(root, { requireCanon=true, legacyText=LEGACY_T
     legacyLocale=LEGACY_UNZONED_UI }={}) {
   const errors=[], debt=[], seen=new Set(), seenLocale=new Set();
   const sha256 = line => createHash("sha256").update(line.trim()).digest("hex");
-  for(const surface of ["bo","ho","tos-v4","staff","classroom"]){
+  for(const surface of ["bo","ho","tos-v4","staff","classroom","shared"]){
     for(const path of walk(join(root,"app",surface))){
       const file=normalize(relative(root,path));
       const source=readFileSync(path,"utf8");
@@ -82,7 +82,7 @@ export function auditPinoDatetime(root, { requireCanon=true, legacyText=LEGACY_T
         errors.push(`PAP-1894 Mission ${key} must be typed datetime with approved human label`);
     }
   }
-  return {version:"PINO_DATETIME_V1",passed:errors.length===0,errors,debt,checkedSurfaces:["bo","ho","tos-v4","staff","classroom"]};
+  return {version:"PINO_DATETIME_V1",passed:errors.length===0,errors,debt,checkedSurfaces:["bo","ho","tos-v4","staff","classroom","shared"]};
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const result=auditPinoDatetime(process.cwd());
