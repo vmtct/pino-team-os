@@ -22,7 +22,7 @@ function route(p:string,m:string):Route|null{
 const fields={create:["key","displayName","worldType","descriptionText"],patch:["expectedVersion","displayName","worldType","descriptionText"],createScene:["expectedWorldVersion","key","displayName","descriptionText","canvasWidth","canvasHeight","baseAssetKey"],save:["expectedVersion","expectedLayers","displayName","descriptionText","baseAssetKey","layers"]};
 function json(status:number,body:unknown,requestId?:string):Response{return new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store",...(requestId?{"x-request-id":requestId}:{})}})}
 const fail=(status:number,code:string,message:string)=>json(status,{error:{code,message}});
-async function bytes(request:Request,max:number):Promise<Uint8Array<ArrayBuffer>>{
+export async function bytes(request:Request,max:number):Promise<Uint8Array<ArrayBuffer>>{
  const length=Number(request.headers.get("content-length")??0);
  if(!Number.isFinite(length)||length<0||length>max)throw new RangeError("Payload too large");
  if(!request.body)throw new SyntaxError("Body required");
