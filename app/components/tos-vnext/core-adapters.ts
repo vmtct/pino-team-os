@@ -32,18 +32,18 @@ export const TOS_BACKEND_MATRIX=[
 export class TosVNextScopeError extends Error {
  constructor(message="Cơ sở này không thuộc phạm vi được cấp quyền."){super(message);this.name="TosVNextScopeError"}
 }
-// Only the exact Core response from the initial Home render can cross this handoff.
-const homeContexts=new WeakMap<object,{context:WorkforceContext,at:number}>();
-export async function staffContext(initialHome=false):Promise<WorkforceContext>{
+// Only the exact Core response from the initial Home or Today render can cross this handoff.
+const initialContexts=new WeakMap<object,{context:WorkforceContext,at:number}>();
+export async function staffContext(initialStaffRead=false):Promise<WorkforceContext>{
  const context=(await workforceApi.context()).data;
- if(initialHome&&!context.founderMode&&context.staffMemberId){
-  homeContexts.set(context,{context,at:performance.now()});
+ if(initialStaffRead&&!context.founderMode&&context.staffMemberId){
+  initialContexts.set(context,{context,at:performance.now()});
  }
  return context;
 }
-function takeHomeContext(expected:ShiftProgress["expectedStaff"]){
- const entry=homeContexts.get(expected);
- homeContexts.delete(expected);
+function takeInitialContext(expected:ShiftProgress["expectedStaff"]){
+ const entry=initialContexts.get(expected);
+ initialContexts.delete(expected);
  return entry&&performance.now()-entry.at<1000?entry.context:undefined;
 }
 export function assertOwnCenter(context:WorkforceContext,centerId:string){
@@ -73,7 +73,7 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  dailyIncome:OwnDailyIncomePage|null;
  warnings:TosVNextShiftReadWarnings;
 }>{
- const initial=scope==="home"&&progress?takeHomeContext(progress.expectedStaff):undefined;
+ const initial=(scope==="home"||scope==="today")&&progress?takeInitialContext(progress.expectedStaff):undefined;
  const context=initial??await staffContext();
  assertOwnCenter(context,centerId);
  if(progress&&(context.founderMode||!context.staffMemberId||context.userId!==progress.expectedStaff.userId||context.staffMemberId!==progress.expectedStaff.staffMemberId))throw new TosVNextScopeError();
