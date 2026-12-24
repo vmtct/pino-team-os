@@ -15,6 +15,29 @@ const PAGE_SIZES = [10, 25, 50, 100] as const;
 const SORT_KEYS: readonly TrainingAssignmentBrowseSort[] = ["staff", "training", "status", "assignedAt", "updatedAt"];
 const EMPTY_PAGE: TrainingAssignmentBrowsePage = { items: [], page: { limit: 25, offset: 0, total: 0, page: 1, pageCount: 0, hasPrevious: false, hasNext: false } };
 
+function TrainingFeedback(){
+ const [centers,setCenters]=useState<{id:string;displayName:string}[]>([]);
+ const [error,fail]=useState(""),[busy,lock]=useState(false);
+ async function load(centerId?:string){
+  lock(true);fail("");
+  try{
+   if(!centerId){const options=await boApi.centers();setCenters(options);if(!options.length)fail("Không có Center khả dụng.");return}
+   const records:unknown[]=[];
+   for(;;){
+    const query=new URLSearchParams({centerId,offset:String(records.length)});
+    const r=await fetch("/api/bo/workforce/training/academy/feedback?"+query,{cache:"no-store"});
+    if(!r.ok)throw Error("Không thể đọc phản hồi của Center này.");
+    const {data}=await r.json();
+    if(!Array.isArray(data))throw Error("Phản hồi không hợp lệ.");
+    records.push(...data);if(data.length<100)break;
+   }
+   const url=URL.createObjectURL(new Blob([JSON.stringify({schema:"pino.academy.feedback.v1",centerId,records})],{type:"application/json"}));
+   const a=document.createElement("a");a.href=url;a.download="PTS-feedback-"+centerId+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){fail(e instanceof Error?e.message:"Không thể tải phản hồi.")}finally{lock(false)}
+ }
+ return <div>{!centers.length?<button type="button" disabled={busy} className={styles.secondaryButton} onClick={()=>void load()}>Xuất phản hồi Học viện</button>:centers.map(c=><button key={c.id} type="button" disabled={busy} className={styles.secondaryButton} onClick={()=>void load(c.id)}>Xuất phản hồi · {c.displayName}</button>)}{error&&<span role="alert">{error}</span>}</div>
+}
+
 export function TrainingAssignmentsView() {
   const pathname = usePathname();
   const router = useRouter();
@@ -79,6 +102,7 @@ export function TrainingAssignmentsView() {
     <header className={styles.heading}>
       <span>PINO TEAM · WORKFORCE</span>
       <h1><LocalizedModuleTitle label="Training" moduleKey="training" /></h1>
+      <TrainingFeedback/>
       <p>Grid-first assignment/sign-off browse. Module authoring remains a separate workflow; Core remains the only Training mutation authority.</p>
       <div><Link className={styles.secondaryButton} href="/bo/training/builder">Open Training Builder</Link></div>
     </header>

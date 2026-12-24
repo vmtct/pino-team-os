@@ -12,7 +12,7 @@ function errorText(e:unknown){
   return "Core Training V5 chưa được phát hành. Chức năng Đăng ký tạm khóa.";
  return e instanceof Error?e.message:"Không thể tải Training.";
 }
-export function TosVNextTraining(){
+export function TosVNextTraining({centerId=""}:{centerId?:string}={}){
  const [tab,setTab]=useState<Tab>("progress");
  const [catalog,setCatalog]=useState<TrainingV5CatalogItem[]>([]);
  const [offset,setOffset]=useState(0);
@@ -59,7 +59,7 @@ export function TosVNextTraining(){
   return()=>{active=false};
  },[selected]);
 
- return <TrainingV4Presentation tab={tab} onTab={setTab}
+ return <TrainingV4Presentation centerId={centerId} tab={tab} onTab={setTab}
   search={search} onSearch={value=>{setOffset(0);setSearch(value)}} path={path} onPath={value=>{setOffset(0);setPath(value)}}
   filter={statusFilter} onFilter={setStatusFilter} catalog={catalog} registrations={registrations} qualifications={qualifications}
   selected={selected} onSelect={setSelected} busy={busy} error={error} certBusy={certBusy} certError={certError}

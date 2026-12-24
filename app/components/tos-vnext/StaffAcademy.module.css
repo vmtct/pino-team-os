@@ -1,0 +1,12 @@
+@layer tos.apps{
+.academy{display:grid;gap:var(--tos-space-3);min-width:0;scroll-margin-top:80px}
+.academy article{display:grid;gap:var(--tos-space-3);background:var(--tos-color-surface);border:1px solid var(--tos-color-border);padding:var(--tos-space-4);border-radius:var(--tos-radius-sheet)}
+.academy h2,.academy p{margin:0;white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}
+.academy h2{font-size:1.15rem}
+.academy button:not([data-tos-shared]){background:var(--tos-color-surface);color:inherit;padding:var(--tos-space-3);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-control);min-height:44px;text-align:left}
+.academy button[aria-pressed=true]{outline:2px solid currentColor;font-weight:var(--tos-weight-strong)}
+.academy progress{width:100%;height:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--tos-space-2)}
+.row button{min-width:44px}
+.academy time{font-variant-numeric:tabular-nums;font-weight:var(--tos-weight-strong)}
+}
