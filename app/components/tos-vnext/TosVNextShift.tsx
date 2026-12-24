@@ -121,8 +121,8 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
    {tab==="today"&&<>
     <div className={styles.intro}><span>{dateText}</span><h2>Chào {profileLabel||"bạn"}, sẵn sàng cho ca hôm nay?</h2><p>Thông tin và thao tác chấm công của bạn.</p></div>
     <section className={styles.hero}>
-     {otherCenter?<div role="status">
-      <span className={styles.pill}>Ca đang mở ở cơ sở khác</span>
+     {otherCenter?<div>
+      <span role="status" className={styles.pill}>Ca đang mở ở cơ sở khác</span>
       <h3>{destination?.label??"Cần xác minh cơ sở"}</h3>
       <p>Ngày vào ca {current.workDate.split("-").reverse().join("/")}</p>
       {destination?<><p>Chuyển về cơ sở này để kiểm tra ca và xác nhận giờ ra.</p>
