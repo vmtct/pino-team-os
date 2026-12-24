@@ -51,7 +51,7 @@ async function settleShiftRead<T>(read:Promise<T>,failFast:boolean):Promise<Prom
   return {status:"rejected",reason};
  }
 }
-export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress):Promise<{
+export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,scope:"home"|"today"|"full"="full"):Promise<{
  context:WorkforceContext;
  assignments:Assignment[];
  current:TimekeepingSession|null;
@@ -70,9 +70,9 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  const failFast=Boolean(progress);
  const [current,history,income,dailyIncome]=await Promise.all([
   settleShiftRead(workforceApi.currentTimekeeping(centerId),failFast),
-  settleShiftRead(workforceApi.history({centerId,startDate:fromDate,endDate:toDate}),failFast),
-  settleShiftRead(ownIncome(centerId,20,0),failFast),
-  settleShiftRead(localDate?ownDailyIncome(centerId,localDate.slice(0,8)+"01",localDate):Promise.resolve(null),failFast)
+  settleShiftRead(scope==="home"?Promise.resolve(null):workforceApi.history({centerId,startDate:fromDate,endDate:toDate}),failFast),
+  settleShiftRead(scope==="home"?Promise.resolve(null):ownIncome(centerId,20,0),failFast),
+  settleShiftRead(scope==="full"&&localDate?ownDailyIncome(centerId,localDate.slice(0,8)+"01",localDate):Promise.resolve(null),failFast)
  ]);
  // Session expiry invalidates the entire read. A 403 can instead mean
  // a single optional feature is forbidden: keep that feature hidden while
@@ -91,7 +91,7 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  return {
   context,assignments:assignments.data,
   current:current.status==="fulfilled"?current.value.data:null,
-  history:history.status==="fulfilled"?history.value.data:null,
+  history:history.status==="fulfilled"?(history.value?.data??null):null,
   income:income.status==="fulfilled"?income.value:null,
   dailyIncome:dailyIncome.status==="fulfilled"?dailyIncome.value:null,
   warnings

@@ -123,6 +123,9 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
  },[]);
  // The canonical Staff classroom reads its own authorized day and roster.
  // Keep the shell identity and Center checks, but skip the unrelated shift bundle.
+ // Canonical navigation loads a fresh route for the income tab. Local tabs still need the full model.
+ const shiftScope=canonicalEntry?.route.app==="home"?"home":
+  canonicalEntry?.route.app==="shift"&&canonicalEntry.route.tab==="today"?"today":"full";
  const classroomOnly=canonicalEntry?.route.app==="classroom"&&app==="classroom";
  useEffect(()=>{
   if(interactionHeld.current||!centerId||!ctx)return;
@@ -158,12 +161,12 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   void shiftReadModel(centerId,fromDate.slice(0,8)+"01",today(zone,14),fromDate,progressiveHome?{
    expectedStaff:ctx,
    onSchedule(assignments){if(active)setHomeSchedule({scope:homeScope,assignments});}
-  }:undefined).then(v=>{
+  }:undefined,shiftScope).then(v=>{
    if(active&&!interactionHeld.current)setData(prev=>({...prev,shift:{assignments:v.assignments,current:v.current,history:v.history,income:v.income,dailyIncome:v.dailyIncome,warnings:v.warnings}}));
   }).catch(e=>{if(active){setHomeSchedule(null);setError(e instanceof Error?e.message:"Không thể tải trạng thái ca.");}})
    .finally(()=>{if(active)setShiftLoading(false)});
   return()=>{active=false};
- },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope,classroomOnly]);
+ },[centerId,ctx,zone,fromDate,scheduleRefresh,progressiveHome,homeScope,classroomOnly,shiftScope]);
  async function choose(next:Section){
   if(interactionHeld.current)return;
   if(next==="home"){
