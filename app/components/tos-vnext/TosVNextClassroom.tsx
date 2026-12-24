@@ -20,12 +20,12 @@ function CurrentClassroom({centerId,localDate,profileLabel,onDetailChange,readOn
  const key=JSON.stringify([centerId,localDate,refresh,openingRoute?.path??null]);
  const [read,setRead]=useState<ReadState>({key:"",model:null,status:null,busy:true});
  useEffect(()=>{
-  let active=true;onDetailChange(false);setRead({key,model:null,status:null,busy:true});
-  void loadClassroomV4(centerId,localDate,profileLabel||"Nhân sự").then(model=>{
+  const controller=new AbortController();let active=true;onDetailChange(false);setRead({key,model:null,status:null,busy:true});
+  void loadClassroomV4(centerId,localDate,profileLabel||"Nhân sự",canonicalNavigation&&!openingRoute&&!readOnly?controller.signal:undefined).then(model=>{
    if(active)setRead({key,model,status:null,busy:false});
   }).catch(error=>{if(active)setRead({key,model:null,status:typeof error?.status==="number"?error.status:null,busy:false})});
-  return()=>{active=false};
- },[centerId,localDate,refresh,key,profileLabel,onDetailChange]);
+  return()=>{active=false;controller.abort()};
+ },[centerId,localDate,refresh,key,profileLabel,onDetailChange,canonicalNavigation,readOnly,openingRoute?.path]);
  if(read.key!==key||read.busy)return <p role="status">Đang tải lớp học…</p>;
  if(!read.model)return <section aria-label="Trạng thái lớp học"><p role="alert">{classroomReadErrorMessage(read.status)}</p><AppButton variant="secondary" onClick={()=>setRefresh(x=>x+1)}>Tải lại</AppButton></section>;
  const initialView=openingRoute?selectTosClassroomOpeningView(openingRoute,centerId,localDate,read.model):undefined;

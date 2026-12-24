@@ -3,6 +3,7 @@ import {isTosChecklistLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {checklistTosStageLocation,type TosChecklistStageProof} from "@/lib/pap2451-tos-checklist-stage-client";
 
 import {useEffect,useMemo,useRef,useState} from "react";
+import {takeLauncherOpening} from "@/lib/tos-classroom-v4-reader";
 import {readClassOpeningForPresentation,confirmClassOpening,confirmChecklistClassOpening,presentChecklistClassOpening,appendClassOpening,appendChecklistClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmissionKey,classOpeningAdmission,type ClassOpeningScope,type ClassOpeningSnapshot,type ClassOpeningCheck} from "@/lib/tos-class-opening-client";
 import {FontAwesomeIcon,faArrowLeft,faBookOpen,faCalendarDays,faCamera,faCheck,faChevronRight,faCircleCheck,faClipboardList,faClock,faFlag,faGraduationCap,faInfoCircle,faLink,faMagnifyingGlass,faMusic,faPalette,faPlay,faPlus,faRotate,faStar,faTriangleExclamation,faUserPlus,faUsers,faXmark} from "./classroom-icons";
 import type {IconDefinition} from "./classroom-icons";
@@ -67,8 +68,9 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  useEffect(()=>{
   if(localChecklistReview)return;
   const generation=++openingGeneration.current,controller=new AbortController();
-  for(const c of classes)void readClassOpeningForPresentation({centerId:model.centerId,runningClassId:c.runningClassId,localDate:model.today},controller.signal)
+  for(const c of classes)void (takeLauncherOpening(c)??readClassOpeningForPresentation({centerId:model.centerId,runningClassId:c.runningClassId,localDate:model.today},controller.signal))
    .then(snapshot=>{if(controller.signal.aborted||generation!==openingGeneration.current)return;
+    if(!snapshot){setOpeningSnapshots(prev=>({...prev,[c.id]:undefined}));return;}
     setOpeningSnapshots(prev=>{
      if((prev[c.id]?.opening?.version??0)>(snapshot.opening?.version??0))return prev;
      return {...prev,[c.id]:snapshot};
