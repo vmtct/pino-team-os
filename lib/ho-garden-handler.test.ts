@@ -52,3 +52,16 @@ test("Garden exact routes, pagination, RPC projection and revision",async()=>{
   }
   await check("GET","templates/"+id);await check("POST","templates/"+id,{worldVersion:2,reason:"QA"});
 });
+
+test("Visual V2 projects numeric Core capacity without flattening any lane",async()=>{
+  const visual={schema:"pinoria.visual/2",renderer:2,width:1080,height:1920,slotsPerLane:5,
+    lanes:[{x:0},{scale:1.2},{},{blur:0}],media:{},harvest:{motion:false}};
+  const send=(config:object)=>handleHoGardenRequest(req("POST",base+prefix+"roots","valid",{...draft,kind:"LAYOUT",config}),env());
+  calls.length=0;
+  assert.equal((await send({...visual,lanes:[]})).status,400);
+  assert.equal((await send({...visual,title:"x".repeat(65536)})).status,413);
+  assert.equal(calls.length,0);
+  assert.equal((await send(visual)).status,201);
+  const call=calls[0] as {r:{body:{config:unknown}}};
+  assert.deepEqual(call.r.body.config,{lanes:4,slotsPerLane:5,studioVisual:visual});
+});
