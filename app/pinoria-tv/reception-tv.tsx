@@ -39,7 +39,7 @@ import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncT
 import {useCenterGiftTv} from "@/app/components/tos-vnext/useCenterGiftTv";
 import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
-import {welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
+import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 
@@ -822,9 +822,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         return;
       }
       if (scene.kind === "arrival" && scene.phase === "dressing") {
-        setScenes((queue) => queue[0]?.id === scene.id
-          ? [{ ...queue[0], phase: "handoff" }, ...queue.slice(1)]
-          : queue);
+        setScenes(queue=>finishGiftScene(queue,scene.id,liveArrival));
         return;
       }
       if (scene.kind === "departure" && scene.phase === "transition") {
