@@ -6,8 +6,8 @@ import {matchStaffContactCorrectionPath} from "./staff-current-contact-correctio
 import {matchStaffPersonCorrectionPath} from "./staff-current-person-correction";
 import {matchStaffBankPath} from "./staff-current-bank-contract";
 import {HO_LEARNING_SPACE_API,learningSpaceRoute} from "./ho-learning-space-contract";
-import {planRequest} from "../app/ho/billing/product-plans/product-plan-http-contract";
-import {catalogPath} from "../app/ho/billing/product-plans/product-plan-native-contract";
+import {planRequest} from "../app/shared/billing/product-plans/product-plan-http-contract";
+import {catalogPath} from "../app/shared/billing/product-plans/product-plan-native-contract";
 import {guestHostDecision} from "./bo-mytime-guest-host-contract";
 import {leadHouseholdHostDecision} from "./bo-lead-household-route";
 import {workshopHostDecision} from "./mytime-workshop-host-contract";

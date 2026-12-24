@@ -10,7 +10,7 @@ import { latestRequest } from "./resource";
 import type { TablePolicy } from "./TablePolicy";
 import { dispatchCellEdit } from "./editing";
 import { PropertyEditor } from "./Editor";
-import {missionPresentationSelection,type MissionMetadataPresentation} from "@/app/ho/learning/missions/mission-inline-presentation";
+import {missionPresentationSelection,type MissionMetadataPresentation} from "@/app/shared/learning/missions/mission-inline-presentation";
 import {rolePresentationSelection,type RoleMetadataPresentation} from "@/lib/workspace-adapters/ho-inline-command-contract";
 import { normalizeFreezeBoundary } from "@/lib/tdd-column-freeze";
 import type { TddActionBindings } from "@/lib/workspace-schema";

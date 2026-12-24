@@ -10,7 +10,7 @@ import { BusinessFormPanel, BusinessPanel, type BusinessFormBinding, type SlotLo
 import { recordProjection, renderScope } from "./projection";
 import { DirectPropertyEditor, PropertyEditor, type TddWrites } from "./Editor";
 import { latestRequest } from "./resource";
-import {missionPresentationSelection,type MissionMetadataPresentation} from "@/app/ho/learning/missions/mission-inline-presentation";
+import {missionPresentationSelection,type MissionMetadataPresentation} from "@/app/shared/learning/missions/mission-inline-presentation";
 import {rolePresentationSelection,type RoleMetadataPresentation} from "@/lib/workspace-adapters/ho-inline-command-contract";
 
 /** PAP-1478: default live BO/HO browser preference, opt-out for in-memory exemplars. */

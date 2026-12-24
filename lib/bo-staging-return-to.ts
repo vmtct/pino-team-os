@@ -1,5 +1,5 @@
 import {checklistBoReturnTo,CHECKLIST_STAGE_CLASS,CHECKLIST_STAGE_RECEIPT,CHECKLIST_STAGE_BYPASS,CHECKLIST_STAGE_PATH} from "./pap2451-checklist-stage-route";
-import {STAFF_REVIEW_QUERY,staffStageReviewUrl} from "../app/ho/staff/staff-stage-review-route";
+import {STAFF_REVIEW_QUERY,staffStageReviewUrl} from "../app/shared/staff/staff-stage-review-route";
 /** PAP-2203 — safe navigation hints, never authority. */
 import {BO_LEGACY_QUERY_MODULES,BO_TARGET_ROUTES} from "./bo-url-contract";
 import {isBoStagingRouteAdmitted} from "../app/bo/architecture/bo-staging-route-policy";
