@@ -17,3 +17,11 @@ export function welcomeExit(readiness:OfferReadiness, elapsedAfterWelcome:number
 export function waitForWelcomeFrame(canonical:boolean, arrival:boolean, phase:string|undefined, ready:boolean){
  return canonical && arrival && (phase==="performance" || phase==="handoff") && !ready;
 }
+
+// The live chooser already owns the screen outside the arrival queue.
+// Replaying the Welcome handoff here hides a pending choice for 1.8 seconds.
+export function finishGiftScene<T extends {id:string;phase:string}>(queue:T[], id:string, live:boolean):T[]{
+ const head=queue[0];
+ if(!head || head.id!==id || head.phase!=="dressing")return queue;
+ return live?queue.slice(1):[{...head,phase:"handoff"},...queue.slice(1)];
+}

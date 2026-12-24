@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {GIFT_GRACE_MS,LIVE_GIFT_GRACE_MS,waitForWelcomeFrame,welcomeExit} from "./pap2973-welcome";
+import {finishGiftScene,GIFT_GRACE_MS,LIVE_GIFT_GRACE_MS,waitForWelcomeFrame,welcomeExit} from "./pap2973-welcome";
 
 test("canonical Welcome cannot spend its performance window on a missing frame",()=>{
  for(const phase of ["performance","handoff"]){
@@ -37,4 +37,14 @@ test("live choice stays in Welcome across both observed Staging delays, bounded 
   assert.equal(welcomeExit("empty",ms,true),"handoff");
  }
  assert.equal(welcomeExit("pending",LIVE_GIFT_GRACE_MS,true),"handoff");
+});
+
+test("live Gift expiry releases the queue without replaying Welcome",()=>{
+ const gift={id:"visit",phase:"dressing"},next={id:"next",phase:"performance"};
+ assert.deepEqual(finishGiftScene([gift],gift.id,true),[]);
+ assert.deepEqual(finishGiftScene([gift,next],gift.id,true),[next]);
+ assert.deepEqual(finishGiftScene([gift,next],gift.id,false),[{...gift,phase:"handoff"},next]);
+ const queue=[next];
+ assert.equal(finishGiftScene(queue,gift.id,true),queue);
+ assert.equal(finishGiftScene(queue,next.id,true),queue);
 });
