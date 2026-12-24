@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {SIX_TOS_APPS} from "../app/components/tos-vnext/identity";
 import {
  TOS_BACKEND_MATRIX,assertOwnCenter,TosVNextScopeError,
- shiftReadModel,receptionVisitReadModel,classroomLegacyReadModel,ownLegacyTrainingReadModel,dutyContextReadModel
+ staffContext,shiftReadModel,receptionVisitReadModel,classroomLegacyReadModel,ownLegacyTrainingReadModel,dutyContextReadModel
 } from "../app/components/tos-vnext/core-adapters";
 
 const ctx={userId:"auth-u",staffMemberId:"self-staff",email:"user@example.com",centers:[{id:"center-1",key:"NK",displayName:"Ninh Kiều",timeZone:"Asia/Ho_Chi_Minh"}],termWeeks:[]};
@@ -260,5 +260,19 @@ test("PAP-938 Today preserves evidence history and period summary without daily 
   assert.equal(model.income?.data[0].periodId,"sep");
   assert.equal(model.dailyIncome,null);
   assert.equal(mock.calls.some(c=>c.url.includes("/income/daily")),false);
+ }finally{mock.restore()}
+});
+
+test("PAP-938 Home consumes the fresh Core context once and rechecks on refresh",async()=>{
+ let revoked=false;
+ const mock=mockFetch(url=>revoked&&url==="/api/workforce/context"?{data:{...ctx,centers:[]}}:backend(url));
+ try{
+  const expectedStaff=await staffContext(true);
+  const read=()=>shiftReadModel("center-1","2026-10-01","2026-11-06",undefined,{expectedStaff,onSchedule(){}}, "home");
+  assert.equal((await read()).current?.id,"t1");
+  assert.equal(mock.calls.filter(c=>c.url==="/api/workforce/context").length,1);
+  revoked=true;
+  await assert.rejects(read(),TosVNextScopeError);
+  assert.equal(mock.calls.filter(c=>c.url==="/api/workforce/context").length,2);
  }finally{mock.restore()}
 });

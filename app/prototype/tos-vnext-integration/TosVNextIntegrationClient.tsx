@@ -100,7 +100,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   const fn=()=>setDesktop(media.matches);fn();media.addEventListener("change",fn);
   let valid=true;
   void workforceApi.profile().then(value=>{if(valid)setProfileLabel(value.data.displayLabel)}).catch(()=>{});
-  void staffContext().then(value=>{
+  void staffContext(progressiveHome&&canonicalEntry?.route.app==="home").then(value=>{
    if(!valid)return;
    setCtx(value);
    if(canonicalEntry){
