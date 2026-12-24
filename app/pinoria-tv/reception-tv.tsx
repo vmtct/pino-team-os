@@ -33,7 +33,7 @@ import { eligibleTvEvent, readSafeTvPolicy, displayNameForSharedTv, defaultShare
 import { DressingAvatarScene, TvSparkles } from "./dressing-avatar-scene";
 import { dressingReadUrl, parseDressingProjection, type DressingItem } from "@/lib/pinoria-tv-dressing-read";
 import {projectTvSceneContext,sceneEquipmentLayers} from "@/lib/pap2915-tv-scene-context";
-import {captureDepartureDisplay,activeDepartureDisplay,departureFrameKey,type LiveDepartureFrame,type DepartureDisplaySnapshot} from "@/lib/pap2915-tv-departure-snapshot";
+import {sceneFrame,captureDepartureDisplay,activeDepartureDisplay,departureFrameKey,type LiveDepartureFrame,type DepartureDisplaySnapshot} from "@/lib/pap2915-tv-departure-snapshot";
 import styles from "./reception-tv.module.css";
 import {useNativeAsyncTvReview} from "@/app/components/tos-vnext/useNativeAsyncTvReview";
 import {useCenterGiftTv} from "@/app/components/tos-vnext/useCenterGiftTv";
@@ -756,7 +756,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     }
     liveDepartureFrames.current=live;
   });
-  const sceneAvatarFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):departureDisplay?.frame;
+  const liveSceneFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):undefined;
+  const sceneAvatarFrame=sceneFrame(liveSceneFrame,departureDisplay);
   // Give the display its own bounded preload window. Never restart a running
   // Welcome when a frame refreshes or disappears.
   const welcomeKey=receptionWelcomeKey(tvAvatar.enabled&&!!displayReader&&!giftArrival&&!presentation&&sceneIsCurrent,
