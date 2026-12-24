@@ -18,18 +18,18 @@ const bundle = await build({
     builder.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:`
       const scope={centers:[{id:"allowed"}],founderMode:false,userId:"actor",staffMemberId:"staff"};
       module.exports={
-        default:{}, TosVNextAppHeader:()=>null,TosVNextContent:({children})=>children,
+        default:{}, TosVNextReception:()=>"reception-ready",TosVNextAppHeader:({onHome})=>{window.goHome=onHome;return null},TosVNextContent:({children})=>children,
         TosVNextCard:()=>null,nextConfirmedAssignment:()=>null,
         shiftRuntimeProps:()=>({}),canPresentUnscheduledReview:()=>false,
         workforceApi:{profile:async()=>({data:{displayLabel:"QA"}})},
-        staffContext:async()=>{window.reads.context++;return scope},
+        staffContext:async()=>{window.reads.context++;return window.revoked?{...scope,centers:[]}:scope},
         isTosVNextCenterAuthorized:(id,centers)=>centers.some(c=>c.id===id),
         canOpenVNextApp:()=>true,
         shiftReadModel:async()=>{window.reads.shift++;return {assignments:[]}},
         TosVNextFrame:({children})=>children,
         TosVNextClassroom:()=>"classroom-ready",
         TosVNextShift:()=>"shift-ready",
-        TosVNextHome:({busy})=>busy?"loading":"home-ready"
+        TosVNextHome:({busy,onOpen,notice})=>{window.openReception=()=>onOpen("reception");return notice||(busy?"loading":"home-ready")}
       };
     `}));
   }}]
@@ -53,6 +53,16 @@ try {
     assert.equal(state.reads.shift,expected);
     if(center==="allowed") assert.ok(state.text.includes(app+"-ready"));
     else assert.ok(!state.text.includes("classroom-ready"));
+    if(app==="home"){
+      for(const revoked of [false,true]){
+        await page.evaluate(()=>window.openReception());
+        await page.getByText("reception-ready").waitFor({timeout:3000});
+        await page.evaluate(flag=>{window.revoked=flag;window.goHome()},revoked);
+        await page.getByText(revoked?"Cơ sở yêu cầu chưa được cấp quyền.":"home-ready").waitFor({timeout:3000});
+        assert.deepEqual(await page.evaluate(()=>window.reads),{context:revoked?3:2,shift:2});
+        assert.deepEqual(errors,[]);
+      }
+    }
     console.log("PASS",app,center,state.reads);
     await page.close();
   }
