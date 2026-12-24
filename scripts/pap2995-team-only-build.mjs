@@ -21,7 +21,15 @@ const run=(cmd,args)=>execFileSync(cmd,args,{cwd:root,stdio:"inherit",env:{...pr
 const npm=(args)=>process.platform==="win32"?run("cmd.exe",["/d","/c","npm",...args]):run("npm",args);
 npm(["ci","--no-audit","--no-fund","--prefer-offline"]);
 run(process.execPath,["--import","tsx","--test","lib/pap2995-team-import-boundary.test.ts","lib/pap2987-bo-import-boundary.test.ts"]);
-npm(["run","build"]);
+const worker=JSON.parse(readFileSync(join(root,"wrangler.team-staging.json"),"utf8"));
+assert.equal(worker.name,"pino-team-os-staging");
+assert.equal(worker.vars.APP_ENV,"staging");
+assert.equal(worker.main,"worker.team-staging.mjs");
+assert(worker.services.length && worker.services.every(binding=>binding.service==="pino-core-staging"));
+assert(!worker.routes && !worker.route && !worker.workers_dev && !worker.preview_urls);
+writeFileSync(join(root,"wrangler.json"),JSON.stringify(worker));
+npm(["exec","--offline","--","opennextjs-cloudflare","build"]);
+npm(["exec","--offline","--","wrangler","deploy","--dry-run","--config","wrangler.json"]);
 const routes=Object.keys(JSON.parse(readFileSync(join(root,".next/server/app-paths-manifest.json"),"utf8")));
 for(const name of ["bo","tos"]) assert(routes.some(r=>r.startsWith("/"+name+"/")&&r.endsWith("/page")),name);
 assert(!routes.some(r=>r.startsWith("/ho/")));
