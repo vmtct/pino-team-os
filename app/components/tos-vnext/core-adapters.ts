@@ -32,7 +32,20 @@ export const TOS_BACKEND_MATRIX=[
 export class TosVNextScopeError extends Error {
  constructor(message="Cơ sở này không thuộc phạm vi được cấp quyền."){super(message);this.name="TosVNextScopeError"}
 }
-export async function staffContext():Promise<WorkforceContext>{return (await workforceApi.context()).data}
+// Only the exact Core response from the initial Home render can cross this handoff.
+const homeContexts=new WeakMap<object,{context:WorkforceContext,at:number}>();
+export async function staffContext(initialHome=false):Promise<WorkforceContext>{
+ const context=(await workforceApi.context()).data;
+ if(initialHome&&!context.founderMode&&context.staffMemberId){
+  homeContexts.set(context,{context,at:performance.now()});
+ }
+ return context;
+}
+function takeHomeContext(expected:ShiftProgress["expectedStaff"]){
+ const entry=homeContexts.get(expected);
+ homeContexts.delete(expected);
+ return entry&&performance.now()-entry.at<1000?entry.context:undefined;
+}
 export function assertOwnCenter(context:WorkforceContext,centerId:string){
  const center=context.centers.find(x=>x.id===centerId);
  if(!center)throw new TosVNextScopeError();
@@ -60,7 +73,8 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  dailyIncome:OwnDailyIncomePage|null;
  warnings:TosVNextShiftReadWarnings;
 }>{
- const context=await staffContext();
+ const initial=scope==="home"&&progress?takeHomeContext(progress.expectedStaff):undefined;
+ const context=initial??await staffContext();
  assertOwnCenter(context,centerId);
  if(progress&&(context.founderMode||!context.staffMemberId||context.userId!==progress.expectedStaff.userId||context.staffMemberId!==progress.expectedStaff.staffMemberId))throw new TosVNextScopeError();
  // Schedule is the mandatory source of shift-role access. NEVER infer permissions
