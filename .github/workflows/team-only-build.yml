@@ -22,4 +22,5 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: node scripts/pap2995-team-only-build.mjs
+      - run: node scripts/pap2995-team-only-build.mjs --export-release
+      - run: node scripts/pap659-package-provenance.mjs .next .open-next/assets

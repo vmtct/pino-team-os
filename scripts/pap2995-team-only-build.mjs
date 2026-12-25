@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import {existsSync,mkdtempSync,readFileSync,writeFileSync} from "node:fs";
+import {cpSync,existsSync,mkdtempSync,readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import assert from "node:assert/strict";
@@ -30,8 +30,18 @@ assert(worker.services.every(b=>!b.binding.startsWith("PINO_HO_") && b.entrypoin
 assert(!worker.routes && !worker.route && !worker.workers_dev && !worker.preview_urls);
 writeFileSync(join(root,"wrangler.json"),JSON.stringify(worker));
 npm(["exec","--offline","--","opennextjs-cloudflare","build"]);
+run(process.execPath,["scripts/pap659-package-provenance.mjs",".next",".open-next/assets"]);
 npm(["exec","--offline","--","wrangler","deploy","--dry-run","--config","wrangler.json"]);
 const routes=Object.keys(JSON.parse(readFileSync(join(root,".next/server/app-paths-manifest.json"),"utf8")));
 for(const name of ["bo","tos"]) assert(routes.some(r=>r.startsWith("/"+name+"/")&&r.endsWith("/page")),name);
 assert(!routes.some(r=>r.startsWith("/ho/")));
 console.log("Team build passed without HO pages or HO Worker configuration");
+
+if(process.argv.includes("--export-release")){
+  // Export only verified output. Never reuse a previous job's build.
+  for(const dir of [".next",".open-next"]) assert(!existsSync(dir),dir+" already exists");
+  for(const dir of [".next",".open-next"]){
+    cpSync(join(root,dir),dir,{recursive:true,force:false,errorOnExist:true,verbatimSymlinks:true});
+  }
+  assert(existsSync(".open-next/worker.js"));
+}

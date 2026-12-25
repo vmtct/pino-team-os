@@ -169,8 +169,7 @@ jobs:
           node --test scripts/pap2524-lesson-review-guarded-inputs.test.mjs scripts/pap2906-unscheduled-review-guarded-inputs.test.mjs scripts/pap2917-pathway-review-guarded-inputs.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
           npm run typecheck
-          npm run build
-          npx opennextjs-cloudflare build
+          node scripts/pap2995-team-only-build.mjs --export-release
           test -s .open-next/worker.js
           node scripts/pap659-package-provenance.mjs .next .open-next/assets
           npx wrangler deploy --dry-run -c .wrangler.guarded-staging.generated.json
@@ -318,7 +317,7 @@ jobs:
           code="$(curl -sS --max-time 20 -o /tmp/pap901-ho-denied -w '%{http_code}' "$origin/ho")"
           echo "SMOKE_HO_DENIED_HTTP=$code (expected=404)"
           test "$code" = 404
-          for url in https://bo.staging.pinohouse.art/bo https://ho.staging.pinohouse.art/ho/centers; do
+          for url in https://bo.staging.pinohouse.art/bo; do
             code="$(curl -sS --max-time 20 -o /tmp/staging-login -w '%{http_code}' "$url")"
             echo "SMOKE_HOST_LOGIN=$url HTTP=$code (expected=307)"
             test "$code" = 307
