@@ -1,3 +1,4 @@
+import {publishedLesson} from "@/lib/pap2999-native-lesson";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { callTosLearningCoreWithCredential, type TosLearningCoreBinding } from "@/lib/tos-learning-core";
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "@/lib/team-auth";
@@ -23,12 +24,16 @@ async function handle(request: Request, context: Context) {
     const normalizedPath = path.join("/");
     if(/^learning\/mission-assignments\/[^/]+\/lesson-plan(?:\/.*)?$/.test(normalizedPath)){
       const denied=(status:number)=>Response.json({error:{code:"LESSON_UNAVAILABLE"}},{status,headers:{"cache-control":"private, no-store"}});
-      if(!isTosLessonCandidatePath(normalizedPath)||privateLessonRuntimeMode(env)!=="qa-private")return denied(404);
+      const query=new URL(request.url).searchParams;
+      const native=env.APP_ENV==="staging"&&publishedLesson(request.headers.get("host")??"",query.get("missionId")??"")&&query.getAll("missionId").length===1&&normalizedPath.endsWith("/lesson-plan");
+      if(!isTosLessonCandidatePath(normalizedPath)||(!native&&privateLessonRuntimeMode(env)!=="qa-private"))return denied(404);
       if(request.method!=="GET")return denied(405);
       try{
         const credential=await teamCredential(request,env,"TOS");
         if(credential.kind!=="password")return denied(403);
         const actor=await authorizeTosV4Staging(request.headers,env);
+        if(native&&!actor.staffMemberId)return denied(403);
+        if(native)return await handleTosLessonCandidate(request,normalizedPath,env.PINO_TOS_LEARNING_CORE,credential)??denied(404);
         const proof=selectLessonReviewProof(env,actor,request.headers.get("host")??"",new URL(request.url).searchParams.get("centerId"));
         if(!privateLessonRequestAllowed(request,env,proof))return denied(403);
         return await handleTosLessonCandidate(request,normalizedPath,env.PINO_TOS_LEARNING_CORE,credential)??denied(404);

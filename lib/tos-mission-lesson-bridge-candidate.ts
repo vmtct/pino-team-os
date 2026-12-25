@@ -41,14 +41,14 @@ export async function handleTosLessonCandidate(request:Request,normalizedPath:st
 }
 
 /** Context remains bound to the actual selected canonical Assignment; no raw Notion URLs. */
-export function missionLessonEndpoint(scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord,blockId?:string){
+export function missionLessonEndpoint(scope:TosMissionAssignmentScope,assignment:Pick<TosMissionAssignmentRecord,"id"|"missionId"|"centerId"|"studentId"|"contextKey"|"status">,blockId?:string){
  if(![scope.centerId,scope.studentId,scope.runningClassId,assignment.id,assignment.missionId].every(x=>UUID7.test(x))||
  assignment.centerId!==scope.centerId||assignment.studentId!==scope.studentId||assignment.contextKey!==scope.teachingContextKey||
  assignment.status!=="ASSIGNED"||scope.teachingContextKey!==scope.runningClassId+":"+scope.localDate||!/^\d{4}-\d{2}-\d{2}$/.test(scope.localDate)||
  blockId!==undefined&&!NOTION_ID.test(blockId))return undefined;
  return "/api/tos-learning/learning/mission-assignments/"+assignment.id+"/lesson-plan"+(blockId?"/media/"+blockId:"")+"?"+new URLSearchParams({...scope,missionId:assignment.missionId});
 }
-export function contextualLessonMediaEndpoint(scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord,path:string){
+export function contextualLessonMediaEndpoint(scope:TosMissionAssignmentScope,assignment:Pick<TosMissionAssignmentRecord,"id"|"missionId"|"centerId"|"studentId"|"contextKey"|"status">,path:string){
  const match=/^\/api\/tos\/lesson-plans\/([0-9a-f-]{36})\/media\/([0-9a-f-]{36})$/.exec(path);
  if(!match||match[1]!==assignment.missionId)return undefined;
  return missionLessonEndpoint(scope,assignment,match[2]);
