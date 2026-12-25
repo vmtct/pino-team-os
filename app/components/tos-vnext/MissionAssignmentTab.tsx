@@ -27,8 +27,8 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
-}:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};readOnly?:boolean;visible?:boolean;
+  scope,preparing=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
+}:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};preparing?:boolean;readOnly?:boolean;visible?:boolean;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
   const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
   const lessonReaderSource=providedLessonSource??reviewSource;
@@ -192,7 +192,7 @@ export default function MissionAssignmentTab({
           <button type="button" className={styles.missionSwapCta}
             data-tos-slot={slot(styles.missionSwapCta)}
             aria-label={"Đổi nhiệm vụ "+card.missionCodeSnapshot}
-            disabled={!canWrite} onClick={()=>open(group.studentId,card)}>
+            hidden={preparing} disabled={preparing||!canWrite} onClick={()=>open(group.studentId,card)}>
             <FontAwesomeIcon icon={faRotate}/> Đổi
           </button>
         </div>
