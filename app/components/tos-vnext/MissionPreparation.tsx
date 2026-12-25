@@ -17,7 +17,7 @@ export default function MissionPreparation({centerId,today,label,children}:Props
 
  const [date,setDate]=useState(today);
  const days=classDays(date);
- return <>
+ return <div className={rail.viewport}>
   <nav className={rail.dates} aria-label="Ngày học">
    <div>{days.map(({iso,weekday,label:short})=><button key={iso} type="button" aria-label={iso.split("-").reverse().join("/")} aria-current={iso===today?"date":undefined} aria-pressed={iso===date} onClick={e=>{
     if(date===iso)return;
@@ -28,7 +28,7 @@ export default function MissionPreparation({centerId,today,label,children}:Props
    }}><span>{iso===today?"Hôm nay":weekday}</span><b>{short}</b></button>)}</div>
   </nav>
   {date===today?children:<PreparationDay key={date} date={date} centerId={centerId} label={label} historical={date<today}/>}
- </>;
+ </div>;
 }
 
 function PreparationDay({centerId,date,label,historical}:{historical:boolean;centerId:string;date:string;label:string}){
