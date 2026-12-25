@@ -20,3 +20,12 @@ test("PAP-2999 future preparation keeps operations out and disables swap",()=>{
  assert.doesNotMatch(source+component("ClassroomLearner"),/ClassroomV4Presentation|addClassroomStudent|DiaryCapturePanel/);
  assert.match(component("MissionAssignmentTab"),/disabled=\{preparing\|\|!canWrite\}/);
 });
+test("PAP-3018 dates stay above a bounded scrolling list on current and future days",()=>{
+ const view=component("MissionPreparation");
+ const css=readFileSync("app/components/tos-vnext/classroom-dates.module.css","utf8");
+ assert.match(view, /<div className=\{rail\.viewport\}>\s*<nav[\s\S]*date===today\?children:<PreparationDay/);
+ const box=css.match(/\.viewport\s*\{([^}]+)\}/)?.[1]??"";
+ for(const rule of ["display:flex","flex-direction:column","height:100%","min-height:0"])assert.ok(box.replaceAll(" ","").split(";").includes(rule),rule);
+ assert.match(css,/\.panel\{[^}]*overflow-y:auto/);
+ assert.match(css,/\.dates ~ \[data-tos-slot="shell"\]\{[^}]*min-height:0/);
+});
