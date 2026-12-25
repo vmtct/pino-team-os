@@ -13,3 +13,5 @@
 .panel [role="tablist"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:sticky;bottom:0;background:var(--tos-color-surface)}
 .panel [role="tab"]{display:grid;justify-items:center;min-height:48px}
 .panel [role="tab"][aria-selected=true]{color:var(--tos-color-classroom-on-action);background:var(--tos-color-classroom-action)}
+
+.viewport:has([data-tos-vnext="classroom-detail-header"],[data-tos-vnext="classroom-learner"]) .dates{display:none}
