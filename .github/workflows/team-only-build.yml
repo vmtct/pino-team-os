@@ -6,6 +6,8 @@ on:
       - scripts/pap2995-team-only-build.mjs
       - .github/workflows/team-only-build.yml
       - lib/pap2995-team-import-boundary.test.ts
+      - worker.team-staging.mjs
+      - wrangler.team-staging.json
 permissions:
   contents: read
 jobs:
