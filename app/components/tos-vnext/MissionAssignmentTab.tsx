@@ -2,6 +2,7 @@
 /** PAP-1488 / PAP-1676: approved TOS Classroom Nhiệm Vụ tab,
  * Core Assignment IDs (not Diary child records). Approved card and sheet CSS only.
  */
+import {useClassroomBack} from "./useClassroomBack";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
 import styles from "./classroom.module.css";
@@ -28,8 +29,8 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,selectedStudentId,preparing=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
-}:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;readOnly?:boolean;visible?:boolean;
+  scope,selectedStudentId,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
+}:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;historical?:boolean;readOnly?:boolean;visible?:boolean;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
   const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
   const lessonReaderSource=providedLessonSource??reviewSource;
@@ -37,6 +38,7 @@ export default function MissionAssignmentTab({
   const [attempt,setAttempt]=useState(0);
   const [editor,setEditor]=useState<Editor|null>(null);
   const [lesson,setLesson]=useState<LessonRef|null>(null);
+  useClassroomBack(!!lesson,()=>setLesson(null));
   const [choices,setChoices]=useState<Choices>({phase:"loading",items:[]});
   const [chosen,setChosen]=useState("");
   const [query,setQuery]=useState("");
@@ -49,7 +51,7 @@ export default function MissionAssignmentTab({
   const consumedCreateRequest=useRef<number|null>(null);
   const [error,setError]=useState("");
   const {centerId,localDate,runningClassId,teachingContextKey,pathProgramId}=scope;
-  const nativeCard=(missionId:string,status:string)=>!readOnly&&!providedLessonSource&&status==="ASSIGNED"&&typeof window!=="undefined"&&publishedLesson(window.location.host,missionId);
+  const nativeCard=(missionId:string,status:string)=>(!readOnly||historical)&&!providedLessonSource&&status==="ASSIGNED"&&typeof window!=="undefined"&&publishedLesson(window.location.host,missionId);
   const groups=read.state==="READY"||read.state==="EMPTY"?selectedGroups(read.groups,selectedStudentId):[];
   const activeSource=lesson?.assignmentId&&groups.some(g=>g.studentId===lesson.studentId&&g.cards.some(c=>c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)))?readPublishedLesson:lessonReaderSource;
   const count=read.state==="READY"||read.state==="EMPTY"?
@@ -281,6 +283,6 @@ export default function MissionAssignmentTab({
         </div></>}
       </section>
     </AppModalRoot>}
-    {lesson&&activeSource&&<LessonReader lesson={lesson} source={activeSource} onBack={()=>setLesson(null)}/>}
+    {lesson&&activeSource&&<LessonReader lesson={lesson} source={activeSource} onBack={()=>history.back()}/>}
   </>;
 }

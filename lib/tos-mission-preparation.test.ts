@@ -14,7 +14,9 @@ test("PAP-2999 future preparation keeps operations out and disables swap",()=>{
  const source=component("MissionPreparation");
  assert.ok(source.includes("date===today?children:"));
  assert.ok(source.includes("historical={date<today}"));
- assert.match(source,/if\(historical\).*return\}/);
+ assert.doesNotMatch(source,/window.location.assign|tosClassroomOpeningPath/);
+ assert.ok(source.includes("historical={historical}"));
+ assert.ok(component("ClassroomLearner").includes("readOnly={historical}"));
  assert.match(source,/<ClassroomLearner key=\{current.id\}/);
  assert.match(component("ClassroomLearner"),/<MissionAssignmentTab key=\{student.id\} preparing/);
  assert.doesNotMatch(source+component("ClassroomLearner"),/ClassroomV4Presentation|addClassroomStudent|DiaryCapturePanel/);
@@ -28,4 +30,12 @@ test("PAP-3018 dates stay above a bounded scrolling list on current and future d
  for(const rule of ["display:flex","flex-direction:column","height:100%","min-height:0"])assert.ok(box.replaceAll(" ","").split(";").includes(rule),rule);
  assert.match(css,/\.panel\{[^}]*overflow-y:auto/);
  assert.match(css,/\.dates ~ \[data-tos-slot="shell"\]\{[^}]*min-height:0/);
+});
+
+test("PAP-3018 closed classes open a read-only roster without opening a session",()=>{
+ const source=component("ClassroomV4Presentation");
+ assert.ok(source.includes("state?.closedAt?review(c.id):enter(c)"));
+ assert.ok(source.includes("group={closed} model={model} historical"));
+ assert.ok(source.includes("initialStudent={learner}"));
+ assert.doesNotMatch(source,/className=\{styles.sessionBack\}/);
 });

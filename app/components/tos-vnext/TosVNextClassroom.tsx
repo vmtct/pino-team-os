@@ -14,7 +14,7 @@ type Props={centerId:string;localDate:string;profileLabel?:string|null;onDetailC
 export function TosVNextClassroom(props:Props){
  const {centerId,localDate,openingRoute,canonicalNavigation,readOnly}=props;
  if(canonicalNavigation&&!readOnly&&openingRoute&&openingRoute.localDate<localDate)return <HistoricalLessonReview key={centerId+":"+openingRoute.path} centerId={centerId} route={openingRoute}/>;
- if(canonicalNavigation&&!readOnly&&!openingRoute)return <MissionPreparation key={centerId+":"+localDate} centerId={centerId} today={localDate} label={props.profileLabel||"Nhân sự"}><CurrentClassroom {...props}/></MissionPreparation>;
+ if(canonicalNavigation&&!readOnly&&!openingRoute)return <MissionPreparation onDetailChange={props.onDetailChange} key={centerId+":"+localDate} centerId={centerId} today={localDate} label={props.profileLabel||"Nhân sự"}><CurrentClassroom {...props}/></MissionPreparation>;
  return <CurrentClassroom {...props}/>;
 }
 function CurrentClassroom({centerId,localDate,profileLabel,onDetailChange,readOnly=false,openingRoute,canonicalNavigation=false}:Props){
