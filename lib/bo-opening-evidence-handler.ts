@@ -8,12 +8,13 @@ export async function handleBoOpeningEvidence(request:Request,env:BoOpeningEvide
  keyResolver?:Parameters<typeof teamCredential>[3]):Promise<Response>{
  const list=parts.length===0&&request.method==="GET";
  const subject=(parts[0]==="CLASS"||parts[0]==="RECEPTION")&&uuid.test(parts[1]??"");
- const detail=subject&&parts.length===2&&request.method==="GET";
- const review=subject&&parts.length===3&&parts[2]==="review"&&request.method==="POST";
- const photo=subject&&parts.length===4&&parts[2]==="photo"&&uuid.test(parts[3]??"")&&request.method==="GET";
+ const closing=subject&&parts[0]==="CLASS"&&parts[2]==="closing";
+ const detail=closing&&parts.length===3&&request.method==="GET"||subject&&parts.length===2&&request.method==="GET";
+ const review=closing&&parts.length===4&&parts[3]==="review"&&request.method==="POST"||subject&&parts.length===3&&parts[2]==="review"&&request.method==="POST";
+ const photo=closing&&parts.length===5&&parts[3]==="photo"&&uuid.test(parts[4]??"")&&request.method==="GET"||subject&&parts.length===4&&parts[2]==="photo"&&uuid.test(parts[3]??"")&&request.method==="GET";
  if(!list&&!detail&&!review&&!photo)return invalid(404);
  const query=new URL(request.url).searchParams;
- const allowed=list?["centerId","status","subjectType","search","offset","limit","startDate","endDate"]:review?[]:["centerId"];
+ const allowed=list?["phase","unclosed","centerId","status","subjectType","search","offset","limit","startDate","endDate"]:review?[]:["centerId"];
  for(const k of query.keys())if(!allowed.includes(k)||query.getAll(k).length!==1)return invalid();
  let centerId=query.get("centerId"),body:Record<string,unknown>|undefined;
  if(review){

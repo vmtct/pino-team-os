@@ -11,7 +11,7 @@ export function useBoChecklistAdmission(actorId:string|undefined,centerId:string
  const classId=record?.id,recordCenterId=record?.centerId,version=record?.version;
  const binding=useMemo(()=>{
   const context=boChecklistContext(actorId,centerId,classId,recordCenterId,version,epoch);
-  return context?{context,ports:browserChecklistPorts(context)}:null;
+  return context?{context,ports:Object.freeze({...browserChecklistPorts(context),closing:browserChecklistPorts(context,fetch,true)})}:null;
  },[actorId,centerId,classId,recordCenterId,version,epoch]);
  const [state,setState]=useState<{binding:NonNullable<typeof binding>;proof:BoChecklistProof}|null>(null);
  useLayoutEffect(()=>{

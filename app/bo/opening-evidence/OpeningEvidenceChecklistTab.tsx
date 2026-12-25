@@ -10,7 +10,7 @@ import type {EvidenceDetail,OpeningEvidenceRow} from "@/lib/bo-opening-evidence-
 import type {VerifiedChecklistEvidence,VerifiedChecklistItem} from "@/lib/checklist-evidence-projection";
 import {openingReviewActorLabel} from "@/lib/opening-review-actor-label";
 type Row={id:string;label:string;order:number;mode:"CHECK"|"CHECK_PHOTO";checked:boolean;photo:ReactNode};
-function ChecklistResultGrid({rows}:{rows:Row[]}){
+export function ChecklistResultGrid({rows}:{rows:Row[]}){
  const columns=[
   {key:"name",header:"Checklist Item",render:(r:Row)=>r.label,sticky:true,minWidth:220},
   {key:"order",header:"Thứ tự",render:(r:Row)=>r.order,minWidth:80},

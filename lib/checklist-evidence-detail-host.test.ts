@@ -5,7 +5,8 @@ const root="app/bo/opening-evidence/";
 void test("verified native Checklist uses the same Detail tab, grid and existing protected media reader",()=>{
  const detail=readFileSync(root+"[subjectType]/[receiptId]/OpeningEvidenceDetail.tsx","utf8"),tab=readFileSync(root+"OpeningEvidenceChecklistTab.tsx","utf8"),gallery=readFileSync(root+"OpeningEvidenceGallery.tsx","utf8");
  assert.match(detail,/const runtimeChecklist=!localReview&&row.subjectType==="CLASS"\?data.checklist:undefined/);
- assert.match(detail,/id:"checklist",label:"Checklist"/);
+ assert.ok(detail.includes('id:"checklist",label:closing?"Checklist mở lớp":"Checklist"'));
+ assert.ok(detail.includes('id:"closing",label:"Checklist đóng lớp"'));
  assert.match(detail,/<RuntimeOpeningEvidenceChecklistTab data=\{data\} checklist=\{runtimeChecklist\}/);
  assert.match(detail,/provider=openingEvidenceApi/);
  assert.match(tab,/export function RuntimeOpeningEvidenceChecklistTab/);
