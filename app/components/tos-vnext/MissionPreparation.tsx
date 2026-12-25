@@ -3,9 +3,11 @@ import {useEffect,useState,type ReactNode} from "react";
 import {classroomReadErrorMessage} from "@/lib/tos-classroom-v4-reader";
 import {tosClassroomV18bApi} from "@/lib/tos-classroom-v18b-api";
 import {classroomV4ReadModel,type ScheduledClass} from "@/lib/tos-classroom-v4-view-model";
-import {AppButton} from "../tos-ds";
+import styles from "./classroom.module.css";
+import {AppButton,createSlotKeys} from "../tos-ds";
 import MissionAssignmentTab from "./MissionAssignmentTab";
 
+const slot=createSlotKeys(styles);
 type Props={centerId:string;today:string;label:string;children:ReactNode};
 export default function MissionPreparation({centerId,today,label,children}:Props){
  const [date,setDate]=useState("");
@@ -13,7 +15,7 @@ export default function MissionPreparation({centerId,today,label,children}:Props
  next.setUTCDate(next.getUTCDate()+1);
  const tomorrow=next.toISOString().slice(0,10);
  return <>
-  <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:12}}>
+  <div className={styles.sectionHead} data-tos-slot={slot(styles.sectionHead)}>
    <AppButton variant="secondary" onClick={()=>setDate(date?"":tomorrow)}>{date?"Về lớp hôm nay":"Chuẩn bị bài"}</AppButton>
    {date&&<label>Ngày học <input type="date" min={tomorrow} value={date} onChange={e=>setDate(e.target.value||tomorrow)}/></label>}
   </div>
