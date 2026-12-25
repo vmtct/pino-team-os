@@ -215,7 +215,7 @@ jobs:
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
           deploy_attempted=1
-          npx wrangler deploy -c .wrangler.guarded-staging.generated.json --tag "team-cd-${SHA:0:12}" --message "$message"
+          npx wrangler deploy -c .wrangler.guarded-staging.generated.json --tag "team-cd-${SHA:0:12}" --message "$message" --outdir "$RUNNER_TEMP/team-output"
           # PAP-1472: same validated 100%-serving readback is archived in after.json.
           node scripts/pap1472-guarded-staging-cd.mjs wait-target before.json "$PREVIOUS" "$message" "$ACCOUNT" "$WORKER"
           jq -e --arg message "$message" '.success and .result.deployments[0].annotations["workers/message"]==$message' after.json
@@ -345,6 +345,22 @@ jobs:
           test "$(active pino-core-staging)" = "$CORE_VERSION"
           jq -n --arg sourceSha "$SHA" --arg previousVersionId "$PREVIOUS" --arg activeVersionId "$deployed" --arg coreVersion "$CORE_VERSION" --arg runId "$GITHUB_RUN_ID" '{kind:"TEAM_GUARDED_STAGING_CD",sourceSha:$sourceSha,previousVersionId:$previousVersionId,activeVersionId:$activeVersionId,coreVersion:$coreVersion,runId:$runId,result:"SERVING_BOUNDARY_PASS",productionMutation:false,authenticatedVisualAcceptance:"PENDING"}' > receipt.json
           cat receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Archive verified Team Staging output only on fresh deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/archive-staging.mjs "$RUNNER_TEMP/team-output" .open-next/assets "$RUNNER_TEMP/team-stage"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "$RUNNER_TEMP/team.bundle" -C "$RUNNER_TEMP/team-stage" worker assets
+          digest="$(sha256sum "$RUNNER_TEMP/team.bundle" | cut -d' ' -f1)"
+          jq --arg digest "$digest" '. + {digest:$digest}' receipt.json > "$RUNNER_TEMP/team-identity.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: team-staging-module-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/team.bundle
+            ${{ runner.temp }}/team-identity.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
