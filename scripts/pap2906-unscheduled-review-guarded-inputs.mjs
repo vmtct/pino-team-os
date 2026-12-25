@@ -4,7 +4,7 @@ export const activation="PAP2906_M1_REVIEW_STAGING_ACTIVATE";
 export const flag="PAP2906_M1_REVIEW";
 export const qa="01a2724a-8c36-7c8f-ad95-d9e3521fff6d";
 export function resolveUnscheduledReviewBindings(config,inputs={}){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","PAP2906 requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","PAP2906 requires guarded Team Staging");
  assert.ok(!Object.hasOwn(config.vars,flag)&&!Object.hasOwn(config.vars,activation)&&!inputs[flag],"PAP2906 flag requires protected activation");
  const value=inputs[activation]??"";
  assert.ok(value===""||value==="1","Invalid PAP2906 activation");

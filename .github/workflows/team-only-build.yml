@@ -8,6 +8,8 @@ on:
       - lib/pap2995-team-import-boundary.test.ts
       - worker.team-staging.mjs
       - wrangler.team-staging.json
+      - wrangler.team-release.json
+      - .github/workflows/candidate-staging-deploy.yml
 permissions:
   contents: read
 jobs:

@@ -6,7 +6,7 @@ export const runtimeIds=Object.freeze(["TOS_SHIFT_RUNTIME_ACTOR_ID","TOS_SHIFT_R
 const uuid7=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const version=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function resolveShiftRuntimeBindings(config,inputs){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","Camera runtime requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","Camera runtime requires guarded Team Staging");
  assert.ok([runtimeFlag,...runtimeIds,additionalCenterKey].every(k=>!Object.hasOwn(config.vars,k)),"Runtime inputs must not be tracked configuration");
  const flag=inputs[runtimeFlag]??"",ids=runtimeIds.map(k=>inputs[k]??""),additional=inputs[additionalCenterKey]??"";
  assert.ok(flag===""||flag==="enabled","Invalid runtime activation");

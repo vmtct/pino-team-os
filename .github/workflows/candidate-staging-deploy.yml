@@ -67,9 +67,12 @@ jobs:
           test "$ci_admitted" = 1
           node - <<'NODE'
           const assert=require('node:assert/strict');
-          const c=require('./wrangler.ho-staging.json');
+          const c=require('./wrangler.team-release.json');
           assert.equal(c.name,'pino-team-os-staging');
-          assert.equal(c.main,'worker.ho-staging.mjs');
+          assert.equal(c.main,'worker.team-staging.mjs');
+          // BO payroll adjustments still require the existing shared actor allowlist.
+          assert.ok(c.vars.HO_PILOT_FOUNDER_USER_IDS);
+          assert.ok(c.services.every(s=>!s.binding.startsWith('PINO_HO_')) && Object.keys(c.vars).every(k=>k==='HO_PILOT_FOUNDER_USER_IDS'||!k.startsWith('HO_')));
           assert.equal(c.keep_vars,false);
           assert.equal(c.vars.APP_ENV,'staging');
           assert.equal(c.vars.BO_UI_ONLY,'enabled');
@@ -106,9 +109,6 @@ jobs:
           STUDENT_HOUSE_M1_REVIEW_CENTER_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_CENTER_ID }}
           STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_STUDENT_PROFILE_ID }}
           STUDENT_HOUSE_M1_REVIEW_SELF_ID: ${{ secrets.STUDENT_HOUSE_M1_REVIEW_SELF_ID }}
-          HO_MISSION_TAG_STAGE_REVIEW: ${{ secrets.HO_MISSION_TAG_STAGE_REVIEW }}
-          HO_MISSION_TAG_REVIEW_EMPTY_BASELINE: ${{ secrets.HO_MISSION_TAG_REVIEW_EMPTY_BASELINE }}
-          HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH: ${{ secrets.HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH }}
           LESSON_M2_QA_ACTIVATE: ${{ vars.LESSON_M2_QA_ACTIVATE }}
           LESSON_M1_REVIEW_STAGING_ACTIVATE: ${{ secrets.LESSON_M1_REVIEW_STAGING_ACTIVATE }}
           PAP2906_M1_REVIEW_STAGING_ACTIVATE: ${{ secrets.PAP2906_M1_REVIEW_STAGING_ACTIVATE }}
@@ -132,7 +132,7 @@ jobs:
           import { resolveLessonReviewBindings } from './scripts/pap2524-lesson-review-guarded-inputs.mjs';
           import { resolveUnscheduledReviewBindings } from './scripts/pap2906-unscheduled-review-guarded-inputs.mjs';
           import { resolvePathwayReviewBindings } from './scripts/pap2917-pathway-review-guarded-inputs.mjs';
-          const config = resolveLessonReviewBindings(JSON.parse(fs.readFileSync('./wrangler.ho-staging.json', 'utf8')), process.env);
+          const config = resolveLessonReviewBindings(JSON.parse(fs.readFileSync('./wrangler.team-release.json', 'utf8')), process.env);
           const keys = [
             'CAMERA_M1_REVIEW_CENTER_ID',
             'BO_CAMERA_M1_REVIEW_ACTOR_ID',

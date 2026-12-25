@@ -6,7 +6,7 @@ export const studentHouseNativeIds=Object.freeze([...studentHouseReviewIds,"STUD
 const uuid7=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const valid=ids=>ids.every(v=>typeof v==="string"&&uuid7.test(v)&&!v.startsWith("00000000-0000-7000-8000-000000000"))&&new Set(ids).size===ids.length;
 export function resolveStudentHouseReviewBindings(config,inputs){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Student House review requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Student House review requires guarded Team Staging");
  const keys=[studentHouseReviewFlag,...studentHouseNativeIds];
  assert.ok(keys.every(k=>!Object.hasOwn(config.vars,k)),"Review scope must come from protected inputs");
  const flag=inputs[studentHouseReviewFlag]??"";

@@ -10,7 +10,7 @@ export const missionTagArchiveFlag="HO_MISSION_TAG_REVIEW_ARCHIVED_DETACH";
 export const missionTagReviewKeys=Object.freeze([missionTagReviewFlag,missionTagBaseline,missionTagArchiveFlag]);
 const fixtures=Object.freeze(["01a27008-94ea-760b-a781-02caee54fc9c","01a27aae-c88f-7570-8b48-be465bddadce"]);
 export function resolveMissionTagReviewBindings(config,inputs={}){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Mission Tag review requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Mission Tag review requires guarded Team Staging");
  assert.ok(missionTagReviewKeys.every(k=>!Object.hasOwn(config.vars,k)),"Mission Tag review must come from protected inputs");
  const flag=inputs[missionTagReviewFlag]??"",baseline=inputs[missionTagBaseline]??"",archive=inputs[missionTagArchiveFlag]??"";
  assert.ok(["","1"].includes(flag)&&["","1"].includes(archive),"Invalid Mission Tag review activation");

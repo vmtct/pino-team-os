@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import {runtimeFlag,runtimeIds,resolveShiftRuntimeBindings,assertDualCameraSupplierVersion,verifyDualCameraDeployment} from "./pap1431-shift-guarded-inputs.mjs";
-const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.team-release.json",import.meta.url),"utf8"));
 const ids=["11111111-1111-7111-8111-111111111111","22222222-2222-7222-8222-222222222222","33333333-3333-7333-8333-333333333333","44444444-4444-4444-8444-444444444444"];
 const config={...base,vars:{...base.vars,TOS_CAMERA_M1_REVIEW:"enabled",TOS_CAMERA_M1_REVIEW_ACTOR_ID:ids[0],CAMERA_M1_REVIEW_CENTER_ID:ids[2],CHECKLIST_M1_REVIEW:"enabled",BO_CAMERA_M1_REVIEW:"enabled"}};
 const valid=Object.fromEntries([[runtimeFlag,"enabled"],...runtimeIds.map((k,i)=>[k,ids[i]])]);

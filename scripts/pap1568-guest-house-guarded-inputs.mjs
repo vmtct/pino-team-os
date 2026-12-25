@@ -7,7 +7,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const db="a1eb92f1-66b8-4f03-a01b-73dfec1480f4";
 const services=[{binding:"PINO_TOS_LEARNING_CORE",service:"pino-core-staging",entrypoint:"TosLearningControlPlane"},{binding:"PINO_STAFF_PASSWORD_CORE",service:"pino-core-staging",entrypoint:"StaffPasswordControlPlane"}];
 function fence(c){
- assert.ok(c?.name==="pino-team-os-staging"&&c.main==="worker.ho-staging.mjs"&&c.keep_vars===false&&c.preview_urls===false&&c.vars?.APP_ENV==="staging"&&c.vars.BO_UI_ONLY==="enabled","Guest requires guarded Team Staging");
+ assert.ok(c?.name==="pino-team-os-staging"&&c.main==="worker.team-staging.mjs"&&c.keep_vars===false&&c.preview_urls===false&&c.vars?.APP_ENV==="staging"&&c.vars.BO_UI_ONLY==="enabled","Guest requires guarded Team Staging");
  assert.ok(Array.isArray(c.services)&&c.services.every(s=>typeof s?.binding==="string"&&s.service==="pino-core-staging"&&typeof s.entrypoint==="string")&&new Set(c.services.map(s=>s.binding)).size===c.services.length,"Guest requires unique private Staging services");
  for(const s of services)assert.deepEqual(c.services.filter(x=>x.binding===s.binding),[s]);
  assert.ok(!Object.hasOwn(c.vars,"GUEST_HOUSE_VISIT_MODE"),"Core mode belongs only to Core");

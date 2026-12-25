@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resolveLessonReviewBindings as resolve,verifyLessonReviewDeployment as verify,lessonReviewActivation as F,lessonReviewKeys as keys,fixture} from "./pap2524-lesson-review-guarded-inputs.mjs";
-const base={name:"pino-team-os-staging",main:"worker.ho-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",OTHER:"preserved"}};
+const base={name:"pino-team-os-staging",main:"worker.team-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",OTHER:"preserved"}};
 const version=c=>({success:true,result:{resources:{bindings:Object.entries(c.vars).map(([name,text])=>({name,text,type:"plain_text"}))}}});
 test("default off, Staging-only tracked config contains no review inputs",()=>{
  assert.equal(resolve(base),base);
- const actual=JSON.parse(readFileSync("wrangler.ho-staging.json","utf8"));
+ const actual=JSON.parse(readFileSync("wrangler.team-release.json","utf8"));
  assert.ok([...keys,F].every(k=>!Object.hasOwn(actual.vars,k)));
 });
 test("protected activation maps exactly the admitted synthetic assignment and preserves other config",()=>{

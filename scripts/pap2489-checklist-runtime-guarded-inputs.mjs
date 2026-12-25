@@ -11,7 +11,7 @@ export const checklistHoBinding=Object.freeze({binding:"PINO_HO_CHECKLIST_CORE",
 const uuid7=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const fixture="00000000-0000-7000-8000-000000000002";
 export function resolveChecklistRuntimeBindings(config,inputs){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","Checklist runtime requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","Checklist runtime requires guarded Team Staging");
  assert.ok([checklistRuntimeFlag,checklistCoreVersion].every(k=>!Object.hasOwn(config.vars,k)),"Checklist runtime activation must come from guarded input");
  assert.ok(Array.isArray(config.services)&&config.services.every(s=>s&&typeof s.binding==="string"&&s.service==="pino-core-staging"&&typeof s.entrypoint==="string")&&new Set(config.services.map(s=>s.binding)).size===config.services.length,"Checklist runtime requires unique private Staging services");
  assert.ok(!config.services.some(s=>s.binding===checklistHoBinding.binding||s.entrypoint===checklistHoBinding.entrypoint),"Checklist HO binding must be generated only by guarded activation");
@@ -22,7 +22,7 @@ export function resolveChecklistRuntimeBindings(config,inputs){
  const ids=checklistIds.map(k=>config.vars[k]);
  assert.ok(config.vars[checklistFlag]==="enabled"&&ids.every(v=>typeof v==="string"&&uuid7.test(v)&&v!==fixture)&&new Set(ids).size===3,"Checklist runtime may replace only the admitted scoped M1 review");
  assert.ok(config.services.some(s=>s.binding==="PINO_BO_CORE"&&s.entrypoint==="BoAccessControlPlane")&&config.services.some(s=>s.binding==="PINO_TOS_LEARNING_CORE"&&s.entrypoint==="TosLearningControlPlane"),"Checklist runtime requires canonical existing BO and TOS providers");
- return {...config,vars:{...config.vars,[checklistFlag]:"disabled",[checklistRuntimeFlag]:"enabled",[checklistCoreVersion]:coreVersion},services:[...config.services,{...checklistHoBinding}]};
+ return {...config,vars:{...config.vars,[checklistFlag]:"disabled",[checklistRuntimeFlag]:"enabled",[checklistCoreVersion]:coreVersion}};
 }
 
 
@@ -45,6 +45,7 @@ export function verifyChecklistDeployment(config,versionResponse){
  const ho=named(checklistHoBinding.binding);
  if(config.vars[checklistRuntimeFlag]==="enabled"){
   text(checklistRuntimeFlag,"enabled");text(checklistFlag,"disabled");text(checklistCoreVersion,config.vars[checklistCoreVersion]);
-  assert.ok(ho.length===1&&ho[0].type==="service"&&ho[0].service===checklistHoBinding.service&&ho[0].entrypoint===checklistHoBinding.entrypoint,"Checklist HO service readback mismatch");
+  const bo=named("PINO_BO_CORE");
+  assert.ok(!ho.length&&bo.length===1&&bo[0].type==="service"&&bo[0].service==="pino-core-staging"&&bo[0].entrypoint==="BoAccessControlPlane","Checklist Team service mismatch");
  }else assert.ok(!ho.length&&!named(checklistRuntimeFlag).length&&!named(checklistCoreVersion).length,"Unexpected dormant Checklist binding");
 }

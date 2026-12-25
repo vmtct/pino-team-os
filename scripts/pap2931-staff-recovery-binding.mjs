@@ -7,7 +7,7 @@ const sender = "no-reply@pinohouse.art";
 export function addStaffRecoveryMail(config) {
   assert.equal(config.name, "pino-team-os-staging");
   assert.equal(config.vars.APP_ENV, "staging");
-  assert.equal(config.main, "worker.ho-staging.mjs");
+  assert.equal(config.main, "worker.team-staging.mjs");
   assert.equal(config.send_email, undefined);
   assert.equal(config.vars[senderKey], undefined);
   assert.deepEqual(config.services.filter(x => x.binding === "PINO_STAFF_PASSWORD_CORE"),

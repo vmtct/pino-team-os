@@ -16,7 +16,7 @@ export const fixture=Object.freeze({
 export const lessonReviewKeys=Object.freeze(Object.keys(fixture));
 const runtime="LESSON_M2_RUNTIME",opt="LESSON_M2_QA_ACTIVATE";
 export function resolveLessonReviewBindings(config,inputs={}){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Lesson review requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Lesson review requires guarded Team Staging");
  assert.ok([...lessonReviewKeys,lessonReviewActivation,runtime,opt].every(k=>!Object.hasOwn(config.vars,k)),"Lesson review must come from protected activation only");
  const activation=inputs[lessonReviewActivation]??"";
  assert.ok(activation===""||activation==="1","Invalid Lesson review activation");

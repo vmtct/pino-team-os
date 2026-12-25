@@ -2,7 +2,7 @@ import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {activation,flag,qa,resolveUnscheduledReviewBindings as resolve,verifyUnscheduledReviewDeployment as verify} from "./pap2906-unscheduled-review-guarded-inputs.mjs";
-const base={name:"pino-team-os-staging",main:"worker.ho-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",BO_UI_ONLY:"enabled",TOS_SHIFT_RUNTIME_ADMISSION:"enabled",BO_TIMEKEEPING_EVIDENCE_RUNTIME:"enabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled",CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa}};
+const base={name:"pino-team-os-staging",main:"worker.team-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",BO_UI_ONLY:"enabled",TOS_SHIFT_RUNTIME_ADMISSION:"enabled",BO_TIMEKEEPING_EVIDENCE_RUNTIME:"enabled",TOS_CAMERA_M1_REVIEW:"disabled",BO_CAMERA_M1_REVIEW:"disabled",CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:qa}};
 const enabled={[activation]:"1"};
 test("default off, exact QA only, no other binding changed",()=>{
  assert.equal(resolve(base,{}),base);

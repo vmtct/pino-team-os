@@ -7,7 +7,7 @@ export const checklistFlag="CHECKLIST_M1_REVIEW";
 export const checklistIds=Object.freeze(["CHECKLIST_M1_REVIEW_CENTER_ID","BO_CHECKLIST_M1_REVIEW_ACTOR_ID","TOS_CHECKLIST_M1_REVIEW_ACTOR_ID"]);
 const uuid7=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export function resolveChecklistReviewBindings(config,inputs){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","Checklist review requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging"&&config.vars.BO_UI_ONLY==="enabled","Checklist review requires guarded Team Staging");
  assert.ok([checklistFlag,...checklistIds].every(k=>!Object.hasOwn(config.vars,k)),"Checklist review inputs must not be tracked configuration");
  const flag=inputs[checklistFlag]??"";
  assert.ok(flag===""||flag==="enabled","Invalid Checklist review activation");
