@@ -5,6 +5,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
 import styles from "./classroom.module.css";
+import {publishedLesson,readPublishedLesson} from "@/lib/pap2999-native-lesson";
 import LessonReader,{type LessonReaderSource,type LessonRef} from "./LessonReader";
 import {useLessonReviewSource} from "@/lib/pap2524-lesson-review-client";
 import {AppModalRoot,createSlotKeys} from "../tos-ds";
@@ -47,7 +48,9 @@ export default function MissionAssignmentTab({
   const consumedCreateRequest=useRef<number|null>(null);
   const [error,setError]=useState("");
   const {centerId,localDate,runningClassId,teachingContextKey,pathProgramId}=scope;
+  const nativeCard=(missionId:string,status:string)=>!readOnly&&!providedLessonSource&&status==="ASSIGNED"&&typeof window!=="undefined"&&publishedLesson(window.location.host,missionId);
   const groups=read.state==="READY"||read.state==="EMPTY"?read.groups:[];
+  const activeSource=lesson?.assignmentId&&groups.some(g=>g.studentId===lesson.studentId&&g.cards.some(c=>c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)))?readPublishedLesson:lessonReaderSource;
   const count=read.state==="READY"||read.state==="EMPTY"?
     groups.reduce((n,g)=>n+g.cards.length,0):"—";
   const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
@@ -177,7 +180,7 @@ export default function MissionAssignmentTab({
           <button type="button" className={styles.missionPrimaryCta}
             data-tos-slot={slot(styles.missionPrimaryCta)}
             aria-label={"Giáo Án "+card.missionCodeSnapshot}
-            disabled={!lessonReaderSource} title={!lessonReaderSource?"Chưa tải được giáo án.":undefined} onClick={()=>setLesson({centerId,localDate,runningClassId,teachingContextKey,missionId:card.missionId,name:card.missionNameSnapshot,studentId:group.studentId,assignmentId:card.assignmentId})}>
+            disabled={!lessonReaderSource&&!nativeCard(card.missionId,card.status)} title={!lessonReaderSource&&!nativeCard(card.missionId,card.status)?"Chưa tải được giáo án.":undefined} onClick={()=>setLesson({centerId,localDate,runningClassId,teachingContextKey,missionId:card.missionId,name:card.missionNameSnapshot,studentId:group.studentId,assignmentId:card.assignmentId})}>
             <FontAwesomeIcon icon={faBookOpen}/> Giáo Án
           </button>
           <button type="button" className={styles.missionNextCta}
@@ -277,6 +280,6 @@ export default function MissionAssignmentTab({
         </div></>}
       </section>
     </AppModalRoot>}
-    {lesson&&lessonReaderSource&&<LessonReader lesson={lesson} source={lessonReaderSource} onBack={()=>setLesson(null)}/>}
+    {lesson&&activeSource&&<LessonReader lesson={lesson} source={activeSource} onBack={()=>setLesson(null)}/>}
   </>;
 }

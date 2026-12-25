@@ -1,0 +1,13 @@
+import type {LessonReaderSource} from "../app/components/tos-vnext/LessonReader";
+import {createPrivateLessonSourceCandidate} from "./pap2524-lesson-reader-source-candidate";
+const published=new Set(["01a29290-ac79-7b5c-8515-b03336b59b57","01a29290-aa48-7f99-8880-5fec047644df"]);
+export function publishedLesson(host:string,mission:string){
+ return host==="tos.staging.pinohouse.art"&&published.has(mission);
+}
+export const readPublishedLesson:LessonReaderSource=async(ref,signal)=>{
+ if(!ref.assignmentId||!publishedLesson(window.location.host,ref.missionId))return null;
+ const {centerId,studentId,runningClassId,localDate,teachingContextKey,missionId}=ref;
+ const source=createPrivateLessonSourceCandidate({centerId,studentId,runningClassId,localDate,teachingContextKey},
+  {id:ref.assignmentId,missionId,centerId,studentId,contextKey:teachingContextKey,status:"ASSIGNED"});
+ return source(ref,signal);
+};

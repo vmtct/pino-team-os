@@ -6,14 +6,14 @@ import {toLessonReaderCandidate,type LessonReaderCandidateDoc} from "./pap2524-l
 import type {TosMissionAssignmentScope,TosMissionAssignmentRecord} from "./tos-mission-assignment-api";
 export type LessonSelection={missionId:string;name:string;studentId:string;assignmentId?:string;centerId:string;localDate:string;runningClassId:string;teachingContextKey:string};
 const mediaPattern=/^\/api\/tos-learning\/learning\/mission-assignments\/([0-9a-f-]{36})\/lesson-plan\/media\/([0-9a-f-]{36})\?/;
-const hasIdentity=(ref:LessonSelection,scope:TosMissionAssignmentScope,a:TosMissionAssignmentRecord)=>ref.assignmentId===a.id&&ref.missionId===a.missionId&&ref.centerId===scope.centerId&&ref.studentId===scope.studentId&&ref.runningClassId===scope.runningClassId&&ref.localDate===scope.localDate&&ref.teachingContextKey===scope.teachingContextKey;
-export function privateLessonMediaAdmitted(src:string,scope:TosMissionAssignmentScope,a:TosMissionAssignmentRecord):boolean{
+const hasIdentity=(ref:LessonSelection,scope:TosMissionAssignmentScope,a:Pick<TosMissionAssignmentRecord,"id"|"missionId"|"centerId"|"studentId"|"contextKey"|"status">)=>ref.assignmentId===a.id&&ref.missionId===a.missionId&&ref.centerId===scope.centerId&&ref.studentId===scope.studentId&&ref.runningClassId===scope.runningClassId&&ref.localDate===scope.localDate&&ref.teachingContextKey===scope.teachingContextKey;
+export function privateLessonMediaAdmitted(src:string,scope:TosMissionAssignmentScope,a:Pick<TosMissionAssignmentRecord,"id"|"missionId"|"centerId"|"studentId"|"contextKey"|"status">):boolean{
  if(typeof src!=="string"||src.length>2048)return false;
  const m=mediaPattern.exec(src);
  return !!m&&m[1]===a.id&&src===missionLessonEndpoint(scope,a,m[2]);
 }
 /** Bind the source to the *actual* Assignment record selected by the canonical Mission tab. */
-export function createPrivateLessonSourceCandidate(scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord,fetcher:typeof fetch=fetch){
+export function createPrivateLessonSourceCandidate(scope:TosMissionAssignmentScope,assignment:Pick<TosMissionAssignmentRecord,"id"|"missionId"|"centerId"|"studentId"|"contextKey"|"status">,fetcher:typeof fetch=fetch){
  // Snapshot the exact selected record; changing the active student/occurrence requires a new source.
  const s={...scope},a={...assignment};
  return async(ref:LessonSelection,signal:AbortSignal):Promise<LessonReaderCandidateDoc|null>=>{

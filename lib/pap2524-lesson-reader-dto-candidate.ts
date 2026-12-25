@@ -15,7 +15,7 @@ const unsupported=(content:string):TextBlock=>({kind:"unsupported",content});
 const tabs:Record<string,Tab>={"mục tiêu":"objective","hướng dẫn":"guide","minh họa":"visual","nghiệm thu":"acceptance"};
 function section(x:unknown):Tab|undefined{const b=obj(x);if(b?.type!=="heading")return;return tabs[plain(b.text).normalize("NFC").trim().toLocaleLowerCase("vi")];}
 /** Only an actual selected Assignment may obtain contextual media paths. */
-export function toLessonReaderCandidate(value:unknown,scope:TosMissionAssignmentScope,assignment:TosMissionAssignmentRecord):LessonReaderCandidateDoc|null{
+export function toLessonReaderCandidate(value:unknown,scope:TosMissionAssignmentScope,assignment:Pick<TosMissionAssignmentRecord,"id"|"missionId"|"centerId"|"studentId"|"contextKey"|"status">):LessonReaderCandidateDoc|null{
  if(!missionLessonEndpoint(scope,assignment))return null;
  const d=obj(value),title=string(d?.title,200).trim();
  if(!d||!title||!Array.isArray(d.blocks)||d.blocks.length>500)return null;

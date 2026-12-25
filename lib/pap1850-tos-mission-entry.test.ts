@@ -21,7 +21,10 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
  // temporarily replaces it, then Back restores the same editor state.
  assert.equal((m.match(/<AppModalRoot\b/g)||[]).length,1);
  assert.match(m,/editor&&!lesson&&<AppModalRoot/);
- assert.match(m,/lesson&&lessonReaderSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{lessonReaderSource\}\s+onBack=\{\(\)=>setLesson\(null\)\}/);
+ assert.ok(m.includes("g.studentId===lesson.studentId"));
+ assert.ok(m.includes("c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)"));
+ assert.ok(m.includes("?readPublishedLesson:lessonReaderSource"));
+ assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{activeSource\}\s+onBack=\{\(\)=>setLesson\(null\)\}/);
  assert.match(m,/lessonReaderSource&&selectedAvailable&&editor&&<button/);
 });
 test("PAP-1850 Mission Add controls use Founder-approved text-only Thêm (PAP-1942); error retry is contextual only",()=>{
