@@ -16,8 +16,9 @@ async function request(path:string,signal:AbortSignal,body?:object){
  if(!response.ok)throw Error("Không thể xác minh đóng lớp.");
  return (await response.json()).data;
 }
-export function ClassClosingPanel({scope,openingReceiptId}:{scope:ClassOpeningScope;openingReceiptId:string}){
+export function ClassClosingPanel({scope,openingReceiptId:knownId}:{scope:ClassOpeningScope;openingReceiptId?:string}){
  const {centerId,runningClassId,localDate}=scope;
+ const [openingReceiptId,setOpeningReceiptId]=useState(knownId);
  const [receipt,setReceipt]=useState<ClosingReceipt|null>(null),[requirements,setRequirements]=useState<Requirements|null>(null);
  const [rows,setRows]=useState<Row[]>([]),[editing,edit]=useState(false),[error,fail]=useState(""),[busy,setBusy]=useState(false),[retry,reload]=useState(0);
  const controller=useRef<AbortController|null>(null),lock=useRef(false),versions=useRef<Record<string,number>>({}),original=useRef<Row[]>([]);
@@ -27,8 +28,9 @@ export function ClassClosingPanel({scope,openingReceiptId}:{scope:ClassOpeningSc
   setReceipt(null);setRequirements(null);edit(false);fail("");
   void (async()=>{
    const result=await request("?"+query,c.signal);
-   if(result.openingReceiptId!==openingReceiptId)throw Error();
-   const r=result.receipt?parseClosing(result.receipt,centerId,openingReceiptId):null;
+   const id=result.openingReceiptId;
+   if(typeof id!=="string"||!/^([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.test(id)||(knownId&&id!==knownId))throw Error();
+   const r=result.receipt?parseClosing(result.receipt,centerId,id):null;
    const req=r?null:parseRequirements(result.requirements,{centerId,runningClassId,localDate});
    const initial:Row[]=[];
    for(const item of r?.checklist??req?.requirements??[]){
@@ -40,10 +42,10 @@ export function ClassClosingPanel({scope,openingReceiptId}:{scope:ClassOpeningSc
     }
     initial.push({itemId:item.itemId,label:item.label,mode:item.mode,checked:!!r,photoPreview,pending:false});
    }
-   if(!c.signal.aborted){original.current=initial;setRows(initial);setReceipt(r);setRequirements(req)}
+   if(!c.signal.aborted){setOpeningReceiptId(id);original.current=initial;setRows(initial);setReceipt(r);setRequirements(req)}
   })().catch(e=>{if(!c.signal.aborted&&e?.message!=="NO_ACCESS")fail("Chưa tải được thông tin đóng lớp.")});
   return ()=>c.abort();
- },[centerId,runningClassId,localDate,openingReceiptId,retry]);
+ },[centerId,runningClassId,localDate,knownId,retry]);
  const patch=(id:string,delta:Partial<Row>)=>setRows(prev=>prev.map(r=>r.itemId===id?{...r,...delta}:r));
  function choose(id:string,file?:File){
   const v=versions.current[id]=(versions.current[id]??0)+1;
@@ -52,7 +54,7 @@ export function ClassClosingPanel({scope,openingReceiptId}:{scope:ClassOpeningSc
  }
  const changed=(r:Row,i:number)=>r.photoPreview&&r.photoPreview!==original.current[i]?.photoPreview;
  async function confirm(){
-  if(!controller.current||lock.current)return;
+  if(!openingReceiptId||!controller.current||lock.current)return;
   if(receipt&&!rows.some(changed)){fail("Hãy thay ảnh cần bổ sung.");return}
   lock.current=true;setBusy(true);fail("");
   try{
