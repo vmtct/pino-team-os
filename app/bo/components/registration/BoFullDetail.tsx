@@ -183,7 +183,7 @@ export function BoFullDetail({
                   <BoStudentSpecialtyTab items={undefined} currentCenterLocalDate="" readOnly />
                 </Suspense>
               : activeTab === "Checklist" && liveChecklist
-                ? <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><ChecklistAssignmentRuntimeBoundary proof={liveChecklist.proof} ports={liveChecklist.ports} closingPorts={liveChecklist.closing} onVerified={liveChecklist.refresh}/></Suspense>
+                ? <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><ChecklistAssignmentRuntimeBoundary proof={liveChecklist.proof} ports={liveChecklist.ports} onVerified={liveChecklist.refresh}/></Suspense>
               : activeTab === "Checklist" && moduleKey === "classes" && runningClassReview?.checklist
                 ? <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><RunningClassChecklistTab key={record.id} classId={record.id} review={runningClassReview.checklist}/></Suspense>
             : activeTab === "Enrollment" && moduleKey === "classes"

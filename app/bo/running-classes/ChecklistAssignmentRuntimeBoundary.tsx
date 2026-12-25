@@ -5,7 +5,7 @@ import {RuntimeRunningClassChecklistTab} from "./RunningClassChecklistTab";
 import {loadBoChecklistRuntime,type BoChecklistProof,type ChecklistRuntimeProof,type ChecklistRuntimePorts} from "@/lib/checklist-configuration-session";
 import type {AssignmentConfiguration} from "@/lib/checklist-configuration-contract";
 import {checklistProofKey,useChecklistRuntimeLoad} from "@/lib/checklist-runtime-load";
-type Props={closingPorts?:ChecklistRuntimePorts;proof:BoChecklistProof;ports:ChecklistRuntimePorts;onVerified:(value:AssignmentConfiguration)=>void};
+type Props={proof:BoChecklistProof;ports:ChecklistRuntimePorts&{closing?:ChecklistRuntimePorts};onVerified:(value:AssignmentConfiguration)=>void};
 const load=async(proof:ChecklistRuntimeProof,ports:ChecklistRuntimePorts,signal:AbortSignal)=>{
  if(proof.surface!=="BO")throw Error("CHECKLIST_RUNTIME_UNVERIFIED");
  return loadBoChecklistRuntime(proof,ports,signal);
@@ -15,7 +15,7 @@ export function ChecklistAssignmentRuntimeBoundary(props:Props){
  const [closing,setClosing]=useState(false);
  let proofKey:string;
  try{proofKey=checklistProofKey(props.proof);}catch{return <p role="alert">Chưa xác minh được Checklist của lớp.</p>;}
- return <>{props.closingPorts&&<ChecklistPhaseTabs closing={closing} setClosing={setClosing}/>}<Session closing={closing} key={proofKey+String(closing)} proofKey={proofKey} ports={closing&&props.closingPorts?props.closingPorts:props.ports} onVerified={props.onVerified}/></>;
+ return <>{props.ports.closing&&<ChecklistPhaseTabs closing={closing} setClosing={setClosing}/>}<Session closing={closing} key={proofKey+String(closing)} proofKey={proofKey} ports={closing&&props.ports.closing?props.ports.closing:props.ports} onVerified={props.onVerified}/></>;
 }
 function Session({closing,proofKey,ports,onVerified}:{closing:boolean;proofKey:string;ports:ChecklistRuntimePorts;onVerified:Props["onVerified"]}){
  const state=useChecklistRuntimeLoad(proofKey,ports,load);
