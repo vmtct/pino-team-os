@@ -24,7 +24,12 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
  assert.ok(m.includes("g.studentId===lesson.studentId"));
  assert.ok(m.includes("c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)"));
  assert.ok(m.includes("?readPublishedLesson:lessonReaderSource"));
- assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{activeSource\}\s+onBack=\{\(\)=>setLesson\(null\)\}/);
+ assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{activeSource\}\s+onBack=\{\(\)=>history\.back\(\)\}/);
+ assert.ok(m.includes("useClassroomBack(!!lesson,()=>setLesson(null))"));
+ const historyHook=source("useClassroomBack.ts");
+ assert.ok(historyHook.includes('window.addEventListener("popstate",back)'));
+ assert.ok(historyHook.includes("event.state?.classroomEntry!==previous.current"));
+ assert.ok(historyHook.includes('window.removeEventListener("popstate",back)'));
  assert.match(m,/lessonReaderSource&&selectedAvailable&&editor&&<button/);
 });
 test("PAP-1850 Mission Add controls use Founder-approved text-only Thêm (PAP-1942); error retry is contextual only",()=>{
