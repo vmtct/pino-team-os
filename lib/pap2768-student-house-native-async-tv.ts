@@ -14,7 +14,7 @@ import {projectGiftWearing,type WearingRenderMedia,type WearingRenderLayer} from
 
 export type NativeAsyncTvScope=Readonly<{
  environment:"staging";canView:boolean;isolatedReview:boolean;
- centerId:string;policyRef:string;visitId:string;studentProfileId:string;selfId:string;
+ centerId:string;policyRef:string;visitId:string;sourceType?:"STUDENT_VISIT"|"TIMEKEEPING_SESSION";studentProfileId:string|null;selfId:string;
 }>;
 export type NativeAsyncTvSeed=Readonly<{studentProfileId:string;fixture:AsyncGiftFixture;media:WearingRenderMedia}>;
 export type NativeAsyncTvRead=Readonly<{
@@ -33,7 +33,7 @@ const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&
 export function projectNativeAsyncTv(scope:NativeAsyncTvScope,published:unknown,presence:unknown,dressing:unknown,seed:NativeAsyncTvSeed,read:NativeAsyncTvRead,minimumCursor:number,now:Date,previous?:NativeAsyncTvView|null):NativeAsyncTvView|null{
  try{
   if(scope.environment!=="staging"||scope.canView!==true||scope.isolatedReview!==true||
-   ![scope.centerId,scope.visitId,scope.studentProfileId,scope.selfId].every(x=>uuid.test(x))||
+   !scope.studentProfileId||![scope.centerId,scope.visitId,scope.studentProfileId,scope.selfId].every(x=>uuid.test(x))||
    scope.policyRef!=="tvp2-house-ambient-"+scope.centerId||!Number.isSafeInteger(minimumCursor)||minimumCursor<0||
    !record(presence)||!record(presence.data)||presence.data.centerId!==scope.centerId)return null;
   const policy=parsePublishedTvPolicyProjection(published,{centerId:scope.centerId,policyRef:scope.policyRef,surface:"TOS"});if(!policy)return null;

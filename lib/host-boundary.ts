@@ -466,7 +466,7 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     const authPost = ["/api/staff-auth/login", "/api/staff-auth/logout", "/api/staff-auth/change-password"].includes(p);
     if (method === "POST" && authPost) return { action: "next" };
     // PAP-1126: exact HO Item paths AND verbs, never a generic HO write aperture.
-    const itemBase = p === "/api/ho/pinoria/items";
+    const itemBase = p === "/api/ho/pinoria/items" || p === "/api/ho/pinoria/items/gift-audiences";
     const itemUpload = p === "/api/ho/pinoria/items/uploads";
     const itemRecord = /^\/api\/ho\/pinoria\/items\/[0-9a-f-]{36}$/.test(p);
     const itemPublish = /^\/api\/ho\/pinoria\/items\/[0-9a-f-]{36}\/(?:publish|unpublish|delete-draft)$/.test(p);

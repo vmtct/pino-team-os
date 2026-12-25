@@ -34,15 +34,15 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
   return ()=>{clearTimeout(timer);channel.close();};
  },[active,centerId]);
  const subject=active?giftSubject(inside,scene,hint?.center===centerId?hint.visit:null):null;
- const {selfId,visitId,openedAt,studentProfileId}=subject??{};
- const key=subject?JSON.stringify([centerId,policyRef,selfId,visitId,openedAt,studentProfileId]):"";
+ const {selfId,visitId,openedAt,studentProfileId,sourceType}=subject??{};
+ const key=subject?JSON.stringify([centerId,policyRef,selfId,visitId,openedAt,studentProfileId,sourceType]):"";
  useEffect(()=>{
   if(!key||!visitId||!selfId||!policyRef||!openedAt)return;
   const life=new AbortController(),signal=life.signal;
   async function mount(visit:string,self:string,policy:string){
    const actor=await viewer(centerId,signal);
    let profile=studentProfileId;
-   if(!profile){
+   if(!profile&&sourceType!=="TIMEKEEPING_SESSION"){
     const day=new Intl.DateTimeFormat("en-CA",{timeZone:actor.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const roster=await readReceptionDay(centerId,day,signal);
     const matching=Object.values(roster.activeVisits).filter(v=>v.id===visit&&v.checkedInAt===openedAt);
@@ -51,7 +51,7 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
    }
    signal.throwIfAborted();
    const admission={environment:"staging",isolatedReview:true,canView:true,centerId,policyRef:policy,
-    actorId:actor.actorId,staffMemberId:actor.staffMemberId,selfId:self,visitId:visit,studentProfileId:profile} as const;
+    actorId:actor.actorId,staffMemberId:actor.staffMemberId,selfId:self,visitId:visit,sourceType,studentProfileId:sourceType==="TIMEKEEPING_SESSION"?null:profile!} as const;
    // The existing read port independently validates published policy, current
    // presence and Core Wearing before displaying any item. No command path.
    const port=createLiveGiftTvPort(admission,{origin:window.location.origin,fetch:(input,init)=>window.fetch(input,init),
@@ -66,6 +66,6 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
   }
   void mount(visitId,selfId,policyRef).catch(()=>{if(!signal.aborted)setLive(null);});
   return ()=>life.abort();
- },[key,centerId,policyRef,visitId,selfId,openedAt,studentProfileId]);
+ },[key,centerId,policyRef,visitId,selfId,openedAt,studentProfileId,sourceType]);
  return key&&live?.key===key&&!live.signal.aborted?live.mount:undefined;
 }

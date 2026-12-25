@@ -16,7 +16,7 @@ export type NativeLiveGiftTvMount=Readonly<{admission:NativeAsyncTvReadAdmission
 export type GiftTvMount=NativeAsyncTvMount|NativeLiveGiftTvMount;
 export type NativeTvSceneScope=Readonly<{kind:"arrival"|"departure";pinoriaSelfId:string;sourceType:string;sourceId:string}>;
 export function isPinnedGiftScene(scope:NativeAsyncTvScope,scene:NativeTvSceneScope|null):boolean{
- return !!scene&&scene.pinoriaSelfId===scope.selfId&&scene.sourceType==="STUDENT_VISIT"&&scene.sourceId===scope.visitId;
+ return !!scene&&scene.pinoriaSelfId===scope.selfId&&scene.sourceType===(scope.sourceType??"STUDENT_VISIT")&&scene.sourceId===scope.visitId;
 }
 export function nativeGiftMountScope(scope:NativeAsyncTvScope,centerId:string,policyRef:string|undefined):boolean{
  return scope.environment==="staging"&&scope.canView===true&&scope.isolatedReview===true&&centerId===scope.centerId&&policyRef===scope.policyRef&&policyRef==="tvp2-house-ambient-"+centerId;
@@ -30,8 +30,8 @@ export function selectNativeGiftTvView(scope:NativeAsyncTvScope,view:NativeAsync
  view.centerId!==scope.centerId||view.visitId!==scope.visitId||view.selfId!==scope.selfId||
  !Number.isSafeInteger(host.cursor)||view.cursor<host.cursor||
  (host.scene?.kind==="departure"&&isPinnedGiftScene(scope,host.scene)))return null;
- const actors=host.inside.filter(a=>a.sources.some(s=>s.sourceType==="STUDENT_VISIT"&&s.sourceId===scope.visitId));
- if(actors.length!==1||actors[0].pinoriaSelfId!==scope.selfId||actors[0].actorType!=="LEARNER"||
-  (actors[0].experience&&actors[0].experience.studentProfileId!==scope.studentProfileId))return null;
+ const actors=host.inside.filter(a=>a.sources.some(s=>s.sourceType===(scope.sourceType??"STUDENT_VISIT")&&s.sourceId===scope.visitId));
+ if(actors.length!==1||actors[0].pinoriaSelfId!==scope.selfId||actors[0].actorType!==(scope.sourceType==="TIMEKEEPING_SESSION"?"STAFF":"LEARNER")||
+  (scope.sourceType!=="TIMEKEEPING_SESSION"&&actors[0].experience&&actors[0].experience.studentProfileId!==scope.studentProfileId))return null;
  return view;
 }
