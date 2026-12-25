@@ -4,15 +4,17 @@ import {readFileSync} from "node:fs";
 const component=(name:string)=>readFileSync("app/components/tos-vnext/"+name+".tsx","utf8");
 test("PAP-2999 preparation uses selected day and rejects mismatched center/day",()=>{
  const source=component("MissionPreparation");
- assert.match(source,/day.centerId!==centerId\|\|day.localDate!==date/);
+ assert.match(source,/loadClassroomV4\(centerId,date,label\)/);
+ assert.ok(readFileSync("lib/tos-classroom-v4-reader.ts","utf8").includes("day.centerId!==centerId||day.localDate!==localDate"));
  assert.ok(source.includes('c.id===c.runningClassId+":"+date'));
- assert.match(source,/localDate:date,runningClassId:current.runningClassId,teachingContextKey:current.id/);
+ assert.ok(component("ClassroomLearner").includes("localDate:model.today,runningClassId:group.runningClassId,teachingContextKey:group.id"));
 });
 test("PAP-2999 future preparation keeps operations out and disables swap",()=>{
  assert.match(component("TosVNextClassroom"),/canonicalNavigation&&!readOnly&&!openingRoute\)return <MissionPreparation/);
  const source=component("MissionPreparation");
  assert.match(source,/date<tomorrow/);
- assert.match(source,/<MissionAssignmentTab preparing/);
- assert.doesNotMatch(source,/ClassroomV4Presentation|addClassroomStudent|DiaryCapturePanel/);
+ assert.match(source,/<ClassroomLearner key=\{current.id\}/);
+ assert.match(component("ClassroomLearner"),/<MissionAssignmentTab key=\{student.id\} preparing/);
+ assert.doesNotMatch(source+component("ClassroomLearner"),/ClassroomV4Presentation|addClassroomStudent|DiaryCapturePanel/);
  assert.match(component("MissionAssignmentTab"),/disabled=\{preparing\|\|!canWrite\}/);
 });

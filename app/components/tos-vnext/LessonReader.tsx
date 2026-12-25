@@ -23,7 +23,7 @@ export type LessonBlock =
 export type LessonRef={missionId:string;name:string;studentId:string;assignmentId?:string;centerId:string;localDate:string;runningClassId:string;teachingContextKey:string};
 export type LessonDocument={title:string;sections:Partial<Record<LessonTab,readonly LessonBlock[]>>};
 export type LessonReaderSource=(ref:LessonRef,signal:AbortSignal)=>Promise<LessonDocument|null>;
-type ReadState={state:"loading"|"empty"|"error"}|{state:"ready";document:LessonDocument};
+type ReadState={state:"loading"|"empty"|"error"|"denied"}|{state:"ready";document:LessonDocument};
 /** M1A is fixture-only: runtime must supply its independently authorized media contract. */
 function admittedMedia(src:string,lesson:LessonRef){return /^\/qa\/pap2524\/[a-z0-9_-]+\.(png|jpg|webp|webm|mp4|wav|mp3)$/i.test(src)||privateLessonMediaForRef(src,lesson)}
 function rich(runs:readonly RichRun[]|undefined,plain:string,emphasis=false):ReactNode{
@@ -55,7 +55,7 @@ function Blocks({items,onImage,lesson}:{items:readonly LessonBlock[];onImage:(sr
 export default function LessonReader({lesson,source,onBack}:{lesson:LessonRef;source:LessonReaderSource;onBack:()=>void}){
  const [tab,setTab]=useState<LessonTab>("guide"),[compact,setCompact]=useState(false),[read,setRead]=useState<ReadState>({state:"loading"}),[retry,setRetry]=useState(0),[image,setImage]=useState<{src:string;alt:string}|null>(null);
  const scroller=useRef<HTMLDivElement>(null),last=useRef(0),direction=useRef(0),scrollPositions=useRef<Partial<Record<LessonTab,number>>>({});
- useEffect(()=>{const controller=new AbortController();setRead({state:"loading"});source(lesson,controller.signal).then(doc=>{if(!controller.signal.aborted)setRead(doc?{state:"ready",document:doc}:{state:"empty"})}).catch(()=>{if(!controller.signal.aborted)setRead({state:"error"})});return()=>controller.abort()},[lesson,source,retry]);
+ useEffect(()=>{const controller=new AbortController();setRead({state:"loading"});source(lesson,controller.signal).then(doc=>{if(!controller.signal.aborted)setRead(doc?{state:"ready",document:doc}:{state:"empty"})}).catch(error=>{if(!controller.signal.aborted)setRead({state:error instanceof Error&&error.message==="LESSON_ACCESS_DENIED"?"denied":"error"})});return()=>controller.abort()},[lesson,source,retry]);
  useEffect(()=>{const y=scrollPositions.current[tab]??0;if(scroller.current)scroller.current.scrollTop=y;last.current=y;direction.current=0;setCompact(false)},[tab]);
  const scroll=()=>{const y=Math.max(0,scroller.current?.scrollTop??0),delta=y-last.current;last.current=y; if(y<=4){setCompact(false);direction.current=0;return} if(Math.sign(delta)!==Math.sign(direction.current))direction.current=0;direction.current+=delta;if(direction.current>=20){setCompact(true);direction.current=0}else if(direction.current<=-12){setCompact(false);direction.current=0}};
  const select=(next:LessonTab)=>{if(compact){setCompact(false);return}scrollPositions.current[tab]=scroller.current?.scrollTop??0;setTab(next)};
@@ -68,8 +68,9 @@ export default function LessonReader({lesson,source,onBack}:{lesson:LessonRef;so
    <h1>{title}</h1>
    {read.state==="loading"&&<p role="status">Đang tải giáo án…</p>}
    {read.state==="empty"&&<p role="status">Nhiệm vụ này chưa có giáo án.</p>}
+   {read.state==="denied"&&<p role="alert">Chưa có quyền đọc giáo án. Kiểm tra tài khoản và cơ sở đang chọn.</p>}
    {read.state==="error"&&<div role="alert"><p>Chưa tải được giáo án.</p><button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></div>}
-   {read.state==="ready"&&(read.document.sections[tab]?.length?<Blocks items={read.document.sections[tab]!} lesson={lesson} onImage={(src,alt)=>setImage({src,alt})}/>:<p role="status">Chưa có nội dung trong mục này.</p>)}
+   {read.state==="ready"&&(read.document.sections[tab]?.length?<Blocks items={read.document.sections[tab]!} lesson={lesson} onImage={(src,alt)=>setImage({src,alt})}/>:<p role="status">{tab==="visual"?"Giáo án chưa có minh họa.":"Chưa có nội dung trong mục này."}</p>)}
   </article>
  </div>
  <nav className={styles.nav} aria-label="Điều hướng giáo án">

@@ -8,6 +8,10 @@ export const readPublishedLesson:LessonReaderSource=async(ref,signal)=>{
  if(!ref.assignmentId||!publishedLesson(window.location.host,ref.missionId))return null;
  const {centerId,studentId,runningClassId,localDate,teachingContextKey,missionId}=ref;
  const source=createPrivateLessonSourceCandidate({centerId,studentId,runningClassId,localDate,teachingContextKey},
-  {id:ref.assignmentId,missionId,centerId,studentId,contextKey:teachingContextKey,status:"ASSIGNED"});
+  {id:ref.assignmentId,missionId,centerId,studentId,contextKey:teachingContextKey,status:"ASSIGNED"},async(input,init)=>{
+   const response=await fetch(input,init);
+   if(response.status===403||response.status===401)throw new Error("LESSON_ACCESS_DENIED");
+   return response;
+  });
  return source(ref,signal);
 };

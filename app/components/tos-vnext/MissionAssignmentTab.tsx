@@ -6,6 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
 import styles from "./classroom.module.css";
 import {publishedLesson,readPublishedLesson} from "@/lib/pap2999-native-lesson";
+import {selectedGroups} from "@/lib/classroom-learner";
 import LessonReader,{type LessonReaderSource,type LessonRef} from "./LessonReader";
 import {useLessonReviewSource} from "@/lib/pap2524-lesson-review-client";
 import {AppModalRoot,createSlotKeys} from "../tos-ds";
@@ -27,8 +28,8 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,preparing=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
-}:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};preparing?:boolean;readOnly?:boolean;visible?:boolean;
+  scope,selectedStudentId,preparing=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
+}:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;readOnly?:boolean;visible?:boolean;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
   const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
   const lessonReaderSource=providedLessonSource??reviewSource;
@@ -49,7 +50,7 @@ export default function MissionAssignmentTab({
   const [error,setError]=useState("");
   const {centerId,localDate,runningClassId,teachingContextKey,pathProgramId}=scope;
   const nativeCard=(missionId:string,status:string)=>!readOnly&&!providedLessonSource&&status==="ASSIGNED"&&typeof window!=="undefined"&&publishedLesson(window.location.host,missionId);
-  const groups=read.state==="READY"||read.state==="EMPTY"?read.groups:[];
+  const groups=read.state==="READY"||read.state==="EMPTY"?selectedGroups(read.groups,selectedStudentId):[];
   const activeSource=lesson?.assignmentId&&groups.some(g=>g.studentId===lesson.studentId&&g.cards.some(c=>c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)))?readPublishedLesson:lessonReaderSource;
   const count=read.state==="READY"||read.state==="EMPTY"?
     groups.reduce((n,g)=>n+g.cards.length,0):"—";
@@ -139,9 +140,9 @@ export default function MissionAssignmentTab({
   };
   const studentName=editor?groups.find(g=>g.studentId===editor.studentId)?.studentName:"";
   return <><section hidden={!visible} role={visible?"tabpanel":undefined} id="tos-classroom-panel-missions"
-    aria-labelledby="tos-classroom-tab-missions" aria-busy={read.state==="LOADING"}>
+    aria-labelledby={selectedStudentId?"learner-tab-1":"tos-classroom-tab-missions"} aria-busy={read.state==="LOADING"}>
     <div className={styles.sectionHead} data-tos-slot={slot(styles.sectionHead)}>
-      <div><h2>Nhiệm vụ hôm nay ({count})</h2></div>
+      <div><h2>Nhiệm vụ {preparing?localDate.split("-").reverse().join("/"):"hôm nay"} ({count})</h2></div>
       <button type="button" className={styles.missionAddAction} aria-label="Thêm Nhiệm Vụ" disabled={!canWrite}
         onClick={()=>{if(groups.length===1)open(groups[0]!.studentId);
           else if(groups.length>1)open(groups[0]!.studentId)}}>
@@ -154,7 +155,7 @@ export default function MissionAssignmentTab({
       data-tos-slot={slot(styles.empty)}>{missionTabReadMessage(read.error)}</p>}
     {read.state==="UNAVAILABLE"&&<button type="button" className={styles.missionReadRetry}
       onClick={()=>setAttempt(x=>x+1)}>Tải lại nhiệm vụ</button>}
-    {read.state==="EMPTY"&&<p role="status" className={styles.empty}
+    {(read.state==="EMPTY"||(read.state==="READY"&&count===0))&&<p role="status" className={styles.empty}
       data-tos-slot={slot(styles.empty)}>Chưa có nhiệm vụ được giao.</p>}
     {groups.filter(g=>g.cards.length>0).map(group=><section className={styles.missionBatch}
       data-tos-slot={slot(styles.missionBatch)} key={group.studentId}
@@ -235,7 +236,7 @@ export default function MissionAssignmentTab({
         </p>}
         {!editor.old&&createGate==="unfinished"&&<div role="status"
           className={styles.missionReadError}>
-          <strong>Còn nhiệm vụ chưa hoàn thành</strong>
+          <strong>Còn nhiệm vụ chưa hoàn thành</strong>{preparing&&<p>Đóng cửa sổ để xem giáo án hiện tại hoặc chọn buổi khác để giao bài.</p>}
         </div>}
         {!editor.old&&createGate==="unavailable"&&<p role="alert"
           className={styles.missionReadError}>
