@@ -103,7 +103,8 @@ export async function handleChecklistConfiguration(req:Request,env:ChecklistFaca
   let command;
   try{command=configurationCommand(target.route,body,key);}catch{throw new FacadeError(400);}
   req.signal.throwIfAborted();
-  const result=await send(command);
+  const closing=target.surface==="BO"&&req.headers.get("x-pino-checklist-phase")==="CLOSING";
+  const result=await send(closing?{...command,path:command.path.replace(/\/checklist$/,"/closing-checklist")}:command);
   const data=resultData(result,target.route.status);
   let verified:unknown;
   try{

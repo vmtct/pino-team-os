@@ -1,4 +1,5 @@
 "use client";
+import {ClosingEvidence} from "../../ClosingEvidence";
 import {openingReviewActorLabel} from "@/lib/opening-review-actor-label";
 import {useEffect,useState} from "react";
 import {BoFullDetail} from "@/app/bo/components/BoFullDetail";
@@ -56,23 +57,25 @@ function DetailScope({centerId,subjectType,receiptId,activeTab,localReview}:{cen
   const {row,history}=data;
   const runtimeChecklist=!localReview&&row.subjectType==="CLASS"?data.checklist:undefined;
   const checklistView=row.subjectType==="CLASS"&&Boolean(localReview||runtimeChecklist);
+  const closing=row.subjectType==="CLASS"&&!localReview;
   const reload=()=>{setData(null);setRefresh(v=>v+1);};
   return <BoFullDetail designVariant="business-v25" title={row.subjectLabel} description={subjectLabels[row.subjectType]}
     currentUrl={detailHref(row)} returnTo={"/bo/opening-evidence?centerId="+encodeURIComponent(centerId)}
     activeTab={checklistView&&activeTab==="evidence"?"checklist":activeTab} tabs={[
-      {id:"overview",label:"Tổng quan",content:<BoProperties items={evidenceProperties(row)}/>},
-      ...(checklistView?[{id:"checklist",label:"Checklist",content:<section className={styles.evidenceTab+" "+styles.checklistReviewTab} aria-label="Checklist và duyệt"><header className="v24-section-heading"><h4>Kết quả mở lớp</h4><EvidenceStatusPill status={row.status}/></header>{localReview?<OpeningEvidenceChecklistTab receipt={localReview.receipt} photoSources={localReview.photos}/>:runtimeChecklist?<RuntimeOpeningEvidenceChecklistTab data={data} checklist={runtimeChecklist} formatTime={evidenceTime}/>:null}<Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider} checklist/></section>}]:[{id:"evidence",label:"Ảnh setup & vòng duyệt",content:<section className={styles.evidenceTab} aria-label="Ảnh setup và vòng duyệt">
+      {id:"overview",label:"Tổng quan",content:<><BoProperties items={evidenceProperties(row)}/>{closing&&<ClosingEvidence key={row.openingReceiptId} row={row} mode="overview"/>}</>},
+      ...(checklistView?[{id:"checklist",label:closing?"Checklist mở lớp":"Checklist",content:<section className={styles.evidenceTab+" "+styles.checklistReviewTab} aria-label="Checklist và duyệt"><header className="v24-section-heading"><h4>Kết quả mở lớp</h4><EvidenceStatusPill status={row.status}/></header>{localReview?<OpeningEvidenceChecklistTab receipt={localReview.receipt} photoSources={localReview.photos}/>:runtimeChecklist?<RuntimeOpeningEvidenceChecklistTab data={data} checklist={runtimeChecklist} formatTime={evidenceTime}/>:null}<Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider} checklist/></section>}]:[{id:"evidence",label:"Ảnh setup & vòng duyệt",content:<section className={styles.evidenceTab} aria-label="Ảnh setup và vòng duyệt">
         <header className="v24-section-heading"><h4>Ảnh setup &amp; vòng duyệt</h4><EvidenceStatusPill status={row.status}/></header>
         <OpeningEvidenceGallery data={data} formatTime={evidenceTime} localPhotos={localReview?.photos}/>
         <Review key={row.version} row={row} onSaved={reload} provider={localReview?.provider}/>
       </section>}]),
-      {id:"history",label:"Lịch sử",content:<section aria-label="Lịch sử bằng chứng">
-        {history.map(e=><article key={e.eventId}><BoProperties compact items={[
+      ...(closing?[{id:"closing",label:"Checklist đóng lớp",content:<ClosingEvidence key={row.openingReceiptId} row={row} mode="detail"/>}]:[]),
+      {id:"history",label:closing?"Lịch sử duyệt":"Lịch sử",content:<section aria-label="Lịch sử bằng chứng">
+        {closing&&<h3>Mở lớp</h3>}{history.map(e=><article key={e.eventId}><BoProperties compact items={[
           {key:"time",label:"Thời gian",value:evidenceTime(e.occurredAt)},
           {key:"actor",label:"Người thực hiện",value:openingReviewActorLabel(e.actorLegalFullName,e.reviewAccountRecorded)},
           {key:"action",label:"Sự kiện",value:e.kind==="SUBMISSION"?(checklistView?"Gửi Checklist":"Gửi ảnh"):statusLabels[e.verdict!]},
           {key:"reason",label:e.kind==="SUBMISSION"?"Ghi chú":"Lý do",value:(e.kind==="SUBMISSION"?e.note:e.reason)||"—"},
-        ]}/></article>)}
+        ]}/></article>)}{closing&&<ClosingEvidence key={row.openingReceiptId} row={row} mode="history"/>}
       </section>},
     ]}/>;
 }

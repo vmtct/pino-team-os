@@ -5,6 +5,7 @@ import {hasZeroPhotoChecklistProof} from "./checklist-zero-photo-proof";
 export type SubjectType="CLASS"|"RECEPTION";
 export type EvidenceStatus="PENDING"|"APPROVED"|"REJECTED";
 export type OpeningEvidenceRow={
+  closing?:{status:EvidenceStatus|"UNCLOSED"|"OVERDUE";closedAt:string|null;closedBy:string|null};
   subjectType:SubjectType;openingReceiptId:string;centerId:string;workDate:string;subjectLabel:string;
   openedAt:string;submittedByLegalFullName:string|null;status:EvidenceStatus;latestRoundId:string;
   version:number;lastModifiedAt:string;lastModifiedByLegalFullName:string|null;lastModifiedReviewAccountRecorded?:true;canReview:boolean;
@@ -14,7 +15,7 @@ export type EvidenceEvent={
   occurredAt:string;privateAssetId:string|null;privateAssetIds?:string[];note?:string;verdict:"APPROVED"|"REJECTED"|null;reason:string|null;
 };
 export type EvidenceDetail={row:OpeningEvidenceRow;history:EvidenceEvent[];checklist?:VerifiedChecklistEvidence};
-export type EvidenceListScope={centerId:string;status?:EvidenceStatus;subjectType?:SubjectType;search?:string;startDate?:string;endDate?:string;offset:number;limit:number};
+export type EvidenceListScope={phase?:"BOTH"|"OPENING"|"CLOSING";unclosed?:"UNCLOSED"|"OVERDUE";centerId:string;status?:EvidenceStatus;subjectType?:SubjectType;search?:string;startDate?:string;endDate?:string;offset:number;limit:number};
 const ROOT="/api/bo/opening-evidence";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const text=(v:unknown):v is string=>typeof v==="string"&&v.length>0;
@@ -28,6 +29,7 @@ export function parseEvidenceRow(value:unknown,centerId:string):OpeningEvidenceR
      !name(r.lastModifiedByLegalFullName)||!validRecordedReviewAccount(r.lastModifiedReviewAccountRecorded,r.status==="PENDING"?"SUBMISSION":"REVIEW",r.lastModifiedByLegalFullName)||(r.lastModifiedReviewAccountRecorded===true&&r.version===1)||!Number.isSafeInteger(r.version)||r.version!<1||
      !["PENDING","APPROVED","REJECTED"].includes(r.status??"")||typeof r.canReview!=="boolean"||
      (r.canReview&&r.status!=="PENDING"))throw new Error("Biên nhận mở lớp/ca không hợp lệ.");
+  if(r.closing&&(r.subjectType!=="CLASS"||!["PENDING","APPROVED","REJECTED","OVERDUE","UNCLOSED"].includes(r.closing.status)||!name(r.closing.closedBy)||(["UNCLOSED","OVERDUE"].includes(r.closing.status)?r.closing.closedAt!==null:!instant(r.closing.closedAt))))throw Error("Trạng thái đóng lớp không hợp lệ.");
   return r as OpeningEvidenceRow;
 }
 export function parseEvidenceDetail(value:unknown,centerId:string,subjectType:SubjectType,id:string):EvidenceDetail{
@@ -78,12 +80,13 @@ export const openingEvidenceApi={
         const validDate=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
     if((scope.startDate&&!validDate(scope.startDate))||(scope.endDate&&!validDate(scope.endDate))||(scope.startDate&&scope.endDate&&scope.startDate>scope.endDate))throw new Error("Khoảng ngày không hợp lệ.");
     if(scope.startDate)q.set("startDate",scope.startDate);if(scope.endDate)q.set("endDate",scope.endDate);
+    if(scope.phase)q.set("phase",scope.phase);if(scope.unclosed)q.set("unclosed",scope.unclosed);
     if(scope.status)q.set("status",scope.status);if(scope.subjectType)q.set("subjectType",scope.subjectType);if(scope.search)q.set("search",scope.search);
     const result=await json(ROOT+"?"+q,signal?{signal}:{}) as {rows?:unknown[];total?:number}|null;
     if(!result||!Array.isArray(result.rows)||!Number.isSafeInteger(result.total)||result.total!<result.rows.length||result.rows.length>scope.limit)
       throw new Error("Danh sách mở lớp và ca không hợp lệ.");
     const rows=result.rows.map(r=>parseEvidenceRow(r,scope.centerId));
-    if(rows.some(r=>(scope.status&&r.status!==scope.status)||(scope.subjectType&&r.subjectType!==scope.subjectType)||(scope.startDate&&r.workDate<scope.startDate)||(scope.endDate&&r.workDate>scope.endDate)))
+    if(rows.some(r=>(scope.status&&!(scope.phase!=="CLOSING"&&r.status===scope.status)&&!((scope.phase==="BOTH"||scope.phase==="CLOSING")&&r.closing?.status===scope.status))||(scope.subjectType&&r.subjectType!==scope.subjectType)||(scope.startDate&&r.workDate<scope.startDate)||(scope.endDate&&r.workDate>scope.endDate)))
       throw new Error("Danh sách không đúng bộ lọc.");
     return {rows,total:result.total!};
   },

@@ -10,7 +10,7 @@ function requireValue(value:unknown):asserts value {
 }
 function same(a:unknown,b:unknown):boolean{return JSON.stringify(a)===JSON.stringify(b);}
 
-export function browserChecklistPorts(raw:ExpectedChecklistContext,fetcher:typeof fetch=fetch){
+export function browserChecklistPorts(raw:ExpectedChecklistContext,fetcher:typeof fetch=fetch,closing=false){
  // Validate before retaining a stable context; caller changes require new ports.
  const capability=checklistCapabilityRequest(raw);
  const context:ExpectedChecklistContext=raw.surface==="BO"
@@ -19,6 +19,7 @@ export function browserChecklistPorts(raw:ExpectedChecklistContext,fetcher:typeo
  const send=async(url:string,method:string,signal:AbortSignal,body?:unknown,key?:string)=>{
   signal.throwIfAborted();
   const headers:Record<string,string>={accept:"application/json",[checklistExpectedPrincipalHeader]:context.actorId};
+  if(closing&&context.surface==="BO"&&!url.includes("/capabilities"))headers["x-pino-checklist-phase"]="CLOSING";
   if(body!==undefined)headers["content-type"]="application/json";
   if(key!==undefined)headers["idempotency-key"]=key;
   const response=await fetcher(url,{method,credentials:"same-origin",mode:"same-origin",redirect:"error",cache:"no-store",signal,headers,...(body!==undefined?{body:JSON.stringify(body)}:{})});

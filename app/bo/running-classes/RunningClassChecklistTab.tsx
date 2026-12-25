@@ -16,8 +16,8 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  const [assignment,setAssignment]=useState(()=>review.read(classId)),[error,setError]=useState("");
  return <RunningClassChecklistFields assignment={assignment} catalog={review.catalog} sample writable busy={false} error={error} onSave={ids=>{try{setAssignment(review.save(classId,ids,assignment.version));setError("");return true;}catch{setAssignment(review.read(classId));setError("Yêu cầu không còn hợp lệ hoặc dữ liệu đã thay đổi. Kiểm tra lại.");return false;}}}/>;
 }
-type FieldsProps={assignment:ChecklistAssignment;catalog:readonly ChecklistItem[];sample:boolean;writable:boolean;busy:boolean;error:string;onSave:(ids:readonly string[])=>boolean|Promise<boolean>};
-export function RunningClassChecklistFields({assignment,catalog,sample,writable,busy,error,onSave}:FieldsProps){
+type FieldsProps={closing?:boolean;assignment:ChecklistAssignment;catalog:readonly ChecklistItem[];sample:boolean;writable:boolean;busy:boolean;error:string;onSave:(ids:readonly string[])=>boolean|Promise<boolean>};
+export function RunningClassChecklistFields({closing=false,assignment,catalog,sample,writable,busy,error,onSave}:FieldsProps){
  const [candidate,setCandidate]=useState("");
  const pending=useRef(false);
  const [saving,setSaving]=useState(false);
@@ -159,7 +159,7 @@ export function RunningClassChecklistFields({assignment,catalog,sample,writable,
  ];
  return <section ref={sectionRef} className="v24-prop-section" aria-label="Checklist của Running Class">
   <div className="v24-section-heading"><h4>Checklist</h4></div>
-  <p role="status">{sample?"M1 · Dữ liệu mô phỏng. ":""}Các yêu cầu áp dụng cho mọi buổi chưa mở của lớp.</p>
+  <p role="status">{sample?"M1 · Dữ liệu mô phỏng. ":""}{closing?"Áp dụng khi kết thúc từng buổi học.":"Các yêu cầu áp dụng cho mọi buổi chưa mở của lớp."}</p>
   <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor={inputId}>Checklist Item</label><div className={styles.assignmentBar}>
    <div className={styles.field} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
 
@@ -177,19 +177,19 @@ export function RunningClassChecklistFields({assignment,catalog,sample,writable,
   </div>
   </div>
   {error&&<p role="alert">{error}</p>}
-  <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><BusinessDataGrid caption="Yêu cầu mở lớp" rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Chưa có yêu cầu" emptyMessage="Thêm Checklist Item đã xuất bản từ danh mục HO."/></Suspense>
+  <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><BusinessDataGrid caption={closing?"Yêu cầu đóng lớp":"Yêu cầu mở lớp"} rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Chưa có yêu cầu" emptyMessage="Thêm Checklist Item đã xuất bản từ danh mục HO."/></Suspense>
  </section>;
 }
 
 /** Caller provides the actual scoped configuration and authorized command
  * ports. A refresh epoch changes only on a newly verified provider read. */
-type RuntimeProps={scope:ClassScope;configuration:unknown;refreshEpoch:number;writable:boolean;ports:AssignmentPorts;onVerified:(value:AssignmentConfiguration)=>void};
+type RuntimeProps={closing?:boolean;scope:ClassScope;configuration:unknown;refreshEpoch:number;writable:boolean;ports:AssignmentPorts;onVerified:(value:AssignmentConfiguration)=>void};
 export function RuntimeRunningClassChecklistTab(props:RuntimeProps){
  let verified:AssignmentConfiguration;
  try{verified=parseAssignmentConfiguration(props.configuration,props.scope);}catch{return <p role="alert">Chưa xác minh được Checklist của lớp.</p>;}
  return <RuntimeAssignmentSession key={JSON.stringify([props.scope,props.refreshEpoch,verified,props.writable])} {...props} configuration={verified}/>;
 }
-function RuntimeAssignmentSession({scope,configuration,writable,ports,onVerified}:Omit<RuntimeProps,"configuration">&{configuration:AssignmentConfiguration}){
+function RuntimeAssignmentSession({closing=false,scope,configuration,writable,ports,onVerified}:Omit<RuntimeProps,"configuration">&{configuration:AssignmentConfiguration}){
  const [current,setCurrent]=useState(configuration),[busy,setBusy]=useState(false),[error,setError]=useState(""),[blocked,setBlocked]=useState(false);
  const lifecycle=useRef<AbortController|null>(null),lock=useRef(false);
  useLayoutEffect(()=>{const controller=new AbortController();lifecycle.current=controller;return()=>{controller.abort();lifecycle.current=null;};},[]);
@@ -208,5 +208,5 @@ function RuntimeAssignmentSession({scope,configuration,writable,ports,onVerified
    return false;
   }finally{lock.current=false;if(!signal.aborted)setBusy(false);}
  };
- return <RunningClassChecklistFields assignment={view.assignment} catalog={view.catalog} sample={false} writable={writable&&!blocked} busy={busy} error={error} onSave={save}/>;
+ return <RunningClassChecklistFields closing={closing} assignment={view.assignment} catalog={view.catalog} sample={false} writable={writable&&!blocked} busy={busy} error={error} onSave={save}/>;
 }
