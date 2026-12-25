@@ -1,4 +1,5 @@
 "use client";
+import {formatPinoDateTime} from "@/lib/pino-datetime";
 import {useEffect,useRef,useState} from "react";
 import {prepareEvidence} from "@/lib/tos-photo-recovery";
 import {parseClosing,closeLabels,type ClosingReceipt} from "@/lib/class-closing";
@@ -69,7 +70,7 @@ export function ClassClosingPanel({scope,openingReceiptId}:{scope:ClassOpeningSc
  if(!receipt&&!requirements)return error?<button type="button" className={styles.cancel} onClick={()=>reload(n=>n+1)}>{error} Thử lại</button>:null;
  if(editing)return <><ChecklistOpeningForm closing correction={!!receipt} styles={styles} slot={slot} rows={rows} sample={false} admitted busy={busy} overCapacity={rows.reduce((n,r,i)=>n+(changed(r,i)?(r.photoPreview?.length??0)*.75:0),0)>10486000} error={error} onTick={(id,checked)=>patch(id,{checked})} onPhoto={choose} onConfirm={confirm} onCancel={()=>{for(const k of Object.keys(versions.current))versions.current[k]++;setRows(original.current);fail("");edit(false)}}/>{error&&<button className={styles.cancel} onClick={()=>reload(n=>n+1)}>Tải lại</button>}</>;
  if(!receipt)return <button className={styles.primaryButtonWide} data-tos-slot={slot(styles.primaryButtonWide)} onClick={()=>edit(true)}>Đóng lớp</button>;
- return <section className={styles.openPanel} data-tos-slot={slot(styles.openPanel)}><h3>Đã đóng lớp · {new Date(receipt.closedAt).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}</h3>
+ return <section className={styles.openPanel} data-tos-slot={slot(styles.openPanel)}><h3>Đã đóng lớp · {formatPinoDateTime(receipt.closedAt)}</h3>
  <p>{receipt.closedByName??"—"} · {closeLabels[receipt.status]}</p>{receipt.reason&&<p role="alert">{receipt.reason}</p>}
  {receipt.canCorrect&&<button className={styles.primaryButtonWide} onClick={()=>edit(true)}>Bổ sung ảnh</button>}
  <details><summary>{rows.length} yêu cầu đã hoàn thành</summary>{rows.map(r=><div key={r.itemId}><strong>✓ {r.label}</strong>{r.photoPreview&&<img src={r.photoPreview} alt={r.label} className={styles.openPreview}/>}</div>)}</details></section>

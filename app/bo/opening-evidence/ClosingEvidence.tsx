@@ -1,4 +1,5 @@
 "use client";
+import {formatPinoDateTime} from "@/lib/pino-datetime";
 import {useEffect,useState,useRef} from "react";
 import {type OpeningEvidenceRow} from "@/lib/bo-opening-evidence-api";
 import {parseClosing,closeLabels,type ClosingReceipt} from "@/lib/class-closing";
@@ -38,8 +39,8 @@ export function ClosingEvidence({row,mode}:{row:OpeningEvidenceRow;mode:"drawer"
  if(data===undefined)return <p role="status">Đang tải…</p>;
  if(!data)return <p>Chưa đóng lớp</p>;
  const preview=(i:ClosingReceipt["checklist"][number])=>i.assetId?<Photo key={i.assetId} label={i.label} url={root+"/photo/"+i.assetId+query}/>:"—";
- if(mode==="history")return <section><h3>Đóng lớp</h3>{data.history.map(e=><p key={e.version}>{new Date(e.at).toLocaleString("vi-VN")} · {closeLabels[e.kind]} · {e.actorName??"—"} {e.reason}</p>)}</section>;
- return <section><h3>Đóng lớp · {closeLabels[data.status]}</h3><p>{new Date(data.closedAt).toLocaleString("vi-VN")} · {data.closedByName??"—"}</p>
+ if(mode==="history")return <section><h3>Đóng lớp</h3>{data.history.map(e=><p key={e.version}>{formatPinoDateTime(e.at)} · {closeLabels[e.kind]} · {e.actorName??"—"} {e.reason}</p>)}</section>;
+ return <section><h3>Đóng lớp · {closeLabels[data.status]}</h3><p>{formatPinoDateTime(data.closedAt)} · {data.closedByName??"—"}</p>
  {mode==="drawer"&&data.checklist.filter(i=>i.assetId).map(preview)}
  {mode==="detail"&&<><ChecklistResultGrid rows={data.checklist.map((i,j)=>({...i,id:i.itemId,order:j+1,photo:preview(i)}))}/>
  {data.reason&&<p>{data.reason}</p>}
