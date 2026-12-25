@@ -7,12 +7,14 @@ import {selectTosClassroomOpeningView,tosClassroomOpeningPath,type TosClassroomO
 import {tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
 import {AppButton} from "../tos-ds";
 import ClassroomV4Presentation from "./ClassroomV4Presentation";
+import MissionPreparation from "./MissionPreparation";
 import HistoricalLessonReview from "./HistoricalLessonReview";
 type ReadState={key:string;model:ClassroomV4ViewModel|null;status:number|null;busy:boolean};
 type Props={centerId:string;localDate:string;profileLabel?:string|null;onDetailChange:(open:boolean)=>void;readOnly?:boolean;openingRoute?:TosClassroomOpeningRoute;canonicalNavigation?:boolean};
 export function TosVNextClassroom(props:Props){
  const {centerId,localDate,openingRoute,canonicalNavigation,readOnly}=props;
  if(canonicalNavigation&&!readOnly&&openingRoute&&openingRoute.localDate<localDate)return <HistoricalLessonReview key={centerId+":"+openingRoute.path} centerId={centerId} route={openingRoute}/>;
+ if(canonicalNavigation&&!readOnly&&!openingRoute)return <MissionPreparation key={centerId+":"+localDate} centerId={centerId} today={localDate} label={props.profileLabel||"Nhân sự"}><CurrentClassroom {...props}/></MissionPreparation>;
  return <CurrentClassroom {...props}/>;
 }
 function CurrentClassroom({centerId,localDate,profileLabel,onDetailChange,readOnly=false,openingRoute,canonicalNavigation=false}:Props){
