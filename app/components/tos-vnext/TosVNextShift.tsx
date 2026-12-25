@@ -3,12 +3,8 @@
 import {openShiftDestination,type ShiftCenter} from "@/lib/pap2976-open-shift";
 import {useEffect,useRef,useState} from "react";
 
-import {TosShiftCameraClockReview,type ReviewCameraOutcome} from "./TosShiftCameraClockReview";
-import {TosShiftCameraCheckin} from "./TosShiftCameraCheckin";
 import {uniqueCameraAssignment,type CameraCheckinScope} from "@/lib/workforce-camera-checkin-readiness";
-import {TosShiftCameraRecovery} from "./TosShiftCameraRecovery";
 import {selectCheckoutRecovery} from "@/lib/workforce-camera-checkout-recovery";
-import {TosShiftCheckout} from "./TosShiftCheckout";
 import {isTosCameraLocalReview} from "@/lib/pap1612-tos-camera-review";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {faCalendarDays,faClock,faWallet,faCircleCheck,faLocationDot} from "@fortawesome/free-solid-svg-icons";
@@ -20,6 +16,18 @@ import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,form
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import styles from "./shift.module.css";
 import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
+import dynamic from "next/dynamic";
+import type {ReviewCameraOutcome} from "./TosShiftCameraClockReview";
+
+function CameraLoading({error,retry}:{error?:Error|null;retry?:()=>void}){
+ if(error)return <p role="alert">Không tải được camera. <button type="button" onClick={retry}>Thử lại</button></p>;
+ return <p role="status">Đang tải camera…</p>;
+}
+const TosShiftCameraClockReview=dynamic(()=>import("./TosShiftCameraClockReview").then(module=>module.TosShiftCameraClockReview),{loading:CameraLoading});
+const TosShiftCameraCheckin=dynamic(()=>import("./TosShiftCameraCheckin").then(module=>module.TosShiftCameraCheckin),{loading:CameraLoading});
+const TosShiftCameraRecovery=dynamic(()=>import("./TosShiftCameraRecovery").then(module=>module.TosShiftCameraRecovery),{loading:CameraLoading});
+const TosShiftCheckout=dynamic(()=>import("./TosShiftCheckout").then(module=>module.TosShiftCheckout),{loading:CameraLoading});
+
 const slot=createSlotKeys(styles);
 export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;warnings:TosVNextShiftReadWarnings};
 type TosVNextShiftProps={authorizedCenters?:readonly ShiftCenter[];data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;runtimeCheckoutRecoveryAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
