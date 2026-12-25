@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import {boEvidenceFlag,resolveBoEvidenceRuntimeBindings} from "./pap1432-bo-guarded-inputs.mjs";
-const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.team-release.json",import.meta.url),"utf8"));
 const actor="11111111-1111-7111-8111-111111111111",center="22222222-2222-7222-8222-222222222222";
 const config={...base,vars:{...base.vars,BO_CAMERA_M1_REVIEW:"enabled",BO_CAMERA_M1_REVIEW_ACTOR_ID:actor,CAMERA_M1_REVIEW_CENTER_ID:center,TOS_CAMERA_M1_REVIEW:"disabled",TOS_SHIFT_RUNTIME_ADMISSION:"enabled",CHECKLIST_M1_REVIEW:"enabled"}};
 const input={[boEvidenceFlag]:"enabled"};

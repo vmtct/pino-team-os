@@ -8,6 +8,8 @@ on:
       - lib/pap2995-team-import-boundary.test.ts
       - worker.team-staging.mjs
       - wrangler.team-staging.json
+      - wrangler.team-release.json
+      - .github/workflows/candidate-staging-deploy.yml
 permissions:
   contents: read
 jobs:
@@ -22,4 +24,5 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: node scripts/pap2995-team-only-build.mjs
+      - run: node scripts/pap2995-team-only-build.mjs --export-release
+      - run: node scripts/pap659-package-provenance.mjs .next .open-next/assets

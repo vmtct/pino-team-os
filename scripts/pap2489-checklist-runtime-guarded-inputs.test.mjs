@@ -3,7 +3,7 @@ import test from "node:test";
 import fs from "node:fs";
 import {checklistFlag,checklistIds,resolveChecklistReviewBindings} from "./pap2451-checklist-guarded-inputs.mjs";
 import {checklistRuntimeFlag,checklistCoreVersion,checklistHoBinding,resolveChecklistRuntimeBindings,resolveChecklistGuardedBindings,assertChecklistSupplierVersion,verifyChecklistDeployment} from "./pap2489-checklist-runtime-guarded-inputs.mjs";
-const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.team-release.json",import.meta.url),"utf8"));
 const ids=["11111111-1111-7111-8111-111111111111","22222222-2222-7222-8222-222222222222","33333333-3333-7333-8333-333333333333"];
 const review=Object.fromEntries([[checklistFlag,"enabled"],...checklistIds.map((k,i)=>[k,ids[i]])]);
 const coreVersion="44444444-4444-4444-8444-444444444444";
@@ -16,13 +16,13 @@ test("PAP-2489 guarded runtime defaults off; leaves existing review and provider
   assert.deepEqual(c,before);
  }
 });
-test("PAP-2489 exact guarded activation adds dedicated HO RPC, disables mock and preserves all unrelated config",()=>{
+test("PAP-2489 exact guarded activation excludes private HO RPC, disables mock and preserves all unrelated config",()=>{
  const c={...existing,vars:{...existing.vars,BO_TIMEKEEPING_EVIDENCE_RUNTIME:"enabled",TOS_SHIFT_RUNTIME_ADMISSION:"enabled",BO_CAMERA_M1_REVIEW:"disabled",TOS_CAMERA_M1_REVIEW:"disabled"}};
  const before=structuredClone(c),out=resolveChecklistRuntimeBindings(c,enable);
  assert.deepEqual(c,before);
- assert.deepEqual(out,{...before,vars:{...before.vars,[checklistFlag]:"disabled",[checklistRuntimeFlag]:"enabled",[checklistCoreVersion]:coreVersion},services:[...before.services,checklistHoBinding]});
+ assert.deepEqual(out,{...before,vars:{...before.vars,[checklistFlag]:"disabled",[checklistRuntimeFlag]:"enabled",[checklistCoreVersion]:coreVersion}});
  assert.equal(out.keep_vars,false);
- assert.deepEqual(out.services.at(-1),{binding:"PINO_HO_CHECKLIST_CORE",service:"pino-core-staging",entrypoint:"HoChecklistControlPlane"});
+ assert.ok(!out.services.some(x=>x.binding===checklistHoBinding.binding));
  assert.throws(()=>resolveChecklistRuntimeBindings(out,enable));
 });
 test("PAP-2489 reject invalid, incomplete, aliased, fixture or unguarded activation",()=>{
@@ -54,7 +54,7 @@ test("PAP-2489 supplier proof requires exact current version from the protected 
 });
 test("PAP-2489 exact serving metadata rejects unexpected binding, fixture, version or wrong provider",()=>{
  const c=resolveChecklistGuardedBindings(base,{...review,...enable});
- const rows=[{name:"APP_ENV",type:"plain_text",text:"staging"},{name:checklistFlag,type:"plain_text",text:"disabled"},{name:checklistRuntimeFlag,type:"plain_text",text:"enabled"},{name:checklistCoreVersion,type:"plain_text",text:coreVersion},{name:checklistHoBinding.binding,type:"service",service:checklistHoBinding.service,entrypoint:checklistHoBinding.entrypoint}];
+ const rows=[{name:"APP_ENV",type:"plain_text",text:"staging"},{name:checklistFlag,type:"plain_text",text:"disabled"},{name:checklistRuntimeFlag,type:"plain_text",text:"enabled"},{name:checklistCoreVersion,type:"plain_text",text:coreVersion},{name:"PINO_BO_CORE",type:"service",service:"pino-core-staging",entrypoint:"BoAccessControlPlane"}];
  const response=bindings=>({success:true,result:{resources:{bindings}}});
  assert.doesNotThrow(()=>verifyChecklistDeployment(c,response(rows)));
  for(const [i,value] of [[0,{text:"production"}],[1,{text:"enabled"}],[2,{type:"secret_text"}],[3,{text:"foreign"}],[4,{service:"pino-core"}],[4,{entrypoint:"FounderControlPlane"}]])assert.throws(()=>verifyChecklistDeployment(c,response(rows.map((r,j)=>j===i?{...r,...value}:r))));
@@ -62,5 +62,6 @@ test("PAP-2489 exact serving metadata rejects unexpected binding, fixture, versi
  assert.throws(()=>verifyChecklistDeployment(c,response([...rows,rows[4]])));
  assert.throws(()=>verifyChecklistDeployment(c,{success:false}));
  assert.doesNotThrow(()=>verifyChecklistDeployment(base,response([rows[0]])));
- for(const r of rows.slice(2))assert.throws(()=>verifyChecklistDeployment(base,response([rows[0],r])));
+ assert.throws(()=>verifyChecklistDeployment(c,response([...rows,{name:checklistHoBinding.binding,type:"service"}])));
+ for(const r of rows.slice(2,4))assert.throws(()=>verifyChecklistDeployment(base,response([rows[0],r])));
 });

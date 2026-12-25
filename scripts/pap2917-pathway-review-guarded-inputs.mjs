@@ -6,7 +6,7 @@ export const pathwayReviewDate="PATHWAY_M1_REVIEW_LOCAL_DATE";
 const uuid7=/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 export function resolvePathwayReviewBindings(config,inputs){
- assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.ho-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Pathway review requires guarded Team Staging");
+ assert.ok(config?.name==="pino-team-os-staging"&&config.main==="worker.team-staging.mjs"&&config.keep_vars===false&&config.vars?.APP_ENV==="staging","Pathway review requires guarded Team Staging");
  const keys=[pathwayReviewFlag,...pathwayReviewIds,pathwayReviewDate];assert.ok(keys.every(k=>!Object.hasOwn(config.vars,k)),"Review scope must come from protected inputs");
  const flag=inputs[pathwayReviewFlag]??"";assert.ok(["","enabled"].includes(flag),"Invalid Pathway review activation");
  const ids=pathwayReviewIds.map(k=>inputs[k]??"");const day=inputs[pathwayReviewDate]??"";

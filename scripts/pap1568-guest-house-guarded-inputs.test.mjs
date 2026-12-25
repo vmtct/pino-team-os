@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import {guestMode as M,guestSupplierPin as P,resolveGuestHouseBindings as resolve,assertGuestSupplierVersion as supplier,verifyGuestDeployment as verify} from "./pap1568-guest-house-guarded-inputs.mjs";
 import {resolvePostReviewBindings} from "./pap2472-post-guarded-inputs.mjs";
-const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.team-release.json",import.meta.url),"utf8"));
 const pin="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",version="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const input={[M]:"GUEST_V1",[P]:pin},on=()=>resolve(base,input),t=(name,text)=>({name,type:"plain_text",text}),res=(id,bindings)=>({success:true,result:{id,resources:{bindings}}});
 const core=()=>res(pin,[t("APP_ENV","staging"),{name:"DB",type:"d1",id:"a1eb92f1-66b8-4f03-a01b-73dfec1480f4"},t("GUEST_HOUSE_VISIT_MODE","GUEST_V1"),{name:"STAFF_PASSWORD_PEPPER",type:"secret_text"}]);

@@ -17,7 +17,7 @@ test("PAP-2822 separates the canonical catalogue from explicit PAP-2532 Media re
  const stage=JSON.parse(readFileSync("wrangler.ho-staging.json","utf8"));
  assert.equal(stage.name,"pino-team-os-staging");assert.equal(stage.vars.APP_ENV,"staging");assert.equal(stage.vars.HO_MISSION_MEDIA_STAGE_REVIEW,"1");assert.equal(stage.keep_vars,false);
  assert.doesNotMatch(readFileSync("wrangler.staging.jsonc","utf8"),/HO_MISSION_MEDIA_STAGE_REVIEW/);
- assert.ok(readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8").includes("fs.readFileSync('./wrangler.ho-staging.json'"));
+ assert.ok(readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8").includes("fs.readFileSync('./wrangler.team-release.json'"));
  for(const query of ["mediaReview=1","mediaReview=1&utm_source=qa"]){const p=new URLSearchParams(query);assert.equal(isMissionMediaReviewLocation(p),true);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art",stage.vars.HO_MISSION_MEDIA_STAGE_REVIEW,p,actor),true);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art",undefined,p,actor),false);assert.equal(missionMediaReviewAllowed("production","ho.staging.pinohouse.art","1",p,actor),false);}
  for(const query of ["","utm_source=qa","record=01900000-0000-7000-8000-000000000002","record=MISSION-MOCK-001","record=","mediaReview=1&record=real","mediaReview=1&mediaReview=1","tab=media"]){const p=new URLSearchParams(query);assert.equal(isMissionMediaReviewLocation(p),false);assert.equal(missionMediaReviewAllowed("staging","ho.staging.pinohouse.art","1",p,actor),false);}
  const b=await import("../app/ho/learning/missions/mission-m1-boundary");

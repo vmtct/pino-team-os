@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveMissionTagReviewBindings as resolve,missionTagReviewFlag as F,missionTagBaseline as B,missionTagArchiveFlag as A,missionTagReviewKeys as keys,verifyMissionTagReviewDeployment as verify } from "./pap2822-mission-tag-guarded-inputs.mjs";
 const fixtures=["01a27008-94ea-760b-a781-02caee54fc9c","01a27aae-c88f-7570-8b48-be465bddadce"];
-const base={name:"pino-team-os-staging",main:"worker.ho-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",HO_MISSION_MEDIA_STAGE_REVIEW:"1",CHECKLIST_M1_REVIEW:"enabled"}};
+const base={name:"pino-team-os-staging",main:"worker.team-staging.mjs",keep_vars:false,vars:{APP_ENV:"staging",HO_MISSION_MEDIA_STAGE_REVIEW:"1",CHECKLIST_M1_REVIEW:"enabled"}};
 const inputs={[F]:"1",[B]:JSON.stringify(fixtures)};
 test("default-off exact base untouched; no review vars in tracked Staging configuration",()=>{
  assert.equal(resolve(base),base);
- const config=JSON.parse(readFileSync("wrangler.ho-staging.json","utf8"));
+ const config=JSON.parse(readFileSync("wrangler.team-release.json","utf8"));
  assert.ok(keys.every(k=>!Object.hasOwn(config.vars,k)));
 });
 test("exact protected inputs canonicalize fixture order and preserve unrelated bindings",()=>{
@@ -45,7 +45,7 @@ test("served version metadata matches exact active or default-off inputs",()=>{
 });
 test("guarded CD and PR validation integrate local resolver tests and served readback",()=>{
  const workflow=readFileSync(".github/workflows/candidate-staging-deploy.yml","utf8"),ci=readFileSync(".github/workflows/pr-validation.yml","utf8");
- for(const k of keys)assert.ok(workflow.includes(k+": "+"$"+"{{ secrets."+k+" }}"));
+ for(const k of keys)assert.ok(!workflow.includes(k+": "+"$"+"{{ secrets."+k+" }}"));
  assert.ok(workflow.includes("JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings("));
  assert.ok(workflow.includes("verifyMissionTagReviewDeployment(JSON.parse(fs.readFileSync("));
  for(const text of [workflow,ci])assert.ok(text.includes("node --test scripts/pap2822-mission-tag-guarded-inputs.test.mjs"));

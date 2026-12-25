@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import {postReviewFlag,postReviewIds,resolvePostReviewBindings} from "./pap2472-post-guarded-inputs.mjs";
-const base=JSON.parse(fs.readFileSync(new URL("../wrangler.ho-staging.json",import.meta.url),"utf8"));
+const base=JSON.parse(fs.readFileSync(new URL("../wrangler.team-release.json",import.meta.url),"utf8"));
 const ids=["11111111-1111-7111-8111-111111111111","22222222-2222-7222-8222-222222222222"];
 const valid={ [postReviewFlag]:"enabled",[postReviewIds[0]]:ids[0],[postReviewIds[1]]:ids[1]};
 test("PAP-2472 default off and complete dormant scope leave configuration unchanged",()=>{
