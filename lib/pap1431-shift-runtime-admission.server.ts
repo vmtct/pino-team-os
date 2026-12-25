@@ -12,12 +12,17 @@ function object(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==="o
 function data(v:unknown):unknown{return object(v)?v.data:undefined;}
 export async function authorizeShiftRuntime(url:URL,headers:Headers,env:ShiftServerEnv,entry:TosVNextHomeShiftEntry):Promise<ShiftRuntimeProof|null>{
  if(typeof window!=="undefined"||headers.get("host")!=="tos.staging.pinohouse.art"||env.APP_ENV!=="staging"||env.TOS_SHIFT_RUNTIME_ADMISSION!=="enabled"||env.TOS_CAMERA_M1_REVIEW==="enabled")return null;
- const expected=env.TOS_SHIFT_RUNTIME_CORE_VERSION_ID;
- if(!expected||!version.test(expected)||headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session=")))return null;
+ if(headers.get("cookie")?.split(";").some(v=>v.trim().startsWith("pino_support_session=")))return null;
  if(url.origin!=="https://tos.staging.pinohouse.art"||url.hash||url.username||url.password||!shiftRuntimeRoute(entry)||entry.route.path!==url.pathname||!entry.centerId||url.searchParams.size!==1||url.searchParams.get("centerId")!==entry.centerId)return null;
  try{
   const credential=await teamCredentialFromHeaders(headers,env,"TOS");
   if(credential.kind!=="password")return null;
+  // Resolve once per admission over the private binding. Never trust a browser pin
+  // or retry against a different deployment midway through the four scoped reads.
+  const serving=await env.PINO_WORKFORCE_CORE.shiftAdmissionVersion?.();
+  if(!object(serving)||serving.contract!=="shift-admission.v1")return null;
+  const expected=serving.versionId;
+  if(typeof expected!=="string"||!version.test(expected))return null;
   const read=async(path:string,body?:unknown)=>{
    const result=await callWorkforceCoreWithCredential(env.PINO_WORKFORCE_CORE,{method:"GET",path,...(body===undefined?{}:{body})},credential,{expectedCoreVersionId:expected});
    if(result.status!==200)throw Error("Version-pinned Core read denied");
