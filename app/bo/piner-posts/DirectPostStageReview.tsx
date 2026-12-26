@@ -41,7 +41,7 @@ function ScopedReview({proof}:{proof:Proof}){
    if(latest.userId!==proof.actorId||!hasPostStagePermissions(latest.permissionKeys))throw Error("Review denied");
    ctl.signal.throwIfAborted();
    fixture=createPostPreviewSession();
-   setReady({session:fixture,navigation:postPreviewNavigation()});
+   setReady({session:fixture,navigation:postPreviewNavigation(true)});
   }).catch(()=>{if(!ctl.signal.aborted)setFailed(true);});
   return()=>{ctl.abort();fixture?.dispose();auth?.dispose();};
  },[proof.actorId,proof.centerId,proof.centerSource]);

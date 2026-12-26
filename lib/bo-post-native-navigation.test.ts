@@ -1,3 +1,4 @@
+import {postPreviewNavigation} from "../app/bo/piner-posts/post-preview-navigation";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseNativePostQuery} from "../app/bo/piner-posts/native-post-query";
@@ -26,5 +27,12 @@ test("PAP-2386 native detail URL survives fresh navigation, table return clears 
   nav.change({kind:"table",tab:"overview",query:draftQuery});
   assert.equal(url.href,origin+path+"?centerId="+C);assert.equal(nav.read().kind,"table");assert.equal(calls,3);off();
   assert.throws(()=>nav.change({kind:"detail",recordId:"POST-MOCK-001",tab:"media",query:draftQuery}));
+  const preview=postPreviewNavigation(true);
+  preview.change({kind:"detail",recordId:"POST-MOCK-001",tab:"media",query:draftQuery});
+  assert.equal(url.href,origin+path+"?centerId="+C);
+  assert.equal(postPreviewNavigation(true).read().tab,"media");
+  assert.equal(postNativeNavigation().read().kind,"table");
+  preview.change({kind:"table",tab:"overview",query:draftQuery});
+  assert.equal(preview.read().kind,"table");
  }finally{for(const [k,v] of previous)if(v)Object.defineProperty(globalThis,k,v);else Reflect.deleteProperty(globalThis,k);}
 });
