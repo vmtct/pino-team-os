@@ -168,3 +168,34 @@ export async function handleHoMissionHistoryRead(request: Request, env: HoMissio
     return respond(503, { error: { code: "HO_MISSION_CORE_UNAVAILABLE" } });
   }
 }
+
+/** PAP-3040. Founder-only Staging publication. No private content in receipts. */
+export async function handleLessonPublication(request:Request,env:HoMissionWriteEnv,missionId:string):Promise<Response>{
+ const fail=(status:number)=>respond(status,{error:{code:"LESSON_PUBLICATION_UNAVAILABLE"}});
+ const url=new URL(request.url);
+ if(env.APP_ENV!=="staging"||url.origin!=="https://"+HO_STAGING_HOSTNAME||url.search||url.hash||
+    normalizeHostname(request.headers.get("host")||"")!==HO_STAGING_HOSTNAME||!uuid.test(missionId))return fail(404);
+ const method=request.method;
+ if(method!=="GET"&&method!=="POST")return fail(405);
+ const key=request.headers.get("idempotency-key")??"";
+ if(method==="POST"&&(request.headers.get("origin")!==url.origin||
+    !/^application\/json(?:;|$)/i.test(request.headers.get("content-type")??"")||!idempotency.test(key)))return fail(400);
+ try{
+  const actor=await authorizeHoShell(request.headers,env);
+  if(!actor.userId||!actor.permissionKeys.includes("learning.mission.manage"))return fail(403);
+  const credential=await teamCredential(request,env,"BO");
+  if(credential.kind!=="password")return fail(403);
+  if(!env.PINO_CORE)return fail(503);
+  const raw=method==="POST"?await request.text():"";
+  if(raw.length>270000)return fail(413);
+  const result=await callFounderCoreWithStaffPassword(env.PINO_CORE,{
+    method,path:"learning/missions/"+missionId+"/lesson-publication",
+    ...(method==="POST"?{body:JSON.parse(raw),idempotencyKey:key}:{})
+  },credential.token);
+  return respond(result.status,result.body);
+ }catch(e){
+  if(e instanceof SyntaxError)return fail(400);
+  if(e instanceof BoShellGateError||e instanceof TeamAuthError)return fail(403);
+  return fail(503);
+ }
+}

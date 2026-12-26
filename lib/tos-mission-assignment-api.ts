@@ -42,6 +42,7 @@ export interface TosMissionAssignmentRecord {
   missionId: string;
   missionCodeSnapshot: string;
   missionNameSnapshot: string;
+  lessonAvailable?: boolean;
   missionDefinitionPathId?: string | null;
   contextKey: string;
   contextLabel: string | null;
