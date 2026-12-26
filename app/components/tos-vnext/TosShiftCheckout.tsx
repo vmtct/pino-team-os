@@ -24,7 +24,7 @@ function LegacyCheckout({session,onLock,onClosed}:CheckoutProps){
  return <><p>Xác nhận kết thúc ca {session.workDate}. Ứng dụng kiểm tra nhiệm vụ từ Core trước khi gửi yêu cầu kết thúc đúng phiên chấm công.</p>
  <p>Thiếu ảnh Check-in không ngăn kết thúc ca.</p>
  {error&&<p role="alert">{error}</p>}
- {busy&&<p role="status">Đang xác minh Check-out từ Core…</p>}
+ {busy&&<p role="status">Đang xác nhận giờ ra ca…</p>}
  <AppButton disabled={busy} onClick={()=>void confirm()}>{retry?"Thử lại Check-out":"Xác nhận Check-out"}</AppButton></>;
 }
 
@@ -59,7 +59,7 @@ function CameraCheckout({session,onLock,onClosed}:{session:TimekeepingSession;on
   {!choice&&<FrontCameraEvidenceContent key={generation} showConfirmation allowDesktopUsbCamera phase="CHECK_OUT" onChoice={choose}/>}
   {choice&&!result&&!sent&&<p role="status">{choice==="photo"?"Ảnh đã được xác nhận.":"Sẽ ghi nhận thiếu ảnh và lý do; có thể bổ sung sau."}</p>}
   {error&&<p role="alert">{error}</p>}
-  {busy&&<p role="status">Đang xác minh Check-out và bằng chứng từ Core…</p>}
+  {busy&&<p role="status">Đang xác nhận giờ ra ca và ảnh…</p>}
   {result&&<><p role="status">Core đã xác nhận Check-out.</p><p role="status">{result.status==="BOUND"?"Ảnh đã được xác minh.":result.status==="MISSING_EVIDENCE"?"Đã ghi nhận thiếu bằng chứng.":result.status==="DELETED"?"Ảnh đã hết thời hạn lưu trữ.":"Audit bằng chứng chưa xác nhận; cần thử lại."}</p></>}
   {choice&&!busy&&!sent&&!result&&<AppButton variant="secondary" onClick={retake}>Chụp lại</AppButton>}
   {choice&&!busy&&(!done||choice==="photo"&&result?.status==="MISSING_EVIDENCE")&&<AppButton onClick={()=>void confirm()}>{sent||result?"Thử lại yêu cầu hiện tại":"Xác nhận Check-out"}</AppButton>}

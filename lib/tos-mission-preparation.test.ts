@@ -4,7 +4,9 @@ import {readFileSync} from "node:fs";
 const component=(name:string)=>readFileSync("app/components/tos-vnext/"+name+".tsx","utf8");
 test("PAP-2999 preparation uses selected day and rejects mismatched center/day",()=>{
  const source=component("MissionPreparation");
- assert.match(source,/loadClassroomV4\(centerId,date,label,early/);
+ assert.match(source,/loadClassroomV4\(centerId,date,"Nhân sự",early/);
+ assert.ok(source.includes("staffLabel:label"));
+ assert.ok(source.includes("[centerId,date,readDay]"));
  assert.ok(readFileSync("lib/tos-classroom-v4-reader.ts","utf8").includes("day.centerId!==centerId||day.localDate!==localDate"));
  assert.ok(source.includes('c.id===c.runningClassId+":"+date'));
  assert.ok(component("ClassroomLearner").includes("localDate:model.today,runningClassId:group.runningClassId,teachingContextKey:group.id"));

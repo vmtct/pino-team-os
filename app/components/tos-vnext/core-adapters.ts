@@ -32,7 +32,7 @@ export const TOS_BACKEND_MATRIX=[
 export class TosVNextScopeError extends Error {
  constructor(message="Cơ sở này không thuộc phạm vi được cấp quyền."){super(message);this.name="TosVNextScopeError"}
 }
-// Only the exact Core response from the initial Home or Today render can cross this handoff.
+// Only the exact Core response from the initial Home or Shift render can cross this handoff.
 const initialContexts=new WeakMap<object,{context:WorkforceContext,at:number}>();
 export async function staffContext(initialStaffRead=false):Promise<WorkforceContext>{
  const context=(await workforceApi.context()).data;
@@ -64,7 +64,7 @@ async function settleShiftRead<T>(read:Promise<T>,failFast:boolean):Promise<Prom
   return {status:"rejected",reason};
  }
 }
-export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,scope:"home"|"today"|"full"="full"):Promise<{
+export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,scope:"home"|"today"|"calendar"|"hours"|"full"="full"):Promise<{
  context:WorkforceContext;
  assignments:Assignment[];
  current:TimekeepingSession|null;
@@ -73,7 +73,7 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  dailyIncome:OwnDailyIncomePage|null;
  warnings:TosVNextShiftReadWarnings;
 }>{
- const initial=(scope==="home"||scope==="today")&&progress?takeInitialContext(progress.expectedStaff):undefined;
+ const initial=progress?takeInitialContext(progress.expectedStaff):undefined;
  const context=initial??await staffContext();
  assertOwnCenter(context,centerId);
  if(progress&&(context.founderMode||!context.staffMemberId||context.userId!==progress.expectedStaff.userId||context.staffMemberId!==progress.expectedStaff.staffMemberId))throw new TosVNextScopeError();
@@ -84,8 +84,8 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  const failFast=Boolean(progress);
  const [current,history,income,dailyIncome]=await Promise.all([
   settleShiftRead(workforceApi.currentTimekeeping(centerId),failFast),
-  settleShiftRead(scope==="home"?Promise.resolve(null):workforceApi.history({centerId,startDate:fromDate,endDate:toDate}),failFast),
-  settleShiftRead(scope==="home"?Promise.resolve(null):ownIncome(centerId,20,0),failFast),
+  settleShiftRead(scope==="home"||scope==="calendar"?Promise.resolve(null):workforceApi.history({centerId,startDate:fromDate,endDate:toDate}),failFast),
+  settleShiftRead(scope==="home"||scope==="calendar"||scope==="hours"?Promise.resolve(null):ownIncome(centerId,20,0),failFast),
   settleShiftRead(scope==="full"&&localDate?ownDailyIncome(centerId,localDate.slice(0,8)+"01",localDate):Promise.resolve(null),failFast)
  ]);
  // Session expiry invalidates the entire read. A 403 can instead mean

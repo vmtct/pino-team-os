@@ -3,6 +3,7 @@
  * Explicit skip or verified Checklist opening + guarded Staging-only writer; Production OFF.
  * No fake opening, MissionResult, media receipt or local-only Diary truth.
  */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createV18bApiTransport,V18bCoreError,type V18bEligibleMissionsRead,type V18bEligibleMissionsInput,type V18bPathDiary,type V18bDiaryMissionLink} from "@/lib/tos-classroom-v18b-api";
 import {prepareDiarySubmission,prepareSpecialtyDiarySubmission} from "@/lib/tos-diary-submit-preflight";
@@ -501,9 +502,9 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}
   </section>}
   {permitted&&<fieldset className={styles.missions} disabled={current.phase!=="ready"||formLocked}>
    <legend>Nhiệm vụ đang làm có thể ghi Nhật ký <span aria-hidden="true">*</span></legend>
-   {current.phase==="idle"||current.phase==="loading"?<p role="status">Đang xác nhận Mission từ Core…</p>:
+   {current.phase==="idle"||current.phase==="loading"?<TosReadSkeleton label="Đang tải nhiệm vụ" shape="card"/>:
     current.phase==="error"?<p role="alert">{current.message}</p>:
-    checkingActiveMissions?<p role="status">Đang kiểm tra nhiệm vụ đang làm…</p>:
+    checkingActiveMissions?<TosReadSkeleton label="Đang kiểm tra nhiệm vụ" shape="line"/>:
     activeMissions.length===0?<p role="status">Học viên chưa có nhiệm vụ đang làm.</p>:
     <div className={styles.choices}>{activeMissions.map(m=><div key={m.missionId} className={styles.choice}>
      <label><input type="checkbox" checked={missionIds.includes(m.missionId)} onChange={e=>toggleMission(m.missionId,e.target.checked)}/>
@@ -522,7 +523,7 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}
        "Chưa xác minh C1; không tự gửi lại":!m.assignmentId?
        "Chưa có Assignment hợp lệ":completionStatus[m.missionId]==="IN_PROGRESS"?
        "Ghi C1 sau khi Nhật ký được Core xác minh":
-       "Đang đọc trạng thái C1 từ Core"}</small>
+       <TosReadSkeleton label="Đang kiểm tra hoàn tất" shape="line"/>}</small>
      </label>}
     </div>)}</div>}
    {eligibility?.hasMore&&<p className={styles.hint}>Danh sách chưa đầy đủ; chưa cho phép gửi.</p>}
@@ -589,7 +590,7 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}
   </div>}
   {closeReceipt&&<div role="status" aria-live="polite"
    className={closeReceipt.state==="CLOSED_VERIFIED"?styles.receiptSuccess:styles.receiptPending}>
-   <strong>{closeReceipt.state==="CLOSED_VERIFIED"?"Đã gửi":"Đang chờ Core xác nhận"}</strong>
+   <strong>{closeReceipt.state==="CLOSED_VERIFIED"?"Đã gửi":"Đang chờ xác nhận"}</strong>
    <p>{closeReceipt.state==="CLOSED_VERIFIED"?"Core đã xác nhận Nhật ký ở trạng thái Submitted.":
     closeReceipt.errorMessage??"Chưa xác minh được kết quả gửi. Giữ nguyên Diary để đối soát."}</p>
    {closeReceipt.diary&&<small>Diary ID: {closeReceipt.diary.id}</small>}

@@ -19,5 +19,17 @@ test("legacy page uses real server gate before redirect and canonical Home opens
  const integration=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
  assert.ok(page.indexOf("actor=await authorizeTosV4Staging")<page.indexOf("redirect(destination)"));
  assert.match(page,/incoming.get\("host"\)===TOS_STAGING_RETURN_HOST&&actor.founderMode!==true/);
- assert.match(integration,/canonicalEntry&&next==="shift"\)\{window.location.assign\(tosVNextScopedHref\("\/tos\/shift\/today",centerId\)\)/);
+ assert.match(integration,/canonicalEntry&&next==="shift"\)\{router.push\(tosVNextScopedHref\("\/tos\/shift\/today",centerId\)\)/);
+});
+
+test("PAP-3039 route changes keep Center scope and reset the screen without a document reload",()=>{
+ const ui=readFileSync("app/prototype/tos-vnext-integration/TosVNextIntegrationClient.tsx","utf8");
+ const page=readFileSync("app/tos/[[...segments]]/page.tsx","utf8");
+ for(const destination of ['"/tos/shift/today"','"/tos/classroom"','path']){
+  assert.ok(ui.includes('router.push(tosVNextScopedHref('+destination+',centerId))'));
+ }
+ assert.ok(ui.includes('router.push(tosVNextScopedHref("/tos",centerId||null))'));
+ assert.ok(ui.includes('if(interactionHeld.current||id===initialShiftTab)return'));
+ assert.ok(page.includes('key={tosVNextScopedHref(entry.route.path,entry.centerId)}'));
+ assert.ok(ui.includes('if(loading&&canonicalEntry&&(app==="shift"||app==="classroom"))'));
 });

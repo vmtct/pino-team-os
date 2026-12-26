@@ -292,3 +292,33 @@ test("PAP-938 Today uses the initial identity once and rechecks Center on refres
   assert.equal(mock.calls.filter(c=>c.url==="/api/workforce/context").length,2);
  }finally{mock.restore()}
 });
+
+test("PAP-3039 full Shift uses the exact initial identity once and rejects a revoked Center on refresh",async()=>{
+ let revoked=false;
+ const mock=mockFetch(url=>revoked&&url==="/api/workforce/context"?{data:{...ctx,centers:[]}}:backend(url));
+ try{
+  const expectedStaff=await staffContext(true);
+  const read=()=>shiftReadModel("center-1","2026-10-01","2026-11-06","2026-10-23",{expectedStaff,onSchedule(){}}, "full");
+  assert.equal((await read()).current?.id,"t1");
+  assert.equal(mock.calls.filter(c=>c.url==="/api/workforce/context").length,1);
+  revoked=true;
+  await assert.rejects(read(),TosVNextScopeError);
+  assert.equal(mock.calls.filter(c=>c.url==="/api/workforce/context").length,2);
+  assert.equal(mock.calls.filter(c=>c.url.includes("/schedule?")).length,1);
+ }finally{mock.restore()}
+});
+
+for(const tab of ["calendar","hours"] as const){
+ test("PAP-3039 "+tab+" omits payroll and fetches only visible history",async()=>{
+  const mock=mockFetch(url=>backend(url));
+  try{
+   const expectedStaff=await staffContext(true);
+   const model=await shiftReadModel("center-1","2026-10-01","2026-11-06","2026-10-23",{expectedStaff,onSchedule(){}},tab);
+   assert.equal(model.current?.id,"t1");
+   assert.equal(model.assignments.length,1);
+   assert.equal(mock.calls.some(c=>c.url.includes("payroll")),false);
+   assert.equal(mock.calls.filter(c=>c.url.includes("/history?")).length,tab==="hours"?1:0);
+   assert.equal(mock.calls.filter(c=>c.url.endsWith("/context")).length,1);
+  }finally{mock.restore()}
+ });
+}

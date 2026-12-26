@@ -2,6 +2,7 @@
 /** PAP-1488 / PAP-1676: approved TOS Classroom Nhiệm Vụ tab,
  * Core Assignment IDs (not Diary child records). Approved card and sheet CSS only.
  */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useClassroomBack} from "./useClassroomBack";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
@@ -174,8 +175,8 @@ export default function MissionAssignmentTab({
         Thêm
       </button>
     </div>
-    {read.state==="LOADING"&&<p role="status" className={styles.empty}
-      data-tos-slot={slot(styles.empty)}>Đang tải nhiệm vụ đã giao…</p>}
+    {read.state==="LOADING"&&<p className={styles.empty}
+      data-tos-slot={slot(styles.empty)}><TosReadSkeleton label="Đang tải nhiệm vụ đã giao" shape="list"/></p>}
     {read.state==="UNAVAILABLE"&&<p role="alert" className={styles.empty}
       data-tos-slot={slot(styles.empty)}>{missionTabReadMessage(read.error)}</p>}
     {read.state==="UNAVAILABLE"&&<button type="button" className={styles.missionReadRetry}
@@ -256,9 +257,7 @@ export default function MissionAssignmentTab({
         {editor.old&&<p className={styles.smallMuted} data-tos-slot={slot(styles.smallMuted)}>
           Thay {editor.old.missionCodeSnapshot} · {editor.old.missionNameSnapshot} của {studentName}.
         </p>}
-        {!editor.old&&createGate==="loading"&&<p role="status">
-          Đang kiểm tra nhiệm vụ chưa hoàn thành…
-        </p>}
+        {!editor.old&&createGate==="loading"&&<TosReadSkeleton label="Đang kiểm tra nhiệm vụ" shape="line"/>}
         {!editor.old&&createGate==="unfinished"&&<div role="status"
           className={styles.missionReadError}>
           <strong>Còn nhiệm vụ chưa hoàn thành</strong>{preparing&&<p>Đóng cửa sổ để xem giáo án hiện tại hoặc chọn buổi khác để giao bài.</p>}
@@ -268,7 +267,7 @@ export default function MissionAssignmentTab({
           Chưa xác minh được trạng thái nhiệm vụ. Vui lòng đóng và mở lại.
         </p>}
         {(!!editor.old||createGate==="clear")&&<>
-        {choices.phase==="loading"&&<p role="status">Đang tải Mission đủ điều kiện…</p>}
+        {choices.phase==="loading"&&<TosReadSkeleton label="Đang tải nhiệm vụ hợp lệ" shape="list"/>}
         {choices.phase==="error"&&<p role="alert">
           Chưa tải được Mission đủ điều kiện từ Core. Vui lòng đóng và thử lại.
         </p>}
