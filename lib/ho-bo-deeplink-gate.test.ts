@@ -30,7 +30,7 @@ const hoPaths=[
  "/ho/system/audit","/ho/system/tdd-reference","/ho/language-mappings",
 ];
 const boPaths=[
- "/bo/missions","/bo/parents","/bo/workforce/staffs","/bo/bills","/bo/workforce-shift-plans","/bo/workforce-availability",
+ "/bo/training-results","/bo/missions","/bo/parents","/bo/workforce/staffs","/bo/bills","/bo/workforce-shift-plans","/bo/workforce-availability",
  "/bo/workforce-assignments","/bo/workforce/timekeeping","/bo/payroll-periods","/bo/payroll-daily","/bo/payroll-exceptions",
  "/bo/pinoria-avatars","/bo/afterschool-accounts","/bo/open-studio-passes","/bo/classroom-diaries",
  "/bo/piner-posts","/bo/sales/leads","/bo/guests","/bo/mytime-workshops","/bo/enrollments",
