@@ -30,6 +30,8 @@ function fixture(run) {
     write(file,file===policy?content.replace(/\r\n/g,"\n").replace('  "/bo/workforce/timekeeping",\n',"").replace('  "/bo/payroll-daily",\n',"").replace('  "/bo/payroll-exceptions",\n',"").replace('  "/bo/pinoria-avatars",\n',"").replace('  "/bo/afterschool-accounts",\n',"").replace('  "/bo/open-studio-passes",\n',"")
       .replace(/\s*"\/bo\/classroom-diaries",\r?\n/,"\n").replace('  "/bo/bills",\n',"").replace('  "/bo/missions",\n',"").replace('  "/bo/tvs",\n',"").replace('  "/bo/opening-evidence",\n',"").replace('  "/bo/piner-posts",\n',"").replace('  "/bo/sales/leads",\n',"").replace('  "/bo/pinoria-wish-events",\n',"").replace('  "/bo/mytime-guests",\n',"").replace('  "/bo/guests",\n',"").replace('  "/bo/mytime-workshops",\n',"").replace('  "/bo/enrollments",\n',"").replace('  "/bo/running-classes",\n',"").replace('  "/bo/parents",\n',"").replace('  "/bo/workforce/staffs",\n',""):content);
   }
+  const resultsPage="app/bo/training-results/page.tsx";
+  write(resultsPage,fs.readFileSync(path.join(repo,resultsPage),"utf8"));
   try { return run({ root, read, write }); }
   finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
@@ -381,4 +383,12 @@ test("PAP-1612 native Timekeeping is exact and requires actual scope proof",()=>
  }
  write(policy,read(policy).replace('"/bo/workforce/timekeeping",','"/bo/workforce/timekeeping/other",'));
  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"),/literal Set of BO route strings/);
+}));
+
+test("PAP-3046 BO Manager training results require a real read-only Detail page",()=>fixture(({root,read,write})=>{
+  const page="app/bo/training-results/page.tsx";
+  write(page,read(page).replace("<DetailFrame ","<OtherFrame "));
+  assert.ok(verifyBoStagingRoutePolicy(root).issues.includes("Invalid read-only Academy results route"));
+  fs.unlinkSync(path.join(root,page));
+  assert.ok(verifyBoStagingRoutePolicy(root).issues.includes("Invalid read-only Academy results route"));
 }));
