@@ -53,9 +53,32 @@ export default function MissionAssignmentTab({
   const {centerId,localDate,runningClassId,teachingContextKey,pathProgramId}=scope;
   const nativeCard=(missionId:string,status:string)=>(!readOnly||historical)&&!providedLessonSource&&status==="ASSIGNED"&&typeof window!=="undefined"&&publishedLesson(window.location.host,missionId);
   const groups=read.state==="READY"||read.state==="EMPTY"?selectedGroups(read.groups,selectedStudentId):[];
+  // One selected learner and one assigned lesson only; never persist private content.
+  const warm=useRef<{key:string;until:number;value:ReturnType<LessonReaderSource>}|null>(null);
+  const candidate=preparing&&selectedStudentId&&groups.length===1?groups[0].cards.find(c=>nativeCard(c.missionId,c.status)):undefined;
+  const warmRef=candidate&&selectedStudentId?JSON.stringify({centerId,localDate,runningClassId,teachingContextKey,missionId:candidate.missionId,name:candidate.missionNameSnapshot,studentId:selectedStudentId,assignmentId:candidate.assignmentId}):"";
+  useEffect(()=>{
+    if(!warmRef)return;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>{
+      const value=readPublishedLesson(JSON.parse(warmRef),controller.signal);
+      warm.current={key:warmRef,until:Date.now()+15000,value};
+      void value.catch(()=>{if(warm.current?.value===value)warm.current=null});
+    },200);
+    const expire=setTimeout(()=>{warm.current=null},15500);
+    return ()=>{clearTimeout(timer);clearTimeout(expire);controller.abort();warm.current=null};
+  },[warmRef]);
   const activeSource=lesson?.assignmentId&&groups.some(g=>g.studentId===lesson.studentId&&g.cards.some(c=>c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)))?readPublishedLesson:lessonReaderSource;
   const count=read.state==="READY"||read.state==="EMPTY"?
     groups.reduce((n,g)=>n+g.cards.length,0):"—";
+  const reader=useCallback<LessonReaderSource>((ref,signal)=>{
+    const entry=warm.current;
+    if(activeSource===readPublishedLesson&&entry&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()){
+      warm.current=null;
+      return entry.value;
+    }
+    return activeSource?activeSource(ref,signal):Promise.resolve(null);
+  },[activeSource]);
   const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
     groups.length>0;
   useEffect(()=>startMissionAssignmentTabRead({
@@ -283,6 +306,6 @@ export default function MissionAssignmentTab({
         </div></>}
       </section>
     </AppModalRoot>}
-    {lesson&&activeSource&&<LessonReader lesson={lesson} source={activeSource} onBack={()=>history.back()}/>}
+    {lesson&&activeSource&&<LessonReader lesson={lesson} source={reader} onBack={()=>history.back()}/>}
   </>;
 }

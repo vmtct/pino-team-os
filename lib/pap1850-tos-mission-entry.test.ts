@@ -24,8 +24,9 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
  assert.ok(m.includes("g.studentId===lesson.studentId"));
  assert.ok(m.includes("c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)"));
  assert.ok(m.includes("?readPublishedLesson:lessonReaderSource"));
- assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{activeSource\}\s+onBack=\{\(\)=>history\.back\(\)\}/);
+ assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{reader\}\s+onBack=\{\(\)=>history\.back\(\)\}/);
  assert.ok(m.includes("useClassroomBack(!!lesson,()=>setLesson(null))"));
+ assert.ok(m.includes("activeSource===readPublishedLesson&&entry&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()"));
  const historyHook=source("useClassroomBack.ts");
  assert.ok(historyHook.includes('window.addEventListener("popstate",back)'));
  assert.ok(historyHook.includes("event.state?.classroomEntry!==previous.current"));

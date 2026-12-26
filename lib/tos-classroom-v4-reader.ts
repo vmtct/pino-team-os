@@ -11,11 +11,28 @@ export function classroomReadErrorMessage(status:unknown):string {
  }
 }
 /** A successful but mismatched response must never be rendered as an authorized classroom. */
-export async function loadClassroomV4(centerId:string,localDate:string,staffLabel:string){
- const day=await tosClassroomV18bApi.today(centerId,localDate);
+type Preview=(model:ReturnType<typeof classroomV4ReadModel>)=>void;
+type DayRequest=ReturnType<typeof tosClassroomV18bApi.today>;
+export function classroomDayWindow(centerId:string){
+ const pending=new Map<string,{at:number;day:DayRequest}>();
+ return (date:string)=>{
+  const now=Date.now();
+  for(const [key,value] of pending)if(now-value.at>15000)pending.delete(key);
+  const hit=pending.get(date);
+  if(hit)return hit.day;
+  if(pending.size>=5)pending.delete(pending.keys().next().value!);
+  const day=tosClassroomV18bApi.today(centerId,date);
+  pending.set(date,{at:now,day});
+  void day.catch(()=>{if(pending.get(date)?.day===day)pending.delete(date)});
+  return day;
+ };
+}
+export async function loadClassroomV4(centerId:string,localDate:string,staffLabel:string,preview?:Preview,request?:DayRequest){
+ const day=await (request??tosClassroomV18bApi.today(centerId,localDate));
  if(day.centerId!==centerId||day.localDate!==localDate||!Array.isArray(day.occurrences))throw new V18bCoreError(502,"CLASSROOM_SCOPE_RESPONSE_MISMATCH","Dữ liệu lớp học không khớp cơ sở hoặc ngày được chọn.");
  const model=classroomV4ReadModel(day,staffLabel);
  model.diaryOccurrenceReadState={};
+ if(preview)preview(classroomV4ReadModel(day,staffLabel));
  const loadPaths=async()=>{
   const missingLabels=model.classes.filter(classroom=>classroom.path==="—");
   if(!missingLabels.length)return;
