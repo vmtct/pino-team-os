@@ -1,0 +1,33 @@
+name: Isolated candidate validation
+on:
+  pull_request:
+    paths: ['worker.candidate.mjs', 'candidate-check.mjs', '.github/workflows/candidate-check.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build application once
+        run: |
+          set -euo pipefail
+          test -z "${NEXT_PUBLIC_PINO_DIARY_STAGING_WRITE:-}"
+          node scripts/pap2995-team-only-build.mjs --export-release
+          npm ci --no-fund --no-audit
+      - name: Offline bundle and loopback validation
+        run: |
+          set -euo pipefail
+          test -z "${CLOUDFLARE_API_TOKEN:-}"
+          echo '{"name":"offline-candidate","main":"worker.candidate.mjs","compatibility_date":"2026-08-11","compatibility_flags":["nodejs_compat"],"workers_dev":false,"preview_urls":false}' > isolated.json
+          ./node_modules/.bin/wrangler deploy --dry-run --config isolated.json --outdir "$RUNNER_TEMP/candidate"
+          node candidate-check.mjs team "$RUNNER_TEMP/candidate"
