@@ -30,8 +30,9 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,selectedStudentId,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
+  scope,selectedStudentId,renderOverview,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
 }:{scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;historical?:boolean;readOnly?:boolean;visible?:boolean;
+  renderOverview?:(cards:readonly TosMissionAssignmentCard[])=>React.ReactNode;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
   const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
   const lessonReaderSource=providedLessonSource??reviewSource;
@@ -64,22 +65,24 @@ export default function MissionAssignmentTab({
     const timer=setTimeout(()=>{
       const value=readPublishedLesson(JSON.parse(warmRef),controller.signal);
       warm.current={key:warmRef,until:Date.now()+15000,value};
-      void value.catch(()=>{if(warm.current?.value===value)warm.current=null});
+      const discard=()=>{if(warm.current?.value===value)warm.current=null};
+      void value.then(result=>{if(!result)discard()},discard);
     },200);
     const expire=setTimeout(()=>{warm.current=null},15500);
-    return ()=>{clearTimeout(timer);clearTimeout(expire);controller.abort();warm.current=null};
+    const clearHidden=()=>{if(document.hidden){clearTimeout(timer);warm.current=null}};
+    document.addEventListener("visibilitychange",clearHidden);
+    return ()=>{document.removeEventListener("visibilitychange",clearHidden);clearTimeout(timer);clearTimeout(expire);controller.abort();warm.current=null};
   },[warmRef]);
   const activeSource=lesson?.assignmentId&&groups.some(g=>g.studentId===lesson.studentId&&g.cards.some(c=>c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c)))?readPublishedLesson:lessonReaderSource;
   const count=read.state==="READY"||read.state==="EMPTY"?
     groups.reduce((n,g)=>n+g.cards.length,0):"—";
   const reader=useCallback<LessonReaderSource>((ref,signal)=>{
     const entry=warm.current;
-    if(activeSource===readPublishedLesson&&entry&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()){
-      warm.current=null;
+    if(activeSource===readPublishedLesson&&entry&&entry.key===warmRef&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()){
       return entry.value;
     }
     return activeSource?activeSource(ref,signal):Promise.resolve(null);
-  },[activeSource]);
+  },[activeSource,warmRef]);
   const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
     groups.length>0;
   useEffect(()=>startMissionAssignmentTabRead({
@@ -165,7 +168,7 @@ export default function MissionAssignmentTab({
     }finally{submitting.current=false;setBusy(false)}
   };
   const studentName=editor?groups.find(g=>g.studentId===editor.studentId)?.studentName:"";
-  return <><section hidden={!visible} role={visible?"tabpanel":undefined} id="tos-classroom-panel-missions"
+  return <>{selectedStudentId&&renderOverview?.(groups.find(g=>g.studentId===selectedStudentId)?.cards??[])}<section hidden={!visible} role={visible?"tabpanel":undefined} id="tos-classroom-panel-missions"
     aria-labelledby={selectedStudentId?"learner-tab-1":"tos-classroom-tab-missions"} aria-busy={read.state==="LOADING"}>
     <div className={styles.sectionHead} data-tos-slot={slot(styles.sectionHead)}>
       <div><h2>Nhiệm vụ {preparing?localDate.split("-").reverse().join("/"):"hôm nay"} ({count})</h2></div>

@@ -21,7 +21,7 @@ test("PAP-2999 future preparation keeps operations out and disables swap",()=>{
  assert.ok(source.includes("historical={historical}"));
  assert.ok(component("ClassroomLearner").includes("readOnly={historical}"));
  assert.match(source,/<ClassroomLearner key=\{current.id\}/);
- assert.match(component("ClassroomLearner"),/<MissionAssignmentTab visible={tab===1} key=\{student.id\} preparing/);
+ assert.ok(component("ClassroomLearner").includes("<MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing"));
  assert.doesNotMatch(source+component("ClassroomLearner"),/ClassroomV4Presentation|addClassroomStudent|DiaryCapturePanel/);
  assert.match(component("MissionAssignmentTab"),/disabled=\{preparing\|\|!canWrite\}/);
 });
