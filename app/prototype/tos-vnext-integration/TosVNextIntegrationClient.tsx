@@ -43,12 +43,13 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
+import {classroomStaff} from "@/lib/classroom-staff-handoff";
 import {prepareClassDay} from "@/lib/classroom-entry-window";
 const TosVNextClassroom=dynamic(()=>import("@/app/components/tos-vnext/TosVNextClassroom").then(m=>m.TosVNextClassroom),{loading:()=> <TosReadSkeleton label="Đang mở lớp học" shape="list"/>});
 const TosVNextReception=dynamic(()=>import("@/app/components/tos-vnext/TosVNextReception").then(m=>m.TosVNextReception),{loading:()=> <TosReadSkeleton label="Đang mở tiếp tân" shape="list"/>});
 const TosVNextStation=dynamic(()=>import("@/app/components/tos-vnext/TosVNextStation").then(m=>m.TosVNextStation),{loading:()=> <TosReadSkeleton label="Đang mở trạm" shape="list"/>});
 
-export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,unscheduledReview=false}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean}={}){
+export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,classActor,runtimeProof,unscheduledReview=false}:{classActor?:{userId:string;staffMemberId:string;centerId:string};progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean}={}){
  const router=useRouter();
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
  const [profileLabel,setProfileLabel]=useState<string|null>(null);
@@ -105,6 +106,11 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   const media=window.matchMedia("(min-width:1024px)");
   const fn=()=>setDesktop(media.matches);fn();media.addEventListener("change",fn);
   let valid=true;
+  const handed=classActor&&canonicalEntry?.route.app==="classroom"&&canonicalEntry.centerId===classActor.centerId?classroomStaff.take(classActor):undefined;
+  if(handed&&classActor){
+   setCtx(handed);setCenterId(classActor.centerId);setLoading(false);
+   return()=>{valid=false;media.removeEventListener("change",fn)};
+  }
   void workforceApi.profile().then(value=>{if(valid)setProfileLabel(value.data.displayLabel)}).catch(()=>{});
   void staffContext(progressiveHome&&(canonicalEntry?.route.app==="home"||
    canonicalEntry?.route.app==="shift")).then(value=>{
@@ -139,7 +145,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   if(!ctx?.staffMemberId||ctx.founderMode||!centerId||loading||app!=="home"||canonicalEntry?.route.app!=="home"||
     !canOpenVNextApp("classroom",{authenticated:true,centerReady:true,desktop}))return;
   let active=true;
-  router.prefetch(tosVNextScopedHref("/tos/classroom",centerId));
+  // Keep route authorization fresh on click. Only warm code and the scoped day.
   void import("@/app/components/tos-vnext/TosVNextClassroom").catch(()=>{});
   void import("@/lib/tos-classroom-v18b-api").then(({tosClassroomV18bApi:api})=>{
    if(active)prepareClassDay(ctx.userId,centerId,fromDate,()=>api.today(centerId,fromDate));
@@ -206,6 +212,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
   }
   if(canonicalEntry&&next==="shift"){router.push(tosVNextScopedHref("/tos/shift/today",centerId));return}
   if(canonicalEntry&&next==="classroom"&&!ctx.founderMode){
+   classroomStaff.offer(ctx,centerId);
    if(ctx.staffMemberId)void import("@/lib/tos-classroom-v18b-api").then(({tosClassroomV18bApi:api})=>prepareClassDay(ctx.userId,centerId,fromDate,()=>api.today(centerId,fromDate))).catch(()=>{});
    router.push(tosVNextScopedHref("/tos/classroom",centerId));return}
   setApp(next);setError("");

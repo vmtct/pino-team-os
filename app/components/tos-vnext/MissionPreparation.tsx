@@ -25,7 +25,7 @@ export default function MissionPreparation({centerId,today,label,children,onDeta
    for(const day of classDays(date).filter((_,i)=>i===1||i===3)){
     if(day.iso!==today)void readDay(day.iso);
    }
-  },500);
+  },100);
   return ()=>clearTimeout(timer);
  },[readDay,date,today]);
  return <div className={rail.viewport}>

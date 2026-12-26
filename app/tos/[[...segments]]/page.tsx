@@ -55,6 +55,7 @@ export default async function TosCanonicalPage({params,searchParams}:{
  const returnTo=incoming.get("host")===TOS_STAGING_RETURN_HOST?tosVNextScopedHref(entry.route.path,entry.centerId):null;
  let checklistProof:Awaited<ReturnType<typeof authorizeTosChecklistStage>>|null=null;
  let cameraProof:Awaited<ReturnType<typeof authorizeTosCameraStageReview>>|null=null;
+ let classActor: {userId:string;staffMemberId:string;centerId:string}|undefined;
  let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
  let giftProof:NativeGiftStageProof|undefined;
  let unscheduledReview=false;
@@ -65,6 +66,9 @@ export default async function TosCanonicalPage({params,searchParams}:{
 
   const actor=await authorizeTosV4Staging(incoming,env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
+  if(entry.route.app==="classroom"&&entry.route.path==="/tos/classroom"&&entry.centerId&&actor.founderMode!==true&&typeof actor.userId==="string"&&typeof actor.staffMemberId==="string"&&actor.staffMemberId){
+   classActor={userId:actor.userId,staffMemberId:actor.staffMemberId,centerId:entry.centerId};
+  }
   // Exact server-configured synthetic M1B review, no URL toggle or ordinary classroom change.
   if(pathwayReviewCandidate(configuredPathwayReview(env),pathname,incoming.get("host")??"",entry.centerId,actor)&&entry.centerId){
    pathwayProof=await authorizePathwayReview(incoming,env,entry.centerId,pathname);
@@ -105,5 +109,5 @@ export default async function TosCanonicalPage({params,searchParams}:{
  if(pathwayProof)return <TosPathwayStageReview key={pathname} classContext={pathwayProof} assignedLessons={assignedLessons}/>;
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
- return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
+ return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} classActor={classActor} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
 }
