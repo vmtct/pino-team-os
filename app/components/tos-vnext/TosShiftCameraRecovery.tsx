@@ -1,4 +1,5 @@
 "use client";
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useRef,useState} from "react";
 import {FrontCameraEvidenceContent} from "@/app/check-in/FrontCameraEvidence";
 import {AppButton,AppSheet} from "../tos-ds";
@@ -34,11 +35,11 @@ export function TosShiftCameraRecovery({session,onLock,phase="CHECK_IN"}:{sessio
   finally{running.current=false;setBusy(false);}
  }
  return <>
-  {loading?<p role="status">Đang kiểm tra bằng chứng ảnh…</p>:state?<p role="status">{state.photoEvidenceStatus==="BOUND"?"Ảnh đã được xác minh.":state.photoEvidenceStatus==="DELETED"?"Ảnh đã hết thời hạn lưu trữ.":"Thiếu bằng chứng ảnh."}</p>:<><p role="alert">{error}</p><AppButton variant="secondary" disabled={open||busy||pending} onClick={refresh}>Kiểm tra lại</AppButton></>}
+  {loading?<TosReadSkeleton label="Đang kiểm tra ảnh" shape="line"/>:state?<p role="status">{state.photoEvidenceStatus==="BOUND"?"Ảnh đã được xác minh.":state.photoEvidenceStatus==="DELETED"?"Ảnh đã hết thời hạn lưu trữ.":"Thiếu bằng chứng ảnh."}</p>:<><p role="alert">{error}</p><AppButton variant="secondary" disabled={open||busy||pending} onClick={refresh}>Kiểm tra lại</AppButton></>}
   {state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&!open&&<AppButton variant="secondary" onClick={()=>{setError("");setOpen(true);}}>Bổ sung ảnh{phase==="CHECK_OUT"?" Check-out":""}</AppButton>}
   {open&&<AppSheet title={"Chụp bằng chứng "+label} onClose={close}>
    {!started&&state?.photoEvidenceStatus==="MISSING_EVIDENCE"&&<FrontCameraEvidenceContent showConfirmation allowDesktopUsbCamera allowFallback={false} phase={phase} onChoice={choice=>void submit(choice)}/>}
-   {busy&&<p role="status">Đang xác minh bằng chứng từ Core…</p>}
+   {busy&&<p role="status">Đang xác nhận ảnh chấm công…</p>}
    {error&&<p role="alert">{error}</p>}
    {started&&!busy&&hasAttempt&&(pending||state?.photoEvidenceStatus==="MISSING_EVIDENCE")&&<AppButton onClick={()=>void submit()}>Thử lại ảnh hiện tại</AppButton>}
    {started&&!busy&&!pending&&<AppButton variant="secondary" onClick={close}>Hoàn tất</AppButton>}

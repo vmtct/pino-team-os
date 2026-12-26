@@ -105,5 +105,5 @@ export default async function TosCanonicalPage({params,searchParams}:{
  if(pathwayProof)return <TosPathwayStageReview key={pathname} classContext={pathwayProof} assignedLessons={assignedLessons}/>;
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
- return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview}/>;
+ return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
 }

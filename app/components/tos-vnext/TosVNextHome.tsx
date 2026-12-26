@@ -4,6 +4,7 @@
  * layout rather than copying prototype-only CSS. Core owns all permissions.
  * The caller must enforce app access again before routing/opening a feature.
  */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useRef,useState} from "react";
 import type {Assignment} from "@/lib/workforce-api";
 import {shortDisplayName} from "@/lib/display-name";
@@ -89,10 +90,10 @@ export function TosVNextHome({profileLabel,centerName,authorizedCenters,selected
     aria-label={busy||!allowed("shift")?"Chưa xác minh tài khoản hoặc cơ sở":"Mở Ca Làm"}
     onClick={()=>onOpen("shift")}>
     <span className={home.shiftTopline}><span className={home.statusDot}/>
-     <strong>{founderMode?"Founder · Giám sát TOS":scheduleLoading?"Đang tải ca":nextAssignment?"Ca được phân công":"Chưa có ca sắp tới"}</strong>
+     <strong>{founderMode?"Founder · Giám sát TOS":busy||scheduleLoading?<TosReadSkeleton label="Đang tải ca" shape="line"/>:nextAssignment?"Ca được phân công":"Chưa có ca sắp tới"}</strong>
      <b className={home.shiftTime}>{shiftText}</b><span className={home.shiftChevron}>›</span>
     </span>
-    <span className={home.shiftPlace}>⌖ &nbsp; {centerName||"Chưa xác định trung tâm"}
+    <span className={home.shiftPlace}>{busy&&!centerName?<TosReadSkeleton label="Đang tải cơ sở" shape="line"/>:<>⌖ &nbsp; {centerName||"Chưa xác định trung tâm"}</>}
      {nextAssignment&&<><span className={home.separator}>·</span>{nextAssignment.shift?.displayLabel||nextAssignment.workDate}</>}
     </span>
    </button>

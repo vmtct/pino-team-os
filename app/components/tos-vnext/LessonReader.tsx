@@ -1,4 +1,5 @@
 "use client";
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {AppModalRoot} from "../tos-ds";
 import {FontAwesomeIcon,faArrowLeft,faBookOpen,faListCheck,faImages,faBullseye} from "./classroom-icons";
@@ -66,7 +67,7 @@ export default function LessonReader({lesson,source,onBack}:{lesson:LessonRef;so
  <div className={styles.scroll} ref={scroller} onScroll={scroll} role="region" aria-label={tabs[tab].label}>
   <article className={styles.article}>
    <h1>{title}</h1>
-   {read.state==="loading"&&<p role="status">Đang tải giáo án…</p>}
+   {read.state==="loading"&&<TosReadSkeleton label="Đang tải giáo án" shape="list"/>}
    {read.state==="empty"&&<p role="status">Nhiệm vụ này chưa có giáo án.</p>}
    {read.state==="denied"&&<p role="alert">Chưa có quyền đọc giáo án. Kiểm tra tài khoản và cơ sở đang chọn.</p>}
    {read.state==="error"&&<div role="alert"><p>Chưa tải được giáo án.</p><button type="button" onClick={()=>setRetry(n=>n+1)}>Thử lại</button></div>}

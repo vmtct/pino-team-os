@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {readReceptionDay,receptionShiftActivity,receptionShiftScope,type ReceptionDayReadModel} from "@/lib/tos-reception-day-api";
 import {unavailableOpsReadModel} from "@/lib/tos-ops-v4-view-model";
 import type { Assignment, TimekeepingSession } from "@/lib/workforce-api";
@@ -40,7 +40,7 @@ export function TosVNextReception({
     return()=>c.abort();
   },[guestHouse,guestActorId,centerId,guestAdmissionScope]);
   const admittedGuestHouse=guestHouse??(guestAdmission?.scope===guestAdmissionScope?guestAdmission.port??undefined:undefined);
-  const today = ownReceptionAssignments(assignments, centerId, workDate);
+  const today = useMemo(()=>ownReceptionAssignments(assignments, centerId, workDate),[assignments,centerId,workDate]);
   const wishEnabled=useTosWishEnabled();
   const [revision,setRevision]=useState(0);
   const [wishRevision,setWishRevision]=useState(0);
@@ -65,17 +65,20 @@ export function TosVNextReception({
     return ()=>controller.abort();
   },[centerId,workDate,key]);
   const day=snapshot?.key===key?snapshot.day:null;
-  const windows=today.flatMap<{startsLocal:string;endsLocal:string}>(a=>{
-    if(a.effectiveWork?.reconciliationRequired)return [];
-    if(a.effectiveWork?.windows.length)return a.effectiveWork.windows;
-    const startsLocal=a.effectiveStartLocal||a.shift?.startLocalTime;
-    const endsLocal=a.effectiveEndLocal||a.shift?.endLocalTime;
-    return startsLocal&&endsLocal?[{startsLocal,endsLocal}]:[];
-  });
-  const validWindows=today.length>0&&today.every(a=>!a.effectiveWork?.reconciliationRequired&&(a.effectiveWork?.windows.length||((a.effectiveStartLocal||a.shift?.startLocalTime)&&(a.effectiveEndLocal||a.shift?.endLocalTime))));
-  const activity=day&&validWindows?receptionShiftActivity(day,windows):null;
-  const overviewScope=day&&validWindows?receptionShiftScope(day,windows):null;
-  const model=day?{...unavailableOpsReadModel(),loaded:true,guests:day.guests,attendance:day.attendance,events:activity??[]}:unavailableOpsReadModel();
+  const {activity,overviewScope,model}=useMemo(()=>{
+    const windows=today.flatMap<{startsLocal:string;endsLocal:string}>(a=>{
+      if(a.effectiveWork?.reconciliationRequired)return [];
+      if(a.effectiveWork?.windows.length)return a.effectiveWork.windows;
+      const startsLocal=a.effectiveStartLocal||a.shift?.startLocalTime;
+      const endsLocal=a.effectiveEndLocal||a.shift?.endLocalTime;
+      return startsLocal&&endsLocal?[{startsLocal,endsLocal}]:[];
+    });
+    const validWindows=today.length>0&&today.every(a=>!a.effectiveWork?.reconciliationRequired&&(a.effectiveWork?.windows.length||((a.effectiveStartLocal||a.shift?.startLocalTime)&&(a.effectiveEndLocal||a.shift?.endLocalTime))));
+    const activity=day&&validWindows?receptionShiftActivity(day,windows):null;
+    const overviewScope=day&&validWindows?receptionShiftScope(day,windows):null;
+    const model=day?{...unavailableOpsReadModel(),loaded:true,guests:day.guests,attendance:day.attendance,events:activity??[]}:unavailableOpsReadModel();
+    return {activity,overviewScope,model};
+  },[day,today]);
   const shiftTime = today.map(a =>
     (a.effectiveStartLocal || a.shift?.startLocalTime || "Chưa có giờ")
     + " — " + (a.effectiveEndLocal || a.shift?.endLocalTime || "Chưa có giờ"),

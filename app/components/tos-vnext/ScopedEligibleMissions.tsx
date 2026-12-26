@@ -1,5 +1,6 @@
 "use client";
 /** PAP-945 / PAP-727: source-backed Mission choices, deliberately READ ONLY. */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useState} from "react";
 import {tosClassroomV18bApi,V18bCoreError,type V18bEligibleMissionChoice} from "@/lib/tos-classroom-v18b-api";
 import type {ClassroomV4ViewModel,ScheduledClass} from "@/lib/tos-classroom-v4-view-model";
@@ -43,7 +44,7 @@ export default function ScopedEligibleMissions({model,classroom}:{model:Classroo
     </select>
    </label>}
   {authorized&&<div aria-live="polite">
-   {current.phase==="idle"||current.phase==="loading"?<p className={styles.empty} role="status">Đang tải Nhiệm vụ hợp lệ…</p>:
+   {current.phase==="idle"||current.phase==="loading"?<TosReadSkeleton label="Đang tải nhiệm vụ hợp lệ" shape="list"/>:
     current.phase==="error"?<p className={styles.error} role="alert">{current.message}</p>:
     current.choices.length===0?<p className={styles.empty} role="status">Core chưa có Nhiệm vụ ACTIVE/READY phù hợp học viên và Path này.</p>:
     <ul className={styles.list}>{current.choices.map(m=><li key={m.missionId}><strong>{m.code} · {m.name}</strong><span>Cấp {m.level} · {m.assignmentId?"Đã có Assignment":"Chưa có Assignment"}</span></li>)}</ul>}

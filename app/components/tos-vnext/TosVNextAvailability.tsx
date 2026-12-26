@@ -1,4 +1,5 @@
 "use client";
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useRef,useState} from "react";
 import {AppButton} from "../tos-ds";
 import {workforceApi,type Availability,type ShiftTemplate,type WorkforceWindowDecision} from "@/lib/workforce-api";
@@ -113,7 +114,7 @@ export function TosVNextAvailability({centerId,weekStart,weekEnd,selectedDate}:{
  const status=scoped?.submission?.status;
  return <>
   {readError&&<p role="alert">{readError} <AppButton variant="quiet" onClick={()=>setRetry(n=>n+1)}>Thử lại</AppButton></p>}
-  {!scoped&&!readError&&<p role="status">Đang kiểm tra đăng ký ca…</p>}
+  {!scoped&&!readError&&<TosReadSkeleton label="Đang kiểm tra đăng ký ca" shape="card"/>}
   {scoped&&!scoped.weekId&&<p>Tuần này chưa mở đăng ký ca cho nhân sự tại cơ sở.</p>}
   {scoped?.weekId&&<p role="status">Đăng ký tuần: {status==="VOIDED"?"Đã hủy":status==="SUBMITTED"?"Đã gửi đăng ký":status==="DRAFT"?"Bản nháp":"Chưa đăng ký"} · {scoped.window?.state==="OPEN"?"Đang mở":"Đã khóa"}</p>}
   {scoped?.weekId&&!editable&&<p>Đăng ký không thể chỉnh trong trạng thái hiện tại.</p>}

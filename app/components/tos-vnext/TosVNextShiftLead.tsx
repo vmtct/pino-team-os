@@ -1,5 +1,6 @@
 "use client";
 /** PAP-944: context-owned Shift Leader board from actual Core, no fake closeout. */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useState} from "react";
 import type {StaffDutyBoard} from "@/lib/workforce-api";
 import {dutyContextReadModel} from "./core-adapters";
@@ -22,7 +23,7 @@ export function TosVNextShiftLead({centerId,workDate}:{centerId:string;workDate:
  const summary=board?ownShiftLeadDutySummary(board):null;
  return <>
   <TosVNextHeading title="Trưởng Ca" meta={workDate}/>
-  {loading&&<p role="status" className={styles.secondary}>Đang đọc nghĩa vụ từ Core…</p>}
+  {loading&&<TosReadSkeleton label="Đang tải công việc trong ca" shape="list"/>}
   {error&&<TosVNextCard><p role="alert" className={styles.trainingError}>{error}</p>
    <TosVNextButton variant="secondary" onClick={()=>setEpoch(x=>x+1)}>Thử lại</TosVNextButton></TosVNextCard>}
   {!loading&&!error&&(!board||!summary)&&<TosVNextCard><p role="status" className={styles.secondary}>Core chưa trả bảng nghĩa vụ của ca này.</p><TosVNextButton variant="secondary" onClick={()=>setEpoch(x=>x+1)}>Tải lại nghĩa vụ</TosVNextButton></TosVNextCard>}
