@@ -1,4 +1,4 @@
-import {publishedLesson} from "@/lib/pap2999-native-lesson";
+import {nativeLessonTarget} from "@/lib/pap2999-native-lesson";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { callTosLearningCoreWithCredential, type TosLearningCoreBinding } from "@/lib/tos-learning-core";
 import { teamCredential, TeamAuthError, type TeamAccessEnv } from "@/lib/team-auth";
@@ -25,7 +25,8 @@ async function handle(request: Request, context: Context) {
     if(/^learning\/mission-assignments\/[^/]+\/lesson-plan(?:\/.*)?$/.test(normalizedPath)){
       const denied=(status:number)=>Response.json({error:{code:"LESSON_UNAVAILABLE"}},{status,headers:{"cache-control":"private, no-store"}});
       const query=new URL(request.url).searchParams;
-      const native=env.APP_ENV==="staging"&&publishedLesson(request.headers.get("host")??"",query.get("missionId")??"")&&query.getAll("missionId").length===1&&normalizedPath.endsWith("/lesson-plan");
+      const review=privateLessonRuntimeMode(env)==="qa-private"&&env.LESSON_M1_REVIEW_MISSION_ID===query.get("missionId");
+      const native=!review&&env.APP_ENV==="staging"&&nativeLessonTarget(request.headers.get("host")??"",query.get("missionId")??"")&&query.getAll("missionId").length===1&&normalizedPath.endsWith("/lesson-plan");
       if(!isTosLessonCandidatePath(normalizedPath)||(!native&&privateLessonRuntimeMode(env)!=="qa-private"))return denied(404);
       if(request.method!=="GET")return denied(405);
       try{

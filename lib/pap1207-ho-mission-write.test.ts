@@ -92,3 +92,18 @@ test("PAP-2394 M3 facade requires create category and preserves omitted update m
  assert.deepEqual(parseHoMissionCommand({...legacy,category:"MyTime",supplementalUrl:" https://example.test/guide "},"POST"),{...legacy,code:"MORI-1",category:"MyTime",supplementalUrl:"https://example.test/guide"});
  assert.equal(parseHoMissionCommand({...legacy,category:null,expectedVersion:2},"PUT"),null);for(const supplementalUrl of ["ftp://example.test","https://user:pw@example.test",42])assert.equal(parseHoMissionCommand({...valid,supplementalUrl},"POST"),null);assert.equal(parseHoMissionCommand({...valid,expectedVersion:2,supplementalUrl:null},"PUT")?.supplementalUrl,null);
 });
+
+test("PAP-3040 publication is limited to the canonical Staging HO route",async()=>{
+ const url=path+"/"+validId+"/lesson-publication";
+ for(const method of ["GET","POST"]){
+  assert.equal(decideHostBoundary(HO_STAGING_HOSTNAME,url,method).action,"next");
+  for(const host of ["ho.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art"]){
+   assert.equal(decideHostBoundary(host,url,method).action,"not_found");
+  }
+ }
+ for(const verb of ["PUT","PATCH","DELETE"])assert.equal(decideHostBoundary(HO_STAGING_HOSTNAME,url,verb).action,"not_found");
+ const {handleLessonPublication}=await import("./ho-mission-write-facade");
+ const suffix="/"+validId+"/lesson-publication";
+ assert.equal((await handleLessonPublication(request("POST",{},suffix,{origin:"https://example.invalid"}),env,validId)).status,400);
+ assert.equal((await handleLessonPublication(request("POST",{},suffix),{...env,APP_ENV:"production"} as HoMissionWriteEnv,validId)).status,404);
+});
