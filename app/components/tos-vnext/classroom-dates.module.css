@@ -25,10 +25,21 @@
 .course{padding:16px;display:grid;gap:10px}
 .row{margin-top:10px;overflow:hidden}
 .entry{width:100%;display:flex;align-items:center;gap:12px;background:transparent;border:0;color:var(--tos-color-ink);padding:12px;text-align:left;font:inherit;cursor:pointer}
-.entry span:first-child{display:grid;place-items:center;background:var(--tos-color-night);color:var(--tos-color-inverse);border-radius:50%;width:42px;height:42px;flex:none;font-size:14px}
-.entry strong{flex:1;overflow-wrap:anywhere}
-.entry small{display:block;font-weight:400;color:var(--tos-color-soft);margin-top:3px}
-.entry span:last-child{font-size:22px}
+.summary{flex:1;min-width:0}
+.summary strong,.rosterHead{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.summary strong span,.rosterHead h2{overflow:hidden;text-overflow:ellipsis}
+.summary b{font-size:.9em}
+.summary small{display:block;font-weight:400;color:var(--tos-color-soft);margin-top:4px;overflow-wrap:anywhere}
+.rosterHead{margin-block:12px}
+.rosterHead h2{margin:0;font-size:1.1rem}
+.rosterHead input,.rosterHead button,.tools summary{background:var(--tos-color-surface);color:var(--tos-color-ink);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-control);height:44px;font:inherit}
+.rosterHead input{width:68px;min-width:0;padding-inline:8px}
+.rosterHead input:focus{flex:1}
+.rosterHead button{width:44px;font-size:22px;margin-left:auto;flex:none}
+.rosterHead button:disabled{opacity:.55}
+.tools summary{display:grid;place-items:center;list-style:none;width:44px}
+.tools summary::-webkit-details-marker{display:none}
+.tools[open] .actions{position:absolute;right:8px;top:100%;z-index:5;width:min(340px,94vw);background:var(--tos-color-surface);box-shadow:var(--tos-shadow-card)}
 .panel .island{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(316px,calc(100% - 32px));background:var(--tos-color-night);border-radius:999px;box-shadow:var(--tos-shadow-card);padding:4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:15;box-sizing:border-box}
 .learnerTabs{display:contents}
 .island button{display:grid;justify-items:center;align-content:center;gap:3px;font:inherit;font-size:12px;min-height:48px;border:0;border-radius:999px;color:var(--tos-color-inverse);background:transparent}
@@ -37,7 +48,7 @@
 .panel:has([role="dialog"]) .island{display:none}
 @media(prefers-reduced-motion:no-preference){.island button{transition:background-color 180ms ease,color 180ms ease}}
 
-.tools{margin-block:12px;color:var(--tos-color-soft)}
+.tools{margin:0;color:var(--tos-color-soft)}
 .tools summary,.tools button{min-height:44px;line-height:44px;cursor:pointer}
 .tools button{background:var(--tos-color-surface);color:var(--tos-color-ink);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-control);padding-inline:12px;margin-right:8px}
 

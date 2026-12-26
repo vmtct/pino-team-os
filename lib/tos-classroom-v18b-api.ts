@@ -3,6 +3,7 @@
  * PAP-1204 owns Mission Results. V18b runtime writes remain gated pending UI/E2E.
  */
 export interface V18bClassroomRosterMember {
+ age?:number|null;gender?:"MALE"|"FEMALE"|null;
  studentProfileId:string;studentDisplayName:string;status:"CANDIDATE"|"CONFLICT";
  planned:boolean;includedManually:boolean;inclusionId:string|null;
  expectedSources:Array<{kind:"ENROLLMENT"|"RENEWAL_GRACE";id:string;subscriptionId:string;enrollmentId:string}>;
