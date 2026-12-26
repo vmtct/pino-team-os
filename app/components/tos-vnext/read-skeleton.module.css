@@ -3,7 +3,7 @@
  width:100%;
  min-width:0;
  pointer-events:none;
- color:var(--tos-color-border,#d9e2e7);
+ color:var(--tos-color-border);
 }
 .line {display:inline-grid;width:min(9em,100%);vertical-align:middle}
 .row {display:flex;align-items:center;gap:12px;padding:12px 0}
