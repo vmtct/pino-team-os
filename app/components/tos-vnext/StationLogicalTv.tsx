@@ -3,6 +3,7 @@
  * Only a logical TV listing; no display lookup, pairing, device command or Viewer ACL.
  * Current backend has no shared logical-TV projection: callers pass [] and stay fail-closed.
  */
+import TosReadSkeleton from "./TosReadSkeleton";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faShieldHalved, faTv } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -25,9 +26,7 @@ export function StationLogicalTv({tvs=[],centerId,centerName,authorizedCenterIds
       <div className={styles.heading}><h3>TV tại Center</h3><span>Danh sách TV logic</span></div>
       {!authorized?<div className={styles.empty} role="status">
         Chưa xác minh Center được cấp quyền. Không hiển thị TV.
-      </div>:readStatus==="loading"?<div className={styles.empty} role="status">
-        Đang tải danh sách TV được Core xác thực cho Center…
-      </div>:readStatus==="error"?<div className={styles.empty} role="alert">
+      </div>:readStatus==="loading"?<TosReadSkeleton label="Đang tải danh sách TV" shape="list"/>:readStatus==="error"?<div className={styles.empty} role="alert">
         Không thể xác minh danh sách TV tại Center này. Vui lòng kiểm tra quyền truy cập.
       </div>:rows.length===0?<div className={styles.empty} role="status">
         <strong>Chưa có TV khả dụng tại Center này</strong>

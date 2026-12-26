@@ -1,5 +1,6 @@
 "use client";
 /** PAP-945: Core supplies identity/scope; the approved renderer receives no demo datastore. */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useState} from "react";
 import {classroomReadErrorMessage,loadClassroomV4} from "@/lib/tos-classroom-v4-reader";
 import {type ClassroomV4ViewModel} from "@/lib/tos-classroom-v4-view-model";
@@ -29,7 +30,7 @@ function CurrentClassroom({centerId,localDate,profileLabel,onDetailChange,readOn
   }).catch(error=>{if(active)setRead({key,model:null,status:typeof error?.status==="number"?error.status:null,busy:false})});
   return()=>{active=false};
  },[centerId,localDate,refresh,key,profileLabel,onDetailChange,progressive]);
- if(read.key!==key||read.busy)return <p role="status">Đang tải lớp học…</p>;
+ if(read.key!==key||read.busy)return <TosReadSkeleton label="Đang tải lớp học" shape="list"/>;
  if(!read.model)return <section aria-label="Trạng thái lớp học"><p role="alert">{classroomReadErrorMessage(read.status)}</p><AppButton variant="secondary" onClick={()=>setRefresh(x=>x+1)}>Tải lại</AppButton></section>;
  const initialView=openingRoute?selectTosClassroomOpeningView(openingRoute,centerId,localDate,read.model):undefined;
  if(openingRoute&&!initialView)return <p role="alert">Lớp yêu cầu không thuộc cơ sở hoặc ngày học được phép xem.</p>;

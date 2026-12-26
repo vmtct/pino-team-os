@@ -1,5 +1,6 @@
 "use client";
 /** PAP-941/PAP-1136: Core-backed shift reads; only verified Staff Availability writes are enabled. Other write gates remain. */
+import TosReadSkeleton from "./TosReadSkeleton";
 import {openShiftDestination,type ShiftCenter} from "@/lib/pap2976-open-shift";
 import {useEffect,useRef,useState} from "react";
 
@@ -21,7 +22,7 @@ import type {ReviewCameraOutcome} from "./TosShiftCameraClockReview";
 
 function CameraLoading({error,retry}:{error?:Error|null;retry?:()=>void}){
  if(error)return <p role="alert">Không tải được camera. <button type="button" onClick={retry}>Thử lại</button></p>;
- return <p role="status">Đang tải camera…</p>;
+ return <TosReadSkeleton label="Đang mở camera" shape="card"/>;
 }
 const TosShiftCameraClockReview=dynamic(()=>import("./TosShiftCameraClockReview").then(module=>module.TosShiftCameraClockReview),{loading:CameraLoading});
 const TosShiftCameraCheckin=dynamic(()=>import("./TosShiftCameraCheckin").then(module=>module.TosShiftCameraCheckin),{loading:CameraLoading});
@@ -172,7 +173,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
     </div>
     <AppCard className={styles.card}><div className={styles.row}><h3>Ngày {selected}</h3><span className={styles.pill}>{assignments.length?"Đã phân công":"Chưa có ca"}</span></div>
      {weekFailed&&<p role="alert">{weekError.message}</p>}
-     {!weekReady&&!weekFailed&&<p role="status">Đang tải lịch ca từ Core…</p>}
+     {!weekReady&&!weekFailed&&<TosReadSkeleton label="Đang tải lịch ca" shape="list"/>}
      {weekReady&&assignments.map(row=><div key={row.id}><p><strong>{assignmentHours(row)}</strong> · {centerName}</p><p>{shiftRoleLabel(row)}</p><small>{row.status}</small></div>)}
      {weekReady&&!assignments.length&&<p>Chưa có ca được phân công cho ngày này.</p>}
      {localCameraReview?<p role="status">Đăng ký ca không khả dụng trong phiên review.</p>:<TosVNextAvailability key={centerId+":"+weekStart} centerId={centerId} weekStart={weekStart} weekEnd={weekEnd} selectedDate={selected}/>}
@@ -229,5 +230,5 @@ function OwnIncomeHistoryRows({initial,centerId,review}:{initial:OwnIncomePage|n
  const matched=!review&&result?.initial===initial?result:null;
  const page=matched?.page??initial;
  const loading=!review&&initial?.nextOffset!=null&&!matched;
- return <>{page?.data.map(period=><div className={styles.moneyRow} key={period.periodId}><span>{period.name}</span><strong>{formatIncome(period.amountMinor)}</strong><small>{period.status}</small></div>)}{page?.data.length===0&&<p>Chưa có kỳ thu nhập.</p>}{loading?<p role="status">Đang tải các kỳ lương trước…</p>:matched?.error?<p role="alert">{matched.error}</p>:null}{page?.nextOffset!=null&&!loading&&<p>Còn kỳ thu nhập chưa tải.</p>}</>;
+ return <>{page?.data.map(period=><div className={styles.moneyRow} key={period.periodId}><span>{period.name}</span><strong>{formatIncome(period.amountMinor)}</strong><small>{period.status}</small></div>)}{page?.data.length===0&&<p>Chưa có kỳ thu nhập.</p>}{loading?<TosReadSkeleton label="Đang tải các kỳ lương trước" shape="list"/>:matched?.error?<p role="alert">{matched.error}</p>:null}{page?.nextOffset!=null&&!loading&&<p>Còn kỳ thu nhập chưa tải.</p>}</>;
 }

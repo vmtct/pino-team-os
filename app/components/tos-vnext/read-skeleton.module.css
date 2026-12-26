@@ -1,0 +1,23 @@
+.root {
+ display:grid;
+ width:100%;
+ min-width:0;
+ pointer-events:none;
+ color:var(--tos-color-border,#d9e2e7);
+}
+.line {display:inline-grid;width:min(9em,100%);vertical-align:middle}
+.row {display:flex;align-items:center;gap:12px;padding:12px 0}
+.list .row + .row {border-top:1px solid currentColor}
+.card .row {padding:18px 14px;border:1px solid currentColor;border-radius:16px}
+.icon,.bar {display:block;background:currentColor;border-radius:8px}
+.icon {width:36px;height:36px;flex:none}
+.copy {display:grid;gap:9px;flex:1;min-width:0}
+.bar {height:.72em;min-height:8px}
+.copy .bar:first-child {width:65%}
+.copy .bar:last-child {width:42%;opacity:.65}
+.row:nth-child(2) .bar:first-child {width:82%}
+.row:nth-child(3) .bar:first-child {width:54%}
+@media (prefers-reduced-motion:no-preference) {
+ .root {animation:breathe 1.6s ease-in-out .3s 3}
+}
+@keyframes breathe {50% {opacity:.58}}

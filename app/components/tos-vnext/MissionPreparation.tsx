@@ -1,4 +1,5 @@
 "use client";
+import TosReadSkeleton from "./TosReadSkeleton";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {classroomReadErrorMessage,loadClassroomV4,classroomDayWindow} from "@/lib/tos-classroom-v4-reader";
 import {type ClassroomV4ViewModel} from "@/lib/tos-classroom-v4-view-model";
@@ -54,7 +55,7 @@ function PreparationDay({readDay,onDetail,centerId,date,label,historical}:{readD
   return ()=>{active=false};
  },[centerId,date,label,readDay]);
  if(error)return <p role="alert">{error}</p>;
- if(!classes)return <p role="status">Đang tải lịch lớp…</p>;
+ if(!classes)return <TosReadSkeleton label="Đang tải lịch lớp" shape="list"/>;
  if(!classes.length)return <p role="status">Không có lớp phù hợp trong ngày đã chọn.</p>;
  const current=classes.find(c=>c.id===id);
  return <section key={id} ref={node=>{if(node&&!id)node.scrollTop=offset.current}} className={rail.panel} aria-label={historical?"Lịch sử lớp học":"Chuẩn bị bài"}>
