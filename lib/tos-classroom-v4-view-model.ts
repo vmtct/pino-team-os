@@ -35,7 +35,7 @@ export function classroomV4ReadModel(day:V18bClassroomToday,staffLabel:string):C
  const students=new Map<string,Student>(),participants:Record<string,string[]>={},conflicts=new Set<string>();
  const classes=day.occurrences.map(row=>{
   participants[row.teachingContextKey]=row.roster.map(member=>{
-   if(!students.has(member.studentProfileId))students.set(member.studentProfileId,{id:member.studentProfileId,name:member.studentDisplayName,age:null,gender:"Khác / chưa cung cấp",domain:"unknown",path:"—"});
+   if(!students.has(member.studentProfileId))students.set(member.studentProfileId,{id:member.studentProfileId,name:member.studentDisplayName,age:member.age??null,gender:member.gender==="MALE"?"Nam":member.gender==="FEMALE"?"Nữ":"Khác / chưa cung cấp",domain:"unknown",path:"—"});
    if(member.status==="CONFLICT")conflicts.add(member.studentProfileId);
    return member.studentProfileId;
   });

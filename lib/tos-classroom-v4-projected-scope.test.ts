@@ -43,3 +43,12 @@ test("PAP-945 empty actual roster does not invent eligible students or missions"
  assert.deepEqual(empty.classes[0]?.expected,[]);
  assert.deepEqual(empty.missions,[]);
 });
+
+test("PAP-3018 Classroom UX uses only the matching learner's session demographics",()=>{
+ const input=structuredClone(day);
+ Object.assign(input.occurrences[0]!.roster[0]!,{gender:"FEMALE",age:8});
+ const students=classroomV4ReadModel(input,"Staff").data.students;
+ assert.equal(students.find(s=>s.id===good)?.gender,"Nữ");
+ assert.equal(students.find(s=>s.id===good)?.age,8);
+ assert.equal(students.find(s=>s.id===conflict)?.age,null);
+});

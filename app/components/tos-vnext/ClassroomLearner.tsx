@@ -10,11 +10,36 @@ import rail from "./classroom-dates.module.css";
 import styles from "./classroom.module.css";
 const slot=createSlotKeys(styles);
 const tabs=[["Tổng quan",faUsers],["Nhiệm vụ",faFlag],["Nhật ký",faClipboardList]] as const;
-export function LearnerEntry({name,onSelect}:{name:string;onSelect:()=>void}){
- const code=name.match(/\s*\((\d+)\)$/);
- const label=code?name.slice(0,code.index):name;
- const initials=label.trim().split(/\s+/).slice(-2).map(part=>part[0]).join("").toUpperCase();
- return <button type="button" className={rail.entry} onClick={onSelect}><span aria-hidden="true">{initials}</span><strong>{label}{code&&<small>#{code[1]}</small>}</strong><span aria-hidden="true">›</span></button>;
+import type {MissionTabReadState} from "@/lib/tos-mission-assignment-tab-read";
+import type {Student} from "@/lib/tos-classroom-v4-view-model";
+const fold=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").trim();
+export function Roster({people,render,add}:{people:Student[];render:(s:Student)=>React.ReactNode;add?:React.ReactNode}){
+ const [query,search]=useState("");
+ const visible=people.filter(s=>fold(s.name).includes(fold(query)));
+ return <>
+  <div className={rail.rosterHead}><h2>Học viên ({people.length})</h2>
+   <input type="search" aria-label="Tìm học viên" placeholder="Tìm" value={query} onChange={e=>search(e.target.value)}/>
+   {add}
+  </div>
+  {visible.map(render)}
+  {!!people.length&&!visible.length&&<p role="status">Không tìm thấy học viên.</p>}
+ </>;
+}
+export function LearnerEntry({student,read,logged,onSelect}:{student:Student;read?:MissionTabReadState;logged?:boolean;onSelect:()=>void}){
+ const {name,gender,age}=student;
+ const group=read?.groups.find(g=>g.studentId===student.id);
+ const tasks=group?.cards.filter(c=>c.status==="ASSIGNED").map(c=>c.missionNameSnapshot);
+ const mission=!read||read.state==="UNAVAILABLE"?"Chưa tải được nhiệm vụ":read.state==="LOADING"?"Đang tải nhiệm vụ…":tasks?.length?tasks.join(" · "):group||read.state==="EMPTY"?"Chưa có nhiệm vụ":"Chưa xác minh nhiệm vụ";
+ return <button type="button" className={rail.entry} onClick={onSelect}>
+  <span className={rail.summary}>
+   <strong><span>{name.replace(/\s*\((\d+)\)$/,"")}</span>
+    {gender==="Nam"?<b aria-label="Nam">♂</b>:gender==="Nữ"?<b aria-label="Nữ">♀</b>:null}
+    {age!=null&&<b>{age} tuổi</b>}
+   </strong>
+   <small>{mission}</small>
+   <small>{logged===undefined?"Chưa tải được nhật ký":logged?"Đã ghi nhật ký":"Chưa có nhật ký"}</small>
+  </span><span aria-hidden="true">›</span>
+ </button>;
 }
 export default function ClassroomLearner({model,group,historical=false,initialStudent="",onProfile,diaryEditor}:{diaryEditor?:React.ReactNode;onProfile?:()=>void;historical?:boolean;initialStudent?:string;model:ClassroomV4ViewModel;group:ScheduledClass}){
  const [id,pick]=useState(initialStudent),[tab,go]=useState(0);
@@ -30,15 +55,15 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
   return ()=>panel.removeEventListener("scroll",scroll);
  },[id,tab]);
  const rows=learnerRows(model,group),selected=rows.find(x=>x.student.id===id);
+ const scope={centerId:model.centerId,localDate:model.today,runningClassId:group.runningClassId,teachingContextKey:group.id,pathProgramId:group.pathProgramId,pathLabel:group.path};
  if(!selected)return <section aria-label="Danh sách học viên">
-  <h2>Học viên ({rows.length})</h2>
+  <MissionAssignmentTab visible={false} preparing readOnly historical={historical} scope={scope} key={JSON.stringify(scope)}
+   renderRoster={read=><Roster people={rows.map(r=>r.student)} render={student=><article key={student.id} className={rail.row}>
+    <LearnerEntry student={student} read={read} logged={(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED"?!!rows.find(r=>r.student.id===student.id)?.diaries.length:undefined} onSelect={()=>{pick(student.id);go(0)}}/>
+   </article>}/>}/>
   {!rows.length&&<p role="status">Chưa có học viên đủ điều kiện trong buổi này.</p>}
-  {rows.map(({student})=><article key={student.id} className={rail.row}>
-   <LearnerEntry name={student.name} onSelect={()=>{pick(student.id);go(0)}}/>
-  </article>)}
  </section>;
  const {student,diaries}=selected;
- const scope={centerId:model.centerId,localDate:model.today,runningClassId:group.runningClassId,teachingContextKey:group.id,pathProgramId:group.pathProgramId,pathLabel:group.path};
  return <>
   <h2 className={rail.title}>{student.name}</h2>
   <MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id}
