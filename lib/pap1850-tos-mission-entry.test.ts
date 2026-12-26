@@ -27,7 +27,7 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
  assert.ok(m.includes("?readPublishedLesson:lessonReaderSource"));
  assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{reader\}\s+onBack=\{\(\)=>history\.back\(\)\}/);
  assert.ok(m.includes("useClassroomBack(!!lesson,()=>setLesson(null))"));
- assert.ok(m.includes("activeSource===readPublishedLesson&&entry&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()"));
+ assert.ok(m.includes("activeSource===readPublishedLesson&&entry&&entry.key===warmRef&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()"));
  const historyHook=source("useClassroomBack.ts");
  assert.ok(historyHook.includes('window.addEventListener("popstate",back)'));
  assert.ok(historyHook.includes("event.state?.classroomEntry!==previous.current"));
@@ -44,4 +44,12 @@ test("PAP-1850 Mission Add controls use Founder-approved text-only Thêm (PAP-19
  assert.match(css,/\.missionReadRetry/);
  assert.match(css,/\.missionReadError/);
  assert.match(css,/\.missionReadRetry:focus-visible/);
+});
+
+test("Reader reuse stays inside the current eligible assignment and original expiry",()=>{
+ const s=source("MissionAssignmentTab.tsx");
+ assert.ok(s.includes("entry.key===warmRef&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()"));
+ assert.ok(s.includes("if(!result)discard()"));
+ assert.ok(s.includes("document.hidden"));
+ assert.doesNotMatch(s.slice(s.indexOf("const entry=warm.current"),s.indexOf("return entry.value")),/warm.current=null/);
 });
