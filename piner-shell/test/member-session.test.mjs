@@ -18,3 +18,19 @@ test("PAP-2194 authorized session with unavailable student list never leaks stud
 test("PAP-2194 all staging aliases and tabs require session; authenticated login returns launcher",async()=>{const {env,calls}=envFor();for(const p of ["/","/piner","/piner/","/index.html",...['house','mytime'].flatMap(s=>['','/grid','/reels','/community'].map(t=>'/piner/'+s+t))]){for(const method of ['GET','HEAD']){const r=await staging.fetch(request(p+'?next=https://example.invalid','same-origin',false,method),env);assert.equal(r.status,302);assert.equal(r.headers.get('location'),base+'/login');assert.equal(await r.text(),'');}}assert.deepEqual(calls,[]);const r=await staging.fetch(request('/login?next=https://example.invalid'),env);assert.equal(r.status,302);assert.equal(r.headers.get('location'),base+'/');assert.deepEqual(calls,['/api/piner/afterschool/session']);});
 
 test("PAP-2194 unavailable validator or unexpected redirect terminates safely without login loop",async()=>{for(const opts of [{sessionStatus:503},{sessionStatus:302},{sessionStatus:429},{sessionData:{...session,authenticated:false}},{sessionData:null}]){for(const path of ["/","/login","/piner/house"]){const {env,calls}=envFor(opts);const r=await staging.fetch(request(path),env);assert.equal(r.status,503);assert.equal(r.headers.get("location"),null);assert.match(r.headers.get("cache-control"),/no-store/);const html=await r.text();assert.match(html,/Chưa thể kiểm tra phiên đăng nhập/);assert.doesNotMatch(html,/data-member-session|Synthetic Student|fixture-only/);assert.deepEqual(calls,["/api/piner/afterschool/session"]);}}const r=await staging.fetch(request("/"),{});assert.equal(r.status,503);});
+
+test("PAP-3064 signed-in landing opens the private feed and preserves program selection",async()=>{
+  const {env}=envFor();
+  const enabled={...env,APP_ENV:"staging",PINER_PRIVATE_PORTFOLIO_ENABLED:"true",PINER_PRIVATE_PORTFOLIO_IDENTITY:{fetch(){throw Error("no prefetch");}}};
+  for(const path of ["/","/login?next=/piner/mytime"]){
+    const res=await staging.fetch(request(path),enabled);
+    assert.equal(res.status,302);
+    assert.equal(res.headers.get("location"),base+"/piner/house");
+    assert.match(res.headers.get("cache-control"),/no-store/);
+  }
+  assert.equal((await staging.fetch(request("/"),env)).status,200);
+  assert.equal((await staging.fetch(request("/","same-origin",false),enabled)).headers.get("location"),base+"/login");
+  const launcher=await staging.fetch(request("/piner"),enabled);
+  assert.equal(launcher.status,200);
+  assert.match(await launcher.text(),/data-launch-app="mytime"/);
+});

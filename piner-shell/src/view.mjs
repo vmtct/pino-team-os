@@ -6,7 +6,7 @@ const PINO="https://assets.pinohouse.art/site/core/Pino%20Sigil.png";
 const WORDMARK="/piner_app_logo_no_yellow_transparent.png";
 const h=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function brand(cls="brand"){
- return '<a href="/" class="'+cls+'" aria-label="Piner APP — Trang chủ"><img class="sigil" src="'+PINO+'" alt="PINO" width="29" height="29"><img class="wordmark" src="'+WORDMARK+'" alt="Piner APP" width="98" height="29"></a>';
+ return '<a href="/piner" class="'+cls+'" aria-label="Piner APP — Trang chủ"><img class="sigil" src="'+PINO+'" alt="PINO" width="29" height="29"><img class="wordmark" src="'+WORDMARK+'" alt="Piner APP" width="98" height="29"></a>';
 }
 function card(space,title,sub){
  return '<a class="program-card '+space+'" href="'+routeFor(space)+'" data-launch-app="'+space+'" aria-label="Mở '+h(PROGRAMS[space].label)+'"><span class="card-photo" aria-hidden="true"></span><span class="card-fade" aria-hidden="true"></span><span class="card-copy"><strong>'+title+'</strong><span class="tagline">'+sub+'</span><span class="arrow" aria-hidden="true">→</span></span></a>';
