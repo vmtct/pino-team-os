@@ -2,13 +2,14 @@
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {issuedBillTarget,issuedBillQuery,parseIssuedBillPage,parseIssuedBillRow,parseSubscriptionBillRelation} from "./bo-issued-bill-contract";
-type Env=TeamAccessEnv&{PINO_BO_CORE:BoAccessCoreBinding};
+import {billingHostAllowed,type BillingProfile} from "./bo-billing-host";
+type Env=TeamAccessEnv&BillingProfile&{PINO_BO_CORE:BoAccessCoreBinding};
 const json=(body:unknown,status:number)=>Response.json(body,{status,headers:{"cache-control":"no-store"}});
 const error=(status:number,message:string)=>json({error:{message}},status);
 export async function handleBoIssuedBillRequest(request:Request,env:Env):Promise<Response>{
  try{
   const url=new URL(request.url),target=issuedBillTarget(url.pathname);
-  if(url.protocol!=="https:"||url.host!=="bo.staging.pinohouse.art"||url.hash||url.username||url.password||
+  if(url.protocol!=="https:"||!billingHostAllowed(request,env)||url.hash||url.username||url.password||
    request.headers.has("host")&&request.headers.get("host")!==url.host||!target)return error(404,"Not found");
   if(request.method!=="GET")return error(405,"Method not allowed");
   if(request.headers.has("origin")&&request.headers.get("origin")!==url.origin||request.headers.get("sec-fetch-site")==="cross-site")return error(403,"Wrong origin");

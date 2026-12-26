@@ -19,7 +19,7 @@ function page(items:unknown[]=[row()]){return {items,hasMore:false,nextCursor:nu
 function req(query="centerId="+center,method="GET",hostname=host,headers:Record<string,string>={}){
  return new Request("https://"+hostname+path+"?"+query,{method,headers:{cookie:"pino_staff_password_session=synthetic",...headers}});
 }
-function setup(data:unknown=page(),status=200){const calls:unknown[]=[];return {calls,env:{PINO_BO_CORE:{async executeWithStaffPassword(request:unknown,token:string){calls.push(request);assert.equal(token,"synthetic");return {status,body:status===200?{data}:{token:"do-not-echo"},requestId:"synthetic"};}}}};}
+function setup(data:unknown=page(),status=200){const calls:unknown[]=[];return {calls,env:{APP_ENV:"staging",PINO_BO_CORE:{async executeWithStaffPassword(request:unknown,token:string){calls.push(request);assert.equal(token,"synthetic");return {status,body:status===200?{data}:{token:"do-not-echo"},requestId:"synthetic"};}}}};}
 test("PAP-1526 exact route and host fence never expands Draft or financial write admission",()=>{
  assert.equal(billTableCenter(path),center);
  for(const suffix of ["","/", "/center/no-uuid","/center/"+center+"/issue","/center/"+center+"/extra","/center/"+"-".repeat(36)]){

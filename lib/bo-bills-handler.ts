@@ -2,7 +2,8 @@
 import {callBoAccessCoreWithCredential,type BoAccessCoreBinding,type BoAccessRequest} from "./bo-core";
 import {teamCredential,TeamAuthError,type TeamAccessEnv} from "./team-auth";
 import {billUuid} from "./bo-bills-api";
-type Env=TeamAccessEnv&{PINO_BO_CORE:BoAccessCoreBinding};
+import {billingHostAllowed,type BillingProfile} from "./bo-billing-host";
+type Env=TeamAccessEnv&BillingProfile&{PINO_BO_CORE:BoAccessCoreBinding};
 import {billMethodAllowed} from "./bo-bills-paths";
 export {isBoBillsPath,billMethodAllowed} from "./bo-bills-paths";
 const root="billing/bill-drafts";
@@ -13,8 +14,7 @@ const json=(body:unknown,status:number,requestId?:string)=>Response.json(body,{s
 const error=(status:number,message:string)=>json({error:{message}},status);
 export async function handleBoBillsRequest(request:Request,env:Env,path:string):Promise<Response>{
  try{
-  // This slice is staging-only; HO/TOS cannot use the new BO facade.
-  if(new URL(request.url).hostname!=="bo.staging.pinohouse.art")return error(404,"Not found");
+  if(!billingHostAllowed(request,env))return error(404,"Not found");
   if(!billMethodAllowed(path,request.method))return error(405,"Method not allowed");
   const params=new URL(request.url).searchParams,center=params.get("centerId")??"";
   if([...params.keys()].length!==1||params.getAll("centerId").length!==1||!billUuid.test(center))return error(400,"Exactly one Center is required");

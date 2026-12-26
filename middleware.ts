@@ -16,6 +16,8 @@ import { parseNativePostQuery } from "@/app/bo/piner-posts/native-post-query";
 import {CAMERA_STAGE_HOST,CAMERA_STAGE_PATH,parseCameraStageReview} from "@/lib/pap1612-camera-stage-route";
 import {invalidStaffPhaseOneRequest} from "@/app/shared/staff/staff-phase-one-route";
 
+import {billingHostAllowed, type BillingProfile} from "./lib/bo-billing-host";
+
 export function middleware(request: NextRequest) {
   // Source assets are served only through the authenticated staging controller.
   if (request.nextUrl.pathname.startsWith("/bo-authority-source/")) return new NextResponse("Not Found", { status: 404 });
@@ -107,7 +109,14 @@ export function middleware(request: NextRequest) {
     target.pathname = "/bo";
     return NextResponse.redirect(target, 307);
   }
-  const ordinaryDecision = decideHostBoundary(host, request.nextUrl.pathname, request.method);
+  let billingRead = false;
+  if (host === "bo.pinohouse.art" && request.nextUrl.pathname.startsWith("/api/bo/billing/") && request.method === "GET") {
+    try {
+      const {env} = getCloudflareContext() as unknown as {env: BillingProfile};
+      billingRead = billingHostAllowed(request, env);
+    } catch { /* Missing runtime context keeps Production closed. */ }
+  }
+  const ordinaryDecision = decideHostBoundary(host, request.nextUrl.pathname, request.method, billingRead);
   // PAP-1612: navigation only. The page still enforces server flag, auth and Center proof.
   const cameraSurface=host===CAMERA_STAGE_HOST.TOS&&request.nextUrl.pathname===CAMERA_STAGE_PATH.TOS?"TOS":
     host===CAMERA_STAGE_HOST.BO&&request.nextUrl.pathname===CAMERA_STAGE_PATH.BO?"BO":null;

@@ -48,7 +48,7 @@ function request(path=base,query="centerId="+center,method="GET",hostname=host,h
 }
 function setup(data:unknown,status=200){
  const calls:unknown[]=[];
- return {calls,env:{PINO_BO_CORE:{async executeWithStaffPassword(request:unknown,token:string){
+ return {calls,env:{APP_ENV:"staging",PINO_BO_CORE:{async executeWithStaffPassword(request:unknown,token:string){
   calls.push(request);assert.equal(token,"synthetic");return {status,body:status===200?{data}:{secret:"do-not-echo"},requestId:"synthetic"};
  }}}};
 }

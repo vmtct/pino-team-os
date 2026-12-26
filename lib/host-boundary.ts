@@ -51,7 +51,7 @@ export type HostBoundaryDecision =
   | { action: "redirect"; pathname: "/bo" | "/ho" | "/tos-v4" | typeof HO_HOME_PATH }
   | { action: "not_found" };
 
-export function decideHostBoundary(host: string, pathname: string, method = "GET"): HostBoundaryDecision {
+export function decideHostBoundary(host: string, pathname: string, method = "GET", billingRead = false): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
   const globalTag = globalTagDefinitionHostDecision(host, pathname, method);
   if (globalTag) return { action: globalTag };
@@ -268,10 +268,10 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   }
   // PAP-2942: exact issued-only and reverse relation GET; deny all other host/verb paths.
   if([issuedBillRoot,subscriptionBillsRoot].some(root=>pathname===root||pathname.startsWith(root+"/")))
-    return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&issuedBillTarget(pathname)!==null?"next":"not_found"};
+    return {action:(hostname===BO_STAGING_HOSTNAME||(hostname===BO_HOSTNAME&&billingRead))&&method==="GET"&&issuedBillTarget(pathname)!==null?"next":"not_found"};
   // PAP-1526: fence the entire namespace; admit only this exact Center GET.
   if(pathname===billTableRoot||pathname.startsWith(billTableRoot+"/"))
-    return {action:hostname===BO_STAGING_HOSTNAME&&method==="GET"&&billTableCenter(pathname)!==null?"next":"not_found"};
+    return {action:(hostname===BO_STAGING_HOSTNAME||(hostname===BO_HOSTNAME&&billingRead))&&method==="GET"&&billTableCenter(pathname)!==null?"next":"not_found"};
   // PAP-1460 / Epic PAP-1316: Founder removed BO TV management from every
   // BO host, role, query and deep link. Deny before generic BO/preview fallthrough.
   if (/^\/bo\/tvs(?:\/|$)/i.test(pathname)) return { action: "not_found" };
@@ -387,7 +387,7 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   // PAP-1421: Bills staging slice; exact paths/verbs, no HO/TOS/Production fallthrough.
   if (pathname === "/bo/bills") return hostname === BO_STAGING_HOSTNAME && method === "GET" ? {action:"next"} : {action:"not_found"};
   if (pathname === "/api/bo/billing/bill-drafts" || pathname.startsWith("/api/bo/billing/bill-drafts/"))
-    return hostname === BO_STAGING_HOSTNAME && billMethodAllowed(pathname.slice("/api/bo/".length),method) ? {action:"next"} : {action:"not_found"};
+    return (hostname === BO_STAGING_HOSTNAME || (hostname === BO_HOSTNAME && billingRead && method === "GET")) && billMethodAllowed(pathname.slice("/api/bo/".length),method) ? {action:"next"} : {action:"not_found"};
   // PAP-1210: exact Center Mission Assignment read and Staging-only writes.
   // Core owns effective Manager permission, Center/Student linkage, CAS and audit.
   const assignmentRead = /^\/api\/bo\/learning\/mission-assignments(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?\/?$/i.test(pathname);
