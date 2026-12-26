@@ -43,6 +43,7 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
+import {prepareClassDay} from "@/lib/classroom-entry-window";
 const TosVNextClassroom=dynamic(()=>import("@/app/components/tos-vnext/TosVNextClassroom").then(m=>m.TosVNextClassroom),{loading:()=> <TosReadSkeleton label="Đang mở lớp học" shape="list"/>});
 const TosVNextReception=dynamic(()=>import("@/app/components/tos-vnext/TosVNextReception").then(m=>m.TosVNextReception),{loading:()=> <TosReadSkeleton label="Đang mở tiếp tân" shape="list"/>});
 const TosVNextStation=dynamic(()=>import("@/app/components/tos-vnext/TosVNextStation").then(m=>m.TosVNextStation),{loading:()=> <TosReadSkeleton label="Đang mở trạm" shape="list"/>});
@@ -134,6 +135,17 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
  // Canonical navigation loads a fresh route for the income tab. Local tabs still need the full model.
  const shiftScope=canonicalEntry?.route.app==="home"?"home":
   canonicalEntry?.route.app==="shift"&&canonicalEntry.route.tab!=="pay"?canonicalEntry.route.tab:"full";
+ useEffect(()=>{
+  if(!ctx?.staffMemberId||ctx.founderMode||!centerId||loading||app!=="home"||canonicalEntry?.route.app!=="home"||
+    !canOpenVNextApp("classroom",{authenticated:true,centerReady:true,desktop}))return;
+  let active=true;
+  router.prefetch(tosVNextScopedHref("/tos/classroom",centerId));
+  void import("@/app/components/tos-vnext/TosVNextClassroom").catch(()=>{});
+  void import("@/lib/tos-classroom-v18b-api").then(({tosClassroomV18bApi:api})=>{
+   if(active)prepareClassDay(ctx.userId,centerId,fromDate,()=>api.today(centerId,fromDate));
+  }).catch(()=>{});
+  return ()=>{active=false};
+ },[app,canonicalEntry?.route.app,centerId,ctx,desktop,fromDate,loading,router]);
  const classroomOnly=canonicalEntry?.route.app==="classroom"&&app==="classroom";
  useEffect(()=>{
   if(interactionHeld.current||!centerId||!ctx)return;
@@ -193,7 +205,9 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    setHomeNotice("Tài khoản hoặc cơ sở chưa sẵn sàng.");return;
   }
   if(canonicalEntry&&next==="shift"){router.push(tosVNextScopedHref("/tos/shift/today",centerId));return}
-  if(canonicalEntry&&next==="classroom"&&!ctx.founderMode){router.push(tosVNextScopedHref("/tos/classroom",centerId));return}
+  if(canonicalEntry&&next==="classroom"&&!ctx.founderMode){
+   if(ctx.staffMemberId)void import("@/lib/tos-classroom-v18b-api").then(({tosClassroomV18bApi:api})=>prepareClassDay(ctx.userId,centerId,fromDate,()=>api.today(centerId,fromDate))).catch(()=>{});
+   router.push(tosVNextScopedHref("/tos/classroom",centerId));return}
   setApp(next);setError("");
  }
  const nowLocalTime=new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(clockNow);
@@ -351,7 +365,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
    giftContext={giftContext} onHome={()=>void choose("home")}/></TosVNextFrame>;
  return <TosVNextFrame app={app} mode="mobile">
   {(app!=="classroom"||!classDetailOpen)&&<TosVNextAppHeader app={app} station={center?.displayName} onHome={()=>void choose("home")}/> }
-  {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining key={centerId} centerId={centerId??""}/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}>{canPresentUnscheduledReview(unscheduledReview,shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry).runtimeCameraAdmission,centerId,fromDate,data.shift)?<><p role="status">Bản xem mẫu · không ghi giờ công thật.</p><TosCameraReviewContent key={"pap2906:"+centerId+":"+fromDate} data={{...data.shift,history:[],income:{data:[],total:0,nextOffset:null},dailyIncome:null}} localDate={fromDate} centerId={centerId} centerName={(center?.displayName||"Center QA")+" · Mẫu"} profileLabel={profileLabel}/></>:<TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current||id===initialShiftTab)return;const path=tosShiftCanonicalPath(id);if(path)router.push(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate} authorizedCenters={canonicalEntry&&ctx?.founderMode===false?ctx.centers:undefined}/>}</div>:<TosVNextContent>
+  {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining key={centerId} centerId={centerId??""}/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom actor={ctx?.userId} centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}>{canPresentUnscheduledReview(unscheduledReview,shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry).runtimeCameraAdmission,centerId,fromDate,data.shift)?<><p role="status">Bản xem mẫu · không ghi giờ công thật.</p><TosCameraReviewContent key={"pap2906:"+centerId+":"+fromDate} data={{...data.shift,history:[],income:{data:[],total:0,nextOffset:null},dailyIncome:null}} localDate={fromDate} centerId={centerId} centerName={(center?.displayName||"Center QA")+" · Mẫu"} profileLabel={profileLabel}/></>:<TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current||id===initialShiftTab)return;const path=tosShiftCanonicalPath(id);if(path)router.push(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate} authorizedCenters={canonicalEntry&&ctx?.founderMode===false?ctx.centers:undefined}/>}</div>:<TosVNextContent>
    {app==="shift-lead"&&<TosVNextShiftLead centerId={centerId} workDate={today(zone)}/>}
    {app==="shift"&&shiftLoading&&!error&&<TosReadSkeleton label="Đang tải ca làm" shape="card"/>}
    {app==="shift"&&!shiftLoading&&!data.shift&&<TosVNextCard><p role="status">Lịch ca và giờ công chưa khả dụng. Trạng thái chấm công chưa được xác minh.</p></TosVNextCard>}

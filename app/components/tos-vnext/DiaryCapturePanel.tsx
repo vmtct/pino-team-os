@@ -39,11 +39,11 @@ const interestLabels=["Phản kháng","Không tương tác","Tương tác","Hứ
 function ticketStorage():Storage|null {
  try{return typeof window==="undefined"?null:window.sessionStorage}catch{return null}
 }
-export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}:{
+export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,focusStudent}:{focusStudent?:string;
  model:ClassroomV4ViewModel;classroom:ScheduledClass;confirmedSkipClassId:string;
 }){
  const students=model.data.students.filter(s=>classroom.eligibleStudentIds.includes(s.id)&&!model.conflictStudentIds.includes(s.id));
- const [studentId,setStudentId]=useState("");
+ const [studentId,setStudentId]=useState(focusStudent??"");
  const [read,setRead]=useState<Read>(idle);
  const [missionIds,setMissionIds]=useState<string[]>([]);
  const [recoveryMissionIds,setRecoveryMissionIds]=useState<string[]>([]);
@@ -489,7 +489,7 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId}
    :draftStatus.message?" "+draftStatus.message:""}</p>
   {students.length===0?<p role="status" className={styles.hint}>Lớp chưa có học viên hợp lệ trong roster để tạo Nhật ký.</p>:
    <label className={styles.field}>Học viên
-    <select value={permitted?studentId:""} disabled={locked} onChange={e=>onStudent(e.target.value)}>
+    <select value={permitted?studentId:""} disabled={locked||!!focusStudent} onChange={e=>onStudent(e.target.value)}>
      <option value="">Chọn học viên</option>
      {students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select>

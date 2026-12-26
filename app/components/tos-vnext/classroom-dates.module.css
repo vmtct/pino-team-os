@@ -29,7 +29,8 @@
 .entry strong{flex:1;overflow-wrap:anywhere}
 .entry small{display:block;font-weight:400;color:var(--tos-color-soft);margin-top:3px}
 .entry span:last-child{font-size:22px}
-.panel .island{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(316px,calc(100% - 32px));background:var(--tos-color-night);border-radius:999px;box-shadow:var(--tos-shadow-card);padding:4px;display:grid;grid-template-columns:repeat(3,1fr);z-index:15;box-sizing:border-box}
+.panel .island{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(316px,calc(100% - 32px));background:var(--tos-color-night);border-radius:999px;box-shadow:var(--tos-shadow-card);padding:4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:15;box-sizing:border-box}
+.learnerTabs{display:contents}
 .island button{display:grid;justify-items:center;align-content:center;gap:3px;font:inherit;font-size:12px;min-height:48px;border:0;border-radius:999px;color:var(--tos-color-inverse);background:transparent}
 .island svg{height:16px;width:16px}
 .island button[aria-selected=true]{background:var(--tos-color-classroom-action);color:var(--tos-color-classroom-on-action);font-weight:var(--tos-weight-strong)}
