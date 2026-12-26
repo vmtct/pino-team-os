@@ -170,7 +170,7 @@ export async function handleHoMissionHistoryRead(request: Request, env: HoMissio
 }
 
 /** PAP-3040. Founder-only Staging publication. No private content in receipts. */
-export async function handleLessonPublication(request:Request,env:HoMissionWriteEnv,missionId:string):Promise<Response>{
+export async function handleLessonPublication(request:Request,env:HoMissionWriteEnv,missionId:string,kind:"lesson"|"pathway"="lesson"):Promise<Response>{
  const fail=(status:number)=>respond(status,{error:{code:"LESSON_PUBLICATION_UNAVAILABLE"}});
  const url=new URL(request.url);
  if(env.APP_ENV!=="staging"||url.origin!=="https://"+HO_STAGING_HOSTNAME||url.search||url.hash||
@@ -189,7 +189,7 @@ export async function handleLessonPublication(request:Request,env:HoMissionWrite
   const raw=method==="POST"?await request.text():"";
   if(raw.length>270000)return fail(413);
   const result=await callFounderCoreWithStaffPassword(env.PINO_CORE,{
-    method,path:"learning/missions/"+missionId+"/lesson-publication",
+    method,path:"learning/missions/"+missionId+"/"+kind+"-publication",
     ...(method==="POST"?{body:JSON.parse(raw),idempotencyKey:key}:{})
   },credential.token);
   return respond(result.status,result.body);

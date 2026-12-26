@@ -1,39 +1,56 @@
 import {useState,useEffect} from "react";
-import {readJourney,type Step,type Stage} from "@/lib/pap2917-journey";
+import {plans,readJourney,type Step,type PublishedPlan} from "@/lib/pap2917-journey";
 import {AppButton} from "../tos-ds";
 import rail from "./classroom-dates.module.css";
-
-export function Journey({scope,assignmentId,stage,open}:{scope:Parameters<typeof readJourney>[0];assignmentId:string;stage:Stage;open:()=>void}){
- const [expanded,show]=useState(false),[steps,set]=useState<Step[]|null>(null),[failed,fail]=useState(false);
+type Props={scope:Parameters<typeof plans>[0];open:()=>void};
+export function Journey({scope,open}:Props){
+ const [list,set]=useState<PublishedPlan[]|null>(),[retry,again]=useState(0);
+ const {centerId,studentId,runningClassId,localDate,teachingContextKey}=scope;
+ useEffect(()=>{
+  const c=new AbortController();
+  void plans({centerId,studentId,runningClassId,localDate,teachingContextKey},c.signal)
+   .then(x=>{if(!c.signal.aborted)set(x)}).catch(()=>{if(!c.signal.aborted)set(null)});
+  return ()=>c.abort();
+ },[centerId,studentId,runningClassId,localDate,teachingContextKey,retry]);
+ if(list===null)return <AppButton variant="secondary" onClick={()=>again(retry+1)}>Tải lại lộ trình</AppButton>;
+ return <>{list?.map(x=><Outline key={x.id+":"+x.version} item={x} scope={scope} open={open}/>)}</>;
+}
+function Outline({item,scope,open}:Props&{item:PublishedPlan}){
+ const [expanded,show]=useState(false),[steps,set]=useState<Step[]|null>(),{plan}=item;
  const {centerId,studentId,runningClassId,localDate,teachingContextKey}=scope;
  useEffect(()=>{
   if(!expanded)return;
-  const controller=new AbortController();
-  set(null);fail(false);
-  void readJourney({centerId,studentId,runningClassId,localDate,teachingContextKey},assignmentId,controller.signal)
-   .then(rows=>{if(!controller.signal.aborted)set(rows)})
-   .catch(()=>{if(!controller.signal.aborted)fail(true)});
-  return ()=>controller.abort();
- },[expanded,assignmentId,centerId,studentId,runningClassId,localDate,teachingContextKey]);
- const verified=steps?.length===stage.stageCount&&steps.every(x=>x.done!==null);
- const next=steps?.find(x=>x.done===false);
+  const c=new AbortController();
+  const codes=plan.stages.flatMap(s=>s.lessons.flatMap(l=>l.code?[l.code]:[]));
+  void readJourney({centerId,studentId,runningClassId,localDate,teachingContextKey},codes,c.signal)
+   .then(x=>{if(!c.signal.aborted)set(x)}).catch(()=>{if(!c.signal.aborted)set(null)});
+  return ()=>c.abort();
+ },[expanded,plan,centerId,studentId,runningClassId,localDate,teachingContextKey]);
+ const active=(code:string|null)=>steps?.some(x=>x.current&&x.code===code);
+ const required=plan.stages.filter(s=>!s.optional);
+ const roles:Record<string,string>={Practice:"Luyện tập",Portfolio:"Hồ sơ năng lực",Foundation:"Nền tảng",Development:"Phát triển",Anchor:"Trọng tâm",Transfer:"Vận dụng",Stretch:"Mở rộng"};
  return <div className={rail.journey}>
-  <strong>{stage.specialtyCode} · {stage.title}</strong>
-  <p>{stage.goal}</p>
-  <AppButton variant="secondary" onClick={()=>show(!expanded)}>{expanded?"Thu gọn tiến trình":"Xem tiến trình"}</AppButton>
+  <strong>{plan.specialty} · {plan.title}</strong>
+  <small>{plan.stages.length} chặng · {required.flatMap(s=>s.lessons).length} bài bắt buộc · {required.reduce((n,s)=>n+s.units,0)} buổi</small>
+  <AppButton variant="secondary" onClick={()=>{show(!expanded);set(undefined)}}>{expanded?"Thu gọn tiến trình":"Xem tiến trình"}</AppButton>
   {expanded&&<section aria-label="Hành trình năng lực">
-   <h3>Hành trình năng lực</h3>
-   <p>Thể hiện hướng lực, điểm tựa và chuyển động qua tư thế nhân vật.</p>
-   {failed?<p role="status">Chưa xác minh được lộ trình. Thu gọn và mở lại để thử lại.</p>:!steps?<p role="status">Đang tải tiến trình…</p>:<>
-    {verified&&<p>{steps.filter(x=>x.done).length}/{stage.stageCount} nhiệm vụ đã giao hoàn thành</p>}
-    {steps.map(x=><article key={x.stage.stage} aria-current={x.current?"step":undefined}>
-     <small>{x.date.split("-").reverse().join("/")} · {x.current?"Buổi đang xem":"Buổi khác"}</small>
-     <strong>{x.name}</strong><p>{x.stage.goal}</p>
-     <small>{x.done===null?"Chưa xác minh kết quả":x.done?"Đã hoàn thành":"Đang thực hiện"}</small>
-     {x.current&&<AppButton variant="secondary" onClick={open}>Xem nhiệm vụ buổi này</AppButton>}
-    </article>)}
-    {verified&&<p>{next?"Gợi ý tiếp tục · "+next.name:"Giáo viên kiểm tra minh chứng trước khi xác nhận mốc năng lực."}</p>}
-   </>}
+   <h3>Hành trình năng lực</h3><p>{plan.notes}</p>
+   {steps===undefined?<p role="status">Đang tải tiến độ…</p>:!steps||steps.some(x=>x.done===null)?<p>Chưa xác minh đủ kết quả</p>:steps.length?<strong>{steps.filter(x=>x.done).length}/{steps.length} nhiệm vụ đã giao hoàn thành</strong>:<p>Chưa có nhiệm vụ trong lộ trình</p>}
+   <div className={rail.stageRail}>{plan.stages.map((s,i)=>
+    <span key={s.id} aria-current={s.lessons.some(l=>active(l.code))?"step":undefined}>Chặng {i+1}</span>)}</div>
+   {plan.stages.map((s,i)=><article key={s.id} aria-current={s.lessons.some(l=>active(l.code))?"step":undefined}>
+     <small>Chặng {i+1} · {roles[s.role]??s.role} · {s.units} buổi{s.optional?" · Tự chọn":""}</small>
+     <strong>{s.name}</strong><p>{s.notes}</p>
+     {s.lessons.length>1&&<small>{s.order==="Free"?"Tự chọn thứ tự":"Thực hiện lần lượt"}</small>}
+     {s.lessons.map(l=><div className={rail.planLesson} key={l.id}>
+       {(s.lessons.length>1||s.name!==l.name)&&<strong>{l.name}</strong>}
+       <small>{l.sessions} buổi</small>
+       {steps?.filter(x=>x.code===l.code).map((x,j)=><div key={j}>
+        <small>{x.date.split("-").reverse().join("/")}{x.current?" · Buổi đang xem":""} · {x.done===null?"Chưa xác minh":x.done?"Đã hoàn thành":"Đang thực hiện"}</small>
+        {x.current&&<AppButton variant="secondary" onClick={open}>Xem nhiệm vụ buổi này</AppButton>}
+       </div>)}
+     </div>)}
+   </article>)}
   </section>}
  </div>;
 }

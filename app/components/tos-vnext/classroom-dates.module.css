@@ -65,3 +65,8 @@
 .journey article{padding:12px;border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-card)}
 .journey article[aria-current=step]{background:var(--tos-color-warning-bg);border-color:var(--tos-color-warning-text)}
 .journey small{color:var(--tos-color-soft)}
+
+.stageRail{display:flex;overflow-x:auto;gap:var(--tos-space-1)}
+.stageRail span{flex:1;min-width:46px;text-align:center;border-top:4px solid var(--tos-color-border);padding-top:var(--tos-space-2);font-size:var(--tos-text-caption)}
+.stageRail span[aria-current=step]{border-color:var(--tos-color-classroom-action);font-weight:700}
+.planLesson{display:grid;gap:var(--tos-space-2);border-top:1px solid var(--tos-color-border);padding-top:var(--tos-space-3)}

@@ -1,6 +1,5 @@
 "use client";
 import {Journey} from "./Journey";
-import {validStage} from "@/lib/pap2917-journey";
 import {useClassroomBack} from "./useClassroomBack";
 import {useState,useRef,useEffect} from "react";
 import type {ClassroomV4ViewModel,ScheduledClass} from "@/lib/tos-classroom-v4-view-model";
@@ -72,9 +71,7 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
    renderOverview={cards=>tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
    <article className={rail.course} data-tos-slot={slot(styles.classCard)}>
     <h3>Khóa học</h3><strong>{group.path==="—"?student.path:group.path}</strong>
-    {/* PMS J02-C1 supporting mission codes, not a grant or an enrollment assertion. */}
-    {cards.map(c=>c.status==="ASSIGNED"&&validStage(c.pathway,c.missionId,c.missionCodeSnapshot)?<Journey key={c.assignmentId} stage={c.pathway} assignmentId={c.assignmentId} scope={{...scope,studentId:student.id}} open={()=>go(1)}/>:null)}
-    {!cards.some(c=>validStage(c.pathway,c.missionId,c.missionCodeSnapshot))&&cards.some(c=>c.status==="ASSIGNED"&&/^AC-FIX-VER-CHR-M1-0[23]$/.test(c.missionCodeSnapshot))&&<p>J02-C1 · Vẽ dàn nhân vật truyện tranh</p>}
+    <Journey key={JSON.stringify([student.id,group.id,model.today,model.centerId])} scope={{...scope,studentId:student.id}} open={()=>go(1)}/>
     {cards.filter(card=>card.status==="ASSIGNED").map(card=><p key={card.assignmentId}>{card.missionCodeSnapshot} · {card.missionNameSnapshot}</p>)}
 
     <AppButton variant="secondary" onClick={()=>go(1)}>Xem nhiệm vụ</AppButton>

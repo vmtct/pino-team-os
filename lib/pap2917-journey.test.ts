@@ -24,7 +24,7 @@ test("PAP-2917 Mission Pathway reads both assignments without writing or inferri
     assignmentId:date===localDate?id(6):id(7),centerId,assignmentStatus:"ASSIGNED",executionStatus:"IN_PROGRESS",executionVersion:0,updatedAt:null,updatedByUserId:null}});
   return Response.json({data:rows.map(r=>r.contextKey.endsWith(":"+date)?r:{...r,pathway:undefined})});
  };
- const read=()=>readJourney(scope,id(6),new AbortController().signal);
+ const read=()=>readJourney(scope,rows.map(x=>x.missionCodeSnapshot),new AbortController().signal);
  try{
   assert.deepEqual((await read()).map(r=>[r.date,r.current,r.done]),[[localDate,true,false],["2026-12-29",false,false]]);
   blocked=true;
