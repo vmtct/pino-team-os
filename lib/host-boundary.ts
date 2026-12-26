@@ -435,6 +435,7 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     // BFF HO pilot gate + Core Founder learning.diary.global.view remain mandatory.
     if (/^\/api\/ho\/learning\/path-diaries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/mission-links)?)?$/i.test(p))
       return { action: method === "GET" ? "next" : "not_found" };
+    if (pathname === "/api/ho/learning/missions/lesson-drafts") return {action:hostname===HO_STAGING_HOSTNAME && method==="POST" ? "next" : "not_found"};
     // PAP-1207: exact HO GLOBAL MissionDefinition writer only; Core rechecks GLOBAL Founder.
     if (p === "/api/ho/learning/missions") return { action: method === "POST" ? "next" : "not_found" };
     if (/^\/api\/ho\/learning\/missions\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/lesson-publication$/.test(pathname))
