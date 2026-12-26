@@ -21,7 +21,7 @@ function Badge({c}:{c:Course}){return <span className={tone(c.status)}>{states[c
 function Summary({c}:{c:Course}){return <div className={layout.course}><div><strong>{c.code}</strong><Badge c={c}/></div><h3>{c.title}</h3><progress className={layout.progress} max={c.total} value={c.pos} aria-label={c.code}/><div><span>{c.pos}/{c.total} bước</span><span>{c.scores.length?c.scores.length+' lần thi · Cao nhất '+c.best+'/100':'Chưa thi'}</span></div></div>}
 function History({c}:{c:Course}){
 const rows=c.scores.map((score,i)=>({id:'attempt'+i,name:'Lần '+(i+1),date:date(c.attempts[i].at),score,result:c.attempts[i].passed?'Đạt':'Chưa đạt'})).reverse();
-return <div className={"ac-history "+layout.history}><Summary c={c}/><h2>Lịch sử thi</h2>{rows.length?<Table fields={[field('name','Lần thi',130),field('score','Điểm',120,'number'),field('result','Kết quả',150),field('date','Ngày thi',170)]} rows={rows} title="Lịch sử thi" cell={(r,f)=>f.key==='result'?<span className={tone(r.result==='Đạt'?4:3)}>{String(r.result)}</span>:f.key==='score'?r.score+'/100':undefined}/>:<p>Nhân viên chưa thi bài này.</p>}<p className="ac-hint">Tối đa 20 lần thi gần nhất trên phiên bản hiện tại. Kết quả học không tự cấp chứng nhận.</p></div>}
+return <div className={"ac-history "+layout.history}><Summary c={c}/>{rows.length?<Table fields={[field('name','Lần thi',130),field('score','Điểm',120,'number'),field('result','Kết quả',150),field('date','Ngày thi',170)]} rows={rows} title="Lịch sử thi" cell={(r,f)=>f.key==='result'?<span className={tone(r.result==='Đạt'?4:3)}>{String(r.result)}</span>:f.key==='score'?r.score+'/100':undefined}/>:<p>Nhân viên chưa thi bài này.</p>}<p className="ac-hint">Tối đa 20 lần thi gần nhất trên phiên bản hiện tại. Kết quả học không tự cấp chứng nhận.</p></div>}
 function Board({records,center,id}:{records:Course[];center:string;id:string}){
  const menu=useContext(BoApplicationShellContext)
  const [staff,A]=useState(''),[course,B]=useState(''),[status,S]=useState('')
@@ -41,7 +41,7 @@ function Board({records,center,id}:{records:Course[];center:string;id:string}){
  }
  const byId=new Map(records.map(x=>[x.row.id,x])); const rows=records.filter(x=>clean(x.name+' '+x.staff).includes(clean(staff))&&clean(x.code+' '+x.title).includes(clean(course))&&(!status||states[x.status]===status)).map(x=>x.row)
  const label=(x:Course)=>x.staff+' · '+center
- if(selected&&full)return <DetailFrame title={selected.name} subtitle={label(selected)} onBack={()=>go()}><History c={selected}/></DetailFrame>
+ if(selected&&full)return <DetailFrame tabs={[{id:"history",label:"Lịch sử thi"}]} selected="history" title={selected.name} subtitle={label(selected)} onBack={()=>go()}><History c={selected}/></DetailFrame>
  return <><section id="list-screen" data-academy="">
  <div className="page-heading"><div className="page-heading-left">{menu?.('ac-menu')}<h1>Kết quả đào tạo</h1></div><span className="ac-hint">{center}</span></div>
  <div className={"ac-tools "+layout.filters}>

@@ -9,6 +9,28 @@
   },
   "consumers": [
     {
+      "file": "app/bo/training-results/page.tsx",
+      "uses": 1,
+      "jira": "PAP-3046",
+      "mode": "static-single-tab",
+      "tabSource": "literal",
+      "tabs": [
+        [
+          "history",
+          "Lịch sử thi"
+        ]
+      ],
+      "g4": {
+        "surface": "BO",
+        "module": "training-results",
+        "authPort": 9342,
+        "route": "/bo/training-results",
+        "tableSelector": "#table-body tr",
+        "detailSelector": "#detail-screen",
+        "runner": "scripts/pap1912-detail-live-cdp.mjs"
+      }
+    },
+    {
       "file": "app/bo/staff/StaffRegistrationReviewQueue.tsx",
       "uses": 1,
       "jira": "PAP-2411",
