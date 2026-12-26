@@ -101,12 +101,13 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
     ...stagingSource,
     modules: {
       ...stagingSource.modules,
+      ...(centerId ? {"training-results":{label:"Kết quả đào tạo",group:"WORKFORCE",fields:[]}} : {}),
       ...(showAccounts ? {"afterschool-accounts": { label: "Tài khoản", group: "SCHOOL", fields: [] }} : {}),
       ...(showPosts ? {"piner-posts": { label: "Posts", group: "Piner App", fields: [] }} : {}),
       ...(showGuests ? {"guests": {label:"Khách",group:"Operations",fields:[]}} : {}),
       ...(showWorkshop ? {"mytime-workshops": {label:"Workshop MyTime",group:"Operations",fields:[]}} : {}),
     },
-    routeForModule: key => key === "classes" ? "/bo/running-classes"+(centerId?"?"+new URLSearchParams({centerId}):"") : key === "afterschool-accounts" && showAccounts
+    routeForModule: key => key === "training-results" ? "/bo/training-results?"+new URLSearchParams({centerId}) : key === "classes" ? "/bo/running-classes"+(centerId?"?"+new URLSearchParams({centerId}):"") : key === "afterschool-accounts" && showAccounts
       ? "/bo/afterschool-accounts?" + new URLSearchParams({ centerId })
       : key === "piner-posts" && showPosts ? "/bo/piner-posts?" + new URLSearchParams({ centerId })
       : key==="guests"&&showGuests ? "/bo/guests?"+new URLSearchParams({centerId})

@@ -291,6 +291,10 @@ function canonicalRoutes(root, issues) {
   if(nativeRunningClassesRoute(root,issues)){routes.add("/bo/running-classes");native.add("/bo/running-classes");}
   if(nativeCameraTimekeepingRoute(root,issues)){routes.add("/bo/workforce/timekeeping");native.add("/bo/workforce/timekeeping");}
   if(nativeParentRoute(root,issues)){routes.add("/bo/parents");native.add("/bo/parents");}
+  const academy=read(root,"app/bo/training-results/page.tsx");
+  if(["<BoDataTable ","<DrawerFrame ","<DetailFrame ","useBoCenterSelection()","/api/bo/workforce/training/academy/results?"].every(marker=>academy.includes(marker)) && !/method:\s*["'](?:POST|PUT|PATCH|DELETE)/.test(academy)){
+    routes.add("/bo/training-results");native.add("/bo/training-results");
+  } else issues.push("Invalid read-only Academy results route");
   const staffRoute="/bo/workforce/staffs";
   const staffPage="app/bo/workforce/staffs/page.tsx";
   if(fs.existsSync(path.join(root,staffPage))||read(root,POLICY).includes(JSON.stringify(staffRoute))){

@@ -673,6 +673,7 @@ function isApprovedBoPath(pathname: string): boolean {
     "/bo/workforce/compensation",
     "/bo/workforce/payroll",
     "/bo/workforce/payroll/extra-time",
+    "/bo/training-results",
     "/bo/training",
     "/bo/training/builder",
     "/bo/learners",
@@ -817,7 +818,7 @@ function isApprovedBoPath(pathname: string): boolean {
     || /^\/api\/bo\/workforce\/staff-registration-requests\/[0-9a-f-]{36}\/(?:approve|reject)$/.test(normalized)
     || /^\/api\/bo\/workforce\/timekeeping\/[0-9a-f-]{36}\/(?:corrections|resolve-missed-checkout)$/.test(normalized)
     || /^\/api\/bo\/workforce\/duty\/checkout-exceptions\/[0-9a-f-]{36}\/approve$/.test(normalized)
-    || /^\/api\/bo\/workforce\/training\/(?:catalog|modules|assignments|staff\/[0-9a-f-]{36}|versions\/[0-9a-f-]{36}\/(?:draft|publish)|modules\/[0-9a-f-]{36}\/(?:next-draft|retire)|assignments\/[0-9a-f-]{36}\/signoff|qualifications\/[0-9a-f-]{36}\/revoke)$/.test(normalized)
+    || /^\/api\/bo\/workforce\/training\/(?:academy\/results|catalog|modules|assignments|staff\/[0-9a-f-]{36}|versions\/[0-9a-f-]{36}\/(?:draft|publish)|modules\/[0-9a-f-]{36}\/(?:next-draft|retire)|assignments\/[0-9a-f-]{36}\/signoff|qualifications\/[0-9a-f-]{36}\/revoke)$/.test(normalized)
     || /^\/api\/bo\/workforce\/planning\/check-in-exceptions(?:\/centers|\/[0-9a-f-]{36}(?:\/(?:approve|decline))?)?$/.test(normalized)
     || /^\/api\/bo\/workforce\/planning\/shift-templates\/[0-9a-f-]{36}\/status$/.test(normalized)
     || /^\/api\/bo\/workforce\/planning\/availability\/[0-9a-f-]{36}\/void$/.test(normalized)
