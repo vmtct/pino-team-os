@@ -117,3 +117,11 @@ test("catalog is optional enrichment, cannot manufacture cards and rejects incon
   assert.equal(result.state, "READY");
   if (result.state === "READY") assert.equal(result.groups[0]?.cards[0]?.catalogLevel, null);
 });
+
+test("Only assigned lessons explicitly marked by Core get a reader",()=>{
+ for(const [flag,status,expected] of [[true,"ASSIGNED",true],[false,"ASSIGNED",undefined],[true,"CANCELLED",undefined]] as const){
+  const result=build(scope,[record({lessonAvailable:flag,status})],undefined,{includeCancelled:true});
+  assert.equal(result.state,"READY");
+  if(result.state==="READY")assert.equal(result.groups[0].cards[0].lessonAvailable,expected);
+ }
+});

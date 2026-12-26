@@ -13,6 +13,7 @@ export type TosMissionAssignmentCard = Readonly<
     "missionId" | "missionCodeSnapshot" | "missionNameSnapshot" |
     "status" | "version" | "contextLabel"> & {
     assignmentId: TosMissionAssignmentRecord["id"];
+    lessonAvailable?: true;
     missionDefinitionPathId?: string;
     catalogLevel: TosEligibleMissionChoice["level"] | null;
   }
@@ -109,6 +110,7 @@ export function buildTosMissionAssignmentCardModel(
     if (row.status === "CANCELLED" && !options.includeCancelled) continue;
     cards.push({
       assignmentId: row.id,
+      ...(row.status === "ASSIGNED" && row.lessonAvailable === true ? {lessonAvailable: true as const} : {}),
       missionId: row.missionId,
       missionCodeSnapshot: row.missionCodeSnapshot,
       missionNameSnapshot: row.missionNameSnapshot,
