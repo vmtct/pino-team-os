@@ -1,0 +1,59 @@
+name: Isolated candidate validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['worker.candidate.mjs', 'candidate-check.mjs', '.github/workflows/candidate-check.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build application once
+        run: |
+          set -euo pipefail
+          test -z "${NEXT_PUBLIC_PINO_DIARY_STAGING_WRITE:-}"
+          node scripts/pap2995-team-only-build.mjs --export-release
+          npm ci --no-fund --no-audit
+      - name: Offline bundle and loopback validation
+        run: |
+          set -euo pipefail
+          test -z "${CLOUDFLARE_API_TOKEN:-}"
+          echo '{"name":"offline-candidate","main":"worker.candidate.mjs","compatibility_date":"2026-08-11","compatibility_flags":["nodejs_compat"],"workers_dev":false,"preview_urls":false}' > isolated.json
+          ./node_modules/.bin/wrangler deploy --dry-run --config isolated.json --outdir "$RUNNER_TEMP/candidate"
+          node candidate-check.mjs team "$RUNNER_TEMP/candidate"
+      - name: Seal tested candidate
+        id: seal
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/sealed"
+          mkdir -p "$root/worker" "$RUNNER_TEMP/receipt"
+          cp "$RUNNER_TEMP"/candidate/*.js "$root/worker/worker.candidate.js"
+          cp -a .open-next/assets "$root/assets"
+          test -z "$(find "$root" ! -type f ! -type d -print -quit)"
+          test -s "$root/assets/BUILD_ID"
+          module=$(sha256sum "$root/worker/worker.candidate.js" | cut -d' ' -f1)
+          cd "$RUNNER_TEMP/receipt"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --hard-dereference -cf candidate.tar -C "$root" worker assets
+          digest=$(sha256sum candidate.tar | cut -d' ' -f1)
+          mv candidate.tar "$digest.tar"
+          jq -n --arg digest "$digest" --arg moduleHash "$module" --arg commit "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg repository "$GITHUB_REPOSITORY" '{schema:1,repository:$repository,commit:$commit,run:$run,attempt:$attempt,digest:$digest,module:$moduleHash,releaseApproved:false}' > identity.json
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: team-candidate-${{ steps.seal.outputs.digest }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/receipt/
+          retention-days: 30
+          if-no-files-found: error
