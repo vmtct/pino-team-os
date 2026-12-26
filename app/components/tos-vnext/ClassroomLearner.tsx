@@ -40,15 +40,16 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
  const scope={centerId:model.centerId,localDate:model.today,runningClassId:group.runningClassId,teachingContextKey:group.id,pathProgramId:group.pathProgramId,pathLabel:group.path};
  return <>
   <h2 className={rail.title}>{student.name}</h2>
-  {tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
+  <MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id}
+   renderOverview={cards=>tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
    <article className={rail.course} data-tos-slot={slot(styles.classCard)}>
     <h3>Khóa học</h3><strong>{group.path==="—"?student.path:group.path}</strong>
+    {cards.filter(card=>card.status==="ASSIGNED").map(card=><p key={card.assignmentId}>{card.missionCodeSnapshot} · {card.missionNameSnapshot}</p>)}
 
     <AppButton variant="secondary" onClick={()=>go(1)}>Xem nhiệm vụ</AppButton>
     {onProfile&&<AppButton variant="secondary" onClick={onProfile}>Hồ sơ & lịch sử</AppButton>}
    </article>
-  </section>}
-  <MissionAssignmentTab visible={tab===1} key={student.id} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id}/>
+  </section>}/>
   {tab===2&&<section role="tabpanel" aria-labelledby="learner-tab-2">
     {(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)!=="LOADED"?<p role="status">Chưa tải được nhật ký buổi này.</p>:diaries.length?diaries.map(d=><article key={d.id}>
      <h3>{d.status==="CLOSED"?"Đã đóng":"Đã ghi nhận"}</h3><p>{d.notes||"Chưa có nhận xét."}</p>
