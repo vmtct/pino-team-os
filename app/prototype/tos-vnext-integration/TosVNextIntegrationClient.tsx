@@ -131,7 +131,7 @@ export default function TosVNextIntegrationPreview({progressiveHome=false,canoni
  // Keep the shell identity and Center checks, but skip the unrelated shift bundle.
  // Canonical navigation loads a fresh route for the income tab. Local tabs still need the full model.
  const shiftScope=canonicalEntry?.route.app==="home"?"home":
-  canonicalEntry?.route.app==="shift"&&canonicalEntry.route.tab==="today"?"today":"full";
+  canonicalEntry?.route.app==="shift"&&canonicalEntry.route.tab!=="pay"?canonicalEntry.route.tab:"full";
  const classroomOnly=canonicalEntry?.route.app==="classroom"&&app==="classroom";
  useEffect(()=>{
   if(interactionHeld.current||!centerId||!ctx)return;

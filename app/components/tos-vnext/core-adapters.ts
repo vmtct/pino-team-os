@@ -64,7 +64,7 @@ async function settleShiftRead<T>(read:Promise<T>,failFast:boolean):Promise<Prom
   return {status:"rejected",reason};
  }
 }
-export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,scope:"home"|"today"|"full"="full"):Promise<{
+export async function shiftReadModel(centerId:string,fromDate:string,toDate:string,localDate?:string,progress?:ShiftProgress,scope:"home"|"today"|"calendar"|"hours"|"full"="full"):Promise<{
  context:WorkforceContext;
  assignments:Assignment[];
  current:TimekeepingSession|null;
@@ -84,8 +84,8 @@ export async function shiftReadModel(centerId:string,fromDate:string,toDate:stri
  const failFast=Boolean(progress);
  const [current,history,income,dailyIncome]=await Promise.all([
   settleShiftRead(workforceApi.currentTimekeeping(centerId),failFast),
-  settleShiftRead(scope==="home"?Promise.resolve(null):workforceApi.history({centerId,startDate:fromDate,endDate:toDate}),failFast),
-  settleShiftRead(scope==="home"?Promise.resolve(null):ownIncome(centerId,20,0),failFast),
+  settleShiftRead(scope==="home"||scope==="calendar"?Promise.resolve(null):workforceApi.history({centerId,startDate:fromDate,endDate:toDate}),failFast),
+  settleShiftRead(scope==="home"||scope==="calendar"||scope==="hours"?Promise.resolve(null):ownIncome(centerId,20,0),failFast),
   settleShiftRead(scope==="full"&&localDate?ownDailyIncome(centerId,localDate.slice(0,8)+"01",localDate):Promise.resolve(null),failFast)
  ]);
  // Session expiry invalidates the entire read. A 403 can instead mean
