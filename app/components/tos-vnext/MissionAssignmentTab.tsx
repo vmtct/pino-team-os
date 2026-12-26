@@ -64,22 +64,24 @@ export default function MissionAssignmentTab({
     const timer=setTimeout(()=>{
       const value=readPublishedLesson(JSON.parse(warmRef),controller.signal);
       warm.current={key:warmRef,until:Date.now()+15000,value};
-      void value.catch(()=>{if(warm.current?.value===value)warm.current=null});
+      const discard=()=>{if(warm.current?.value===value)warm.current=null};
+      void value.then(result=>{if(!result)discard()},discard);
     },200);
     const expire=setTimeout(()=>{warm.current=null},15500);
-    return ()=>{clearTimeout(timer);clearTimeout(expire);controller.abort();warm.current=null};
+    const clearHidden=()=>{if(document.hidden){clearTimeout(timer);warm.current=null}};
+    document.addEventListener("visibilitychange",clearHidden);
+    return ()=>{document.removeEventListener("visibilitychange",clearHidden);clearTimeout(timer);clearTimeout(expire);controller.abort();warm.current=null};
   },[warmRef]);
   const activeSource=lesson?.assignmentId&&groups.some(g=>g.studentId===lesson.studentId&&g.cards.some(c=>c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c)))?readPublishedLesson:lessonReaderSource;
   const count=read.state==="READY"||read.state==="EMPTY"?
     groups.reduce((n,g)=>n+g.cards.length,0):"—";
   const reader=useCallback<LessonReaderSource>((ref,signal)=>{
     const entry=warm.current;
-    if(activeSource===readPublishedLesson&&entry&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()){
-      warm.current=null;
+    if(activeSource===readPublishedLesson&&entry&&entry.key===warmRef&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()){
       return entry.value;
     }
     return activeSource?activeSource(ref,signal):Promise.resolve(null);
-  },[activeSource]);
+  },[activeSource,warmRef]);
   const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
     groups.length>0;
   useEffect(()=>startMissionAssignmentTabRead({
