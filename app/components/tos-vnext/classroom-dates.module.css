@@ -60,3 +60,8 @@
 .island[data-compact=true] button{min-height:44px}
 .island[data-compact=true] span{display:none}
 @media(prefers-reduced-motion:no-preference){.panel .island{transition:width 180ms ease}}
+
+.journey,.journey section,.journey article{display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.journey article{padding:12px;border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-card)}
+.journey article[aria-current=step]{background:var(--tos-color-warning-bg);border-color:var(--tos-color-warning-text)}
+.journey small{color:var(--tos-color-soft)}
