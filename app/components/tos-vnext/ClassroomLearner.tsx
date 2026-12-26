@@ -60,6 +60,7 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
      {d.difficulty&&<p>{d.difficulty}</p>}
      {d.missions.map(m=><p key={m.id}>{m.name}</p>)}
     </article>):<p role="status">Buổi này chưa có nhật ký.</p>}
+    {!diaryEditor&&initialStudent&&!diaries.length&&<p>Chế độ nhiệm vụ chỉ cho xem nhật ký. Mở lớp theo quy trình để ghi nhật ký.</p>}
     {diaryEditor&&!historical&&!diaries.length&&(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED"&&(editing?diaryEditor:<AppButton variant="secondary" onClick={()=>edit(true)}>Ghi nhật ký</AppButton>)}
   </section>}
   <nav ref={island} className={rail.island} aria-label="Điều hướng học viên">
