@@ -22,7 +22,8 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
  assert.equal((m.match(/<AppModalRoot\b/g)||[]).length,1);
  assert.match(m,/editor&&!lesson&&<AppModalRoot/);
  assert.ok(m.includes("g.studentId===lesson.studentId"));
- assert.ok(m.includes("c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c.missionId,c.status)"));
+ assert.ok(m.includes("c.assignmentId===lesson.assignmentId&&c.missionId===lesson.missionId&&nativeCard(c)"));
+ assert.ok(m.includes('lessonAvailable===true&&(!readOnly||historical)&&!providedLessonSource&&status==="ASSIGNED"'));
  assert.ok(m.includes("?readPublishedLesson:lessonReaderSource"));
  assert.match(m,/lesson&&activeSource&&<LessonReader\s+lesson=\{lesson\}\s+source=\{reader\}\s+onBack=\{\(\)=>history\.back\(\)\}/);
  assert.ok(m.includes("useClassroomBack(!!lesson,()=>setLesson(null))"));
