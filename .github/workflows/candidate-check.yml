@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ['app/bo/BoOperationalView.tsx', 'lib/bo-billing-host.ts', 'worker.candidate.mjs', 'candidate-check.mjs', '.github/workflows/candidate-check.yml']
+    paths: ['config/tdd-admission.json', 'app/bo/BoOperationalView.tsx', 'lib/bo-billing-host.ts', 'worker.candidate.mjs', 'candidate-check.mjs', '.github/workflows/candidate-check.yml']
 permissions:
   contents: read
 jobs:
