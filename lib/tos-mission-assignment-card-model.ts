@@ -11,7 +11,7 @@ import type { TosEligibleMissionChoice } from "./tos-mission-assignment-choices"
 export type TosMissionAssignmentCard = Readonly<
   Pick<TosMissionAssignmentRecord,
     "missionId" | "missionCodeSnapshot" | "missionNameSnapshot" |
-    "status" | "version" | "contextLabel"> & {
+    "status" | "version" | "contextLabel" | "pathway"> & {
     assignmentId: TosMissionAssignmentRecord["id"];
     lessonAvailable?: true;
     missionDefinitionPathId?: string;
@@ -109,6 +109,7 @@ export function buildTosMissionAssignmentCardModel(
     }
     if (row.status === "CANCELLED" && !options.includeCancelled) continue;
     cards.push({
+      ...(row.pathway&&row.status==="ASSIGNED"?{pathway:row.pathway}:{}),
       assignmentId: row.id,
       ...(row.status === "ASSIGNED" && row.lessonAvailable === true ? {lessonAvailable: true as const} : {}),
       missionId: row.missionId,

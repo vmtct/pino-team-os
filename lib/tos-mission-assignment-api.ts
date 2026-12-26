@@ -43,6 +43,7 @@ export interface TosMissionAssignmentRecord {
   missionCodeSnapshot: string;
   missionNameSnapshot: string;
   lessonAvailable?: boolean;
+  pathway?: {missionId:string;code:string;title:string;specialtyCode:string;goal:string;stage:number;stageCount:number};
   missionDefinitionPathId?: string | null;
   contextKey: string;
   contextLabel: string | null;
