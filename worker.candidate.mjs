@@ -23,6 +23,7 @@ export default {
         typeof env.ASSETS?.fetch !== "function") return deny()
     const invoke = () => app.fetch(request, env, ctx)
     if (stage) {
+      if (url.host === "bo.staging.pinohouse.art" && env.BO_UI_ONLY !== "enabled") return deny()
       if (env.HO_PRODUCTION_ADMISSION === "enabled" || env.HO_PRODUCTION_FOUNDER_USER_IDS) return deny()
       return handleHoStagingRequest(request, env, invoke)
     }

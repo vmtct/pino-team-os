@@ -23,7 +23,7 @@ const options = env => adapt({host:'127.0.0.1',port:0,workers:[{name:'driver',mo
   bindings:env,outboundService:()=>new Response(null,{status:503}),
   serviceBindings:{ASSETS:req=>new Response(new URL(req.url).pathname===asset?'fixture':null,
     {status:new URL(req.url).pathname===asset?200:404})}}]})
-const staging={CORE_PROFILE:'pino-core-staging',APP_ENV:'staging',RELEASE_PROFILE:component+'-staging'}
+const staging={...founder?{}:{BO_UI_ONLY:'enabled'},CORE_PROFILE:'pino-core-staging',APP_ENV:'staging',RELEASE_PROFILE:component+'-staging'}
 const production={CORE_PROFILE:'pino-core-production',APP_ENV:'production',RELEASE_PROFILE:component+'-production',RELEASE_ADMISSION:'enabled',
   ...(founder?{HO_PRODUCTION_ADMISSION:'enabled',HO_PRODUCTION_FOUNDER_USER_IDS:'fixture'}:{})}
 const mf = new Miniflare(options(staging))
@@ -36,6 +36,10 @@ async function check(host,status,path=asset,method='GET',testhost=host){
 try {
   await check(stage,200)
   await check(prod,404)
+  if(!founder) {
+    await mf.setOptions(options({...staging,BO_UI_ONLY:'disabled'}))
+    await check(stage,404)
+  }
   await mf.setOptions(options(production))
   await check(prod,200)
   await check(stage,404)

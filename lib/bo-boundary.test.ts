@@ -36,7 +36,9 @@ test("BO read plane stays bounded while the API exposes only governed BO writes"
   assert.match(sources, /BoShell/);
   assert.match(sources, /\/api\/bo\//);
   assert.match(sources, /Running Classes|Sessions|Registrations|Syllabus \/ Programs/);
-  assert.match(readSources, /f3DeliveryApi\.bootstrap\(\)/);
+  assert.match(readSources, /f3DeliveryApi\.forCenter\(centerId\)/);
+  assert.doesNotMatch(readSources, /f3DeliveryApi\.bootstrap\(\)/);
+  assert.match(readSources, /scope\.centers\.some/);
   assert.doesNotMatch(readSources, /boApi\.(?:pathPrograms|runningClasses|syllabi|sessions)\(\)/);
   assert.match(readSources, /boApi\.registrations\(sessionId\)/);
   assert.doesNotMatch(sources, /founderApi|WorkforceWorkspace|\/founder|\/api\/workforce|NOTION|PINO_CORE|PINO_WORKFORCE_CORE/);
