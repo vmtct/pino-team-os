@@ -1,5 +1,6 @@
 "use client";
 
+import { useBoCenterSelection } from "./components/registration/BoCenterSelection";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -48,12 +49,21 @@ const CLASS_SHARED_VIEW_FIELDS = ["id", "class", "program", "pattern", "capacity
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function BoOperationalView({ view }: { view: BoView }) {
+  const scope = useBoCenterSelection();
+  if (scope?.loading) return <Loading />;
+  const centerId = scope?.selected;
+  if (!scope || !centerId || scope.error || !scope.centers.some(c => c.id === centerId))
+    return <ErrorState message={scope?.error || "Select an authorized Center."} requestId={null} />;
+  return <ScopedOperations key={centerId} view={view} centerId={centerId} />;
+}
+
+function ScopedOperations({ view, centerId }: { view: BoView; centerId: string }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
     let active = true;
     setState({ status: "loading" });
-    void f3DeliveryApi.bootstrap()
+    void f3DeliveryApi.forCenter(centerId)
       .then((snapshot) => {
         if (!active) return;
         const sessions: OperationalSession[] = snapshot.upcomingSessions.map((session: F3Session) => ({

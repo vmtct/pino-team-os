@@ -30,6 +30,15 @@ export interface F3BootstrapState {
 }
 
 export const f3DeliveryApi = {
+  async forCenter(centerId: string) {
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(centerId)) throw Error("Invalid Center");
+    const state = await readOne<F3BootstrapState>("delivery/bootstrap-state?centerId=" + encodeURIComponent(centerId));
+    if (state.centers.length !== 1 || state.centers[0]?.id !== centerId ||
+        [state.learningSpaces, state.activeLearningSpaces, state.runningClasses, state.activeRunningClasses,
+         state.terms, state.upcomingSessions].some(rows => rows.some(row => row.centerId !== centerId)))
+      throw Error("Unexpected Center scope");
+    return state;
+  },
   bootstrap: () => readOne<F3BootstrapState>("delivery/bootstrap-state"),
   createTerm: (body: unknown) => writeOne<F3Term>("delivery/terms", body, crypto.randomUUID()),
   neutralizeTerm: (id: string, body: unknown) => writeOne<{ termId: string; centerId: string; deleted: true }>(`delivery/terms/${encodeURIComponent(id)}/neutralize`, body, crypto.randomUUID()),
