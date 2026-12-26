@@ -11,25 +11,26 @@ import ClassroomV4Presentation from "./ClassroomV4Presentation";
 import MissionPreparation from "./MissionPreparation";
 import HistoricalLessonReview from "./HistoricalLessonReview";
 type ReadState={key:string;model:ClassroomV4ViewModel|null;status:number|null;busy:boolean};
-type Props={centerId:string;localDate:string;profileLabel?:string|null;onDetailChange:(open:boolean)=>void;readOnly?:boolean;openingRoute?:TosClassroomOpeningRoute;canonicalNavigation?:boolean};
+import {takeClassDay} from "@/lib/classroom-entry-window";
+type Props={actor?:string;centerId:string;localDate:string;profileLabel?:string|null;onDetailChange:(open:boolean)=>void;readOnly?:boolean;openingRoute?:TosClassroomOpeningRoute;canonicalNavigation?:boolean};
 export function TosVNextClassroom(props:Props){
  const {centerId,localDate,openingRoute,canonicalNavigation,readOnly}=props;
  if(canonicalNavigation&&!readOnly&&openingRoute&&openingRoute.localDate<localDate)return <HistoricalLessonReview key={centerId+":"+openingRoute.path} centerId={centerId} route={openingRoute}/>;
  if(canonicalNavigation&&!readOnly&&!openingRoute)return <MissionPreparation onDetailChange={props.onDetailChange} key={centerId+":"+localDate} centerId={centerId} today={localDate} label={props.profileLabel||"Nhân sự"}><CurrentClassroom {...props}/></MissionPreparation>;
  return <CurrentClassroom {...props}/>;
 }
-function CurrentClassroom({centerId,localDate,profileLabel,onDetailChange,readOnly=false,openingRoute,canonicalNavigation=false}:Props){
+function CurrentClassroom({actor,centerId,localDate,profileLabel,onDetailChange,readOnly=false,openingRoute,canonicalNavigation=false}:Props){
  const progressive=!openingRoute;
  const [refresh,setRefresh]=useState(0);
  const key=JSON.stringify([centerId,localDate,refresh,openingRoute?.path??null]);
  const [snapshot,setRead]=useState<ReadState>({key:"",model:null,status:null,busy:true});
  useEffect(()=>{
   let active=true;onDetailChange(false);setRead({key,model:null,status:null,busy:true});
-  void loadClassroomV4(centerId,localDate,"Nhân sự",!progressive?undefined:model=>{if(active)setRead({key,model,status:null,busy:false})}).then(model=>{
+  void loadClassroomV4(centerId,localDate,"Nhân sự",!progressive?undefined:model=>{if(active)setRead({key,model,status:null,busy:false})},actor&&canonicalNavigation&&!readOnly&&!openingRoute&&!refresh?takeClassDay(actor,centerId,localDate):undefined).then(model=>{
    if(active)setRead({key,model,status:null,busy:false});
   }).catch(error=>{if(active)setRead({key,model:null,status:typeof error?.status==="number"?error.status:null,busy:false})});
   return()=>{active=false};
- },[centerId,localDate,refresh,key,onDetailChange,progressive]);
+ },[actor,canonicalNavigation,readOnly,openingRoute,centerId,localDate,refresh,key,onDetailChange,progressive]);
  // A late profile response changes the label, not the roster or selected class.
  const read=useMemo(()=>snapshot.model&&profileLabel?{...snapshot,model:{...snapshot.model,staffLabel:profileLabel}}:snapshot,[snapshot,profileLabel]);
  if(read.key!==key||read.busy)return <TosReadSkeleton label="Đang tải lớp học" shape="list"/>;

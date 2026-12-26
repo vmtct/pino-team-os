@@ -43,6 +43,6 @@ test("PAP-2289 · PAP-945 · mounted TOS Diary panel uses the guarded scope and 
  const source=readFileSync(resolve(process.cwd(),"app/components/tos-vnext/DiaryCapturePanel.tsx"),"utf8");
  assert.match(source,/diaryComposerLocks\(\{/);
  assert.match(source,/diaryDraftPhaseForScope\(permitted\)/);
- assert.match(source,/disabled=\{locked\} onChange=\{e=>onStudent\(e\.target\.value\)\}/);
+ assert.match(source,/disabled=\{locked\|\|!!focusStudent\} onChange=\{e=>onStudent\(e\.target\.value\)\}/);
  assert.match(source,/disabled=\{formLocked\}/);
 });
