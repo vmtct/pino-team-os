@@ -46,6 +46,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  const currentTvRead=tvRead.centerId===centerId?tvRead:
   {status:"loading" as const,rows:[] as readonly LogicalTvListItem[]};
  const navigate=(next:Tab)=>{
+  if(next===tab)return;
   if(localReview&&next!=="overview")return;
   if(next==="tv")setTvRead({centerId:null,status:"loading",rows:[]});
   setTab(next);

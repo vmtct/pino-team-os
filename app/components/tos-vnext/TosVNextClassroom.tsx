@@ -1,7 +1,7 @@
 "use client";
 /** PAP-945: Core supplies identity/scope; the approved renderer receives no demo datastore. */
 import TosReadSkeleton from "./TosReadSkeleton";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {classroomReadErrorMessage,loadClassroomV4} from "@/lib/tos-classroom-v4-reader";
 import {type ClassroomV4ViewModel} from "@/lib/tos-classroom-v4-view-model";
 import {selectTosClassroomOpeningView,tosClassroomOpeningPath,type TosClassroomOpeningRoute} from "@/lib/tos-vnext-pathnames";
@@ -22,14 +22,16 @@ function CurrentClassroom({centerId,localDate,profileLabel,onDetailChange,readOn
  const progressive=!openingRoute;
  const [refresh,setRefresh]=useState(0);
  const key=JSON.stringify([centerId,localDate,refresh,openingRoute?.path??null]);
- const [read,setRead]=useState<ReadState>({key:"",model:null,status:null,busy:true});
+ const [snapshot,setRead]=useState<ReadState>({key:"",model:null,status:null,busy:true});
  useEffect(()=>{
   let active=true;onDetailChange(false);setRead({key,model:null,status:null,busy:true});
-  void loadClassroomV4(centerId,localDate,profileLabel||"Nhân sự",!progressive?undefined:model=>{if(active)setRead({key,model,status:null,busy:false})}).then(model=>{
+  void loadClassroomV4(centerId,localDate,"Nhân sự",!progressive?undefined:model=>{if(active)setRead({key,model,status:null,busy:false})}).then(model=>{
    if(active)setRead({key,model,status:null,busy:false});
   }).catch(error=>{if(active)setRead({key,model:null,status:typeof error?.status==="number"?error.status:null,busy:false})});
   return()=>{active=false};
- },[centerId,localDate,refresh,key,profileLabel,onDetailChange,progressive]);
+ },[centerId,localDate,refresh,key,onDetailChange,progressive]);
+ // A late profile response changes the label, not the roster or selected class.
+ const read=useMemo(()=>snapshot.model&&profileLabel?{...snapshot,model:{...snapshot.model,staffLabel:profileLabel}}:snapshot,[snapshot,profileLabel]);
  if(read.key!==key||read.busy)return <TosReadSkeleton label="Đang tải lớp học" shape="list"/>;
  if(!read.model)return <section aria-label="Trạng thái lớp học"><p role="alert">{classroomReadErrorMessage(read.status)}</p><AppButton variant="secondary" onClick={()=>setRefresh(x=>x+1)}>Tải lại</AppButton></section>;
  const initialView=openingRoute?selectTosClassroomOpeningView(openingRoute,centerId,localDate,read.model):undefined;

@@ -3,6 +3,7 @@
  * PAP-938 integration workstation. Isolated worktree ONLY: not a production route.
  * Actual /api/workforce and /api/tos-learning reads; no mutation/fake successful state.
  */
+import dynamic from "next/dynamic";
 import TosReadSkeleton from "@/app/components/tos-vnext/TosReadSkeleton";
 import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState} from "react";
@@ -13,9 +14,6 @@ import {TosVNextShift,TosCameraReviewContent} from "@/app/components/tos-vnext/T
 import frameLayout from "@/app/components/tos-ds/phone-frame.module.css";
 import {TosVNextHome} from "@/app/components/tos-vnext/TosVNextHome";
 import {TosVNextTraining} from "@/app/components/tos-vnext/TosVNextTraining";
-import {TosVNextClassroom} from "@/app/components/tos-vnext/TosVNextClassroom";
-import {TosVNextReception} from "@/app/components/tos-vnext/TosVNextReception";
-import {TosVNextStation} from "@/app/components/tos-vnext/TosVNextStation";
 import {STUDENT_HOUSE_STAGE_HOST} from "@/lib/pap2768-student-house-stage-contract";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {TosVNextShiftLead} from "@/app/components/tos-vnext/TosVNextShiftLead";
@@ -45,6 +43,10 @@ function today(timeZone:string,offsetDays=0){
  const date=new Date(Date.now()+offsetDays*86400000);
  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 }
+const TosVNextClassroom=dynamic(()=>import("@/app/components/tos-vnext/TosVNextClassroom").then(m=>m.TosVNextClassroom),{loading:()=> <TosReadSkeleton label="Đang mở lớp học" shape="list"/>});
+const TosVNextReception=dynamic(()=>import("@/app/components/tos-vnext/TosVNextReception").then(m=>m.TosVNextReception),{loading:()=> <TosReadSkeleton label="Đang mở tiếp tân" shape="list"/>});
+const TosVNextStation=dynamic(()=>import("@/app/components/tos-vnext/TosVNextStation").then(m=>m.TosVNextStation),{loading:()=> <TosReadSkeleton label="Đang mở trạm" shape="list"/>});
+
 export default function TosVNextIntegrationPreview({progressiveHome=false,canonicalEntry,runtimeProof,unscheduledReview=false}:{progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean}={}){
  const router=useRouter();
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
