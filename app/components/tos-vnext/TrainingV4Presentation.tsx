@@ -5,7 +5,9 @@ import type {TrainingV5CatalogItem,TrainingV5Registration,TrainingV5Eligibility}
 import type {StaffQualification} from "@/lib/training-model";
 import {safeTrainingGuideUrl} from "@/lib/tos-training-guide-url";
 import css from "./training.module.css";
+import {StaffAcademy} from "./StaffAcademy";
 export type TrainingV4Props={
+ centerId?:string;
  tab:"progress"|"certificates";onTab:(tab:"progress"|"certificates")=>void;
  search:string;onSearch:(value:string)=>void;path:string;onPath:(value:string)=>void;
  filter:string;onFilter:(value:string)=>void;
@@ -21,6 +23,7 @@ export default function TrainingV4Presentation(p:TrainingV4Props){
  const visible=p.catalog.filter(item=>p.search.trim()||item.popular).sort((a,b)=>a.popularityRank-b.popularityRank);
  return <><div className={css.bodyScroll}>
   {p.tab==="progress"?<>
+   {p.centerId&&<StaffAcademy key={p.centerId} centerId={p.centerId}/>}
    <div className={css.field}><label htmlFor="training-v4-search">Tìm training</label><input id="training-v4-search" type="search" placeholder="Mã hoặc tên Training..." value={p.search} onChange={e=>p.onSearch(e.target.value)}/></div>
    <div className={css.chips}>{paths.map(path=><button type="button" key={path} aria-pressed={p.path===path} className={p.path===path?css.chipActive:""} onClick={()=>p.onPath(path)}>{path||"Tất cả"}</button>)}</div>
    <AppSectionHeading title="Training Library" meta={p.busy?"Đang tải…":p.error?"Chưa tải được":visible.length+" chương trình"}/>
