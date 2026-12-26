@@ -107,3 +107,18 @@ test("PAP-3040 publication is limited to the canonical Staging HO route",async()
  assert.equal((await handleLessonPublication(request("POST",{},suffix,{origin:"https://example.invalid"}),env,validId)).status,400);
  assert.equal((await handleLessonPublication(request("POST",{},suffix),{...env,APP_ENV:"production"} as HoMissionWriteEnv,validId)).status,404);
 });
+
+test("PAP-2917 Mission Pathway publication is limited to the canonical Staging HO route",async()=>{
+ const url=path+"/"+validId+"/pathway-publication";
+ for(const method of ["GET","POST"]){
+  assert.equal(decideHostBoundary(HO_STAGING_HOSTNAME,url,method).action,"next");
+  for(const host of ["ho.pinohouse.art","bo.staging.pinohouse.art","tos.staging.pinohouse.art"]){
+   assert.equal(decideHostBoundary(host,url,method).action,"not_found");
+  }
+ }
+ for(const verb of ["PUT","PATCH","DELETE"])assert.equal(decideHostBoundary(HO_STAGING_HOSTNAME,url,verb).action,"not_found");
+ const {handleLessonPublication}=await import("./ho-mission-write-facade");
+ const suffix="/"+validId+"/pathway-publication";
+ assert.equal((await handleLessonPublication(request("POST",{},suffix,{origin:"https://example.invalid"}),env,validId,"pathway")).status,400);
+ assert.equal((await handleLessonPublication(request("POST",{},suffix),{...env,APP_ENV:"production"} as HoMissionWriteEnv,validId,"pathway")).status,404);
+});
