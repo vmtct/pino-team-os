@@ -267,6 +267,7 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
     return { action: allowed ? "next" : "not_found" };
   }
   // PAP-2942: exact issued-only and reverse relation GET; deny all other host/verb paths.
+  if(pathname==="/api/bo/billing/historical-bills")return {action:hostname===BO_STAGING_HOSTNAME&&method==="POST"?"next":"not_found"};
   if([issuedBillRoot,subscriptionBillsRoot].some(root=>pathname===root||pathname.startsWith(root+"/")))
     return {action:(hostname===BO_STAGING_HOSTNAME||(hostname===BO_HOSTNAME&&billingRead))&&method==="GET"&&issuedBillTarget(pathname)!==null?"next":"not_found"};
   // PAP-1526: fence the entire namespace; admit only this exact Center GET.
