@@ -246,7 +246,7 @@ export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabl
    nextAssignment={null} busy={loading||!centerId} scheduleLoading={shiftLoading}
    allowed={canBrowse}
    onOpen={id=>{if(canBrowse(id)&&centerId)void choose(id);else setHomeNotice("Tài khoản hoặc cơ sở chưa sẵn sàng.")}}
-   onNotify={()=>setHomeNotice("Thông báo chưa sẵn sàng.")}
+   inboxUser={ctx?.userId}
    notice={homeNotice||error}/>;
   if(app==="home"||loading||!centerId)return browseHome();
   const names:Record<TosVNextAppId,string>={
@@ -370,7 +370,7 @@ export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabl
   nextAssignment={nextAssignment} busy={loading||!ctx} scheduleLoading={shiftLoading&&!earlySchedule}
   allowed={id=>canOpenVNextApp(id,{authenticated:!!ctx,centerReady:!!centerId,
    desktop})}
-  onOpen={id=>void choose(id)} onNotify={()=>setHomeNotice("Thông báo chưa sẵn sàng.")}
+  onOpen={id=>void choose(id)} inboxUser={ctx?.userId}
   notice={homeNotice||error}/>;
  if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation key={JSON.stringify([ctx?.userId,center?.id,today(zone)])} stationDay={ctx?.founderMode?undefined:today(zone)} desktop={desktop} centerName={center?.displayName||""}
    centerId={center?.id??null} authorizedCenterIds={ctx?.founderMode?[]:ctx?.centers.map(c=>c.id)??[]}

@@ -49,3 +49,5 @@
 @media (min-width: 760px) { .content { width: 100%; padding: var(--tos-space-8) var(--tos-space-5) var(--tos-space-6); gap: var(--tos-space-6); } .shiftCard, .appGrid, .footer { max-width: 100%; } .appGrid { gap: var(--tos-space-5) var(--tos-space-4); } .iconFrame { width: 82px; } .appLabel { font-size: var(--tos-text-caption); } }
 @media (max-width: 380px) { .content { padding-left: var(--tos-space-4); padding-right: var(--tos-space-4); gap: var(--tos-space-4); } .shiftCard { padding: var(--tos-space-3) var(--tos-space-3); } .shiftTime { font-size: var(--tos-text-caption); } .shiftPlace { font-size: var(--tos-text-caption); } .appGrid { gap: var(--tos-space-4) var(--tos-space-2); } .iconFrame { width: 68px; border-radius: var(--tos-radius-card); } .appImage { border-radius: var(--tos-radius-card); } }
 }
+
+.inbox{width:min(90vw,22rem);padding:1.25rem;border:0;border-radius:1rem;background:Canvas;color:CanvasText;text-align:left}.inbox::backdrop{background:rgb(0 0 0 / 35%)}.inbox button{display:block;width:100%;min-height:44px;margin-top:.6rem;border-radius:.75rem;font:inherit;cursor:pointer}.inbox h2{margin-top:0}
