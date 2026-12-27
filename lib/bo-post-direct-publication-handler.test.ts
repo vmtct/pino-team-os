@@ -63,3 +63,31 @@ test("PAP-2472 direct routes require BO Staging and exact methods",()=>{
   assert.equal(postDraftHostDecision("bo.pinohouse.art",path,method),"not_found");
  }
 });
+
+test("PAP-2960 Center recall, reason, scope and new revision",async()=>{
+ for(const op of ["hide","republish"]){
+  const expectedVersion=op==="hide"?6:7;
+  const command=op==="hide"?{expectedVersion,reason:"Sai ảnh"}:{expectedVersion,caption:"Bản sửa",attachmentIds:[id(5)]};
+  const {env}=setup(undefined,{...receipt,action:op.toUpperCase(),committedVersion:expectedVersion+1});
+  const send=(body:unknown,e=env)=>handle(req(op,{method:"POST",body}),e,root+"/"+op);
+  assert.equal((await send(command)).status,200);
+  assert.equal((await send({...command,centerId})).status,400);
+  assert.equal((await send(command,setup(["piner.post.view"]).env)).status,403);
+  assert.equal((await send(command,setup().env)).status,502);
+  assert.equal((await send(op==="hide"?{expectedVersion,reason:" "}:{...command,attachmentIds:[]})).status,400);
+ }
+});
+
+test("PAP-2960 recall preview is private, scoped and requires publication rights",async()=>{
+ const path=root+"/recall-state";
+ const snapshot={postId,centerId,hidden:false,version:6,submittedVersion:5,caption:"Ảnh",attachmentIds:[id(4)]};
+ const read=(data:unknown,rights?:string[])=>handle(req("recall-state"),setup(rights,data).env,path);
+ const ok=await read({...snapshot,objectKey:"private"});
+ assert.equal(ok.status,200);
+ assert.equal(ok.headers.get("cache-control"),"no-store");
+ assert.equal(JSON.stringify(await ok.json()).includes("objectKey"),false);
+ assert.equal((await read(snapshot,["piner.post.view"])).status,403);
+ for(const patch of [{postId:id(8)},{centerId:id(8)},{version:5},{attachmentIds:[]},{hidden:1}]){
+  assert.equal((await read({...snapshot,...patch})).status,502);
+ }
+});

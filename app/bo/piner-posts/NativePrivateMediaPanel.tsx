@@ -6,10 +6,11 @@ import type {DraftRuntimeSession} from "./post-preview-session";
 import type {NativeDraftSession} from "./native-draft-session";
 import {CoreDraftRequestError,type CoreDraftRow} from "./core-draft-client";
 import {verifiedSubmittedOrder} from "./native-review-order";
+import {BoPostRecall} from "./BoPostRecall";
 import {NativeReviewFilmstrip} from "./NativeReviewFilmstrip";
 import {NativeDiarySources} from "./NativeDiarySources";
 import {readVerifiedMediaRecord} from "./private-media-controller";
-type MediaPanelSession=Pick<DraftRuntimeSession,"mediaController"|"canEditMedia"|"context"|"composer"|"submitReview"|"canSubmit"|"canPublish"|"diaryComposer"|"canCompose"|"workflowRead"|"diaryUpload"|"compoundPending">&{controller:Pick<NativeDraftSession["controller"],"detail">};
+type MediaPanelSession=Pick<DraftRuntimeSession,"recall"|"mediaController"|"canEditMedia"|"context"|"composer"|"submitReview"|"canSubmit"|"canPublish"|"diaryComposer"|"canCompose"|"workflowRead"|"diaryUpload"|"compoundPending">&{controller:Pick<NativeDraftSession["controller"],"detail">};
 type Controller=ReturnType<NativeDraftSession["mediaController"]>;
 type Listing=Awaited<ReturnType<Controller["list"]>>;
 function MediaShell({state,actions}:{state:PrivateMediaShellState;actions:PrivateMediaShellActions}){return <>{privateMediaSlot(state,actions)}</>;}
@@ -79,6 +80,9 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
   ...(composer?{toggleDiary:(id:string)=>run(async(_c,s)=>{setPreview(undefined);await accept(await composer.toggle(id,s),s);}),reorder:(id:string,offset:number)=>run(async(_c,s)=>{setPreview(undefined);await accept(await composer.reorder(id,offset,s),s);}),sourceDiary:(id:string)=>{composer.source(id);setListing(old=>old?{...old}:old);}}:{}),
   retry:refresh
  }}/></>;
+ if(readOnly&&nativeReview&&session.recall&&submittedOrder?.label&&["Đã đăng riêng tư","Đã ẩn"].includes(submittedOrder.label)){
+  return <BoPostRecall key={postId} session={session} postId={postId} refresh={refresh}/>;
+ }
  return <>{nativeReview&&status==="ready"&&listing&&review?<div className="pap2337-bo-reviewGrid"><div className="pap2337-bo-sourceColumn">{source}</div><section className="pap2337-bo-reviewCard" aria-label="Xem trước bài đăng">
  <div className="v24-section-heading"><h4>Xem trước &amp; đăng bài</h4></div>
  <div className="pap2337-bo-reviewHeading"><span className="pap2337-bo-draftLabel">{readOnly?(submittedOrder?.label??"Đang xác minh"):"Nháp"}</span><small>{order.length}/5 ảnh</small></div>

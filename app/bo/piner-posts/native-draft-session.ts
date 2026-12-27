@@ -41,7 +41,7 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
     if(postRoute&&(url.origin!==origin||url.searchParams.getAll("centerId").length!==1||url.searchParams.get("centerId")!==centerId))throw new CoreDraftRequestError(403);
     if(people&&([...url.searchParams.keys()].some(k=>!["centerId","programKey","q","after","limit"].includes(k))||[...new Set(url.searchParams.keys())].some(k=>url.searchParams.getAll(k).length!==1)||!["AFTERSCHOOL","MYTIME"].includes(url.searchParams.get("programKey")??"")))throw new CoreDraftRequestError(403);
     if(media&&[...url.searchParams.keys()].some(k=>k!=="centerId"))throw new CoreDraftRequestError(403);
-    const publication=new RegExp(root+"publish$").test(url.pathname)&&method==="POST";
+    const publication=new RegExp(root+"(?:publish|hide|republish)$").test(url.pathname)&&method==="POST";
     const permission=publication?"piner.post.publish":submit?"piner.post.submit":composeWrite||composeRead?"piner.post.diary.compose":media?(method==="GET"?"piner.post.view":"piner.post.edit"):people?"piner.post.create":postRoute?(method==="POST"?"piner.post.create":method==="PATCH"?"piner.post.edit":"piner.post.view"):url.pathname==="/api/bo/learners"||method==="POST"?"piner.post.create":method==="PATCH"?"piner.post.edit":"piner.post.view";
     if(!current()||!actor.authorize("piner.post.view")||!session.context.authorize(permission))throw new CoreDraftRequestError(403);
     const headers=new Headers(init?.headers);if(postRoute)headers.set("x-pino-expected-actor",principal.userId);
@@ -137,6 +137,25 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
    compoundPending:async (s:AbortSignal)=>{s.throwIfAborted();if(!canMedia(false))throw new CoreDraftRequestError(403);return journal.read(compoundScope)!==null;},
    workflow,
    canSubmit,canPublish,
+   recall:async(postId:string,s:AbortSignal,command?:{version:number;key:string;reason:string}|{version:number;key:string;caption:string;attachmentIds:string[]})=>{
+    const read=async()=>{
+     if(!canPublish())throw new CoreDraftRequestError(403);
+     const response=await guardedFetch("/api/bo/learning/piner-posts/"+postId+"/recall-state?centerId="+centerId,{method:"GET",cache:"no-store",credentials:"same-origin",redirect:"error",signal:s});
+     if(!response.ok)throw new CoreDraftRequestError(response.status);
+     return (await response.json()).data as {version:number;submittedVersion:number;hidden:boolean;caption:string;attachmentIds:string[]};
+    };
+    if(!command)return read();
+    return fenced("media",postId,s,async()=>{
+     const hide="reason" in command;
+     const {version,key,...fields}=command;
+     const response=await guardedFetch("/api/bo/learning/piner-posts/"+postId+(hide?"/hide":"/republish")+"?centerId="+centerId,{method:"POST",credentials:"same-origin",redirect:"error",signal:s,
+      headers:{"content-type":"application/json","idempotency-key":key},body:JSON.stringify({expectedVersion:version,...fields})});
+     if(!response.ok)throw new CoreDraftRequestError(response.status);
+     const current=await read();
+     if(current.version!==version+1||current.hidden!==hide)throw new CoreDraftRequestError(409);
+     return current;
+    });
+   },
    canCompose,
    canEditMedia:()=>Boolean(current()&&actor.authorize("piner.post.view")&&actor.authorize("piner.post.edit")),
 
