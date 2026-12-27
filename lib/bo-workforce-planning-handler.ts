@@ -71,6 +71,13 @@ export async function handleBoWorkforcePlanningRequest(
     if (method === "GET") {
       const url = new URL(request.url);
       if (path === GET_GLOBAL_WEEKS) body = { centerId: url.searchParams.get("centerId") };
+      else if (path === GET_WEEKLY && url.searchParams.has("termWeekIds")) {
+        const ids = url.searchParams.get("termWeekIds")!.split(",");
+        if (url.origin !== "https://bo.staging.pinohouse.art" || [...url.searchParams.keys()].length !== 2 ||
+            !url.searchParams.get("centerId") || ids.length > 3 || ids.some(id => !id) || new Set(ids).size !== ids.length)
+          return json({error:{code:"PLATFORM_INVALID_INPUT",message:"Invalid weekly list"}},400);
+        body = {centerId:url.searchParams.get("centerId"), termWeekIds:ids};
+      }
       else if (path === GET_WEEKLY || path === GET_WEEK_CONTROL) body = { centerId: url.searchParams.get("centerId"), termWeekId: url.searchParams.get("termWeekId") };
       else if (path === SHIFT_TEMPLATES) body = { centerId: url.searchParams.get("centerId") };
       else if (path === GET_EXCEPTIONS) body = { centerId: url.searchParams.get("centerId"), ...(url.searchParams.get("status") ? { status: url.searchParams.get("status") } : {}) };

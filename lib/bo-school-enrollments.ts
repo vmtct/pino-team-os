@@ -32,30 +32,44 @@ export async function handleBoSchoolEnrollments(request: Request, env: Env): Pro
   url.searchParams.set("limit", limit);
   const read = async <T>(path: string, query = ""): Promise<T> => {
     const target = new URL("/api/bo/" + path + query, url.origin);
-    const result = await handleBoOperationalReadRequest(new Request(target, { headers: request.headers }), env, path);
+    const result = await handleBoOperationalReadRequest(new Request(target, { headers: request.headers }), env, path, undefined, path === "subscriptions/center-directory");
     if (result.status !== 200) throw new Denied(result);
     return (await result.json() as { data: T }).data;
   };
   try {
     // PAP-2181: use the immutable owning-Center directory, exactly as BO Subscription Detail does. Legacy affiliation/placement alone never establishes Subscription ownership.
-    const page = await read<Omit<BoSubscriptionDirectoryPage,"items"> & {items:Array<BoSubscriptionDirectoryPage["items"][number]&{centerId:string}>}>("subscriptions/center-directory", "?" + url.searchParams);
+    const page = await read<Omit<BoSubscriptionDirectoryPage,"items"> & {schedule?:Array<{studentId:string;subscriptionId:string;enrollments:EnrollmentProjection[]}>;items:Array<BoSubscriptionDirectoryPage["items"][number]&{centerId:string}>}>("subscriptions/center-directory", "?" + url.searchParams);
     if (!page || !Array.isArray(page.items) || page.items.length > Number(limit) || !Object.hasOwn(page, "nextCursor")) throw Error("Invalid subscription page");
     const visible = new Map(page.items.map(s => {
       if (s.centerId !== centerId || !uuid(s.id) || !uuid(s.studentProfileId) || typeof s.studentDisplayName !== "string" || typeof s.pathDisplayName !== "string") throw Error("Invalid subscription identity");
       return [s.id, s] as const;
     }));
     if (visible.size !== page.items.length) throw Error("Duplicate subscription identity");
-    const students = [...new Set(page.items.map(s => s.studentProfileId))];
-    const lifecycles = new Map<string, EnrollmentLifecycle>();let index = 0;
-    await Promise.all(Array.from({ length: Math.min(8, students.length) }, async () => {
-      while (index < students.length) {
-        const studentId = students[index++];
-        // Each read additionally enforces canonical student ACL/center scope.
-        const value = await read<EnrollmentLifecycle>(`students/${studentId}/lifecycle`, "?centerId=" + encodeURIComponent(centerId));
-        if (value?.student?.id !== studentId || !Array.isArray(value.subscriptions)) throw Error("Invalid lifecycle identity");
-        lifecycles.set(studentId, value);
+    const lifecycles = new Map<string, {subscriptions:Array<{subscription:{id:string};enrollments:EnrollmentProjection[]}>}>();
+    if (page.schedule !== undefined) {
+      if (!Array.isArray(page.schedule) || page.schedule.length !== visible.size) throw Error("Incomplete schedule");
+      const matched = new Set<string>();
+      for (const {studentId, subscriptionId, enrollments} of page.schedule) {
+        if (!visible.has(subscriptionId) || visible.get(subscriptionId)?.studentProfileId !== studentId || matched.has(subscriptionId)) throw Error("Invalid schedule identity");
+        matched.add(subscriptionId);
+        const group = lifecycles.get(studentId) ?? {subscriptions:[]};
+        group.subscriptions.push({subscription:{id:subscriptionId}, enrollments});
+        lifecycles.set(studentId, group);
       }
-    }));
+    } else {
+      // Older Core may omit the projection. Never retry a rejection or malformed receipt.
+      const students = [...new Set(page.items.map(s => s.studentProfileId))];
+      let index = 0;
+      await Promise.all(Array.from({ length: Math.min(8, students.length) }, async () => {
+        while (index < students.length) {
+          const studentId = students[index++];
+          // Each read additionally enforces canonical student ACL/center scope.
+          const value = await read<EnrollmentLifecycle>(`students/${studentId}/lifecycle`, "?centerId=" + encodeURIComponent(centerId));
+          if (value?.student?.id !== studentId || !Array.isArray(value.subscriptions)) throw Error("Invalid lifecycle identity");
+          lifecycles.set(studentId, value);
+        }
+      }));
+    }
     const items = [], seen = new Set<string>();
     for (const [studentId, lifecycle] of lifecycles) for (const group of lifecycle.subscriptions) {
       const subscription = visible.get(group.subscription.id);
