@@ -150,7 +150,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
         <tbody>{assetNames.filter(n=>deviceMode==="all"||state.equipment[n]!=="Sẵn sàng").map(name=><tr key={name}>
           <td><div className={desk.tableName}><span className={`${ops.avatar} ${desk.deviceAvatar}`}><FontAwesomeIcon icon={name.includes("TV")?faTv:name.includes("Loa")?faVolumeHigh:name.includes("bảng")?faTabletScreenButton:faBolt}/></span><span><strong>{name}</strong><small>PINO House</small></span></div></td>
           <td>—</td><td><span className={desk.statusPill} data-kind={state.equipment[name]==="Sẵn sàng"?"ok":"alert"}>{state.equipment[name]}</span></td>
-          <td>Workstation</td><td><button className={ops.secondary} disabled title="Chưa có command thiết bị được xác minh">{state.equipment[name]==="Sẵn sàng"?"Báo lỗi":"Khôi phục"}</button></td>
+          <td>Workstation</td><td><span>Chưa có thao tác được cấp quyền</span></td>
         </tr>)}</tbody>
       </table>{deviceMode==="attention"&&deviceAlerts===0?<div className={ops.empty}>{devicesLoaded?"Không có thiết bị cần kiểm tra.":"Chưa tải được trạng thái thiết bị."}</div>:null}</div>
     </section>
