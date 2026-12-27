@@ -9,7 +9,7 @@ import { PinoNavLocaleContext, LocalizedModuleTitle } from "./pino-nav-locale-co
 
 const specs: readonly (readonly [string,string,string,string,string,string])[] = [
  ["app/ho/system/audit/HoAccessAudit.tsx","audits","Access Audit","Audit","Nhật ký kiểm toán",'<small>Read only · Access events only</small>'],
- ["app/ho/pinoria/tv-policies/page.tsx","tvPolicies","Pinoria TV","Pinoria TV","Pinoria TV","Danh sách chính sách trình chiếu sẽ xuất hiện tại đây"],
+ ["app/ho/pinoria/tv-policies/TvPolicyDirectory.tsx","tvPolicies","Pinoria TV","Pinoria TV","Pinoria TV","<BoDataTable module={tvPolicyModule}"],
 ];
 for(const [file,moduleKey,sourceLabel,en,vi,unchanged] of specs){
  test("HO custom list VI/EN "+file,()=>{
@@ -24,3 +24,5 @@ for(const [file,moduleKey,sourceLabel,en,vi,unchanged] of specs){
   }
  });
 }
+
+test("TV policies host renders the localized directory",()=>{assert.match(readFileSync(resolve("app/ho/pinoria/tv-policies/page.tsx"),"utf8"),/content=\{<TvPolicyDirectory \/>\}/)});

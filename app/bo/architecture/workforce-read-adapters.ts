@@ -2,7 +2,7 @@ import { workforceRead, type GlobalWeekResult } from "./workforce-read-client";
 import { workforceWeekDisplayLabel } from "@/lib/workforce-week-display";
 import { workforceAssignmentNote } from "./workforce-shift-note";
 import type { BoModuleReadAdapter } from "@/app/bo/architecture/BoModuleFactory";
-import type { BoWorkforcePlanningBootstrap, BoWorkforceWeeklyPlanning } from "@/lib/bo-model";
+import type { BoWorkforcePlanningBootstrap } from "@/lib/bo-model";
 
 type AuthorizedWeeks = {
   bootstrap: BoWorkforcePlanningBootstrap;
@@ -29,9 +29,11 @@ function visibleWeeks(weeks: GlobalWeekResult["termWeeks"]): GlobalWeekResult["t
   return ordered.slice(first, first + 12);
 }
 
+type WeeklySummary = Awaited<ReturnType<typeof workforceRead.summaries>>[number];
+
 export async function authorizedWorkforceSnapshots(fetcher: typeof fetch = fetch, selectedCenterId?: string): Promise<{
   weeks: AuthorizedWeeks;
-  snapshots: BoWorkforceWeeklyPlanning[];
+  snapshots: WeeklySummary[];
 }> {
   const weeks = await authorizedWeeks(fetcher, selectedCenterId);
   // The Founder can see many Centers. Serial reads of every visible week
@@ -40,20 +42,30 @@ export async function authorizedWorkforceSnapshots(fetcher: typeof fetch = fetch
   const requested = weeks.weeksByCenter.flatMap(({ centerId, result }) =>
     visibleWeeks(result.termWeeks).map((week) => ({ centerId, termWeekId: week.id })),
   );
-  const snapshots = new Array<BoWorkforceWeeklyPlanning>(requested.length);
-  // Only a selected, verified Center on BO Staging can fan out to six reads.
-  // Keep the four-request budget for multi-Center views and all other hosts.
+  const snapshots = new Array<WeeklySummary>(requested.length);
   const scopedStaging = Boolean(selectedCenterId) && typeof window !== "undefined" &&
     window.location.origin === "https://bo.staging.pinohouse.art";
-  const limit = scopedStaging ? 6 : 4;
+  const stride = scopedStaging ? 3 : 1;
+  const limit = 4;
   let nextIndex = 0;
   let stopped = false;
-  const workers = Array.from({ length: Math.min(limit, requested.length) }, async () => {
+  const workers = Array.from({ length: Math.min(limit, Math.ceil(requested.length / stride)) }, async () => {
     while (!stopped && nextIndex < requested.length) {
-      const index = nextIndex++;
+      const index = nextIndex;
+      nextIndex += stride;
       const { centerId, termWeekId } = requested[index];
       try {
-        snapshots[index] = await workforceRead.weekly(centerId, termWeekId, fetcher);
+        if (!scopedStaging) {
+          snapshots[index] = await workforceRead.weekly(centerId, termWeekId, fetcher);
+          continue;
+        }
+        const ids = requested.slice(index,index + stride).map(item => item.termWeekId);
+        const batch = await workforceRead.summaries(centerId, ids, fetcher);
+        if (!Array.isArray(batch) || batch.length !== ids.length ||
+            batch.some((week,i) => week?.centerId !== centerId || week.termWeekId !== ids[i] ||
+              ![week.staff,week.templates,week.availability,week.assignments].every(Array.isArray)))
+          throw Error("Invalid weekly scope");
+        batch.forEach((week,i) => { snapshots[index+i] = week; });
       } catch (error) {
         // Never publish a partial schedule or start more reads after a denial.
         stopped = true;

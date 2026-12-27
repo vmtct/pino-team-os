@@ -20,13 +20,15 @@ function stubbedFetcher(options: { centers: number; weeks: number; deny?: string
     if (!url.pathname.endsWith("/weekly")) throw new Error("Unexpected URL: " + url.pathname);
     const centerId = url.searchParams.get("centerId");
     const termWeekId = url.searchParams.get("termWeekId");
-    const key = centerId + ":" + termWeekId;
+    const batch = url.searchParams.get("termWeekIds")?.split(",");
+    const key = centerId + ":" + (batch?.[0] ?? termWeekId);
     readCalls.push(key);
     active++;
     maxActive = Math.max(maxActive, active);
     await new Promise((resolve) => setTimeout(resolve, (termWeekId === "week-0" ? 12 : 3)));
     active--;
-    if (key === options.deny) return Response.json({ error: { code: "ACCESS_SURFACE_DENIED" } }, { status: 403 });
+    if (key === options.deny || batch?.some(id => centerId + ":" + id === options.deny)) return Response.json({ error: { code: "ACCESS_SURFACE_DENIED" } }, { status: 403 });
+    if (batch) return Response.json({data:batch.map(termWeekId => ({centerId,termWeekId,staff:[],templates:[],availability:[],assignments:[],windows:{}}))});
     return Response.json({ data: { centerId, termWeekId, staff: [], templates: [], availability: [], assignments: [], windows: {} } });
   };
   return { fetcher, centers, weekList, readCalls, getMaxActive: () => maxActive };
@@ -71,8 +73,8 @@ test("BO Staging bounds scoped weekly reads, preserves order and stops schedulin
     Object.defineProperty(globalThis, "window", { configurable: true, value: { location } });
     const selected = setup();
     const result = await authorizedWorkforceSnapshots(selected.fetcher, "center-0");
-    assert.equal(selected.getMaxActive(), 6);
-    assert.equal(selected.readCalls.length, 12);
+    assert.equal(selected.getMaxActive(), 4);
+    assert.equal(selected.readCalls.length, 4);
     assert.deepEqual(result.snapshots.map(s => s.termWeekId), selected.weekList.map(w => w.id));
     assert.ok(result.snapshots.every(s => s.centerId === "center-0"));
     const denied = setup("center-0:week-1");
@@ -80,7 +82,7 @@ test("BO Staging bounds scoped weekly reads, preserves order and stops schedulin
     const multi = setup();
     await authorizedWorkforceSnapshots(multi.fetcher);
     assert.equal(multi.getMaxActive(), 4);
-    assert.equal(denied.readCalls.length, 6);
+    assert.equal(denied.readCalls.length, 4);
     location.origin = "https://bo.pinohouse.art";
     const other = setup();
     await authorizedWorkforceSnapshots(other.fetcher, "center-0");

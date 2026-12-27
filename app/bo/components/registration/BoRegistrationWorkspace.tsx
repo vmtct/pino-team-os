@@ -30,7 +30,7 @@ import type { ClassCreate } from "../../running-classes/running-class-draft";
 import type { ClassEditCommand } from "../../running-classes/running-class-presentation";
 import type { RunningClassReview } from "../../running-classes/running-class-review";
 import { BoTableSettings, type BoSavedView } from "./BoTableSettings";
-export type BoWorkspaceSource = { modules: Record<string, BoModule>; load: (key: string, fetcher: typeof fetch, options: Record<string, string>) => Promise<BoRecord[]>; scopeLabel: (key: string, options: Record<string, string>) => string; surface?: "ho"; readOnly?: boolean; ephemeral?: boolean; allowStudentCreate?: boolean; runningClassReview?: RunningClassReview; runningClassLive?: RunningClassProvider; runningClassChecklistActorId?: string; staffDetailLive?: (record:BoRecord,options:Record<string,string>)=>React.ReactNode; staffDetailReview?: (record:BoRecord,options:Record<string,string>,onSaved:(record:BoRecord,rows:BoRecord[])=>void)=>React.ReactNode; isModuleReadOnly?: (key: string) => boolean; routeForModule?: (key: string) => string; loadRecordDetails?: (key: string, record: BoRecord, fetcher: typeof fetch) => Promise<BoRecord> };
+export type BoWorkspaceSource = { hideAudit?: boolean; modules: Record<string, BoModule>; load: (key: string, fetcher: typeof fetch, options: Record<string, string>) => Promise<BoRecord[]>; scopeLabel: (key: string, options: Record<string, string>) => string; surface?: "ho"; readOnly?: boolean; ephemeral?: boolean; allowStudentCreate?: boolean; runningClassReview?: RunningClassReview; runningClassLive?: RunningClassProvider; runningClassChecklistActorId?: string; staffDetailLive?: (record:BoRecord,options:Record<string,string>)=>React.ReactNode; staffDetailReview?: (record:BoRecord,options:Record<string,string>,onSaved:(record:BoRecord,rows:BoRecord[])=>void)=>React.ReactNode; isModuleReadOnly?: (key: string) => boolean; routeForModule?: (key: string) => string; loadRecordDetails?: (key: string, record: BoRecord, fetcher: typeof fetch) => Promise<BoRecord> };
 type WorkspaceSnapshot = { table: BoTableState; views: BoSavedView[]; activeView: string | null };
 type Context = { displayName: string | null };
 const icons: Record<string, string> = { students: "◉", classes: "▦", subscriptions: "▤", enrollments: "↗", visits: "◷", staffs: "◉", termWeeks: "▦", timekeeping: "◷", salaryPeriods: "▤", worlds: "◈", catalog: "▦", sets: "▤", users: "◉", roles: "▣", audits: "≡" };
@@ -208,9 +208,9 @@ function BoWorkspace({ moduleKey, options, currentUser, source, content, headerC
   const selfNav = !ho
     ? boNavigation.find(group => group.label === "Pinoria")?.items.find(item => item.href === "/bo/pinoria-avatars")
     : undefined;
-  const visibleModules=ho&&!checklistNav&&moduleKey!=="checklist"?Object.fromEntries(Object.entries(source.modules).filter(([key])=>key!=="checklist")):source.modules;
+  const visibleModules=source.hideAudit ? Object.fromEntries(Object.entries(source.modules).filter(([key])=>key!=="audits")) : ho&&!checklistNav&&moduleKey!=="checklist"?Object.fromEntries(Object.entries(source.modules).filter(([key])=>key!=="checklist")):source.modules;
   const navModules = selfNav && !Object.hasOwn(source.modules, "pinoria-avatars")
-    ? { ...source.modules, "pinoria-avatars": { label: selfNav.label, group: "PINORIA", fields: [] } }
+    ? { ...visibleModules, "pinoria-avatars": { label: selfNav.label, group: "PINORIA", fields: [] } }
     : visibleModules;
   const groups = [...new Set(Object.values(navModules).map(m => m.group))];
   const allCollapsed = groups.length > 0 && groups.every(group => collapsed.includes(group));

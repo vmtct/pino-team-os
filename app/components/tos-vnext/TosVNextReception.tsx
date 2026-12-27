@@ -18,11 +18,12 @@ import {TosWishRuntime,useTosWishEnabled} from "./TosWishRuntime";
  * Never use the session Day-of-Learning check-in as an unprojected Presence writer.
  */
 export function TosVNextReception({
-  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId,
+  centerId, workDate, assignments, currentSession=null, centerName = "", profileLabel = "", guestHouse, guestActorId, guestSessionEnabled=false,
 }: {
   centerId: string;
   guestHouse?: GuestHouseRuntimePort;
   guestActorId?: string;
+  guestSessionEnabled?: boolean;
   workDate: string;
   assignments: readonly Assignment[];
   currentSession?: TimekeepingSession|null;
@@ -30,15 +31,15 @@ export function TosVNextReception({
   profileLabel?: string;
 }) {
   const [guestAdmission,setGuestAdmission]=useState<{scope:string;port:GuestHouseRuntimePort|null}|null>(null);
-  const guestAdmissionScope=JSON.stringify([guestActorId,centerId]);
+  const guestAdmissionScope=JSON.stringify([guestActorId,centerId,guestSessionEnabled]);
   useEffect(()=>{
-    if(guestHouse||!guestActorId||!centerId||window.location.hostname!=="tos.staging.pinohouse.art")return;
+    if(!guestSessionEnabled||guestHouse||!guestActorId||!centerId||window.location.hostname!=="tos.staging.pinohouse.art")return;
     const c=new AbortController();
     void admitGuestHouseRuntime(window.location.hostname,guestActorId,centerId,c.signal).then(port=>{
       if(!c.signal.aborted)setGuestAdmission({scope:guestAdmissionScope,port});
     });
     return()=>c.abort();
-  },[guestHouse,guestActorId,centerId,guestAdmissionScope]);
+  },[guestSessionEnabled,guestHouse,guestActorId,centerId,guestAdmissionScope]);
   const admittedGuestHouse=guestHouse??(guestAdmission?.scope===guestAdmissionScope?guestAdmission.port??undefined:undefined);
   const today = useMemo(()=>ownReceptionAssignments(assignments, centerId, workDate),[assignments,centerId,workDate]);
   const wishEnabled=useTosWishEnabled();
@@ -100,6 +101,8 @@ export function TosVNextReception({
     wishCandidates={day?Object.values(day.activeVisits).filter(v=>v.checkedOutAt===null).map(v=>({learnerId:v.studentProfileId,visitId:v.id})):[]}
     wishEnabled={wishEnabled}
     renderWish={(guest,visitId)=><TosWishRuntime key={visitId} centerId={centerId} learnerId={guest.id} legalName={guest.name} gender={null} onCommitted={refreshWish}/>}
+    renderArrival={guest=><ReceptionHouseCheckIn key={centerId+":"+guest.id} centerId={centerId}
+      expectedLearner={{id:guest.id,name:guest.name}} onVisitChanged={refresh}/>}
     renderHandover={(guest,close)=>{
       const visit=day?.activeVisits[guest.id];
       if(!visit||visit.checkedOutAt!==null)return <p role="status">Chưa xác minh được lượt đến hiện tại.</p>;

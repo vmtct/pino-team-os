@@ -27,7 +27,7 @@ type HomeProps={
  scheduleLoading?:boolean;
  allowed:(app:TosVNextAppId)=>boolean;
  onOpen:(app:TosVNextAppId)=>void;
- onNotify:()=>void;
+ inboxUser?:string|null;
  notice?:string;
 };
 const backBase=APP_ICON_BASE.replace(/\/$/,"");
@@ -38,7 +38,7 @@ function shiftHours(assignment:Assignment|null|undefined){
  const end=time(assignment.effectiveEndLocal)||time(assignment.shift?.endLocalTime);
  return start&&end?`${start}–${end}`:"";
 }
-export function TosVNextHome({profileLabel,centerName,authorizedCenters,selectedCenterId,onCenterChange,nextAssignment,founderMode=false,busy,scheduleLoading=false,allowed,onOpen,onNotify,notice}:HomeProps){
+export function TosVNextHome({profileLabel,centerName,authorizedCenters,selectedCenterId,onCenterChange,nextAssignment,founderMode=false,busy,scheduleLoading=false,allowed,onOpen,inboxUser,notice}:HomeProps){
  const settingsButton=useRef<HTMLButtonElement>(null),settingsMenu=useRef<HTMLElement>(null);
  const [backgroundReady,setBackgroundReady]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false);
@@ -60,6 +60,17 @@ export function TosVNextHome({profileLabel,centerName,authorizedCenters,selected
  },[]);
  const name=shortDisplayName(profileLabel)||"bạn";
  const shiftText=shiftHours(nextAssignment);
+ const inbox=useRef<HTMLDialogElement>(null);
+ const [seen,setSeen]=useState("");
+ const receipt=!busy&&!scheduleLoading&&!founderMode&&inboxUser&&selectedCenterId&&
+ authorizedCenters.some(c=>c.id===selectedCenterId)&&allowed("shift")&&
+ nextAssignment?.centerId===selectedCenterId&&nextAssignment.status==="ACTIVE"
+ ?JSON.stringify(["tos.shift.v1",inboxUser,selectedCenterId,nextAssignment.id,nextAssignment.workDate,shiftText]):"";
+ useEffect(()=>{
+  try{setSeen(receipt&&sessionStorage.getItem(receipt)==="1"?receipt:"")}catch{setSeen("")}
+ },[receipt]);
+ const markRead=()=>{if(!receipt)return;setSeen(receipt);try{sessionStorage.setItem(receipt,"1")}catch{/* in-memory only */}};
+
  return <AppPhoneFrame app="home"><main className={home.screen} data-tos-vnext-home="six-apps">
   <SupportSessionBanner />
   <div className={`${home.background} ${backgroundReady?home.backgroundLoaded:""}`}
@@ -72,7 +83,18 @@ export function TosVNextHome({profileLabel,centerName,authorizedCenters,selected
     </div>
     <div className={home.headerActions}>
      <button type="button" className={home.headerButton} aria-label="Thông báo"
-      onClick={onNotify}>♧</button>
+      onClick={()=>inbox.current?.showModal()}>♧{receipt&&seen!==receipt?" •":""}</button>
+     <dialog key={JSON.stringify([inboxUser,selectedCenterId])} ref={inbox} aria-label="Thông báo ca làm" className={home.inbox}>
+      <h2>Thông báo</h2>
+      {busy||scheduleLoading?<TosReadSkeleton label="Đang tải ca" shape="line"/>:
+       receipt&&nextAssignment?<article>
+        <strong>Ca được phân công</strong>
+        <p>{centerName} · {nextAssignment.workDate.split("-").reverse().join("/")} · {shiftText}</p>
+        {seen===receipt?<span>Đã đọc</span>:<button type="button" onClick={markRead}>Đánh dấu đã đọc</button>}
+        <button type="button" onClick={()=>{markRead();inbox.current?.close();onOpen("shift")}}>Mở Ca Làm</button>
+       </article>:<p>Không có thông báo ca làm.</p>}
+      <form method="dialog"><button>Đóng</button></form>
+     </dialog>
      <button ref={settingsButton} type="button" className={home.headerButton} aria-label="Cài đặt"
       aria-expanded={settingsOpen} aria-controls="tos-vnext-home-settings" onClick={()=>setSettingsOpen(v=>!v)}>⚙</button>
      {settingsOpen&&<section ref={settingsMenu} id="tos-vnext-home-settings" aria-label="Cài đặt" className={shell.homeSettingsMenu}>

@@ -6,6 +6,9 @@ import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFilter, faTableColumns, faRotateLeft, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 import { frozenPrefix, normalizeFreezeBoundary } from "@/lib/tdd-column-freeze";
+import {BoStagingPresentation} from "./BoStagingPresentation";
+import {statusViews} from "@/lib/bo-status-views";
+import {fitColumns} from "@/lib/bo-fit-columns";
 import { BoViewTabs } from "./BoViewTabs";
 import { BoValue } from "./BoValue";
 import { BoFilters, type BoSavedView, type BoTableUpdate } from "./BoTableSettings";
@@ -13,13 +16,27 @@ import { display, opLabels, tableRows, type BoField, type BoModule, type BoRecor
 import type { TablePolicy } from "@/app/components/workspace-renderer/TablePolicy";
 import { registeredTableRows } from "@/app/components/workspace-renderer/tableRows";
 export function BoDataTable({ module, rows, loadState, value, update, page, setPage, onOpen, onPrimaryCellOpen, selected, onSettings, filterOpen, filterContent, setFilterOpen, views, changeViews, activeView, applyView, reset, undo, canUndo, minimal = false, legacyStyles = false, showChrome = true, hideViewTabs = false, policy, serverTotal, onCellEdit, canEditCell, builtInViews, freezeEnabled = false, totalKnown = true, openEnabled = true, nativeAvatarOpener = false, renderReadOnlyCell, readOnlyCellLabel }: { renderReadOnlyCell?: (record: BoRecord, field: BoField) => ReactNode | undefined; readOnlyCellLabel?: (record: BoRecord, field: BoField) => string | undefined; openEnabled?: boolean; nativeAvatarOpener?: boolean; totalKnown?: boolean; freezeEnabled?: boolean; policy?: TablePolicy; serverTotal?: number; onCellEdit?: (record: BoRecord, field: string, anchor: HTMLButtonElement) => void; canEditCell?: (record: BoRecord, field: string) => boolean; builtInViews?: ReactNode; legacyStyles?: boolean; minimal?: boolean; showChrome?: boolean; hideViewTabs?: boolean; module: BoModule; rows: BoRecord[]; loadState: string; value: BoTableState; update: BoTableUpdate; page: number; setPage: (p: number) => void; onOpen: (r: BoRecord) => void; onPrimaryCellOpen?: (r: BoRecord) => void; selected?: string; onSettings: (s: string) => void; filterOpen: boolean; filterContent?: ReactNode; setFilterOpen: (v: boolean) => void; views: BoSavedView[]; changeViews: (v: BoSavedView[]) => void; activeView: string | null; applyView: (v: BoSavedView | null) => void; reset: () => void; undo: () => void; canUndo: boolean }) {
-  const fields = useMemo(() => value.order.filter(key => value.visible.includes(key)).map(key => module.fields.find(f => f.key === key)!), [value.order, value.visible, module.fields]);
+  const schemaFields = useMemo(() => value.order.filter(key => value.visible.includes(key)).map(key => module.fields.find(f => f.key === key)!), [value.order, value.visible, module.fields]);
   const found = serverTotal !== undefined ? rows : policy ? registeredTableRows(rows, module.fields, value, policy) : tableRows(rows, module.fields, value);
   const total = serverTotal ?? found.length, pages = Math.max(1, Math.ceil(total / value.pageSize)), current = Math.min(page, pages), offset = (current - 1) * value.pageSize, visible = serverTotal !== undefined ? found : found.slice(offset, offset + value.pageSize);
   const identity = policy?.identity ?? "name";
   const scrollRef = useRef<HTMLDivElement>(null);
   // PAP-2110: a colspan status must fit the visible scroll viewport, not the full table.
   const boShell = useContext(BoApplicationShellContext);
+  const fit=useContext(BoStagingPresentation)&&!legacyStyles;
+  const [space,setSpace]=useState(0);
+  useEffect(()=>{
+    const node=scrollRef.current;
+    if(!fit||!node||typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(()=>setSpace(node.clientWidth));
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[fit]);
+  const fields=useMemo(()=>{
+    if(!fit)return schemaFields;
+    const fitted=fitColumns(schemaFields,identity,space-(nativeAvatarOpener?56:0));
+    return fitted.size?schemaFields.map(f=>({...f,w:fitted.get(f.key)??f.w})):schemaFields;
+  },[schemaFields,identity,fit,space,nativeAvatarOpener]);
   const statusOnly = loadState !== "ready" || found.length === 0;
   useEffect(() => {
     const scroll = scrollRef.current;
@@ -150,7 +167,14 @@ export function BoDataTable({ module, rows, loadState, value, update, page, setP
       </td>)}
     </tr>;
   }
-  return <div className="grid-card" data-native-avatar={nativeAvatarOpener ? "" : undefined}>{showChrome ? <><div className="view-tabs">{!hideViewTabs && <BoViewTabs builtIn={builtInViews} actions={policy?.viewActions} minimal={minimal} views={views} changeViews={changeViews} active={activeView} apply={applyView} onAdd={() => onSettings("views")} />}<div className="tabs-right">{totalKnown ? <span id="table-count" className="table-meta">{total} bản ghi</span> : null}</div></div>
+  // Never filter a partial server page or override a module-specific workflow.
+  const statusTabs=fit&&!builtInViews&&serverTotal===undefined&&!minimal&&(!policy||policy.viewActions.includes("apply"))
+    ?statusViews(module.fields,value,policy?.filter):[];
+  const tabs=builtInViews??statusTabs.map(v=><button key={v.id} type="button" role="tab"
+    className={"view-tab"+(activeView===v.id?" active":"")} aria-selected={activeView===v.id}
+    aria-controls="table-scroll" tabIndex={activeView===v.id?0:-1}
+    onClick={()=>{applyView(v);setPage(1)}}>{v.name}</button>);
+  return <div className="grid-card" data-native-avatar={nativeAvatarOpener ? "" : undefined}>{showChrome ? <><div className="view-tabs">{!hideViewTabs && <BoViewTabs builtIn={tabs} actions={policy?.viewActions} minimal={minimal} views={views} changeViews={changeViews} active={activeView} apply={applyView} onAdd={() => onSettings("views")} />}<div className="tabs-right">{totalKnown ? <span id="table-count" className="table-meta">{total} bản ghi</span> : null}</div></div>
     <div className="toolbar"><label className="search-field"><span>⌕</span><input id="search" type="search" aria-label="Tìm bất kỳ giá trị nào" placeholder="Tìm bất kỳ giá trị nào..." disabled={policy?.search.length === 0} value={value.search} onChange={e => update({ search: e.target.value })} /></label><button id="filter-toggle" ref={filterButtonRef} type="button" className="toolbar-button tdd-setting-icon" data-tdd-setting="filters" aria-label="Bộ lọc" title="Bộ lọc" aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}><FontAwesomeIcon icon={faFilter} aria-hidden="true" />{value.rules.length ? <b id="rules-count" className="filter-count" aria-hidden="true">{value.rules.length}</b> : null}</button>
       <button id="visible-columns" type="button" className="toolbar-button tdd-setting-icon" data-tdd-setting="properties" aria-label="Hiển thị thuộc tính" title="Hiển thị thuộc tính" onClick={() => onSettings("properties")}><FontAwesomeIcon icon={faTableColumns} aria-hidden="true" /></button>
       <button id="reset-all" type="button" className="toolbar-button tdd-setting-icon" data-tdd-setting="reset" aria-label="Đặt lại" title="Đặt lại" onClick={reset}><FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" /></button>

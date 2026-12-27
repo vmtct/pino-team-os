@@ -1,6 +1,7 @@
 "use client";
 /** Shared PINO DSA View+Create Drawer. PAP-1669 / PAP-1665 PLT-ATTR FSG2. */
-import { useState } from "react";
+import {BoStagingPresentation} from "./BoStagingPresentation";
+import { useContext, useState } from "react";
 import { DrawerFrame } from "@/app/components/workspace-renderer/DrawerFrame";
 import { PropertySections, type CreateDrawerField } from "@/app/components/workspace-renderer/Properties";
 import { BoStudentBirthDateLocalField } from "./BoStudentDetailLocalField";
@@ -32,6 +33,7 @@ export function BoQuickView({ module, record, onClose, onDetail, hideDetailActio
   extraSection?: React.ReactNode; create?: BoQuickViewCreate;
 }) {
   const [draft, setDraft] = useState<BoRecord>({ id: "", name: "" });
+  const staging=useContext(BoStagingPresentation);
   const [error, setError] = useState("");
   const [edit, setEdit] = useState<{ field: BoField; anchor: HTMLElement } | null>(null);
   const center = useBoCenterSelection();
@@ -48,7 +50,7 @@ export function BoQuickView({ module, record, onClose, onDetail, hideDetailActio
   return <><DrawerFrame title={record ? record.name : (create?.title ?? "Tạo " + module.label)}
     path={create?.path ?? module.label} onClose={onClose}
     footer={record && !hideDetailAction
-      ? <button type="button" id="full-detail" className="primary-btn" disabled={detailLoading || Boolean(detailError)} onClick={onDetail}>↗ Full Detail</button>
+      ? <button type="button" id="full-detail" className="primary-btn" disabled={detailLoading || Boolean(detailError)} aria-busy={staging&&detailLoading||undefined} onClick={onDetail}>{staging&&detailLoading?"Đang tải chi tiết…":staging&&detailError?"Không tải được chi tiết":"↗ Full Detail"}</button>
       : record ? null : <><button type="button" className="secondary-btn" onClick={onClose}>Hủy</button>
         <button type="button" className="primary-btn" id="create-save" disabled={create?.busy} onClick={submit}>＋ Tạo {module.label}</button></>}>
     {moduleKey === "parents" && record

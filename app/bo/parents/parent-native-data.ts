@@ -15,7 +15,10 @@ export const nativeParentUuid = (value: string) => UUID.test(value);
 
 export type NativeParentRow = BoRecord & { version: number | null; centerNames: string[] };
 export type NativeParentContext = ReadonlySet<string>;
-export type NativeParentLiveScope = Readonly<{actorId:string;centerId:string;canCreate:boolean;canEdit:boolean}>;
+export type NativeParentLiveScope = Readonly<{
+  actorId:string;centerId:string;canCreate:boolean;canEdit:boolean;
+  takeInitialDirectory?:()=>Promise<NativeParentRow[]>|undefined;
+}>;
 /** PAP-2387 / PAP-2389: intersect server capability with fresh scoped Core context. */
 export async function loadNativeParentLiveGrants(scope:NativeParentLiveScope,signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<NativeParentContext>{
   const grants=await loadNativeParentContext(scope.centerId,signal,fetcher,scope.actorId);

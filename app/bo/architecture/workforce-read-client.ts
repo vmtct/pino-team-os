@@ -15,6 +15,9 @@ export const workforceRead = {
   bootstrap: (fetcher?: typeof fetch) => readAuthorized<BoWorkforcePlanningBootstrap>("workforce/planning/bootstrap", fetcher),
   globalWeeks: (centerId: string, fetcher?: typeof fetch) =>
     readAuthorized<GlobalWeekResult>("workforce/planning/global-weeks?centerId=" + encodeURIComponent(centerId), fetcher),
+  summaries: (centerId: string, ids: string[], fetcher?: typeof fetch) =>
+    readAuthorized<Pick<BoWorkforceWeeklyPlanning,"centerId"|"termWeekId"|"staff"|"templates"|"availability"|"assignments"|"windows">[]>(
+      "workforce/planning/weekly?" + new URLSearchParams({centerId, termWeekIds:ids.join(",")}), fetcher),
   weekly: (centerId: string, termWeekId: string, fetcher?: typeof fetch) =>
     readAuthorized<BoWorkforceWeeklyPlanning>("workforce/planning/weekly?centerId=" + encodeURIComponent(centerId) + "&termWeekId=" + encodeURIComponent(termWeekId), fetcher),
 };

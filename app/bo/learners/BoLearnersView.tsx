@@ -130,7 +130,7 @@ function CenterScopedLearnersView({ activeCenter, staging, centerAuthorized }: {
       if (!active) return;
       setDirectory({ state: "ready", data: rows });
     }).catch((error: unknown) => { if (active) setDirectory({ state: "error", message: message(error) }); });
-    void boApi.scopeCatalog().then((value) => { if (active) setCatalog({ state: "ready", data: { paths: value.paths, classes: value.classes } }); }).catch((error: unknown) => { if (active) setCatalog({ state: "error", message: message(error) }); });
+    void boApi.scopeCatalog(activeCenter).then((value) => { if (active) setCatalog({ state: "ready", data: { paths: value.paths, classes: value.classes } }); }).catch((error: unknown) => { if (active) setCatalog({ state: "error", message: message(error) }); });
     return () => { active = false; };
   }, [activeCenter]);
   useEffect(() => {
@@ -170,6 +170,7 @@ function CenterScopedLearnersView({ activeCenter, staging, centerAuthorized }: {
   // PAP-1496 / SPEC-UNLOCK: direct Student Full Detail has its own Center-scoped
   // Core lifecycle read. An unrelated list/scope catalog failure must not
   // prevent that authorized detail reader from resolving its own 403/404.
+  const listTitle = <h1><LocalizedModuleTitle label="Students" moduleKey="learners" /></h1>;
   if (fullDetailId) return <StudentFullDetail key={`${fullDetailId}:${activeCenter}`} studentId={fullDetailId} />;
 
   // Both the Center selector and canonical directory must already have admitted
@@ -181,7 +182,7 @@ function CenterScopedLearnersView({ activeCenter, staging, centerAuthorized }: {
       return <BoDataGridState kind="loading" message="Đang tải canonical scope catalog cho Student detail…" />;
     }
     return <main className={styles.page}>
-      <header className={styles.heading}><h1><LocalizedModuleTitle label="Students" moduleKey="learners" /></h1></header>
+      <header className={styles.heading}>{listTitle}</header>
       <BoDataGrid rows={visibleRows} columns={columns} rowsAlreadyFiltered rowKey={student => student.id}
         caption="School Students directory" state="ready"
         emptyTitle="Không có học viên phù hợp"
@@ -192,7 +193,7 @@ function CenterScopedLearnersView({ activeCenter, staging, centerAuthorized }: {
   return <main className={styles.page}>
     <header className={styles.heading}>
       <div>
-        <h1><LocalizedModuleTitle label="Students" moduleKey="learners" /></h1>
+        {listTitle}
       </div>
       <div className={styles.headingActions}><button type="button" className={styles.primaryButton} onClick={() => { if (selectedId) selectStudent(null); setShowCreate(true); }}>＋ Tạo mới</button></div>
     </header>

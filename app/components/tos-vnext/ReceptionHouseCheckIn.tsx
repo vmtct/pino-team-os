@@ -15,8 +15,9 @@ const defaultCommandKey=()=>crypto.randomUUID();
 type Intent = { learnerId: string; centerId: string; key: string; checkedInAt: string };
 
 /** PAP-2131: optional read-only recent learner port; Core integration is a separate gate. */
-export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse, houseApi=tosReceptionHouseApi, newCommandKey=defaultCommandKey }: {
+export function ReceptionHouseCheckIn({ expectedLearner, centerId, loadRecentLearners, onVisitChanged, onWishCommitted, visitRevision=0, activeVisitIds, guestHouse, houseApi=tosReceptionHouseApi, newCommandKey=defaultCommandKey }: {
   centerId: string;
+  expectedLearner?:{id:string;name:string};
   guestHouse?: GuestHouseRuntimePort;
   houseApi?: Pick<typeof tosReceptionHouseApi,"search"|"checkIn">;
   newCommandKey?:()=>string;
@@ -26,7 +27,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   activeVisitIds?: Readonly<Record<string,string>>;
   loadRecentLearners?: (centerId: string, signal: AbortSignal) => Promise<ReceptionLearner[]>;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(expectedLearner?.name??"");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const searchArea = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -45,7 +46,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     };
   }, [optionsOpen]);
   const [learners, setLearners] = useState<ReceptionLearner[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(expectedLearner?.id??null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -178,7 +179,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
     setNotice(""); setError(""); intent.current = null;
   }
   async function checkIn() {
-    if (!selected || selected.openVisit || submitting || guestSubmitting || !centerId) return;
+    if (!selected || (expectedLearner&&selected.studentProfileId!==expectedLearner.id) || selected.openVisit || submitting || guestSubmitting || !centerId) return;
     const current = intent.current?.learnerId === selected.studentProfileId
       && intent.current.centerId === centerId ? intent.current : {
         learnerId: selected.studentProfileId,
@@ -213,6 +214,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
   }
 
   return <><TosVNextCard className={styles.panel} aria-label={guestEnabled?"Check-in học viên và khách PINO House":"Check-in học viên PINO House"}>
+    {expectedLearner?<p role="status">{selected?null:loading?"Đang kiểm tra học viên…":"Chưa xác minh được hồ sơ. Vui lòng tra cứu lại tại quầy."}</p>:<>
     <div className={styles.heading}>
       <strong>{guestEnabled?"Check-in học viên và khách":"Check-in học viên"}</strong>
 
@@ -247,6 +249,7 @@ export function ReceptionHouseCheckIn({ centerId, loadRecentLearners, onVisitCha
       </button>)}
     </div>}
     </div>
+    </>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {notice && <p role="status" className={styles.success}>{notice}</p>}
     {selected && <div className={styles.confirm}>

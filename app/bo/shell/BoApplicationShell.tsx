@@ -1,4 +1,6 @@
 "use client";
+import {BoStagingPresentation} from "../components/registration/BoStagingPresentation";
+import {menuHints,type MenuHints} from "@/lib/bo-menu-hints";
 import { useEffect, useMemo, useState } from "react";
 import { canOpenAfterschoolAccounts } from "../afterschool-accounts/accounts-nav-access";
 import { canOpenPosts } from "../piner-posts/posts-nav-access";
@@ -61,6 +63,18 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   const query = useSearchParams();
   const center = useBoCenterSelection();
   const centerId = staging && !center?.loading && !center?.error ? center?.selected ?? "" : "";
+  const [hints,setHints]=useState<MenuHints|null>(null);
+  const skip=hints?.centerId===centerId?hints.skip:null;
+  useEffect(()=>{
+    if(!centerId)return;
+    const ctl=new AbortController();
+    void menuFetch("/api/bo/context?"+new URLSearchParams({centerId}),{
+      signal:ctl.signal,credentials:"same-origin",cache:"no-store",redirect:"error"
+    }).then(r=>r.ok?r.json():null).catch(()=>null).then(value=>{
+      if(!ctl.signal.aborted)setHints(menuHints(centerId,value));
+    });
+    return ()=>{ctl.abort();setHints(null)};
+  },[centerId]);
   const [accountsCenter, setAccountsCenter] = useState<string | null>(null);
   const [postsCenter, setPostsCenter] = useState<string | null>(null);
   useEffect(() => {
@@ -76,32 +90,33 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   }, [centerId]);
   const showAccounts = Boolean(centerId && accountsCenter === centerId);
   useEffect(() => {
-    if (!centerId) return;
+    if (!centerId||!skip||skip.posts) return;
     const controller = new AbortController();
     void canOpenPosts(centerId, controller.signal, menuFetch).then(allowed => {
       if (!controller.signal.aborted) setPostsCenter(allowed ? centerId : null);
     });
     return () => { controller.abort(); setPostsCenter(null); };
-  }, [centerId]);
+  }, [centerId,skip]);
   const showPosts = Boolean(centerId && postsCenter === centerId);
   const [guestsCenter,setGuestsCenter]=useState<string|null>(null);
   useEffect(()=>{
-    if(!centerId)return;
+    if(!skip||skip.guests||!centerId)return;
     const ctl=new AbortController();
     void canOpenGuests(centerId,ctl.signal, menuFetch).then(allowed=>{if(!ctl.signal.aborted)setGuestsCenter(allowed?centerId:null);});
     return ()=>{ctl.abort();setGuestsCenter(null);};
-  },[centerId]);
+  },[centerId,skip]);
   const showGuests=Boolean(centerId&&guestsCenter===centerId);
   const [workshopCenter,setWorkshopCenter]=useState<string|null>(null);
   useEffect(()=>{
-    if(!centerId||!staging)return;
+    if(!skip||skip.workshop||!centerId||!staging)return;
     const ctl=new AbortController();
     void canOpenWorkshop("BO",centerId,ctl.signal, menuFetch).then(allowed=>{if(!ctl.signal.aborted)setWorkshopCenter(allowed?centerId:null);});
     return ()=>{ctl.abort();setWorkshopCenter(null);};
-  },[centerId,staging]);
+  },[centerId,staging,skip]);
   const showWorkshop=Boolean(staging&&centerId&&workshopCenter===centerId);
   const scopedSource = useMemo<BoWorkspaceSource>(() => ({
     ...stagingSource,
+    hideAudit: !skip || skip.audit,
     modules: {
       ...stagingSource.modules,
       ...(centerId ? {"training-results":{label:"Kết quả đào tạo",group:"WORKFORCE",fields:[]}} : {}),
@@ -118,7 +133,7 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
       : key === "enrollments" && centerId ? "/bo/enrollments?" + new URLSearchParams({centerId})
       : boScopedModuleHref(stagingSource.routeForModule!(key), key,
         center?.selected ?? "", center?.centers.map(item => item.id) ?? []),
-  }), [center?.selected, center?.centers, centerId, showAccounts, showPosts, showGuests, showWorkshop]);
+  }), [center?.selected, center?.centers, centerId, showAccounts, showPosts, showGuests, showWorkshop, skip]);
   const productionScopedSource = useMemo<BoWorkspaceSource>(() => ({
     ...productionSource,
     routeForModule: key => {
@@ -135,8 +150,8 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   const stagingKey = pathname === "/bo" || pathname === "/bo/"
     ? query.get("module") ?? "students"
     : pathname==="/bo/running-classes"?"classes":pathname==="/bo/workforce/staffs"?"staffs":nativePayrollModule(pathname) ?? openingEvidenceBoModule(pathname) ?? pathname.slice("/bo/".length);
-  return <BoRegistrationWorkspace shellOnly currentUser={currentUser}
+  return <BoStagingPresentation.Provider value={staging}><BoRegistrationWorkspace shellOnly currentUser={currentUser}
     moduleKey={staging ? stagingKey : productionKey}
     source={staging ? scopedSource : productionScopedSource}
-    content={<BoContentCenterBoundary staging={staging} productionNativeRead={productionNativeReads && boProductionNativeReadPath(pathname)}>{children}</BoContentCenterBoundary>} />;
+    content={<BoContentCenterBoundary staging={staging} productionNativeRead={productionNativeReads && boProductionNativeReadPath(pathname)}>{children}</BoContentCenterBoundary>} /></BoStagingPresentation.Provider>;
 }

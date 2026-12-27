@@ -1,4 +1,7 @@
 "use client";
+import {stationGuests,stationRosterWarning} from "@/lib/tos-station-directory";
+import {readReceptionDay} from "@/lib/tos-reception-day-api";
+import {TosVNextButton} from "../tos-ds";
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt, faChevronRight, faDesktop, faGear, faShieldHalved, faStar, faTabletScreenButton, faTv, faUsers, faVolumeHigh, faWandMagicSparkles, faWifi } from "@fortawesome/free-solid-svg-icons";
@@ -17,7 +20,26 @@ type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
-export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model=unavailableOpsReadModel(),initialTab="overview",giftContext,giftAdapter,localReview=false}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;initialTab?:Tab;giftContext?:{actor:string;day:string};giftAdapter?:StationGiftAdapter;localReview?:boolean}){
+export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model:provided,stationDay,initialTab="overview",giftContext,giftAdapter,localReview=false}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;stationDay?:string;initialTab?:Tab;giftContext?:{actor:string;day:string};giftAdapter?:StationGiftAdapter;localReview?:boolean}){
+ const live=!!stationDay&&!!centerId&&authorizedCenterIds.includes(centerId)&&!localReview&&!provided;
+ const [snapshot,setSnapshot]=useState<{scope:string;warning:string;model:OpsReadModel}|null>(null);
+ const [revision,refresh]=useState(0);
+ const [failed,setFailed]=useState(false);
+ const scope=JSON.stringify([centerId,stationDay,revision]);
+ useEffect(()=>{
+  if(!live||!centerId||!stationDay)return;
+  const controller=new AbortController();
+  setFailed(false);
+  void readReceptionDay(centerId,stationDay,controller.signal).then(day=>{
+   if(controller.signal.aborted)return;
+   const fmt=new Intl.DateTimeFormat("vi-VN",{timeZone:day.timeZone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+   const events=day.events.map(e=>({id:e.id,time:fmt.format(new Date(e.occurredAt)),text:e.displayName+(e.kind==="ARRIVAL"?" đã đến":" đã về")}));
+   setSnapshot({scope,warning:stationRosterWarning(day),model:{...unavailableOpsReadModel(),loaded:true,guests:day.guests,attendance:day.attendance,events}});
+  }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});
+  return()=>controller.abort();
+ },[scope,live,centerId,stationDay]);
+ const model=provided??(live&&snapshot?.scope===scope?snapshot.model:unavailableOpsReadModel());
+ const devicesLoaded=!!provided?.loaded;
  const state=model,guests=model.guests,assetNames=model.assetNames,outfits=model.outfits;
  const [tab,setTab]=useState<Tab>(initialTab);
  const [studentId,setStudentId]=useState<string|null>(model.guests[0]?.id??null);
@@ -31,7 +53,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  const arrived=guests.filter(g=>state.attendance[g.id]==="ARRIVED");
  const deviceAlerts=assetNames.filter(n=>state.equipment[n]!=="Sẵn sàng").length;
  const wishes=guests.filter(g=>Object.prototype.hasOwnProperty.call(state.wishes,g.id)&&!state.wishes[g.id]).length;
- const filtered=guests.filter(g=>(g.name+" "+g.className+" "+g.room).toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi")));
+ const filtered=stationGuests(guests,query);
  // PAP-1753 / PAP-650: only authenticated Staff Center and Core's read ACL.
  // A result from a previous Center must never remain visible.
  const tvCenterAuthorized=Boolean(centerId&&authorizedCenterIds.includes(centerId));
@@ -52,14 +74,19 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
   setTab(next);
  };
  return <StationDesktopFrame desktop={desktop} centerName={centerName} tab={tab} onTab={navigate} onHome={onHome} query={query} onQuery={setQuery}
-  onReset={()=>{}} notice={notice} localReview={localReview}>
+  onReset={()=>{setQuery("");setStudentId(null);if(live)refresh(n=>n+1)}} notice={notice} localReview={localReview}>
+  {live&&(tab==="overview"||tab==="students")&&<div className={ops.row}>
+   {model.loaded&&snapshot?.scope===scope&&snapshot.warning&&<span role="status">{snapshot.warning}</span>}
+   {failed?<span role="alert">Chưa tải được dữ liệu trong ngày.</span>:!model.loaded?<span role="status">Đang tải danh sách học viên…</span>:null}
+   <TosVNextButton variant="secondary" disabled={!failed&&!model.loaded} onClick={()=>refresh(n=>n+1)}>{failed?"Thử lại":"Làm mới"}</TosVNextButton>
+  </div>}
   {tab==="overview"&&<>
     {giftContext&&centerId&&authorizedCenterIds.includes(centerId)&&!localReview&&<CenterGift key={[giftContext.actor,centerId,giftContext.day].join(":")} centerId={centerId} localDate={giftContext.day}/>}
     {giftAdapter&&<StationHouseGift adapter={giftAdapter} centerId={centerId} authorizedCenterIds={authorizedCenterIds}/>}
     <div className={desk.metricGrid}>
       <div className={desk.metricCard}><FontAwesomeIcon icon={faUsers}/><strong>{model.loaded?arrived.length:"—"}</strong><span>Học viên tại PINO</span></div>
-      <div className={desk.metricCard}><FontAwesomeIcon icon={faStar}/><strong>{model.loaded?wishes:"—"}</strong><span>Wish đang chờ</span></div>
-      <div className={desk.metricCard}><FontAwesomeIcon icon={faGear}/><strong>{model.loaded?deviceAlerts:"—"}</strong><span>Thiết bị cần kiểm tra</span></div>
+      <div className={desk.metricCard}><FontAwesomeIcon icon={faStar}/><strong>{provided?.loaded?wishes:"—"}</strong><span>Wish đang chờ</span></div>
+      <div className={desk.metricCard}><FontAwesomeIcon icon={faGear}/><strong>{devicesLoaded?deviceAlerts:"—"}</strong><span>Thiết bị cần kiểm tra</span></div>
       <div className={desk.metricCard}><FontAwesomeIcon icon={faTv}/><strong>—</strong><span>TV logic · chưa có dữ liệu</span></div>
     </div>
     <div className={desk.dashboardGrid}>
@@ -95,7 +122,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
           <div className={`${ops.row} ${desk.studentSummary}`}><Initials text={student?.initials??"—"}/><div className={ops.rowCopy}><strong>{student?.name}</strong><small>{student?.className}</small></div><span className={ops.badge} data-tos-ops="badge" data-state={state.attendance[studentId??""]}>{statusText(state.attendance[studentId??""])}</span></div>
         </section>
         <section className={ops.panel} data-tos-ops="panel"><div className={ops.panelTitle} data-tos-ops="panelTitle"><h3>Trang bị vật phẩm</h3><span>Chưa xác minh vật phẩm</span></div>
-          <div className={desk.itemGrid}>{!model.loaded&&<p>Chưa tải được vật phẩm.</p>}{outfits.map(item=><button key={item} className={ops.option} aria-pressed={state.wardrobe[studentId??""]===item} disabled title="Chưa có command Wardrobe được xác minh">{state.wardrobe[studentId??""]===item?"✓  ":""}{item}</button>)}</div>
+          <div className={desk.itemGrid}>{!provided?.loaded&&<p>Chưa tải được vật phẩm.</p>}{outfits.map(item=><button key={item} className={ops.option} aria-pressed={state.wardrobe[studentId??""]===item} disabled title="Chưa có command Wardrobe được xác minh">{state.wardrobe[studentId??""]===item?"✓  ":""}{item}</button>)}</div>
         </section>
       </div>
     </div>
@@ -113,9 +140,9 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
     <div className={ops.callout} data-tos-ops="callout">Chỉ hiển thị thông tin học viên trong phạm vi được cấp quyền.</div>
   </>}
   {tab==="devices"&&<>
-    <div className={desk.metricGrid}><div className={desk.metricCard}><FontAwesomeIcon icon={faGear}/><strong>{model.loaded?assetNames.length:"—"}</strong><span>Thiết bị</span></div>
-      <div className={desk.metricCard}><FontAwesomeIcon icon={faWifi}/><strong>{model.loaded?assetNames.length-deviceAlerts:"—"}</strong><span>Sẵn sàng</span></div>
-      <div className={desk.metricCard}><FontAwesomeIcon icon={faBolt}/><strong>{model.loaded?deviceAlerts:"—"}</strong><span>Cần kiểm tra</span></div>
+    <div className={desk.metricGrid}><div className={desk.metricCard}><FontAwesomeIcon icon={faGear}/><strong>{devicesLoaded?assetNames.length:"—"}</strong><span>Thiết bị</span></div>
+      <div className={desk.metricCard}><FontAwesomeIcon icon={faWifi}/><strong>{devicesLoaded?assetNames.length-deviceAlerts:"—"}</strong><span>Sẵn sàng</span></div>
+      <div className={desk.metricCard}><FontAwesomeIcon icon={faBolt}/><strong>{devicesLoaded?deviceAlerts:"—"}</strong><span>Cần kiểm tra</span></div>
       <div className={desk.metricCard}><FontAwesomeIcon icon={faDesktop}/><strong>—</strong><span>Node đang xem</span></div></div>
     <section className={ops.panel} data-tos-ops="panel"><div className={ops.panelTitle} data-tos-ops="panelTitle"><h3>Thiết bị tại trạm</h3><span>Chưa có command được xác minh</span></div>
       <div className={`${ops.segment} ${desk.deviceFilter}`}><button aria-pressed={deviceMode==="all"} onClick={()=>setDeviceMode("all")}>Tất cả</button><button aria-pressed={deviceMode==="attention"} onClick={()=>setDeviceMode("attention")}>Cần kiểm tra</button></div>
@@ -123,9 +150,9 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
         <tbody>{assetNames.filter(n=>deviceMode==="all"||state.equipment[n]!=="Sẵn sàng").map(name=><tr key={name}>
           <td><div className={desk.tableName}><span className={`${ops.avatar} ${desk.deviceAvatar}`}><FontAwesomeIcon icon={name.includes("TV")?faTv:name.includes("Loa")?faVolumeHigh:name.includes("bảng")?faTabletScreenButton:faBolt}/></span><span><strong>{name}</strong><small>PINO House</small></span></div></td>
           <td>—</td><td><span className={desk.statusPill} data-kind={state.equipment[name]==="Sẵn sàng"?"ok":"alert"}>{state.equipment[name]}</span></td>
-          <td>Workstation</td><td><button className={ops.secondary} disabled title="Chưa có command thiết bị được xác minh">{state.equipment[name]==="Sẵn sàng"?"Báo lỗi":"Khôi phục"}</button></td>
+          <td>Workstation</td><td><span>Chưa có thao tác được cấp quyền</span></td>
         </tr>)}</tbody>
-      </table>{deviceMode==="attention"&&deviceAlerts===0?<div className={ops.empty}>{model.loaded?"Không có thiết bị cần kiểm tra.":"Chưa tải được trạng thái thiết bị."}</div>:null}</div>
+      </table>{deviceMode==="attention"&&deviceAlerts===0?<div className={ops.empty}>{devicesLoaded?"Không có thiết bị cần kiểm tra.":"Chưa tải được trạng thái thiết bị."}</div>:null}</div>
     </section>
     <div className={ops.callout} data-tos-ops="callout">Không điều khiển thiết bị, không khởi động lại phần cứng hay thay đổi network thật.</div>
   </>}

@@ -1,4 +1,5 @@
 "use client";
+import { useBoCenterSelection } from "../components/registration/BoCenterSelection";
 import { LocalizedModuleTitle } from "@/lib/pino-nav-locale-context";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +16,11 @@ const PAGE_SIZES=[10,25,50,100] as const;
 export function StudentVisitsView(){
   const {state,setPage,setPageSize,setFilter,setSearch,setSort}=useBoDataGridUrlState({defaultPageSize:25,allowedPageSizes:PAGE_SIZES});
   const setPageRef=useRef(setPage);setPageRef.current=setPage;
-  const [centers,setCenters]=useState<Center[]>([]);
+  const selection=useBoCenterSelection();
+  const shared=selection?.source==="centers"&&!selection.loading&&!selection.error?selection.centers:undefined;
+  const verified=useMemo(()=>shared?.length&&shared.every(c=>c.timeZone)?shared.map(c=>({id:c.id,displayName:c.displayName,timeZone:c.timeZone!})):null,[shared]);
+  const [fallback,setCenters]=useState<Center[]>([]);
+  const centers=verified??fallback;
   const [load,setLoad]=useState<Load>({kind:"loading"});
   const [selectedId,setSelectedId]=useState("");
   const [detail,setDetail]=useState<BoStudentVisitDetail|null>(null);
@@ -24,7 +29,7 @@ export function StudentVisitsView(){
   const [refresh,setRefresh]=useState(0);
   const [notice,setNotice]=useState("");
   const dirtyGuard=useRef<()=>boolean>(()=>true);
-  const centerId=state.filters.center??centers[0]?.id??"";
+  const centerId=state.filters.center??centers.find(c=>c.id===selection?.selected)?.id??centers[0]?.id??"";
   const center=centers.find(item=>item.id===centerId)??null;
   const status=state.filters.status==="OPEN"||state.filters.status==="CLOSED"?state.filters.status:undefined;
   const sort=state.sortKey==="student"||state.sortKey==="checkOut"||state.sortKey==="status" ?state.sortKey:"checkIn";
@@ -46,11 +51,13 @@ export function StudentVisitsView(){
   ],[]);
   useEffect(()=>{
     let live=true;
+    if(verified||selection?.loading)return;
     void boApi.centers().then(rows=>{if(live)setCenters(rows.map(row=>({id:row.id,displayName:row.displayName,timeZone:row.timeZone})))})
       .catch(error=>{if(live)setLoad({kind:"error",message:errorMessage(error),status:error instanceof BoApiError?error.status:undefined});});
     return()=>{live=false;};
-  },[]);
+  },[verified,selection?.loading]);
   useEffect(()=>{
+    if(selection?.loading){setLoad({kind:"loading"});return;}
     if(!centerId||invalidDates){if(!centerId)setLoad({kind:"error",message:"No authorized Center is available."});return;}
     let live=true;setLoad({kind:"loading"});
     void boStudentVisits.list({centerId,query:state.search||undefined,status,
@@ -63,7 +70,7 @@ export function StudentVisitsView(){
       setLoad({kind:"ready",page:data});
     }).catch(error=>{if(live)setLoad({kind:"error",message:errorMessage(error),status:error instanceof BoApiError?error.status:undefined});});
     return()=>{live=false;};
-  },[centerId,state.search,state.filters.student,state.page,state.pageSize,status,sort,state.sortDirection,startAt,endBefore,invalidDates,refresh]);
+  },[selection?.loading,centerId,state.search,state.filters.student,state.page,state.pageSize,status,sort,state.sortDirection,startAt,endBefore,invalidDates,refresh]);
   useEffect(()=>{
     if(!selectedId||!centerId){setDetail(null);return;}
     let live=true;setDetailBusy(true);setDetailError("");
