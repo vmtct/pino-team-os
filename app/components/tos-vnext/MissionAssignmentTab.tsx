@@ -32,8 +32,8 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,handoff,diaryAction,selectedStudentId,renderRoster,renderOverview,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
-}:{handoff?:ReturnType<typeof import("@/lib/pap2917-lesson-handoff").lessonHandoff>;diaryAction?:{label:string;open:()=>void};renderRoster?:(read:MissionTabReadState)=>React.ReactNode;scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;historical?:boolean;readOnly?:boolean;visible?:boolean;
+  scope,rosterFlight,handoff,diaryAction,selectedStudentId,renderRoster,renderOverview,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
+}:{rosterFlight?:ReturnType<typeof import("@/lib/tos-mission-assignment-tab-read").classroomRosterFlight>;handoff?:ReturnType<typeof import("@/lib/pap2917-lesson-handoff").lessonHandoff>;diaryAction?:{label:string;open:()=>void};renderRoster?:(read:MissionTabReadState)=>React.ReactNode;scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;historical?:boolean;readOnly?:boolean;visible?:boolean;
   renderOverview?:(cards:readonly TosMissionAssignmentCard[],choose?:()=>void)=>React.ReactNode;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
   const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
@@ -95,6 +95,11 @@ export default function MissionAssignmentTab({
     groups.length>0;
   useEffect(()=>{
     const occurrence={centerId,localDate,runningClassId,teachingContextKey};
+    if(rosterFlight&&renderRoster&&!selectedStudentId)return rosterFlight.start(occurrence,setRead);
+    if(rosterFlight&&selectedStudentId&&!attempt&&!providedLessonSource&&!document.hidden){
+      const stop=rosterFlight.take(occurrence,setRead);
+      if(stop)return stop;
+    }
     if(!selectedStudentId||!handoff||!preparing||providedLessonSource||(readOnly&&!historical))
       return startMissionAssignmentTabRead(occurrence,setRead);
     const studentId=selectedStudentId;
@@ -114,7 +119,7 @@ export default function MissionAssignmentTab({
       }}
     });
     return ()=>{active=false;stop()};
-  },[centerId,localDate,runningClassId,teachingContextKey,attempt,selectedStudentId,handoff,preparing,providedLessonSource,readOnly,historical]);
+  },[centerId,localDate,runningClassId,teachingContextKey,attempt,selectedStudentId,rosterFlight,handoff,preparing,providedLessonSource,readOnly,historical]);
   const scopeFor=(studentId:string)=>({...scope,studentId});
   useEffect(()=>{
     if(!editor||!pathProgramId)return;
