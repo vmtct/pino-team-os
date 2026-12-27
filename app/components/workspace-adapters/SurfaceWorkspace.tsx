@@ -45,15 +45,20 @@ function MountedSurfaceWorkspace<F extends readonly FieldSchema[]>({ adapter, na
   const pendingTableRestore = useRef<string | null>(null);
   useEffect(() => navigation.subscribe(() => {
     const next = navigation.read();
+    const openingBill = adapter.scope.surface === "BO" && adapter.schema.key === "bills" &&
+      previousStage.current === "table" && next.kind === "drawer";
     const shouldRestore = shouldRestoreTableAfterNavigation(previousStage.current, next.kind);
     const returnRecord = previousRecord.current;
     previousStage.current = next.kind;
     previousRecord.current = next.recordId;
     setLocation(next);
-    setQuery(next.query);
+    // History clones the query. Preserve the mounted table only during an
+    // unchanged Bill open. Detail authorization and return refresh stay live.
+    setQuery(previous => openingBill && JSON.stringify(previous) === JSON.stringify(next.query)
+      ? previous : next.query);
     if (shouldRestore) pendingTableRestore.current = returnRecord ?? null;
     else if (next.kind !== "table") pendingTableRestore.current = null;
-  }), [navigation]);
+  }), [navigation, adapter.scope.surface, adapter.schema.key]);
   const listLoad = useCallback((signal: AbortSignal) => adapter.list(query, signal), [adapter, query]);
   const list = useAdapterResource(listLoad);
   useEffect(() => {

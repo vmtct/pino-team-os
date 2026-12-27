@@ -79,6 +79,7 @@ export async function handleBoOperationalReadRequest(
   env: BoReadEnv,
   path: string,
   _legacyKeyResolver?: unknown,
+  includeSchedule = false,
 ): Promise<Response> {
   try {
     if (request.method !== "GET") return json({ error: { code: "PLATFORM_METHOD_NOT_ALLOWED", message: "Method not allowed" } }, 405);
@@ -120,7 +121,8 @@ export async function handleBoOperationalReadRequest(
       }
     }
 
-    const readBody = readQueryBody(path, url);
+    const query = readQueryBody(path, url);
+    const readBody = includeSchedule && path === PAP1334_OWNER_DIRECTORY_READ ? {...query, includeSchedule:true} : query;
     const readResource = readQueryResource(path, url);
     // PAP-1536: the exact Center query is forwarded to the mounted Core
     // membership reader. Release only after its exact serving contract is verified.

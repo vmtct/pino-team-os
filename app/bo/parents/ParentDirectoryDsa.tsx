@@ -105,7 +105,18 @@ function ScopedParents({centerId,centerName,menu}:{centerId:string;centerName?:s
     if(!authorized)return;
     const ctl=new AbortController();
     queueMicrotask(()=>{if(!ctl.signal.aborted)setStatus("loading");});
-    void (fixture?Promise.resolve().then(()=>fixture.list(centerId)):readNativeParentWithProof(ctl.signal,reattest,()=>{return loadNativeParentDirectory(centerId,ctl.signal);}).then(({value,grants})=>{ctl.signal.throwIfAborted();setGrants(grants);return value;})).then(value=>{
+    const pending=!fixture && refresh===0 && liveScope?.centerId===centerId
+      ? liveScope.takeInitialDirectory?.() : undefined;
+    const readDirectory=()=>pending
+      ? pending.then(async value=>{
+          ctl.signal.throwIfAborted();
+          const fresh=await reattest(ctl.signal);
+          ctl.signal.throwIfAborted();
+          setGrants(fresh);
+          return value;
+        })
+      : readNativeParentWithProof(ctl.signal,reattest,()=>{return loadNativeParentDirectory(centerId,ctl.signal);}).then(({value,grants})=>{ctl.signal.throwIfAborted();setGrants(grants);return value;});
+    void (fixture?Promise.resolve().then(()=>fixture.list(centerId)):readDirectory()).then(value=>{
       if(ctl.signal.aborted)return;
       setRows(value);setStatus("ready");setError("");
       const target=new URL(window.location.href).searchParams.get("record");
@@ -117,7 +128,7 @@ function ScopedParents({centerId,centerName,menu}:{centerId:string;centerName?:s
     }).catch(cause=>{if(!ctl.signal.aborted){setRows([]);setGrants(new Set());setDrawer(null);setDetail(null);setCreating(false);selectionOpen.current=false;setStatus("error");setError(readableError(cause));}});
     return()=>ctl.abort();
   // A write refresh must never silently switch Center or broaden Directory scope.
-  },[centerId,authorized,refresh,fixture,reattest]);
+  },[centerId,authorized,refresh,fixture,reattest,liveScope]);
   useEffect(()=>{
     const onBack=()=>{
       const id=new URL(window.location.href).searchParams.get("record");
