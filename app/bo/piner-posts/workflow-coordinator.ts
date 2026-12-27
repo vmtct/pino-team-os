@@ -1,7 +1,7 @@
 /** PAP-2386 / PNR-APP-HUB. Feature-local command fence; not mounted. */
 import {draftDigest,type DraftRetryJournal,type DraftRetryReceipt} from "./draft-retry-journal";
 import {postWorkflowClient,PostWorkflowError,snapshotWorkflow,type WorkflowCommand} from "./workflow-client";
-type Capability="piner.post.view"|"piner.post.submit"|"piner.post.diary.compose";
+type Capability="piner.post.publish"|"piner.post.view"|"piner.post.submit"|"piner.post.diary.compose";
 type Scope={actorId:string;centerId:string;authorize:(permission:Capability)=>boolean};
 type Receipt=Awaited<ReturnType<ReturnType<typeof postWorkflowClient>>>;
 type Readback=(receipt:Receipt,signal:AbortSignal)=>Promise<boolean>;
@@ -10,7 +10,7 @@ export function createWorkflowCoordinator(initial:Scope,current:()=>Scope|null,e
  const {actorId,centerId}=initial;
  if(!actorId||!centerId)throw Error("Missing workflow scope");
  let active=false,closed=false;
- const permission=(command:WorkflowCommand):Capability=>command.kind==="submit"?"piner.post.submit":"piner.post.diary.compose";
+ const permission=(command:WorkflowCommand):Capability=>command.kind==="publish"?"piner.post.publish":command.kind==="submit"?"piner.post.submit":"piner.post.diary.compose";
  const guard=(cap:Capability,signal:AbortSignal)=>{
   signal.throwIfAborted();const s=current();
   if(closed||!s||s.actorId!==actorId||s.centerId!==centerId||!s.authorize("piner.post.view")||!s.authorize(cap))throw new PostWorkflowError(403,false);

@@ -41,7 +41,8 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
     if(postRoute&&(url.origin!==origin||url.searchParams.getAll("centerId").length!==1||url.searchParams.get("centerId")!==centerId))throw new CoreDraftRequestError(403);
     if(people&&([...url.searchParams.keys()].some(k=>!["centerId","programKey","q","after","limit"].includes(k))||[...new Set(url.searchParams.keys())].some(k=>url.searchParams.getAll(k).length!==1)||!["AFTERSCHOOL","MYTIME"].includes(url.searchParams.get("programKey")??"")))throw new CoreDraftRequestError(403);
     if(media&&[...url.searchParams.keys()].some(k=>k!=="centerId"))throw new CoreDraftRequestError(403);
-    const permission=submit?"piner.post.submit":composeWrite||composeRead?"piner.post.diary.compose":media?(method==="GET"?"piner.post.view":"piner.post.edit"):people?"piner.post.create":postRoute?(method==="POST"?"piner.post.create":method==="PATCH"?"piner.post.edit":"piner.post.view"):url.pathname==="/api/bo/learners"||method==="POST"?"piner.post.create":method==="PATCH"?"piner.post.edit":"piner.post.view";
+    const publication=new RegExp(root+"publish$").test(url.pathname)&&method==="POST";
+    const permission=publication?"piner.post.publish":submit?"piner.post.submit":composeWrite||composeRead?"piner.post.diary.compose":media?(method==="GET"?"piner.post.view":"piner.post.edit"):people?"piner.post.create":postRoute?(method==="POST"?"piner.post.create":method==="PATCH"?"piner.post.edit":"piner.post.view"):url.pathname==="/api/bo/learners"||method==="POST"?"piner.post.create":method==="PATCH"?"piner.post.edit":"piner.post.view";
     if(!current()||!actor.authorize("piner.post.view")||!session.context.authorize(permission))throw new CoreDraftRequestError(403);
     const headers=new Headers(init?.headers);if(postRoute)headers.set("x-pino-expected-actor",principal.userId);
     const result=await session.transport(input,{...init,headers});
@@ -62,6 +63,12 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
   const workflowCurrent=()=>current()?workflowScope:null;
   const workflowCoordinator=createWorkflowCoordinator(workflowScope,workflowCurrent,postWorkflowClient(centerId,guardedFetch),async(receipt,requestSignal)=>{
    const c=receipt.command;
+   if(c.kind==="publish"){
+    const res=await guardedFetch("/api/bo/learning/piner-posts/"+c.postId+"/editorial-state?centerId="+centerId,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal:requestSignal});
+    if(!res.ok)return false;
+    const state=(await res.json())?.data;
+    return state?.status==="PUBLISHED"&&state.submittedVersion===c.expectedVersion+1&&state.editorialVersion===receipt.committedVersion;
+   }
    if(c.kind==="submit"){
     const state=await workflowRead.submissionState(c.postId,requestSignal);
     return state.version===receipt.committedVersion&&state.status==="PENDING_APPROVAL"&&JSON.stringify(state.submittedAttachmentIds)===JSON.stringify(c.attachmentIds);
