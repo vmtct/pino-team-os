@@ -27,6 +27,8 @@ function Outline({item,scope,open}:Props&{item:PublishedPlan}){
   return ()=>c.abort();
  },[expanded,plan,centerId,studentId,runningClassId,localDate,teachingContextKey]);
  const active=(code:string|null)=>steps?.some(x=>x.current&&x.code===code);
+ const pending=steps?.filter(x=>!x.done&&x.date<=localDate).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ const suggestion=pending&&steps?.every(x=>x.done!==null)&&plan.stages.flatMap(s=>s.lessons).find(l=>l.code===pending.code);
  const required=plan.stages.filter(s=>!s.optional);
  const roles:Record<string,string>={Practice:"Luyện tập",Portfolio:"Hồ sơ năng lực",Foundation:"Nền tảng",Development:"Phát triển",Anchor:"Trọng tâm",Transfer:"Vận dụng",Stretch:"Mở rộng"};
  return <div className={rail.journey}>
@@ -36,6 +38,7 @@ function Outline({item,scope,open}:Props&{item:PublishedPlan}){
   {expanded&&<section aria-label="Hành trình năng lực">
    <h3>Hành trình năng lực</h3><p>{plan.notes}</p>
    {steps===undefined?<p role="status">Đang tải tiến độ…</p>:!steps||steps.some(x=>x.done===null)?<p>Chưa xác minh đủ kết quả</p>:steps.length?<strong>{steps.filter(x=>x.done).length}/{steps.length} nhiệm vụ đã giao hoàn thành</strong>:<p>Chưa có nhiệm vụ trong lộ trình</p>}
+   {suggestion&&<p>Gợi ý tiếp tục · <strong>{suggestion.name}</strong></p>}
    <div className={rail.stageRail}>{plan.stages.map((s,i)=>
     <span key={s.id} aria-current={s.lessons.some(l=>active(l.code))?"step":undefined}>Chặng {i+1}</span>)}</div>
    {plan.stages.map((s,i)=><article key={s.id} aria-current={s.lessons.some(l=>active(l.code))?"step":undefined}>
