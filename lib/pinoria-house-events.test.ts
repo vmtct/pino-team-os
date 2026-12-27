@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advanceHouseSnapshotCursor, houseDepartureMatchesVisit, housePresenceSceneIsCurrent, houseRefreshSnapshotIsCurrent, selectUnseenHouseEvents } from "../app/pinoria-tv/house-event-sequence";
+import { confirmedCenterPrefix, advanceHouseSnapshotCursor, houseDepartureMatchesVisit, housePresenceSceneIsCurrent, houseRefreshSnapshotIsCurrent, selectUnseenHouseEvents } from "../app/pinoria-tv/house-event-sequence";
 
 type Event = { sequence: number; type: "ARRIVAL" | "DEPARTURE"; learner: string };
 
@@ -118,4 +118,27 @@ test("PAP-2016 identical JSON events deduplicate despite key order", () => {
   assert.equal(selectUnseenHouseEvents([a, {...b, details: {...b.details, labels: [...b.details.labels]}}], 10, 11).hasGap, false);
   const different = {...a, details: {...a.details, labels: ["y","x"]}};
   assert.equal(selectUnseenHouseEvents([a, different], 10, 11).hasGap, true);
+});
+
+test("FC1 sparse Center arrival requires the same authenticated prefix", () => {
+  const first = { ...arrival, sequence: 229 };
+  const next = { ...departure, sequence: 232 };
+  const page = { cursor: 229, events: [first] };
+  const fresh = { cursor: 232, events: [first, next] };
+  assert.equal(selectUnseenHouseEvents(page.events, 195, page.cursor).hasGap, true);
+  assert.equal(confirmedCenterPrefix(195, page, page), true);
+  assert.equal(confirmedCenterPrefix(195, page, fresh), true);
+  assert.equal(confirmedCenterPrefix(195, fresh, fresh), true);
+  assert.equal(confirmedCenterPrefix(229, page, fresh), false);
+  for (const invalid of [
+    { cursor: 229, events: [{ ...arrival, sequence: 220 }, first] },
+    { cursor: 229, events: [{ ...first, learner: "other" }] },
+    { cursor: 229, events: [first, first] },
+    { cursor: 229, events: [next, first] },
+    { cursor: 230, events: [first] },
+    { cursor: 195, events: [] },
+  ]) {
+    assert.equal(confirmedCenterPrefix(195, page, invalid), false);
+    assert.equal(confirmedCenterPrefix(195, invalid, page), false);
+  }
 });
