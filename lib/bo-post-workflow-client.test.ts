@@ -29,3 +29,15 @@ test("PAP-2386 wrong target/version and ambiguous transport reject without autom
  const denied=postWorkflowClient(center,async()=>Response.json({}, {status:403}));
  await assert.rejects(denied(c,signal),e=>e instanceof PostWorkflowError&&e.status===403&&!e.uncertain);
 });
+
+test("PAP-2472 publish retains order and requires the exact direct receipt",async()=>{
+ const cmd={...common,kind:"publish" as const,attachmentIds:[uid(4),uid(3)]};
+ const receipt={action:"DIRECT_PUBLISH",postId:common.postId,centerId:center,submittedVersion:5,committedVersion:6,replayed:false};
+ const run=(delta:object)=>postWorkflowClient(center,async(url,init)=>{
+  assert.equal(url,"/api/bo/learning/piner-posts/"+common.postId+"/publish?centerId="+center);
+  assert.deepEqual(JSON.parse(String(init?.body)),{expectedVersion:4,attachmentIds:cmd.attachmentIds});
+  return Response.json({data:{...receipt,...delta}});
+ })(cmd,signal);
+ assert.equal((await run({})).committedVersion,6);
+ for(const bad of [{action:"SUBMIT"},{postId:uid(8)},{centerId:uid(9)},{committedVersion:5},{submittedVersion:6}])await assert.rejects(run(bad),PostWorkflowError);
+});
