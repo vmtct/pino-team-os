@@ -1,3 +1,4 @@
+import {guestSessionAvailable} from "@/lib/tos-entry-reads";
 import {selectLessonReviewProof,type LessonReviewEnv} from "@/lib/pap2524-lesson-review-adapter";
 import {privatePilot} from "@/lib/pap2524-lesson-runtime-guard";
 import {configuredChecklistStage,CHECKLIST_STAGE_HOST} from "@/lib/pap2451-checklist-stage-route";
@@ -58,13 +59,15 @@ export default async function TosCanonicalPage({params,searchParams}:{
  let classActor: {userId:string;staffMemberId:string;centerId:string}|undefined;
  let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
  let giftProof:NativeGiftStageProof|undefined;
+ let guestSessionEnabled=false;
  let unscheduledReview=false;
  let assignedLessons=false;
  let pathwayProof:Awaited<ReturnType<typeof authorizePathwayReview>>|null=null;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv&UnscheduledReviewEnv&PathwayReviewServerEnv&LessonReviewEnv};
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;TOS_GUEST_HOUSE_MODE?:string}&TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv&UnscheduledReviewEnv&PathwayReviewServerEnv&LessonReviewEnv};
 
   const actor=await authorizeTosV4Staging(incoming,env);
+  guestSessionEnabled=guestSessionAvailable(env);
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
   if(entry.route.app==="classroom"&&entry.route.path==="/tos/classroom"&&entry.centerId&&actor.founderMode!==true&&typeof actor.userId==="string"&&typeof actor.staffMemberId==="string"&&actor.staffMemberId){
    classActor={userId:actor.userId,staffMemberId:actor.staffMemberId,centerId:entry.centerId};
@@ -109,5 +112,5 @@ export default async function TosCanonicalPage({params,searchParams}:{
  if(pathwayProof)return <TosPathwayStageReview key={pathname} classContext={pathwayProof} assignedLessons={assignedLessons}/>;
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
- return <TosVNextIntegrationClient progressiveHome canonicalEntry={entry} classActor={classActor} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
+ return <TosVNextIntegrationClient progressiveHome guestSessionEnabled={guestSessionEnabled} canonicalEntry={entry} classActor={classActor} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
 }

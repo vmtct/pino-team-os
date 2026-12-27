@@ -8,6 +8,7 @@ import {checklistTosStageLocation,type TosChecklistStageProof} from "@/lib/pap24
 import {useEffect,useMemo,useRef,useState} from "react";
 import {readClassOpeningForPresentation,confirmClassOpening,confirmChecklistClassOpening,presentChecklistClassOpening,appendClassOpening,appendChecklistClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmissionKey,classOpeningAdmission,type ClassOpeningScope,type ClassOpeningSnapshot,type ClassOpeningCheck} from "@/lib/tos-class-opening-client";
 import {FontAwesomeIcon,faArrowLeft,faBookOpen,faCalendarDays,faCamera,faCheck,faChevronRight,faCircleCheck,faClipboardList,faClock,faFlag,faGraduationCap,faInfoCircle,faLink,faMagnifyingGlass,faMusic,faPalette,faPlay,faPlus,faRotate,faStar,faTriangleExclamation,faUserPlus,faUsers,faXmark} from "./classroom-icons";
+import {needsOpeningDetail} from "@/lib/tos-entry-reads";
 import type {IconDefinition} from "./classroom-icons";
 import styles from "./classroom.module.css";
 import MissionAssignmentTab from "./MissionAssignmentTab";
@@ -60,7 +61,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  if(localReview&&(!readOnly||typeof window==="undefined"||!isTosChecklistLocalReview(location.origin,self.origin,location.pathname,location.search,location.hash)))throw Error("Local Checklist review only");
  if(stagingChecklistReview&&(localReview||!readOnly||typeof window==="undefined"||!checklistTosStageLocation(new URL(location.href),stagingChecklistReview.proof)||model.centerId!=="00000000-0000-7000-8000-000000000002"||stagingChecklistReview.context.centerId!==model.centerId||stagingChecklistReview.context.classId!=="RUNNING-CLASS-MOCK-001"||stagingChecklistReview.context.occurrenceId!=="occurrence-01"||model.classes.length!==1||model.classes[0].runningClassId!==stagingChecklistReview.context.classId||model.classes[0].id!==stagingChecklistReview.context.occurrenceId))throw Error("Protected Checklist review scope denied");
  const localChecklistReview=localReview??stagingChecklistReview;
- const occurrenceIds=JSON.stringify(model.classes.map(({id,runningClassId})=>({id,runningClassId})));
+ const occurrenceIds=JSON.stringify(model.classes.filter(needsOpeningDetail).map(({id,runningClassId})=>({id,runningClassId})));
  const classes=model.classes,catalog=model.missions,staff=model.staffLabel;
  const mission=(id:string)=>catalog.find(item=>item.id===id);
  const blocked=()=>notify("Chức năng chưa khả dụng. Chưa gửi hoặc lưu dữ liệu.");

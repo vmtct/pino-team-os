@@ -1,3 +1,4 @@
+import {guestSessionAvailable} from "@/lib/tos-entry-reads";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {headers} from "next/headers";
 import {notFound,redirect,forbidden} from "next/navigation";
@@ -10,10 +11,12 @@ export const dynamic="force-dynamic";
 /** PAP-2914: authenticated Staff entering the old URL must use canonical Home/Shift navigation. */
 export default async function TosV4StagingPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const incoming=new Headers(await headers());
+ let guestSessionEnabled=false;
  let actor:Awaited<ReturnType<typeof authorizeTosV4Staging>>;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:TosV4GateEnv};
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;TOS_GUEST_HOUSE_MODE?:string}&TosV4GateEnv};
   actor=await authorizeTosV4Staging(incoming,env);
+  guestSessionEnabled=guestSessionAvailable(env);
  }catch(error){
   if(error instanceof TosV4GateError&&error.status===404)notFound();
   if((error instanceof TeamAuthError||error instanceof TosV4GateError)&&error.status===401)redirect("/staff-login");
@@ -25,5 +28,5 @@ export default async function TosV4StagingPage({searchParams}:{searchParams:Prom
   if(!destination)forbidden();
   redirect(destination);
  }
- return <TosVNextIntegrationClient progressiveHome/>;
+ return <TosVNextIntegrationClient progressiveHome guestSessionEnabled={guestSessionEnabled}/>;
 }
