@@ -43,3 +43,21 @@ test("PAP-3018 first paint precedes diary work, with independent scoped day wind
   await assert.rejects(loadClassroomV4("foreign",day.localDate,"Actor",()=>assert.fail("wrong scope"),first),/không khớp/);
  }finally{globalThis.fetch=original}
 });
+
+test("PAP-2917 Mission Pathway roster day is scoped, single-use and short lived",async t=>{
+ const original=globalThis.fetch;
+ t.after(()=>{globalThis.fetch=original});
+ globalThis.fetch=async()=>Response.json({data:day});
+ let now=10000;
+ t.mock.method(Date,"now",()=>now);
+ const read=classroomDayWindow(day.centerId),first=read(day.localDate);
+ await first;
+ assert.equal(read.takeRosterDay("other",day.localDate),undefined);
+ assert.equal(read.takeRosterDay(day.centerId,"other"),undefined);
+ assert.equal(read.takeRosterDay(day.centerId,day.localDate),first);
+ assert.equal(read.takeRosterDay(day.centerId,day.localDate),undefined);
+ const next=classroomDayWindow(day.centerId);
+ await next(day.localDate);
+ now+=3000;
+ assert.equal(next.takeRosterDay(day.centerId,day.localDate),undefined);
+});
