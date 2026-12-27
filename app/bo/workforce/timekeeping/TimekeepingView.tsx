@@ -86,7 +86,7 @@ function TimekeepingViewBody({grid,review,runtimeEvidence}:{grid:Pick<ReturnType
     { key: "assignment", header: "Assignment", minWidth: 180, render: (row) => row.unscheduled ? <><BoDataGridStatus value="Ngoài lịch" tone="warning"/><br/>Giờ công chờ đối soát</> : row.assignment?.shift?.displayLabel ?? (row.assignmentId ? short(row.assignmentId) : "Legacy") },
     { key: "canonical", header: "Core anomalies", minWidth: 175, render: (row) => <span title="Canonical Core anomaly flags">{row.anomalyFlags.join(", ") || "—"}</span> },
     { key: "review", header: "Review signals", minWidth: 175, render: (row) => <span title="UI-derived review signals, not canonical Core anomalies">{reviewSignals(row, today, timeZone).join(", ") || "—"}</span> },
-    { key: "correction", header: "Provenance", minWidth: 135, render: (row) => row.latestCorrection ? <BoDataGridStatus value="CORRECTED" tone="info" /> : <span>Recorded</span> },
+    { key: "correction", header: "Yêu cầu / Điều chỉnh", minWidth: 160, render: (row) => row.latestReviewRequest ? <span>{row.latestCorrection?"Có yêu cầu · Đã điều chỉnh":"Có yêu cầu"}</span> : row.latestCorrection ? <BoDataGridStatus value="CORRECTED" tone="info" /> : <span>Recorded</span> },
     { key: "status", header: "Status", minWidth: 110, render: (row) => <BoDataGridStatus value={row.status} tone={row.status === "OPEN" ? "warning" : "success"} /> },
   ], [timeZone, today]);
 
@@ -309,6 +309,11 @@ function Detail({ row, timeZone, onSaved, readOnly=false }: {row:ReviewTimekeepi
       <Fact label="Duration" value={duration(row.recorded.durationSeconds)} />
     </section>
 
+    {row.latestReviewRequest && <section>
+      <h3>Yêu cầu kiểm tra giờ công gần nhất</h3>
+      <p>{row.latestReviewRequest.reason}</p>
+      <small>Nhân viên gửi lúc {datetime(row.latestReviewRequest.createdAt,timeZone)} · Yêu cầu không tự động thay đổi giờ công.</small>
+    </section>}
     {row.latestCorrection ? <section className={styles.correctedBlock}>
       <div className={styles.sectionTitle}><h3>Corrected</h3><span>Effective</span></div>
       <Fact label="Check-in" value={datetime(row.effective.checkInAt, timeZone)} />

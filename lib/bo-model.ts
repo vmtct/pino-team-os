@@ -726,6 +726,7 @@ export interface BoTimekeepingSession {
   anomalyFlags: Array<"MISSING_ASSIGNMENT" | "ASSIGNMENT_UNAVAILABLE">;
   recorded: { checkInAt: string; checkOutAt: string | null; durationSeconds: number | null };
   effective: { checkInAt: string; checkOutAt: string | null; durationSeconds: number | null };
+  latestReviewRequest?: {reason:string;createdAt:string};
   latestCorrection: null | {
     id: string;
     correctionType: "CHECK_IN_AT" | "CHECK_OUT_AT" | "MISSED_CHECKOUT";
