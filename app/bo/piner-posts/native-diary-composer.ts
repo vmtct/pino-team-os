@@ -8,7 +8,7 @@ type Read=ReturnType<typeof postWorkflowReadClient>;
 type State=Awaited<ReturnType<Read["state"]>>;
 type Diary=Awaited<ReturnType<Read["discover"]>>["diaries"][number];
 type Listing=Awaited<ReturnType<ReturnType<typeof createPrivateMediaController>["list"]>>;
-type Command=Exclude<WorkflowCommand,{kind:"submit"}>;
+type Command=Exclude<WorkflowCommand,{kind:"submit"|"publish"}>;
 type Workflow=Pick<ReturnType<typeof createWorkflowCoordinator>,"run"|"retry"|"hasPending">;
 export function createNativeDiaryComposer(deps:{centerId:string;canCompose:()=>boolean;detail:(id:string,s:AbortSignal)=>Promise<CoreDraftRow>;read:Read;list:(id:string,s:AbortSignal)=>Promise<Listing>;workflow:Workflow;newKey?:()=>string}){
  let active=false,retained:Command|null=null;

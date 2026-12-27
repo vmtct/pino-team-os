@@ -1353,6 +1353,7 @@
         "app/bo/piner-posts/page.tsx",
         "app/bo/piner-posts/schema.ts",
         "app/bo/piner-posts/NativePrivateMediaPanel.tsx",
+        "app/bo/piner-posts/BoPostRecall.tsx",
         "app/bo/piner-posts/private-media-client.ts",
         "app/bo/piner-posts/private-media-controller.ts",
         "app/bo/piner-posts/private-media-shell.module.css",
