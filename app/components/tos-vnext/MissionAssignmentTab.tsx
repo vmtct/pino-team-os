@@ -4,7 +4,7 @@
  */
 import TosReadSkeleton from "./TosReadSkeleton";
 import {useClassroomBack} from "./useClassroomBack";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {FontAwesomeIcon,faBookOpen,faCheck,faRotate,faXmark} from "./classroom-icons";
 import styles from "./classroom.module.css";
 import {nativeLessonTarget,readPublishedLesson} from "@/lib/pap2999-native-lesson";
@@ -62,7 +62,9 @@ export default function MissionAssignmentTab({
   const warm=useRef<{key:string;until:number;value:ReturnType<LessonReaderSource>}|null>(null);
   const candidate=preparing&&selectedStudentId&&groups.length===1?groups[0].cards.find(c=>nativeCard(c)):undefined;
   const warmRef=candidate&&selectedStudentId?JSON.stringify({centerId,localDate,runningClassId,teachingContextKey,missionId:candidate.missionId,name:candidate.missionNameSnapshot,studentId:selectedStudentId,assignmentId:candidate.assignmentId}):"";
-  useEffect(()=>{
+  // Publish the in-flight promise before MissionBrief's passive effect runs.
+  // Only the promise is stored synchronously; rendering never waits on the network.
+  useLayoutEffect(()=>{
     if(!warmRef)return;
     const controller=new AbortController();
     const ref:LessonRef=JSON.parse(warmRef);
