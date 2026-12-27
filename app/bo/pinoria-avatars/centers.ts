@@ -2,7 +2,7 @@
  * This is not a grant to read the Self Directory. Its own adapter and Core
  * independently reauthorize the selected Center and permission on every read. */
 export type DirectoryCenterSource = "centers" | "workforce/planning/bootstrap";
-export type DirectoryCenter = { readonly id: string; readonly displayName: string };
+export type DirectoryCenter = { readonly id: string; readonly displayName: string; readonly timeZone?: string };
 export type DirectoryCenterChoices = { readonly centers: readonly DirectoryCenter[]; readonly source: DirectoryCenterSource };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,7 +21,7 @@ function parse(raw: unknown, source: DirectoryCenterSource): DirectoryCenter[] {
     // Workforce planning returns a server-authorized list; inactive centers
     // are not candidate operating Centers for the Self Directory.
     if(source==="workforce/planning/bootstrap" && item.status!=="active") continue;
-    result.push({id:item.id,displayName:item.displayName});
+    result.push({id:item.id,displayName:item.displayName,...(source==="centers" && "timeZone" in item && typeof item.timeZone==="string" && item.timeZone ? {timeZone:item.timeZone}:{})});
   }
   return result;
 }
