@@ -65,16 +65,18 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
   {!rows.length&&<p role="status">Chưa có học viên đủ điều kiện trong buổi này.</p>}
  </section>;
  const {student,diaries}=selected;
+ const writable=!!diaryEditor&&!historical&&!diaries.length&&(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED";
  return <>
   <h2 className={rail.title}>{student.name}</h2>
-  <MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id}
-   renderOverview={cards=>tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
+  <MissionAssignmentTab diaryAction={{label:writable?"Ghi nhật ký":"Xem nhật ký",open:()=>{if(writable)edit(true);go(2)}}} visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id}
+   renderOverview={(cards,choose)=>tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
    <article className={rail.course} data-tos-slot={slot(styles.classCard)}>
     <h3>Khóa học</h3><strong>{group.path==="—"?student.path:group.path}</strong>
     <Journey key={JSON.stringify([student.id,group.id,model.today,model.centerId])} scope={{...scope,studentId:student.id}} open={()=>go(1)}/>
-    {cards.filter(card=>card.status==="ASSIGNED").map(card=><p key={card.assignmentId}>{card.missionCodeSnapshot} · {card.missionNameSnapshot}</p>)}
+    {cards.filter(card=>card.status==="ASSIGNED").map(card=><p key={card.assignmentId}>{card.missionNameSnapshot}</p>)}
 
-    <AppButton variant="secondary" onClick={()=>go(1)}>Xem nhiệm vụ</AppButton>
+    <AppButton variant="secondary" onClick={()=>go(1)}>{cards.length?"Xem nhiệm vụ buổi này":"Xem nhiệm vụ"}</AppButton>
+    {choose&&<AppButton variant="secondary" onClick={choose}>Xem nhiệm vụ khác</AppButton>}
     {onProfile&&<AppButton variant="secondary" onClick={onProfile}>Hồ sơ & lịch sử</AppButton>}
    </article>
   </section>}/>

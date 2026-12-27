@@ -1,0 +1,10 @@
+
+.card{display:grid;gap:var(--tos-space-3);padding:var(--tos-space-4);background:var(--tos-color-surface);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-card);min-width:0;overflow-wrap:anywhere;line-height:1.5}
+.card header,.actions{display:flex;align-items:center;justify-content:space-between;gap:var(--tos-space-2)}
+.card header strong{color:var(--tos-color-success);font-size:var(--tos-text-caption)}
+.card :is(p,h2,h3){margin:0}
+.card h3{font-size:var(--tos-text-secondary);margin-bottom:var(--tos-space-2)}
+.card small,.card details{color:var(--tos-color-soft);font-size:var(--tos-text-caption)}
+.card label{display:flex;align-items:center;gap:var(--tos-space-2);min-height:44px;border-bottom:1px solid var(--tos-color-border)}
+.card input{width:20px;height:20px;flex:none;accent-color:var(--tos-color-classroom-action)}
+.stack{display:grid;gap:var(--tos-space-3);padding-bottom:var(--tos-space-4)}
