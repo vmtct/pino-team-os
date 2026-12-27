@@ -209,7 +209,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
   {localCameraReview&&sheet==="checkout"&&mockSession?.status==="OPEN"&&<AppSheet title="Chụp bằng chứng Check-out" onClose={closeSheet}><TosShiftCameraClockReview phase="CHECK_OUT" onFinish={outcome=>finishMockClock("CHECK_OUT",outcome)}/></AppSheet>}
   {!localCameraReview&&sheet==="checkout"&&checkoutSession&&<AppSheet title={runtimeCameraAdmission?"Chụp bằng chứng Check-out":"Xác nhận Check-out"} onClose={closeSheet}><TosShiftCheckout key={checkoutSession.id} session={checkoutSession} cameraAdmission={runtimeCameraAdmission} onLock={setCameraLocked} onClosed={row=>{setVerifiedClosed(row);setVerifiedCurrent(null);setCheckoutSession(null);setCameraLocked(false);setSheet(null);onInteractionChange?.(false);}}/></AppSheet>}
   {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}<OwnIncomeHistoryRows key={centerId} initial={data.income} centerId={centerId} review={localCameraReview}/></AppSheet>}
-  {sheet==="adjust"&&<AppSheet title="Yêu cầu điều chỉnh" onClose={closeSheet}><label className={styles.label}>Mô tả yêu cầu<textarea aria-label="Mô tả yêu cầu"/></label><AppButton disabled title="Chưa xác minh API điều chỉnh">Gửi yêu cầu</AppButton><p>Chưa gửi dữ liệu. Thao tác điều chỉnh chưa khả dụng.</p></AppSheet>}
+  {sheet==="adjust"&&<TimeReviewSheet key={centerId} centerId={centerId} rows={monthHistory.rows??[]} close={closeSheet}/>}
  </div></main>;
 }
 
@@ -231,4 +231,45 @@ function OwnIncomeHistoryRows({initial,centerId,review}:{initial:OwnIncomePage|n
  const page=matched?.page??initial;
  const loading=!review&&initial?.nextOffset!=null&&!matched;
  return <>{page?.data.map(period=><div className={styles.moneyRow} key={period.periodId}><span>{period.name}</span><strong>{formatIncome(period.amountMinor)}</strong><small>{period.status}</small></div>)}{page?.data.length===0&&<p>Chưa có kỳ thu nhập.</p>}{loading?<TosReadSkeleton label="Đang tải các kỳ lương trước" shape="list"/>:matched?.error?<p role="alert">{matched.error}</p>:null}{page?.nextOffset!=null&&!loading&&<p>Còn kỳ thu nhập chưa tải.</p>}</>;
+}
+
+function TimeReviewSheet({centerId,rows,close}:{centerId:string;rows:readonly TimekeepingSession[];close:()=>void}){
+ const sessions=rows.filter(r=>r.centerId===centerId&&r.status==="CLOSED");
+ const [id,select]=useState(""),[reason,describe]=useState(""),[busy,setBusy]=useState(false);
+ const [message,report]=useState("");
+ const [receipts,setReceipts]=useState<import("@/lib/workforce-api").TimeReviewReceipt[]>([]);
+ const lock=useRef(false);
+ const valid=sessions.some(row=>row.id===id);
+ useEffect(()=>{
+  let active=true;
+  setReceipts([]);report("");
+  if(valid)void workforceApi.timeReviews(centerId,id).then(({data})=>{if(active&&!lock.current)setReceipts(data)})
+   .catch(()=>{if(active&&!lock.current)report("Chưa tải được các yêu cầu đã gửi.")});
+  return()=>{active=false};
+ },[centerId,id,valid]);
+ async function send(){
+  const text=reason.trim();
+  if(lock.current||!valid||text.length<3||text.length>500)return;
+  lock.current=true;setBusy(true);report("");
+  try{
+   const written=await workforceApi.submitTimeReview(centerId,id,text);
+   const receipt=written.data.find(r=>r.reason===text);
+   const {data}=await workforceApi.timeReviews(centerId,id);
+   if(!receipt||!data.some(r=>r.id===receipt.id&&r.reason===text))throw Error("REVIEW_NOT_CONFIRMED");
+   setReceipts(data);describe("");report("Đã ghi nhận yêu cầu. Giờ công chưa thay đổi.");
+  }catch{report("Chưa xác nhận được yêu cầu. Kiểm tra lại trước khi gửi tiếp.")}
+  finally{lock.current=false;setBusy(false)}
+ }
+ return <AppSheet title="Yêu cầu điều chỉnh" onClose={()=>{if(!busy)close()}}>
+  {!sessions.length?<p>Chưa có phiên đã kết thúc trong tháng này.</p>:<>
+   <label className={styles.label}>Phiên chấm công<select disabled={busy} value={id} onChange={e=>{select(e.target.value);describe("");setReceipts([])}}>
+    <option value="">Chọn phiên cần điều chỉnh</option>
+    {sessions.map(row=><option key={row.id} value={row.id}>{row.workDate} · {new Date(row.checkInAt).toLocaleTimeString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}</option>)}
+   </select></label>
+   <label className={styles.label}>Mô tả yêu cầu<textarea disabled={busy} maxLength={500} value={reason} onChange={e=>describe(e.target.value)} /></label>
+   <AppButton disabled={!valid||busy||reason.trim().length<3} onClick={send}>{busy?"Đang xác nhận…":"Gửi yêu cầu"}</AppButton>
+   <p role="status">{message}</p>
+   {valid&&receipts.length>0&&<><h3>Yêu cầu đã gửi</h3>{receipts.map(r=><p key={r.id}>{new Date(r.createdAt).toLocaleString("vi-VN")} · {r.reason}</p>)}</>}
+  </>}
+ </AppSheet>
 }

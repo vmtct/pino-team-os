@@ -17,3 +17,20 @@ test("timekeeping client forwards caller-owned idempotency keys", async () => {
   assert.deepEqual(calls.map((call) => new Headers(call.init?.headers).get("idempotency-key")), ["retry-check-in", "retry-check-out"]);
   assert.deepEqual(calls.map((call) => JSON.parse(String(call.init?.body))), [{ centerId: "center", assignmentId: "assignment" }, {}]);
 });
+
+test("Staff submits only a reason and session scope, then reads its receipt",async()=>{
+ const original=globalThis.fetch;
+ const calls:Array<[string,string,unknown]>=[];
+ globalThis.fetch=async(input,init)=>{
+  calls.push([String(input),init?.method??"GET",init?.body?JSON.parse(String(init.body)):null]);
+  return Response.json({data:[{id:"id",reason:"Review",createdAt:"2026-12-27"}]});
+ };
+ try{
+  await workforceApi.submitTimeReview("ct","s","Review");
+  assert.equal((await workforceApi.timeReviews("ct","s")).data[0]?.id,"id");
+  assert.deepEqual(calls,[
+   ["/api/workforce/timekeeping/review-requests","POST",{centerId:"ct",sessionId:"s",reason:"Review"}],
+   ["/api/workforce/timekeeping/review-requests?centerId=ct&sessionId=s","GET",null]
+  ]);
+ }finally{globalThis.fetch=original}
+});
