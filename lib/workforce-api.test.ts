@@ -34,3 +34,19 @@ test("Staff submits only a reason and session scope, then reads its receipt",asy
   ]);
  }finally{globalThis.fetch=original}
 });
+
+test("handoff read, submit and verification use the same work session",async()=>{
+ const original=globalThis.fetch;
+ const calls:Array<[string,RequestInit|undefined]>=[];
+ globalThis.fetch=async(url,init)=>{calls.push([String(url),init]);return Response.json({data:{eligible:true,receipt:null}})};
+ try{
+  const scope={centerId:"c",workDate:"2026-12-27",sessionId:"s"};
+  await workforceApi.leaderHandoff(scope);
+  await workforceApi.leaderHandoff(scope,"done");
+  await workforceApi.leaderHandoff(scope);
+  assert.match(calls[0][0],/leader-handoff[?]centerId=c&workDate=2026-12-27&sessionId=s$/);
+  assert.equal(calls[1][1]?.method,"POST");
+  assert.deepEqual(JSON.parse(String(calls[1][1]?.body)),{...scope,note:"done"});
+  assert.equal(calls[0][0],calls[2][0]);
+ }finally{globalThis.fetch=original}
+});
