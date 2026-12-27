@@ -1,4 +1,5 @@
 "use client";
+import { BoTablePending } from "../components/registration/BoTablePending";
 import "@pino/design-system/bo-tokens.css";
 import "@pino/design-system/components.css";
 import {useEffect,useState} from "react";
@@ -29,7 +30,7 @@ export function BoBillsTdd(){
  const center=useBoCenterSelection(),user=useBoStagingUser();
  const selected=center?.selected??"";
  return <BoRegistrationWorkspace source={boBillWorkspaceSource} moduleKey="bills" currentUser={{displayName:user?.displayName??null}} content={
-  center&&!center.loading&&!center.error&&selected?<BillsAtCenter key={selected} centerId={selected} centerSource={center.source} centerLabel={center.centers.find(c=>c.id===selected)?.displayName}/>:<p role={center?.error?"alert":"status"}>{center?.error||"Chọn cơ sở để xem Bills."}</p>
+  center?.loading&&!center.error?<BoTablePending/>:center&&!center.loading&&!center.error&&selected?<BillsAtCenter key={selected} centerId={selected} centerSource={center.source} centerLabel={center.centers.find(c=>c.id===selected)?.displayName}/>:center?.error?<p role="alert">{center.error}</p>:<p role="status">Chọn cơ sở để xem Bills.</p>
  }/>;
 }
 function BillsAtCenter({centerId,centerSource,centerLabel}:{centerId:string;centerSource:"centers"|"workforce/planning/bootstrap";centerLabel?:string}){
@@ -40,6 +41,6 @@ function BillsAtCenter({centerId,centerSource,centerLabel}:{centerId:string;cent
  },[centerId,centerSource,centerLabel,revision]);
  const refresh=()=>{setReady(null);setError("");setRevision(n=>n+1);};
  return <section aria-label="Bills tại Center">
-  {error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={refresh}>Thử lại</button></p>:ready?<BoBillsSurface ready={ready}/>:<p role="status">Đang xác minh quyền và tải Bills…</p>}
+  {error?<p role="alert">{error} <button type="button" className="secondary-btn" onClick={refresh}>Thử lại</button></p>:ready?<BoBillsSurface ready={ready}/>:<BoTablePending/>}
  </section>;
 }

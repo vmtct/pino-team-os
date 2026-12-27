@@ -82,9 +82,10 @@
    const result=[];let cursor=null;
    for(let page=0;;page++){
     if(page>=100)throw Error('Danh bạ quá lớn. Chưa tải dữ liệu.');
-    const chunk=await read('learners?limit=100'+(cursor?'&beforeStudentId='+encodeURIComponent(cursor):''));if(!Array.isArray(chunk))throw Error('Phản hồi danh bạ không hợp lệ.');
+    const pageSize=options.studentPageSize==='200'&&options.centerId?200:100;
+    const chunk=await read('learners?limit='+pageSize+(cursor?'&beforeStudentId='+encodeURIComponent(cursor):''));if(!Array.isArray(chunk))throw Error('Phản hồi danh bạ không hợp lệ.');
     for(const s of chunk){if(!Array.isArray(s.activePaths))throw Error('Path không hợp lệ.');result.push({id:id(s.id),name:text(s.displayName),paths:s.activePaths.map(p=>text(p.displayName)).join(', '),birthYear:s.birthYear,status:text(s.status),houseMember:s.houseMember});}
-    unique(result);if(chunk.length<100)break;const next=id(chunk.at(-1).id);if(cursor===next)throw Error('Con trỏ không tiến.');cursor=next;
+    unique(result);if(chunk.length<pageSize)break;const next=id(chunk.at(-1).id);if(cursor===next)throw Error('Con trỏ không tiến.');cursor=next;
    }
    return result;
   }
