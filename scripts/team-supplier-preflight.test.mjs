@@ -42,3 +42,28 @@ test('preflight before npm, independent supplier assertions still before deploy'
     assert.ok(j>i,token); i=j;
   }
 });
+
+import {verify,resume} from './team-linear-release.mjs';
+const selection={sha:'a'.repeat(40),ciId:'1',coreId:'2',previous:'3',lease:'selected'};
+const ok={head_branch:'main',status:'completed',conclusion:'success'};
+const snapshot={current:'selected',main:selection.sha,ci:{...ok,id:1,head_sha:selection.sha,event:'push',path:'.github/workflows/pr-validation.yml'},
+  prior:{id:3,status:'completed'},release:{...ok,id:2,path:'.github/workflows/candidate-staging-deploy.yml',head_sha:'core',updated_at:'2026-01-01T00:00:00Z'},
+  receipt:{kind:'CORE_STAGING_CD_PASS',runId:'2',sourceSha:'core',productionMutation:false,trafficPercent:100,activeVersionId:a},
+  secrets:['CHECKLIST_M3_CORE_VERSION_ID','TOS_SHIFT_RUNTIME_CORE_VERSION_ID'].map(name=>({name,updatedAt:'2026-01-01T00:00:01Z'}))};
+test('controller waits for both approvals then dispatches once',async()=>{
+  let calls=0, probes=0;
+  await resume(()=>verify(selection,probes++ ? snapshot : {...snapshot,secrets:snapshot.secrets.slice(1)}),()=>calls++,async()=>{});
+  assert.equal(calls,1);assert.equal(probes,2);
+  assert.deepEqual(decision(config,live(a),b),['BLOCKED','CORE_CHANGED']);
+});
+test('stale approval, failed CI, new main, lease loss, changed release or ambiguous traffic stop resume',async()=>{
+  assert.equal(verify(selection,{...snapshot,secrets:snapshot.secrets.map(s=>({...s,updatedAt:'2025-01-01'}))}),false);
+  for(const patch of [{main:'changed'},{current:'lost'},{prior:{id:4,status:'completed'}},{ci:{...snapshot.ci,conclusion:'failure'}},{release:{...snapshot.release,id:4}},{receipt:{...snapshot.receipt,trafficPercent:99}}])
+    assert.throws(()=>verify(selection,{...snapshot,...patch}));
+  await assert.rejects(resume(()=>false,assert.fail,async()=>{}),/WAITING_CORE/);
+});
+test('dispatch errors never trigger a second release',async()=>{
+  let n=0;
+  await assert.rejects(resume(()=>true,()=>{n++;throw Error('timeout')}),/timeout/);
+  assert.equal(n,1);
+});

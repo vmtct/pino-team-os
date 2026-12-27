@@ -11,6 +11,11 @@ on:
         required: true
         type: string
 
+      expected_core:
+        description: Linear Controller Core Staging receipt version (optional for manual dispatch)
+        required: false
+        type: string
+
 permissions:
   contents: read
   actions: read
@@ -26,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
+      EXPECTED_CORE: ${{ inputs.expected_core }}
       SHA: ${{ inputs.source_sha }}
       ACCOUNT: 952c3c8a236f8e4cbcf6ee10b86ad70c
       WORKER: pino-team-os-staging
@@ -153,6 +159,8 @@ jobs:
           const guardedJson = JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env));
           fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env))), { mode: 0o600, flag: 'wx' });
           NODE
+      - name: Verify Team supplier admission policy
+        run: node --test scripts/team-supplier-preflight.test.mjs
       - name: Preflight Team Staging supplier pins
         id: supplier
         env:
@@ -198,6 +206,7 @@ jobs:
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
           PREVIOUS="$(active "$WORKER")"
           CORE_VERSION="$(active pino-core-staging)"
+          [[ -z "$EXPECTED_CORE" || "$CORE_VERSION" == "$EXPECTED_CORE" ]]
           node --input-type=module -e 'import fs from "node:fs";import {assertChecklistSupplierVersion} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";assertChecklistSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           node --input-type=module -e 'import fs from "node:fs";import {assertDualCameraSupplierVersion} from "./scripts/pap1431-shift-guarded-inputs.mjs";assertDualCameraSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$WORKER/versions/$PREVIOUS" > previous-version.json
