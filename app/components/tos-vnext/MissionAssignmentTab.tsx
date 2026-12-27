@@ -32,8 +32,8 @@ type Editor={studentId:string;old:TosMissionAssignmentCard|null};
 type Choices={phase:"loading"|"ready"|"error";items:readonly TosScopedMissionChoice[]};
 type CreateGate="loading"|"clear"|"unfinished"|"unavailable";
 export default function MissionAssignmentTab({
-  scope,diaryAction,selectedStudentId,renderRoster,renderOverview,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
-}:{diaryAction?:{label:string;open:()=>void};renderRoster?:(read:MissionTabReadState)=>React.ReactNode;scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;historical?:boolean;readOnly?:boolean;visible?:boolean;
+  scope,handoff,diaryAction,selectedStudentId,renderRoster,renderOverview,preparing=false,historical=false,readOnly=false,visible=true,createRequest=null,onCreateRequestConsumed,lessonReaderSource:providedLessonSource,
+}:{handoff?:ReturnType<typeof import("@/lib/pap2917-lesson-handoff").lessonHandoff>;diaryAction?:{label:string;open:()=>void};renderRoster?:(read:MissionTabReadState)=>React.ReactNode;scope:MissionTabScope & {pathProgramId?:string;pathLabel?:string};selectedStudentId?:string;preparing?:boolean;historical?:boolean;readOnly?:boolean;visible?:boolean;
   renderOverview?:(cards:readonly TosMissionAssignmentCard[],choose?:()=>void)=>React.ReactNode;
   createRequest?:MissionCreateRequest|null;onCreateRequestConsumed?:(requestId:number)=>void;lessonReaderSource?:LessonReaderSource}){
   const reviewSource=useLessonReviewSource(scope,!readOnly&&!providedLessonSource);
@@ -65,17 +65,16 @@ export default function MissionAssignmentTab({
   useEffect(()=>{
     if(!warmRef)return;
     const controller=new AbortController();
-    const timer=setTimeout(()=>{
-      const value=readPublishedLesson(JSON.parse(warmRef),controller.signal);
-      warm.current={key:warmRef,until:Date.now()+15000,value};
-      const discard=()=>{if(warm.current?.value===value)warm.current=null};
-      void value.then(result=>{if(!result)discard()},discard);
-    },200);
+    const ref:LessonRef=JSON.parse(warmRef);
+    const value=handoff?.take(ref,candidate?.version??0,controller.signal)??readPublishedLesson(ref,controller.signal);
+    warm.current={key:warmRef,until:Date.now()+15000,value};
+    const discard=()=>{if(warm.current?.value===value)warm.current=null};
+    void value.then(result=>{if(!result)discard()},discard);
     const expire=setTimeout(()=>{warm.current=null},15500);
-    const clearHidden=()=>{if(document.hidden){clearTimeout(timer);warm.current=null}};
+    const clearHidden=()=>{if(document.hidden){warm.current=null}};
     document.addEventListener("visibilitychange",clearHidden);
-    return ()=>{document.removeEventListener("visibilitychange",clearHidden);clearTimeout(timer);clearTimeout(expire);controller.abort();warm.current=null};
-  },[warmRef]);
+    return ()=>{document.removeEventListener("visibilitychange",clearHidden);clearTimeout(expire);controller.abort();warm.current=null};
+  },[warmRef,handoff,candidate?.version]);
   const preview=useCallback<LessonReaderSource>((ref,signal)=>{
     const entry=warm.current;
     return entry&&entry.key===JSON.stringify(ref)&&entry.until>Date.now()?entry.value:readPublishedLesson(ref,signal);

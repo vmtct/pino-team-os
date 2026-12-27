@@ -2,8 +2,8 @@ import {useState,useEffect} from "react";
 import {plans,readJourney,type Step,type PublishedPlan} from "@/lib/pap2917-journey";
 import {AppButton} from "../tos-ds";
 import rail from "./classroom-dates.module.css";
-type Props={scope:Parameters<typeof plans>[0];open:()=>void};
-export function Journey({scope,open}:Props){
+type Props={scope:Parameters<typeof plans>[0]};
+export function Journey({scope}:Props){
  const [list,set]=useState<PublishedPlan[]|null>(),[retry,again]=useState(0);
  const {centerId,studentId,runningClassId,localDate,teachingContextKey}=scope;
  useEffect(()=>{
@@ -13,9 +13,9 @@ export function Journey({scope,open}:Props){
   return ()=>c.abort();
  },[centerId,studentId,runningClassId,localDate,teachingContextKey,retry]);
  if(list===null)return <AppButton variant="secondary" onClick={()=>again(retry+1)}>Tải lại lộ trình</AppButton>;
- return <>{list?.map(x=><Outline key={x.id+":"+x.version} item={x} scope={scope} open={open}/>)}</>;
+ return <>{list?.map(x=><Outline key={x.id+":"+x.version} item={x} scope={scope}/>)}</>;
 }
-function Outline({item,scope,open}:Props&{item:PublishedPlan}){
+function Outline({item,scope}:Props&{item:PublishedPlan}){
  const [expanded,show]=useState(false),[steps,set]=useState<Step[]|null>(),{plan}=item;
  const {centerId,studentId,runningClassId,localDate,teachingContextKey}=scope;
  useEffect(()=>{
@@ -50,7 +50,6 @@ function Outline({item,scope,open}:Props&{item:PublishedPlan}){
        <small>{l.sessions} buổi</small>
        {steps?.filter(x=>x.code===l.code).map((x,j)=><div key={j}>
         <small>{x.date.split("-").reverse().join("/")}{x.current?" · Buổi đang xem":""} · {x.done===null?"Chưa xác minh":x.done?"Đã hoàn thành":"Đang thực hiện"}</small>
-        {x.current&&<AppButton variant="secondary" onClick={open}>Xem nhiệm vụ buổi này</AppButton>}
        </div>)}
      </div>)}
    </article>)}
