@@ -55,3 +55,38 @@ test("any denied Center/week fails closed instead of returning partial schedulin
   const stub = stubbedFetcher({ centers: 3, weeks: 4, deny: "center-1:week-1" });
   await assert.rejects(authorizedWorkforceSnapshots(stub.fetcher), /Workforce API read failed: HTTP 403/);
 });
+
+test("BO Staging bounds scoped weekly reads, preserves order and stops scheduling after denial", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const setup = (deny?: string) => {
+    const stub = stubbedFetcher({ centers: 2, weeks: 12, deny });
+    for (const week of stub.weekList) {
+      week.startDate = "2099-01-01";
+      week.endDate = "2099-01-07";
+    }
+    return stub;
+  };
+  try {
+    const location = { origin: "https://bo.staging.pinohouse.art" };
+    Object.defineProperty(globalThis, "window", { configurable: true, value: { location } });
+    const selected = setup();
+    const result = await authorizedWorkforceSnapshots(selected.fetcher, "center-0");
+    assert.equal(selected.getMaxActive(), 6);
+    assert.equal(selected.readCalls.length, 12);
+    assert.deepEqual(result.snapshots.map(s => s.termWeekId), selected.weekList.map(w => w.id));
+    assert.ok(result.snapshots.every(s => s.centerId === "center-0"));
+    const denied = setup("center-0:week-1");
+    await assert.rejects(authorizedWorkforceSnapshots(denied.fetcher, "center-0"), /HTTP 403/);
+    const multi = setup();
+    await authorizedWorkforceSnapshots(multi.fetcher);
+    assert.equal(multi.getMaxActive(), 4);
+    assert.equal(denied.readCalls.length, 6);
+    location.origin = "https://bo.pinohouse.art";
+    const other = setup();
+    await authorizedWorkforceSnapshots(other.fetcher, "center-0");
+    assert.equal(other.getMaxActive(), 4);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});

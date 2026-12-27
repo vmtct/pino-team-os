@@ -48,6 +48,9 @@ const stagingSource: BoWorkspaceSource = {
 };
 
 /** One BO chrome owner for content-only and workspace-owning routes on both hosts. */
+// Give active table reads priority over optional menu checks.
+const menuFetch: typeof fetch = (input, init) => fetch(input, { ...init, priority: "low" });
+
 export function BoApplicationShell({ currentUser, staging, productionNativeReads = false, children }: {
   currentUser: Pick<BoShellContext, "displayName" | "email">;
   staging: boolean;
@@ -63,7 +66,7 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   useEffect(() => {
     if (!centerId) return;
     const controller = new AbortController();
-    void canOpenAfterschoolAccounts(centerId, controller.signal).then(allowed => {
+    void canOpenAfterschoolAccounts(centerId, controller.signal, menuFetch).then(allowed => {
       if (!controller.signal.aborted) setAccountsCenter(allowed ? centerId : null);
     });
     return () => {
@@ -75,7 +78,7 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   useEffect(() => {
     if (!centerId) return;
     const controller = new AbortController();
-    void canOpenPosts(centerId, controller.signal).then(allowed => {
+    void canOpenPosts(centerId, controller.signal, menuFetch).then(allowed => {
       if (!controller.signal.aborted) setPostsCenter(allowed ? centerId : null);
     });
     return () => { controller.abort(); setPostsCenter(null); };
@@ -85,7 +88,7 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   useEffect(()=>{
     if(!centerId)return;
     const ctl=new AbortController();
-    void canOpenGuests(centerId,ctl.signal).then(allowed=>{if(!ctl.signal.aborted)setGuestsCenter(allowed?centerId:null);});
+    void canOpenGuests(centerId,ctl.signal, menuFetch).then(allowed=>{if(!ctl.signal.aborted)setGuestsCenter(allowed?centerId:null);});
     return ()=>{ctl.abort();setGuestsCenter(null);};
   },[centerId]);
   const showGuests=Boolean(centerId&&guestsCenter===centerId);
@@ -93,7 +96,7 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   useEffect(()=>{
     if(!centerId||!staging)return;
     const ctl=new AbortController();
-    void canOpenWorkshop("BO",centerId,ctl.signal).then(allowed=>{if(!ctl.signal.aborted)setWorkshopCenter(allowed?centerId:null);});
+    void canOpenWorkshop("BO",centerId,ctl.signal, menuFetch).then(allowed=>{if(!ctl.signal.aborted)setWorkshopCenter(allowed?centerId:null);});
     return ()=>{ctl.abort();setWorkshopCenter(null);};
   },[centerId,staging]);
   const showWorkshop=Boolean(staging&&centerId&&workshopCenter===centerId);

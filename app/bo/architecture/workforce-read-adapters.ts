@@ -41,13 +41,24 @@ export async function authorizedWorkforceSnapshots(fetcher: typeof fetch = fetch
     visibleWeeks(result.termWeeks).map((week) => ({ centerId, termWeekId: week.id })),
   );
   const snapshots = new Array<BoWorkforceWeeklyPlanning>(requested.length);
+  // Only a selected, verified Center on BO Staging can fan out to six reads.
+  // Keep the four-request budget for multi-Center views and all other hosts.
+  const scopedStaging = Boolean(selectedCenterId) && typeof window !== "undefined" &&
+    window.location.origin === "https://bo.staging.pinohouse.art";
+  const limit = scopedStaging ? 6 : 4;
   let nextIndex = 0;
-  const workers = Array.from({ length: Math.min(4, requested.length) }, async () => {
-    while (nextIndex < requested.length) {
+  let stopped = false;
+  const workers = Array.from({ length: Math.min(limit, requested.length) }, async () => {
+    while (!stopped && nextIndex < requested.length) {
       const index = nextIndex++;
       const { centerId, termWeekId } = requested[index];
-      // Fail closed on any 401/403 or contract error; never invent an empty week.
-      snapshots[index] = await workforceRead.weekly(centerId, termWeekId, fetcher);
+      try {
+        snapshots[index] = await workforceRead.weekly(centerId, termWeekId, fetcher);
+      } catch (error) {
+        // Never publish a partial schedule or start more reads after a denial.
+        stopped = true;
+        throw error;
+      }
     }
   });
   await Promise.all(workers);

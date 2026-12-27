@@ -1,4 +1,5 @@
 "use client";
+import { BoTablePending } from "../components/registration/BoTablePending";
 /** PAP-2387 / SCH-PARENTS-GUARDIANS: authenticated Staging-only live Parent integration. */
 import {useEffect,useMemo,useState} from "react";
 import {useBoStagingUser} from "../components/registration/BoRuntimeBoundary";
@@ -14,7 +15,7 @@ const source:BoWorkspaceSource={...unifiedBoWorkspaceSource,readOnly:true,module
 export function ParentStagingEntry({actorEmail,actorId,canCreate,canEdit}:{actorEmail:string;actorId:string;canCreate:boolean;canEdit:boolean}){
  const user=useBoStagingUser(),center=useBoCenterSelection(),selected=center?.selected??"";
  if(!user||user.email!==actorEmail||!center||center.error)return <RecordState status="denied"/>;
- if(center.loading)return <RecordState status="loading"/>;
+ if(center.loading)return <BoTablePending/>;
  if(!selected||!center.centers.some(c=>c.id===selected))return <RecordState status="denied"/>;
  return <ScopedReview key={actorId+":"+selected+":"+canCreate+":"+canEdit} centerId={selected} actorId={actorId} user={user} canCreate={canCreate} canEdit={canEdit}/>;
 }
@@ -24,6 +25,7 @@ function ScopedReview({centerId,actorId,user,canCreate,canEdit}:{centerId:string
  useEffect(()=>{const ctl=new AbortController();void loadNativeParentLiveGrants(scope,ctl.signal).then(()=>{
    if(!ctl.signal.aborted)setState("ready");
  }).catch(()=>{if(!ctl.signal.aborted)setState("denied");});return()=>ctl.abort();},[scope]);
+ if(state==="loading")return <BoTablePending/>;
  if(state!=="ready")return <RecordState status={state}/>;
  return <ParentLiveScope.Provider value={scope}><BoRegistrationWorkspace source={source} moduleKey="parents" currentUser={user} content={<ParentDirectoryDsa/>}/></ParentLiveScope.Provider>;
 }
