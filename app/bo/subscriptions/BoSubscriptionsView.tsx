@@ -42,6 +42,8 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
   const [detailRoute,setDetailRoute]=useState<{state:"loading"|"error";message?:string}|null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const requestedStudentIdRef = useRef<string | null>(null);
+  const [operationsRequested, setOperationsRequested] = useState(false);
+  const catalogCenter = selectedCenter?.selected || undefined;
   const operationsRef = useRef<HTMLDetailsElement>(null);
   const detailFence = useRef(new LatestRequestFence());
   const selectedRef = useRef<string | null>(null);
@@ -133,10 +135,24 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
     let active = true;
     const requested = new URLSearchParams(window.location.search).get("studentId");
     requestedStudentIdRef.current = requested;
-    void Promise.all([readDirectory(), boApi.scopeCatalog()]).then(([rows, scope]) => {
+    if (requested) {
+      setOperationsRequested(true);
+      if (operationsRef.current) operationsRef.current.open = true;
+    }
+    setCatalog({state:"loading"});
+    void boApi.scopeCatalog(catalogCenter).then(scope => {
+      if(active)setCatalog({state:"ready",data:{paths:scope.paths,classes:scope.classes}});
+    }).catch(error=>{if(active)setCatalog({state:"error",message:message(error)})});
+    return () => {active=false};
+  }, [catalogCenter]);
+
+  useEffect(() => {
+    if (!operationsRequested) return;
+    let active = true;
+    const requested=requestedStudentIdRef.current;
+    void readDirectory().then(rows => {
       if (!active) return;
       setDirectory({ state: "ready", data: rows });
-      setCatalog({ state: "ready", data: { paths: scope.paths, classes: scope.classes } });
       const next = requested && rows.some((row) => row.id === requested) ? requested : rows[0]?.id ?? null;
       selectedRef.current = next;
       setSelectedId(next);
@@ -147,10 +163,10 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
       if (!active) return;
       const text = message(error);
       setDirectory({ state: "error", message: text });
-      setCatalog({ state: "error", message: text });
+
     });
     return () => { active = false; };
-  }, []);
+  }, [operationsRequested]);
 
   useEffect(() => { if (selectedId) void refreshLifecycle(selectedId); }, [selectedId]);
 
@@ -233,9 +249,9 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
     {commandState.notice ? <div className={styles.notice}>{commandState.notice}</div> : null}
     {commandState.error ? <div className={styles.error}>{commandState.error}{pendingAttempt ? <><br /><small>Kết quả chưa xác định. Không đổi dữ liệu; chỉ retry exact command.</small><br /><button type="button" disabled={Boolean(commandState.busy)} onClick={() => void retryPending()}>Thử lại cùng yêu cầu</button></> : null}</div> : null}
     <SubscriptionHistoryGrid paths={catalog.state === "ready" ? catalog.data.paths : []} refreshVersion={historyRevision} onFullDetail={openHistoryDetail} />
-    {catalog.state === "ready" && directory.state === "ready" ? <details ref={operationsRef} className={styles.operations}>
+    <details onToggle={event=>{if(event.currentTarget.open)setOperationsRequested(true)}} ref={operationsRef} className={styles.operations}>
       <summary>Vận hành gói học hiện hữu · Billing / Placement / Recovery</summary>
-    <section className={styles.workspace}>
+    {catalog.state === "ready" && directory.state === "ready" ? <section className={styles.workspace}>
       <aside className={styles.directory}>
         <div className={styles.search}><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm học viên…" /></div>
         <small>{filtered.length} Student · canonical directory</small>
@@ -254,8 +270,10 @@ export function BoSubscriptionsView({embedded = false}: {embedded?:boolean} = {}
           blocked={Boolean(commandState.busy || pendingAttempt || billingReplay.busy || billingReplay.pending)}
           billingReplay={billingReplay} setBillingReplay={setBillingReplay} onChanged={refreshSelected} /> : <State text="Chọn Student để bắt đầu." />}
       </section>
-    </section>
-    </details> : <p role="status" className={styles.readHint}>Dữ liệu danh sách Subscription vẫn hoạt động độc lập; workspace vận hành đang tải hoặc thiếu quyền truy cập.</p>}
+    </section> : catalog.state==="error"||directory.state==="error" ?
+      <p role="alert" className={styles.readHint}>{catalog.state==="error"?catalog.message:directory.state==="error"?directory.message:""}</p> :
+      <p role="status" className={styles.readHint}>Đang tải dữ liệu vận hành gói học…</p>}
+    </details>
     {createOpen ? <SubscriptionCreateDrawer
       initialStudentId={requestedStudentIdRef.current}
       paths={catalog.state === "ready" ? catalog.data.paths : []}
