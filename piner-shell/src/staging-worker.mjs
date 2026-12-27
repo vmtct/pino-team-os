@@ -79,6 +79,9 @@ export default {
       response=new Response(request.method==="HEAD"?null:'<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piner APP</title><main><h1>Chưa thể kiểm tra phiên đăng nhập</h1><p>Vui lòng thử lại sau ít phút. Không cần nhập lại PIN.</p><a href="/">Thử lại</a></main></html>',{status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store, no-transform","X-Robots-Tag":"noindex, nofollow, noarchive","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'",Vary:"Cookie"}});
     } else if (shellRead && !memberChrome) {
       response = redirect(LOGIN_PATH);
+    } else if (memberChrome && (loginRead || (shellRead && path === "/")) && portfolioAdmitted(request,env)) {
+      // PIN login returns to /. Keep the explicit program launcher at /piner.
+      response = redirect("/piner/house");
     } else if (loginRead && memberChrome) {
       response = redirect("/");
     } else {
