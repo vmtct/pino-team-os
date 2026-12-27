@@ -7,7 +7,7 @@ import type {PresenceActor} from "./presence-contract";
 export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,actors:readonly PresenceActor[],enabled:boolean,contractVersion:1|2=1,display?:{displayId:string;sessionId:string}){
  const on=enabled&&typeof window!=="undefined"&&canReadTvAvatar(centerId,policyRef,window.location.host);
  const scopes=on&&policyRef?presenceAvatarScopes(centerId,policyRef,actors):[];
- const displayKey=JSON.stringify([centerId,display?.displayId,display?.sessionId]);
+ const displayKey=JSON.stringify([centerId,display?.displayId,display?.sessionId,policyRef,contractVersion,on]);
  const binding=useRef(displayKey);
  const scopeJson=JSON.stringify(scopes);
  const cache=useRef(new Map<string,AvatarFrame|AvatarFrameV2>());
@@ -29,6 +29,9 @@ export function useTvPresenceAvatar(centerId:string,policyRef:string|undefined,a
     const prior=cache.current.get(key),invalidate=()=>{if(!controller.signal.aborted){cache.current.delete(key);setFrames(new Map(cache.current));}};
     const frame=portV2?await loadAvatarFrameV2(s,controller.signal,isV2(prior)?prior:undefined,portV2,invalidate):await loadAvatarFrame(s,controller.signal,isV2(prior)?undefined:prior,fetch,invalidate);
     if(controller.signal.aborted)return;
+    // Unchanged projections retain identity; avoid repainting the entire
+    // roster once per actor on every periodic fingerprint check.
+    if((frame??undefined)===cache.current.get(key))continue;
     if(frame)cache.current.set(key,frame);else cache.current.delete(key);
     setFrames(new Map(cache.current));
    }}

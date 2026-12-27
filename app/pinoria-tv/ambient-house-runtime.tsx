@@ -1,4 +1,7 @@
 "use client";
+import {useHousePlanes} from "./use-house-planes";
+import type {HouseLook} from "./house-gpu";
+const NO_IDS: readonly string[]=[];
 
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +38,7 @@ export const HOUSE_ASSETS = {
   mid: "https://assets.pinohouse.art/draft/HouseMid.png",
   front: "https://assets.pinohouse.art/draft/HouseFront.png",
 } as const;
-export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionGraph, emergencePins = [], departingId = null, suppressedIds = [], frozenIds = [], publishedDialogue = null, showText = true, renderCharacter }: { actors: readonly AmbientHouseActor[]; areas?: readonly AmbientHouseArea[]; motionGraph?: AmbientMotionGraph | null; emergencePins?: readonly {id:string;areaId?:string;laneId:string;x:number;y:number}[]; departingId?: string | null; suppressedIds?: readonly string[]; frozenIds?: readonly string[]; publishedDialogue?: unknown; showText?: boolean; renderCharacter?: (actor:AmbientHouseActor,className:string)=>ReactNode }) {
+export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionGraph, emergencePins = [], departingId = null, suppressedIds = NO_IDS, frozenIds = NO_IDS, gpuLooks = [], gpuScope = '', publishedDialogue = null, showText = true, renderCharacter }: { actors: readonly AmbientHouseActor[]; gpuLooks?: HouseLook[]; gpuScope?: string; areas?: readonly AmbientHouseArea[]; motionGraph?: AmbientMotionGraph | null; emergencePins?: readonly {id:string;areaId?:string;laneId:string;x:number;y:number}[]; departingId?: string | null; suppressedIds?: readonly string[]; frozenIds?: readonly string[]; publishedDialogue?: unknown; showText?: boolean; renderCharacter?: (actor:AmbientHouseActor,className:string)=>ReactNode }) {
   const GRAPH = motionGraph ?? SAVED_GRAPH;
   const idsKey = actors.map((actor) => actor.id).sort().join("|");
   const byId = useMemo(() => new Map(actors.map((actor) => [actor.id, actor])), [actors]);
@@ -112,6 +115,8 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     return () => cancelAnimationFrame(frame);
   }, [departing, frozenKey, speedMultipliers, resolvedLaneKey, preferredLaneIds, GRAPH]);
 
+  const standard = GRAPH.canvas.width===1920 && GRAPH.canvas.height===1080 && !showText;
+  const planes=useHousePlanes(gpuScope,standard?gpuLooks.filter(({id})=>!departing.has(id)&&!suppressed.has(id)&&!byId.get(id)?.effectKey):[],agents);
   const behind = agents.filter((agent) => agent.depth === "behind");
   const front = agents.filter((agent) => agent.depth === "front");
   const renderAgent = (agent: AmbientAgent) => {
@@ -119,13 +124,20 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     if (!actor) return null;
     const effect = resolvePinoriaEffectPresentation(actor.effectKey);
     const scale = (0.72 + (agent.y / GRAPH.canvas.height) * 0.28) * (effect?.houseScale ?? 1);
-    const style = {
-      left: `${(agent.x / GRAPH.canvas.width) * 100}%`,
-      top: `${(agent.y / GRAPH.canvas.height) * 100}%`,
+    const style: CSSProperties & {"--agent-scale":string} = {
+      // Invisible anchors keep the Welcome/Farewell DOM geometry. The canvas
+      // already interpolates motion; avoid a second CSS animation per avatar.
+      ...(planes.ids.has(agent.id) ? {
+        visibility:"hidden",transition:"none",willChange:"auto",left:0,top:0,
+        translate:`${agent.x/1920/.0855*100}% ${agent.y/(1920*.0855*115/164)*100}%`,
+      } : {
+        left: `${(agent.x / GRAPH.canvas.width) * 100}%`,
+        top: `${(agent.y / GRAPH.canvas.height) * 100}%`,
+      }),
       "--agent-scale": `${scale}`,
-    } as CSSProperties;
+    };
     return <div key={agent.id} className={styles.agent} style={style} data-pinoria-effect={effect?.key ?? ""} data-effect-speed={effect?.speedMultiplier ?? 1} data-ambient-runtime-character={agent.id} data-ambient-runtime-self={agent.id} data-ambient-runtime-actor-type={actor.actorType} data-suppressed={suppressed.has(agent.id) ? "true" : "false"} data-lane={agent.laneId} data-motion-state={agent.motionState} data-connector={agent.connectorId ?? ""} data-departing={departing.has(agent.id) ? "true" : "false"}>
-      {renderCharacter?renderCharacter(actor,styles.character):<LayeredCharacter className={styles.character} config={actor.config ?? {}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI" />}
+      {planes.ids.has(agent.id)?<span hidden data-character-state="canonical-self"/>:renderCharacter?renderCharacter(actor,styles.character):<LayeredCharacter className={styles.character} config={actor.config ?? {}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI" />}
       {showText ? <span>{actor.name}</span> : null}
       {showText && dialogues.filter((dialogue) => visibleDialogueLine(dialogue, agent.id, Date.now()) !== null).map((dialogue) => (
         <span key={`${dialogue.actorA}-${dialogue.actorB}`} role="status" aria-live="off" data-social-dialogue={dialogue.zoneId} style={{ display: "block", maxWidth: 180, padding: "4px 8px", background: "white", borderRadius: 12, color: "#222" }}>
@@ -137,9 +149,9 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
 
   return <div data-house-ambient-layer="" className={styles.viewport} aria-label={`${actors.length} actors moving in Pinoria House`}>
     <img className={`${styles.houseLayer} ${styles.back}`} src={HOUSE_ASSETS.back} alt="" />
-    <div className={`${styles.agentPlane} ${styles.behind}`}>{behind.map(renderAgent)}</div>
+    <div className={`${styles.agentPlane} ${styles.behind}`}><canvas ref={planes.back} aria-hidden="true" hidden={!planes.ids.size} width={1920} height={1080} className={styles.agentPlane}/>{behind.map(renderAgent)}</div>
     <img className={`${styles.houseLayer} ${styles.mid}`} src={HOUSE_ASSETS.mid} alt="" />
-    <div className={`${styles.agentPlane} ${styles.front}`}>{front.map(renderAgent)}</div>
+    <div className={`${styles.agentPlane} ${styles.front}`}><canvas ref={planes.front} aria-hidden="true" hidden={!planes.ids.size} width={1920} height={1080} className={styles.agentPlane}/>{front.map(renderAgent)}</div>
     <img className={`${styles.houseLayer} ${styles.houseFront}`} src={HOUSE_ASSETS.front} alt="" />
   </div>;
 }

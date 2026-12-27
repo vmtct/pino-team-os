@@ -1,3 +1,4 @@
+import {houseStream} from "@/lib/house-event-stream";
 import {nativeLessonTarget} from "@/lib/pap2999-native-lesson";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { callTosLearningCoreWithCredential, type TosLearningCoreBinding } from "@/lib/tos-learning-core";
@@ -68,7 +69,12 @@ async function handle(request: Request, context: Context) {
     return Response.json({ error: { code: "PLATFORM_INTERNAL_ERROR", message: "An unexpected error occurred" } }, { status: 500, headers: { "cache-control": "no-store" } });
   }
 }
-export const GET = handle;
+export async function GET(request: Request, context: Context) {
+  const {path}=await context.params;
+  return path.join("/")==="pinoria/tv-policies/house-ambient/events"
+    ? houseStream(request, r=>handle(r,context))
+    : handle(request,context);
+}
 export const POST = handle;
 export const PUT = handle;
 export const PATCH = handle;

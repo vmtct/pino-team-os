@@ -1,3 +1,4 @@
+import {houseStream} from "@/lib/house-event-stream";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { authenticatePinoriaTvRequest, PinoriaTvAuthError, type PinoriaTvAuthEnv } from "@/lib/pinoria-tv-auth";
 import type { PinoriaTvCoreBinding } from "@/lib/pinoria-tv-core";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 type Env = PinoriaTvAuthEnv & { PINO_PINORIA_TV_CORE: PinoriaTvCoreBinding };
 
-export async function GET(request: Request) {
+async function readEvents(request: Request) {
   try {
     const { env } = await getCloudflareContext({ async: true }) as unknown as { env: Env };
     await authenticatePinoriaTvRequest(request, env);
@@ -22,4 +23,8 @@ export async function GET(request: Request) {
     if (error instanceof PinoriaTvAuthError) return Response.json({ error: { message: error.message } }, { status: error.status });
     return Response.json({ error: { message: "Không tải được sự kiện Pinoria" } }, { status: 500 });
   }
+}
+
+export async function GET(request:Request) {
+  return houseStream(request,readEvents);
 }
