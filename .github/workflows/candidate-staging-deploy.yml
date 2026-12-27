@@ -40,6 +40,7 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Admit exact current main, successful push CI and staging-only artifact
+        id: admission
         env:
           GH_TOKEN: ${{ github.token }}
           VALIDATION_RUN: ${{ inputs.validation_run_id }}
@@ -82,6 +83,7 @@ jobs:
           assert.ok(Object.keys(c.vars).every(k=>!/BYPASS|INGRESS/.test(k)));
           NODE
       - name: Resolve optional Camera and Checklist review bindings for guarded Staging
+        id: bindings
         env:
           CAMERA_M1_REVIEW_CENTER_ID: ${{ secrets.CAMERA_M1_REVIEW_CENTER_ID }}
           BO_CAMERA_M1_REVIEW_ACTOR_ID: ${{ secrets.BO_CAMERA_M1_REVIEW_ACTOR_ID }}
@@ -151,6 +153,15 @@ jobs:
           const guardedJson = JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env));
           fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env))), { mode: 0o600, flag: 'wx' });
           NODE
+      - name: Preflight Team Staging supplier pins
+        id: supplier
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/team-supplier-preflight.mjs
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
       - run: npm ci --no-audit --no-fund
       - name: Verify BO contract, typecheck, build and dry-run
         # PAP-1400: the flag is injected ONLY into guarded Staging artifact compilation,
@@ -373,3 +384,20 @@ jobs:
             rollback-final.json
             previous-version.json
           if-no-files-found: warn
+      - name: Report guarded Team Staging outcome
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          SUPPLIER: ${{ steps.supplier.outputs.state }}
+          ADMISSION: ${{ steps.admission.outcome }}
+          BINDINGS: ${{ steps.bindings.outcome }}
+        run: |
+          state=FAILED
+          if [[ "$RESULT" == success && "$SUPPLIER" == READY && -s receipt.json ]]; then
+            state=DEPLOYED
+          elif [[ "$SUPPLIER" == WAITING_CORE || "$SUPPLIER" == BLOCKED ]]; then
+            state="$SUPPLIER"
+          elif [[ "$ADMISSION" == failure || "$BINDINGS" == failure ]]; then
+            state=BLOCKED
+          fi
+          echo "Team Staging · $state · $SHA" >> "$GITHUB_STEP_SUMMARY"
