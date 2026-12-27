@@ -372,7 +372,7 @@ export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabl
    desktop})}
   onOpen={id=>void choose(id)} onNotify={()=>setHomeNotice("Thông báo chưa sẵn sàng.")}
   notice={homeNotice||error}/>;
- if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation desktop={desktop} centerName={center?.displayName||""}
+ if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation key={JSON.stringify([ctx?.userId,center?.id,today(zone)])} stationDay={ctx?.founderMode?undefined:today(zone)} desktop={desktop} centerName={center?.displayName||""}
    centerId={center?.id??null} authorizedCenterIds={ctx?.founderMode?[]:ctx?.centers.map(c=>c.id)??[]}
    giftContext={giftContext} onHome={()=>void choose("home")}/></TosVNextFrame>;
  return <TosVNextFrame app={app} mode="mobile">
