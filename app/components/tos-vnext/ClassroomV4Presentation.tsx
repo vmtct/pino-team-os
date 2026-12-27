@@ -7,7 +7,7 @@ import {checklistTosStageLocation,type TosChecklistStageProof} from "@/lib/pap24
 
 import {useEffect,useMemo,useRef,useState} from "react";
 import {readClassOpeningForPresentation,confirmClassOpening,confirmChecklistClassOpening,presentChecklistClassOpening,appendClassOpening,appendChecklistClassOpening,classOpeningPhoto,newOpeningRequestKey,classOpeningAdmissionKey,classOpeningAdmission,type ClassOpeningScope,type ClassOpeningSnapshot,type ClassOpeningCheck} from "@/lib/tos-class-opening-client";
-import {FontAwesomeIcon,faArrowLeft,faBookOpen,faCalendarDays,faCamera,faCheck,faChevronRight,faCircleCheck,faClipboardList,faClock,faFlag,faGraduationCap,faInfoCircle,faLink,faMagnifyingGlass,faMusic,faPalette,faPlay,faPlus,faRotate,faStar,faTriangleExclamation,faUserPlus,faUsers,faXmark} from "./classroom-icons";
+import {FontAwesomeIcon,faArrowLeft,faBookOpen,faCalendarDays,faCamera,faCheck,faChevronRight,faCircleCheck,faClipboardList,faClock,faFlag,faGraduationCap,faInfoCircle,faLink,faMagnifyingGlass,faMusic,faPalette,faPlay,faPlus,faRotate,faStar,faTriangleExclamation,faUsers,faXmark} from "./classroom-icons";
 import {needsOpeningDetail} from "@/lib/tos-entry-reads";
 import type {IconDefinition} from "./classroom-icons";
 import styles from "./classroom.module.css";
@@ -30,7 +30,7 @@ import {createSlotKeys} from "../tos-ds";
 const tosSlotKeys=createSlotKeys(styles);
 import {AppNavShell,AppModalRoot,AppToast} from "../tos-ds";
 
-import {evidenceRounds,lastRound,reviewState,reviewText,needsAction,validateClassroomDraft,type Tab,type Domain,type Gender,type Student,type ScheduledClass,type Mission,type Evidence,type DiaryMission,type Diary,type OpeningPhoto,type ClassroomV4ViewModel,type ClassroomV4InitialView} from "@/lib/tos-classroom-v4-view-model";
+import {evidenceRounds,lastRound,reviewState,reviewText,needsAction,validateClassroomDraft,type Tab,type Domain,type Student,type ScheduledClass,type Mission,type Evidence,type DiaryMission,type Diary,type OpeningPhoto,type ClassroomV4ViewModel,type ClassroomV4InitialView} from "@/lib/tos-classroom-v4-view-model";
 function PrivateClassOpeningImage({scope,receiptId,assetId,alt}:{scope:ClassOpeningScope;receiptId:string;assetId:string;alt:string}){
  const [src,setSrc]=useState(""),[error,setError]=useState(false);
  const {centerId,runningClassId,localDate}=scope;
@@ -147,7 +147,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const appendRetry=useRef<{signature:string;key:string}|null>(null);
  const [correctionDraft,setCorrectionDraft]=useState<CorrectionDraft|null>(null);
  const correctionGeneration=useRef(0);
- const [studentId,setStudentId]=useState(initialView?.studentId??model.data.students[0]?.id??"");const [addMode,setAddMode]=useState<"existing"|"lead">("existing");const [lookup,setLookup]=useState("");const [newName,setNewName]=useState("");const [newAge,setNewAge]=useState("");const [newGender,setNewGender]=useState<Gender>("Nữ");
+ const [studentId,setStudentId]=useState(initialView?.studentId??model.data.students[0]?.id??"");const [lookup,setLookup]=useState("");
  const [missionSearch,setMissionSearch]=useState("");const [chosenMission,setChosenMission]=useState("");const [replacingDiaryId,setReplacingDiaryId]=useState("");const [replacingMissionId,setReplacingMissionId]=useState("");const [appendDiaryId,setAppendDiaryId]=useState("");const [selectedMissionId,setSelectedMissionId]=useState(initialView?.missionId??"");
  const [selectedDiary,setSelectedDiary]=useState(initialView?.diaryId??"");const [missionResults,setMissionResults]=useState<Record<string,boolean|null>>({});const [interest,setInterest]=useState<number|null>(null);const [difficulty,setDifficulty]=useState("");const [notes,setNotes]=useState("");const [evidence,setEvidence]=useState<Evidence[]>([]);const [formErrors,setFormErrors]=useState<string[]>([]);const [uploading,setUploading]=useState(false);
  const [diaryInitialSnapshot,setDiaryInitialSnapshot]=useState("");const [discardConfirm,setDiscardConfirm]=useState(false);const sheetRef=useRef<HTMLElement|null>(null);
@@ -276,7 +276,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  };
  const openStudent=(id:string)=>{setStudentId(id);setOverlay("student")};
  const openHistory=(d:Diary)=>{setStudentId(d.studentId);setSelectedDiary(d.id);setSelectedMissionId(d.missions[0]?.id||"");setOverlay("historyDetail")};
- const showAdd=()=>{if(missionOnlyEntry)return;setPageLimit(50);setAddError(false);setAddMode("existing");setLookup("");setNewName("");setNewAge("");setNewGender("Nữ");setOverlay("add")};
+ const showAdd=()=>{if(missionOnlyEntry)return;setPageLimit(50);setAddError(false);setLookup("");setOverlay("add")};
  const [candidatePage,setCandidatePage]=useState<{key:string;items:RosterCandidate[];more:boolean;error:boolean}|null>(null);
  const [pageLimit,setPageLimit]=useState(50);
  const [adding,setAdding]=useState(false);
@@ -284,7 +284,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
  const [addError,setAddError]=useState(false);
  const searchKey=JSON.stringify([current?.id,lookup,pageLimit]);
  useEffect(()=>{
-  if(overlay!=="add"||addMode!=="existing"||!current||readOnly)return;
+  if(overlay!=="add"||!current||readOnly)return;
   const controller=new AbortController();
   const timer=setTimeout(()=>{
    void searchClassroomStudents(model.centerId,current.runningClassId,lookup,pageLimit,controller.signal)
@@ -292,7 +292,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
     .catch(()=>{if(!controller.signal.aborted)setCandidatePage({key:searchKey,items:[],more:false,error:true});});
   },180);
   return()=>{clearTimeout(timer);controller.abort();};
- },[overlay,addMode,current,readOnly,model.centerId,lookup,pageLimit,searchKey]);
+ },[overlay,current,readOnly,model.centerId,lookup,pageLimit,searchKey]);
  const displayedCandidates=candidatePage?.key===searchKey?candidatePage:null;
  const addExisting=async(id:string)=>{
   if(readOnly||missionOnlyEntry||!current||!onRosterChanged||addLock.current||people.some(p=>p.id===id))return;
@@ -304,7 +304,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
   }catch{setAddError(true);}
   finally{addLock.current=false;setAdding(false);}
  };
- const addLead=blocked;
+
  const assign=(id?:string)=>{const sid=id||studentId;if(id)setStudentId(id);setReplacingDiaryId("");setReplacingMissionId("");setAppendDiaryId("");setMissionSearch("");const first=availableMission(sid).find(m=>m.path===current?.path&&m.subject===current?.subject)||availableMission(sid)[0];setChosenMission(first?.id||"");setOverlay("assign")};
  const addMissionToDiary=(d:Diary)=>{
   if(!canAppendToDiary(d)){setMissionGateDiaryId(d.id);return}
@@ -482,7 +482,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
     <section className={styles.journeyTimeline} data-tos-slot={tosSlotKeys(styles.journeyTimeline)}><h3>Hành trình Mission xuyên các buổi</h3><p>Nhiều Mission trong một Diary; tiếp tục Mission ở buổi khác sẽ xuất hiện trong Diary của buổi đó.</p>{d.missions.map(entry=><div key={entry.id}><h4>{entry.id} · {entry.name}</h4>{missionJourney(s.id,entry.id).map(({diary:step,mission:result})=><div className={styles.journeyOccurrence} data-tos-slot={tosSlotKeys(styles.journeyOccurrence)} key={step.id}><span>{dateLabel(step.at)} · Path {step.path}</span><strong>{result.completed===true?"Đã hoàn thành"+(step.status==="REGISTERED"?" (nháp)":""):result.completed===false?"Chưa hoàn thành"+(step.status==="REGISTERED"?" (nháp)":""):"Đang học"}</strong>{step.id===d.id&&<small>Đang xem</small>}</div>)}</div>)}</section>
    </div>})()}
 
-   {overlay==="add"&&<><div className={styles.toggle} data-tos-slot={tosSlotKeys(styles.toggle)}><button className={addMode==="existing"?styles.activeToggle:""} data-tos-slot={tosSlotKeys(addMode==="existing"?styles.activeToggle:"")} onClick={()=>setAddMode("existing")}>Toàn bộ học viên</button><button className={addMode==="lead"?styles.activeToggle:""} data-tos-slot={tosSlotKeys(addMode==="lead"?styles.activeToggle:"")} onClick={()=>setAddMode("lead")}>Lead / trial vãng lai</button></div>{addMode==="existing"?<><p className={styles.smallMuted} data-tos-slot={tosSlotKeys(styles.smallMuted)}>Tìm trong toàn bộ học viên, không lọc theo trạng thái hoạt động hay Path. Học viên đã ở lớp vẫn được hiển thị để đối chiếu.</p><label className={styles.search} data-tos-slot={tosSlotKeys(styles.search)}><FontAwesomeIcon icon={faMagnifyingGlass}/><input aria-label="Tìm toàn bộ học viên" value={lookup} onChange={e=>{setLookup(e.target.value);setPageLimit(50);}} placeholder="Tìm tên bất kỳ học viên..."/></label>{!displayedCandidates?<p role="status">Đang tải học viên…</p>:displayedCandidates.error?<p role="alert">Không tải được học viên.</p>:displayedCandidates.items.length===0?<p>Không tìm thấy học viên.</p>:displayedCandidates.items.map(s=>{
+   {overlay==="add"&&<><p className={styles.smallMuted} data-tos-slot={tosSlotKeys(styles.smallMuted)}>Tìm trong toàn bộ học viên, không lọc theo trạng thái hoạt động hay Path. Học viên đã ở lớp vẫn được hiển thị để đối chiếu.</p><label className={styles.search} data-tos-slot={tosSlotKeys(styles.search)}><FontAwesomeIcon icon={faMagnifyingGlass}/><input aria-label="Tìm toàn bộ học viên" value={lookup} onChange={e=>{setLookup(e.target.value);setPageLimit(50);}} placeholder="Tìm tên bất kỳ học viên..."/></label>{!displayedCandidates?<p role="status">Đang tải học viên…</p>:displayedCandidates.error?<p role="alert">Không tải được học viên.</p>:displayedCandidates.items.length===0?<p>Không tìm thấy học viên.</p>:displayedCandidates.items.map(s=>{
      const enrolled=people.some(p=>p.id===s.id);
      return <button type="button" className={styles.lookupResult} data-tos-slot={tosSlotKeys(styles.lookupResult)} key={s.id}
       disabled={enrolled||!s.canAdd||adding} onClick={()=>void addExisting(s.id)}>
@@ -490,7 +490,7 @@ export default function ClassroomV4Presentation({model,initialView,onDetailChang
       <span aria-hidden="true">{enrolled?"✓":"+"}</span>
      </button>;
     })}{displayedCandidates?.more&&<button type="button" onClick={()=>setPageLimit(n=>n+50)}>Tải thêm</button>}
-    {addError&&<p role="alert">Chưa xác nhận thêm học viên. Vui lòng thử lại.</p>}</>:<><p className={styles.smallMuted} data-tos-slot={tosSlotKeys(styles.smallMuted)}>Nhập thông tin để chuẩn bị. Chưa thể tạo hoặc thêm học viên khi thao tác chưa được mở.</p><label className={styles.field} data-tos-slot={tosSlotKeys(styles.field)}>Họ tên<input aria-label="Họ tên lead" value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Tên học viên"/></label><div className={styles.fieldGrid} data-tos-slot={tosSlotKeys(styles.fieldGrid)}><label className={styles.field} data-tos-slot={tosSlotKeys(styles.field)}>Tuổi<input aria-label="Tuổi lead" type="number" min="1" max="18" value={newAge} onChange={e=>setNewAge(e.target.value)}/></label><label className={styles.field} data-tos-slot={tosSlotKeys(styles.field)}>Giới tính<select aria-label="Giới tính lead" value={newGender} onChange={e=>setNewGender(e.target.value as Gender)}>{(["Nữ","Nam","Khác / chưa cung cấp"] as Gender[]).map(g=><option key={g}>{g}</option>)}</select></label></div><button disabled title="Chức năng chưa khả dụng; chưa gửi dữ liệu" className={styles.primaryButtonWide} data-tos-slot={tosSlotKeys(styles.primaryButtonWide)} onClick={addLead}><FontAwesomeIcon icon={faUserPlus}/> Thêm lead vào buổi</button></>}</>}
+    {addError&&<p role="alert">Chưa xác nhận thêm học viên. Vui lòng thử lại.</p>}<p className={styles.smallMuted}>Khách học thử chưa có hồ sơ: tiếp nhận tại Tiếp Tân trước khi thêm vào lớp.</p></>}
    {overlay==="assign"&&<>
     {replacingDiaryId&&(()=>{const old=data.diaries.find(x=>x.id===replacingDiaryId);const entry=old?.missions.find(m=>m.id===replacingMissionId);return old&&entry?<div className={styles.replacementSummary} data-tos-slot={tosSlotKeys(styles.replacementSummary)} role="status"><strong><FontAwesomeIcon icon={faRotate}/> Đổi {entry.id} trong Diary Path {old.path}</strong><p>{entry.name} · {data.students.find(s=>s.id===old.studentId)?.name}</p><small>Diary ID không đổi · chỉ chọn Mission cùng Path.</small></div>:null})()}
     <label className={styles.field} data-tos-slot={tosSlotKeys(styles.field)}>Học viên
