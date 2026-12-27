@@ -114,6 +114,7 @@
         "app/bo/classroom-diaries/schema.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/bo/pinoria-avatars/centers.ts","owner":"PAP-3124"},
         {
           "file": "public/bo-authority-source/school-adapters.js",
           "owner": "PAP-2438"
@@ -208,6 +209,7 @@
         "app/ho/staff/staff-stage-review-route.ts"
       ],
       "externalReferences": [
+        {"file":"lib/bo-api.ts","owner":"PAP-3121"},
         {"file":"app/shared/staff/staff-phase-one-route.ts","owner":"PAP-2995"},
         {"file":"app/shared/staff/staff-access-presentation-model.ts","owner":"PAP-2987"},
         {"file":"app/shared/staff/staff-local-route-state.ts","owner":"PAP-2987"},
@@ -334,6 +336,7 @@
         "app/ho/system/roles/native-role-query.ts"
       ],
       "externalReferences": [
+        {"file":"lib/bo-api.ts","owner":"PAP-3121"},
         {"file":"app/shared/system/roles/native-role-query.ts","owner":"PAP-2995"},
         {
           "file": "app/ho/HoWorkspace.tsx",
@@ -442,6 +445,7 @@
         "app/bo/open-studio-passes/CenterPassActions.tsx"
       ],
       "externalReferences": [
+        {"file":"app/bo/pinoria-avatars/centers.ts","owner":"PAP-3124"},
         {
           "file": "public/bo-authority-source/school-adapters.js",
           "owner": "PAP-2438"
@@ -662,6 +666,7 @@
         "app/ho/workforce/shift-templates/schema.ts"
       ],
       "externalReferences": [
+        {"file":"lib/bo-api.ts","owner":"PAP-3121"},
         {
           "file": "app/ho/HoWorkspace.tsx",
           "owner": "PAP-990"
@@ -869,6 +874,7 @@
         "app/bo/missions/assignment-subject-presentation.ts"
       ],
       "externalReferences": [
+        {"file":"app/bo/pinoria-avatars/centers.ts","owner":"PAP-3124"},
         {"file":"app/shared/learning/missions/mission-category.ts","owner":"PAP-2987"},
         {
           "file": "lib/bo-mission-audit-projection.ts",
@@ -964,6 +970,7 @@
         "app/ho/learning/diaries/schema.ts"
       ],
       "externalReferences": [
+        {"file":"lib/bo-api.ts","owner":"PAP-3121"},
         {"file":"lib/bo-model.ts","owner":"PAP-2795"},
         {
           "owner": "PAP-990",
@@ -1104,6 +1111,9 @@
         "scripts/pap2750-bills-pilot.test.mjs"
       ],
       "externalReferences": [
+        {"file":"lib/bo-api.ts","owner":"PAP-3121"},
+        {"file":"app/bo/pinoria-avatars/centers.ts","owner":"PAP-3124"},
+        {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
         {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
         {
           "file": "app/bo/components/registration/BoTablePending.tsx",
@@ -1408,6 +1418,7 @@
         "lib/pap2472-direct-stage-review.test.ts"
       ],
       "externalReferences": [
+        {"file":"app/bo/pinoria-avatars/centers.ts","owner":"PAP-3124"},
           {
             "file": "lib/ho-routes.ts",
             "owner": "PAP-1221"
