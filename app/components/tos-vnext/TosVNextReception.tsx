@@ -101,6 +101,8 @@ export function TosVNextReception({
     wishCandidates={day?Object.values(day.activeVisits).filter(v=>v.checkedOutAt===null).map(v=>({learnerId:v.studentProfileId,visitId:v.id})):[]}
     wishEnabled={wishEnabled}
     renderWish={(guest,visitId)=><TosWishRuntime key={visitId} centerId={centerId} learnerId={guest.id} legalName={guest.name} gender={null} onCommitted={refreshWish}/>}
+    renderArrival={guest=><ReceptionHouseCheckIn key={centerId+":"+guest.id} centerId={centerId}
+      expectedLearner={{id:guest.id,name:guest.name}} onVisitChanged={refresh}/>}
     renderHandover={(guest,close)=>{
       const visit=day?.activeVisits[guest.id];
       if(!visit||visit.checkedOutAt!==null)return <p role="status">Chưa xác minh được lượt đến hiện tại.</p>;
