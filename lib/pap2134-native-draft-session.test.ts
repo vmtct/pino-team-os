@@ -117,3 +117,14 @@ test("PAP-2386 native coordinator retains uncertain ordered submission until exa
  assert.deepEqual(await s.diaryUpload.pending(signal),{pending:true,retryPostId:null});
  await assert.rejects(s.diaryUpload.retry(P,signal));assert(!x.calls.some(p=>p.includes("/piner-posts")));s.dispose();
  });
+
+test("PAP-2472 direct publishing and editorial submission are independent grants",async()=>{
+ for(const grant of ["submit","publish"]){
+  const x=setup(["piner.post.view","piner.post."+grant]);
+  const s=await openNativeDraftSession(A,"centers",signal,x.options);
+  assert.equal(s.canSubmit(),grant==="submit");
+  assert.equal(s.canPublish(),grant==="publish");
+  s.dispose();
+  assert.equal(s.canPublish(),false);
+ }
+});

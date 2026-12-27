@@ -9,7 +9,7 @@ import {verifiedSubmittedOrder} from "./native-review-order";
 import {NativeReviewFilmstrip} from "./NativeReviewFilmstrip";
 import {NativeDiarySources} from "./NativeDiarySources";
 import {readVerifiedMediaRecord} from "./private-media-controller";
-type MediaPanelSession=Pick<DraftRuntimeSession,"mediaController"|"canEditMedia"|"context"|"composer"|"submitReview"|"canSubmit"|"diaryComposer"|"canCompose"|"workflowRead"|"diaryUpload"|"compoundPending">&{controller:Pick<NativeDraftSession["controller"],"detail">};
+type MediaPanelSession=Pick<DraftRuntimeSession,"mediaController"|"canEditMedia"|"context"|"composer"|"submitReview"|"canSubmit"|"canPublish"|"diaryComposer"|"canCompose"|"workflowRead"|"diaryUpload"|"compoundPending">&{controller:Pick<NativeDraftSession["controller"],"detail">};
 type Controller=ReturnType<NativeDraftSession["mediaController"]>;
 type Listing=Awaited<ReturnType<Controller["list"]>>;
 function MediaShell({state,actions}:{state:PrivateMediaShellState;actions:PrivateMediaShellActions}){return <>{privateMediaSlot(state,actions)}</>;}
@@ -25,7 +25,10 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
  const pendingOrder=useCallback(async(data:Listing,row:CoreDraftRow,signal:AbortSignal)=>{
   if(row.status!=="Chờ duyệt"||!session.workflowRead)return null;
   const value=session.canSubmit?.()?await session.workflowRead.submissionState(postId,signal):afterschool&&session.canCompose?.()?await session.workflowRead.state(postId,signal):null;
-  if(!value)return null;
+  if(!value){
+   const label=await session.submitReview?.publicationState?.(postId,row.version,signal);
+   return label?{version:row.version,label,ids:[]}:null;
+  }
   if(value.status!=="PENDING_APPROVAL"||value.version!==row.version)throw Error("Post đã thay đổi.");
   const label=await session.submitReview?.publicationState?.(postId,row.version,signal);
   return {version:value.version,...(label?{label}:{}),ids:verifiedSubmittedOrder(value.submittedAttachmentIds,value.version,data)};
@@ -46,7 +49,7 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
    ctl.signal.throwIfAborted();controller=session.mediaController(postId);controllerRef.current=controller;
    const data=await controller.list(ctl.signal);
    const row=await readVerifiedMediaRecord(data,postId,session.controller.detail,ctl.signal);
-   const recovery=session.submitReview&&session.canSubmit?.()?await session.submitReview.pending(ctl.signal):null;
+   const recovery=session.submitReview&&session.canPublish?.()?await session.submitReview.pending(ctl.signal):null;
    const compound=await session.compoundPending?.(ctl.signal)??false;ctl.signal.throwIfAborted();setCompoundPending(compound);setReviewController(controller);
    const immutable=await pendingOrder(data,row,ctl.signal);ctl.signal.throwIfAborted();setSubmittedOrder(immutable);setListing(data);setStatus("ready");setPending(controller.hasPending());setWorkflowPending(recovery);callback.current(row);
   }).catch(()=>{if(!ctl.signal.aborted){setPending(controller?.hasPending()??false);setStatus(session.context.authorize("piner.post.view")?"error":"denied");}}).finally(()=>{if(active.current===ctl)active.current=null;});
@@ -57,7 +60,7 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
   void operation(c,ctl.signal).catch(e=>{if(!ctl.signal.aborted)failure(e);}).finally(()=>{if(active.current===ctl){active.current=null;if(!ctl.signal.aborted){setPending(c.hasPending());setBusy(false);}}});
  };
  const refresh=()=>run(async(c,s)=>{c.closePreview();setPreview(undefined);await accept(await c.list(s),s);});
- const nativeReview=session.submitReview&&session.canSubmit?.()?session.submitReview:null;
+ const nativeReview=session.submitReview&&session.canPublish?.()?session.submitReview:null;
  const signature=listing?.attachments.map(a=>a.id).sort().join(",")??"";
  const order=readOnly?(submittedOrder?.version===listing?.postVersion?submittedOrder?.ids??[]:[]):authoredOrder?.signature===signature?authoredOrder.ids:listing?.attachments.map(a=>a.id)??[];
  const canEdit=!readOnly&&session.canEditMedia()&&!workflowPending?.pending&&!compoundPending;const composer=session.composer?.(postId);

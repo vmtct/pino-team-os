@@ -105,8 +105,9 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
   };
   const binding=bindNativeDraft(controller,session.context);
   const canMedia=(write:boolean)=>Boolean(current()&&actor.authorize("piner.post.view")&&(!write||actor.authorize("piner.post.edit")));
-  const canSubmit=()=>Boolean(current()&&session.context.authorize("piner.post.view")&&session.context.authorize("piner.post.publish"));
-  const submitReview=createNativeSubmitReview({centerId,canSubmit,publicationState:async(postId,version,s)=>{
+  const canSubmit=()=>Boolean(current()&&session.context.authorize("piner.post.view")&&session.context.authorize("piner.post.submit"));
+  const canPublish=()=>Boolean(current()&&session.context.authorize("piner.post.view")&&session.context.authorize("piner.post.publish"));
+  const submitReview=createNativeSubmitReview({centerId,canSubmit:canPublish,publicationState:async(postId,version,s)=>{
     const res=await guardedFetch("/api/bo/learning/piner-posts/"+postId+"/editorial-state?centerId="+centerId,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal:s});
     if(!res.ok)throw new CoreDraftRequestError(res.status);
     const state=(await res.json())?.data;
@@ -135,7 +136,7 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
    workflowRead,
    compoundPending:async (s:AbortSignal)=>{s.throwIfAborted();if(!canMedia(false))throw new CoreDraftRequestError(403);return journal.read(compoundScope)!==null;},
    workflow,
-   canSubmit,
+   canSubmit,canPublish,
    canCompose,
    canEditMedia:()=>Boolean(current()&&actor.authorize("piner.post.view")&&actor.authorize("piner.post.edit")),
 
