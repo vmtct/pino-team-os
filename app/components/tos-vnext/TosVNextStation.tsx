@@ -1,4 +1,5 @@
 "use client";
+import {stationGuests,stationRosterWarning} from "@/lib/tos-station-directory";
 import {readReceptionDay} from "@/lib/tos-reception-day-api";
 import {TosVNextButton} from "../tos-ds";
 import { useEffect, useState } from "react";
@@ -21,7 +22,7 @@ const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"w
 
 export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCenterIds,model:provided,stationDay,initialTab="overview",giftContext,giftAdapter,localReview=false}:{onHome:()=>void;desktop:boolean;centerName:string;centerId:string|null;authorizedCenterIds:readonly string[];model?:OpsReadModel;stationDay?:string;initialTab?:Tab;giftContext?:{actor:string;day:string};giftAdapter?:StationGiftAdapter;localReview?:boolean}){
  const live=!!stationDay&&!!centerId&&authorizedCenterIds.includes(centerId)&&!localReview&&!provided;
- const [snapshot,setSnapshot]=useState<{scope:string;model:OpsReadModel}|null>(null);
+ const [snapshot,setSnapshot]=useState<{scope:string;warning:string;model:OpsReadModel}|null>(null);
  const [revision,refresh]=useState(0);
  const [failed,setFailed]=useState(false);
  const scope=JSON.stringify([centerId,stationDay,revision]);
@@ -33,7 +34,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
    if(controller.signal.aborted)return;
    const fmt=new Intl.DateTimeFormat("vi-VN",{timeZone:day.timeZone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
    const events=day.events.map(e=>({id:e.id,time:fmt.format(new Date(e.occurredAt)),text:e.displayName+(e.kind==="ARRIVAL"?" đã đến":" đã về")}));
-   setSnapshot({scope,model:{...unavailableOpsReadModel(),loaded:true,guests:day.guests,attendance:day.attendance,events}});
+   setSnapshot({scope,warning:stationRosterWarning(day),model:{...unavailableOpsReadModel(),loaded:true,guests:day.guests,attendance:day.attendance,events}});
   }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});
   return()=>controller.abort();
  },[scope,live,centerId,stationDay]);
@@ -52,9 +53,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  const arrived=guests.filter(g=>state.attendance[g.id]==="ARRIVED");
  const deviceAlerts=assetNames.filter(n=>state.equipment[n]!=="Sẵn sàng").length;
  const wishes=guests.filter(g=>Object.prototype.hasOwnProperty.call(state.wishes,g.id)&&!state.wishes[g.id]).length;
- const normalize=(s:string)=>s.trim().toLocaleLowerCase("vi").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
- const term=normalize(query);
- const filtered=term?guests.filter(g=>normalize(g.name+" "+g.className+" "+g.room).includes(term)):guests;
+ const filtered=stationGuests(guests,query);
  // PAP-1753 / PAP-650: only authenticated Staff Center and Core's read ACL.
  // A result from a previous Center must never remain visible.
  const tvCenterAuthorized=Boolean(centerId&&authorizedCenterIds.includes(centerId));
@@ -77,6 +76,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  return <StationDesktopFrame desktop={desktop} centerName={centerName} tab={tab} onTab={navigate} onHome={onHome} query={query} onQuery={setQuery}
   onReset={()=>{setQuery("");setStudentId(null);if(live)refresh(n=>n+1)}} notice={notice} localReview={localReview}>
   {live&&(tab==="overview"||tab==="students")&&<div className={ops.row}>
+   {model.loaded&&snapshot?.scope===scope&&snapshot.warning&&<span role="status">{snapshot.warning}</span>}
    {failed?<span role="alert">Chưa tải được dữ liệu trong ngày.</span>:!model.loaded?<span role="status">Đang tải danh sách học viên…</span>:null}
    <TosVNextButton variant="secondary" disabled={!failed&&!model.loaded} onClick={()=>refresh(n=>n+1)}>{failed?"Thử lại":"Làm mới"}</TosVNextButton>
   </div>}
