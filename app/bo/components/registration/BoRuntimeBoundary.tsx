@@ -1,4 +1,5 @@
 "use client";
+import { BoTablePending } from "./BoTablePending";
 import { createContext, useContext, useMemo } from "react";
 import type { BoShellContext } from "@/lib/bo-shell-gate";
 import { BoRegistrationWorkspace, type BoWorkspaceSource } from "./BoRegistrationWorkspace";
@@ -60,7 +61,8 @@ function CenterReadWorkspace({ moduleKey, options, currentUser }: {
   const scopedSource = useMemo(() => ({
     ...unifiedBoWorkspaceSource,
     load: (key: string, fetcher: typeof fetch, requestedOptions: Record<string, string>) =>
-      unifiedBoWorkspaceSource.load(key, scopedBoReadFetcher(key, fetcher, selected), requestedOptions),
+      unifiedBoWorkspaceSource.load(key, scopedBoReadFetcher(key, fetcher, selected),
+        key === "students" ? { ...requestedOptions, studentPageSize: "200" } : requestedOptions),
     routeForModule: (key: string) => {
       const base = unifiedBoWorkspaceSource.routeForModule?.(key) ?? "/bo?module=" + encodeURIComponent(key);
       // Preserve the authorized Center only on routes whose Core data adapter is enrolled.
@@ -71,7 +73,7 @@ function CenterReadWorkspace({ moduleKey, options, currentUser }: {
   const message = center?.error || (center?.loading ? "Đang xác thực danh sách cơ sở…" : "Chọn trung tâm tại góc trên trái để xem dữ liệu.");
   return <BoRegistrationWorkspace currentUser={currentUser} source={scopedSource}
     moduleKey={moduleKey} options={scopedOptions}
-    content={blocked ? <CenterReadPending message={message} denied={Boolean(center?.error)} /> : undefined} />;
+    content={blocked ? center?.loading && !center.error ? <BoTablePending /> : <CenterReadPending message={message} denied={Boolean(center?.error)} /> : undefined} />;
 }
 
 /** PAP-2004 / PAP-220: canonical Staffs registration tab uses the Center review capability; unrelated directory stays fail-closed. */

@@ -1,4 +1,5 @@
 "use client";
+import { BoTablePending } from "../components/registration/BoTablePending";
 import { NativeCustomAttributeValues } from "@/app/components/custom-attributes/NativeCustomAttributeValues";
 import { CustomAttributeProperties } from "@/app/components/custom-attributes/CustomAttributeProperties";
 import {useParentM1,useParentM1Grants} from "./parent-m1-context";
@@ -88,12 +89,18 @@ function ScopedParents({centerId,centerName,menu}:{centerId:string;centerName?:s
   },[]);
   useEffect(()=>{
     const ctl=new AbortController();
+    // ScopedReview admitted this keyed mount. The directory reattests before
+    // and after reading. No create/edit grants until the final proof.
+    if(liveScope && liveScope.centerId===centerId && !fixture){
+      queueMicrotask(()=>{if(!ctl.signal.aborted)setAuthorized(true);});
+      return ()=>ctl.abort();
+    }
     queueMicrotask(()=>{if(!ctl.signal.aborted){setAuthorized(false);setError("");}});
     void (fixture?Promise.resolve(fixtureGrants??new Set<string>()):reattest(ctl.signal)).then(value=>{
       if(!ctl.signal.aborted){setGrants(value);setAuthorized(true);}
     }).catch(cause=>{if(!ctl.signal.aborted){setStatus("error");setError(readableError(cause));setGrants(new Set());setRows([]);setDrawer(null);setDetail(null);setCreating(false);}});
     return()=>ctl.abort();
-  },[centerId,fixture,fixtureGrants,reattest]);
+  },[centerId,fixture,fixtureGrants,reattest,liveScope]);
   useEffect(()=>{
     if(!authorized)return;
     const ctl=new AbortController();
@@ -170,7 +177,7 @@ function ScopedParents({centerId,centerName,menu}:{centerId:string;centerName?:s
       {fixture&&<p className="settings-hint">M1 · Dữ liệu mẫu — không ghi vào hệ thống</p>}
       {notice&&<p role="status">{notice}</p>}
       {error&&<p role="alert">{error} <button type="button" onClick={()=>setRefresh(x=>x+1)}>Thử lại</button></p>}
-      {!authorized ? <p role="status">Đang xác minh quyền theo Center…</p> :
+      {!authorized ? (error ? null : <BoTablePending/>) :
         <BoDataTable module={parentNativeModule} rows={visible}
           loadState={status} value={table} update={update} page={page} setPage={setPage}
           onOpen={open} selected={drawer?.id} builtInViews={builtInViews}

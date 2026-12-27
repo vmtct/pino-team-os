@@ -110,7 +110,12 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
   async function refresh(signal: AbortSignal) {
     signal.throwIfAborted();
     const current = ++generation;
-    const data = await json("context", signal) as Record<string, unknown>;
+    // Each pre/post proof stays independent and uncached.
+    const parallel = surface === "BO" && base.origin === "https://bo.staging.pinohouse.art" && center?.source === "centers";
+    const [raw, directory] = parallel
+      ? await Promise.all([json("context", signal), json("centers", signal)])
+      : [await json("context", signal), undefined];
+    const data = raw as Record<string, unknown>;
     // HO uses the existing server HO gate before receiving this BO Core principal.
     if (!data || data.surface !== "BO" || data.entitled !== true || typeof data.userId !== "string" || !data.userId.trim() ||
         !Array.isArray(data.permissionKeys) || data.permissionKeys.some(p => typeof p !== "string")) throw adapterError(403);
@@ -119,7 +124,7 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     const next = new Set(data.permissionKeys as string[]);
     if (!next.has("team.bo.access")) { grants.clear(); revoked = true; throw adapterError(403); }
     if (center) {
-      const allowed = await json(center.source, signal);
+      const allowed = parallel ? directory : await json(center.source, signal);
       const centers = center.source === "centers" ? allowed : (allowed as { centers?: unknown })?.centers;
       if (!Array.isArray(centers) || !centers.some(c => c && typeof c === "object" && c.id === center.id)) { grants.clear(); revoked = true; throw adapterError(403); }
     }
