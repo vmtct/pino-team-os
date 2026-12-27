@@ -91,9 +91,28 @@ export default function MissionAssignmentTab({
   },[activeSource,warmRef]);
   const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
     groups.length>0;
-  useEffect(()=>startMissionAssignmentTabRead({
-    centerId,localDate,runningClassId,teachingContextKey,
-  },setRead),[centerId,localDate,runningClassId,teachingContextKey,attempt]);
+  useEffect(()=>{
+    const occurrence={centerId,localDate,runningClassId,teachingContextKey};
+    if(!selectedStudentId||!handoff||!preparing||providedLessonSource||(readOnly&&!historical))
+      return startMissionAssignmentTabRead(occurrence,setRead);
+    const studentId=selectedStudentId;
+    let active=true;
+    // The card reader admits the exact day, roster and occurrence before list().
+    const stop=startMissionAssignmentTabRead(occurrence,setRead,{
+      today:tosClassroomV18bApi.today,
+      assignments:{...tosMissionAssignmentApi,list:async q=>{
+        const rows=await tosMissionAssignmentApi.list(q);
+        if(active&&!document.hidden&&q.studentId===studentId&&q.offset===0&&
+           q.status==="ASSIGNED"&&q.limit===100&&rows.length<100){
+          const first=rows.find(c=>c.contextKey===teachingContextKey&&nativeCard(c));
+          if(first)handoff.start({...occurrence,missionId:first.missionId,name:first.missionNameSnapshot,
+            studentId,assignmentId:first.id},first.version,readPublishedLesson);
+        }
+        return rows;
+      }}
+    });
+    return ()=>{active=false;stop()};
+  },[centerId,localDate,runningClassId,teachingContextKey,attempt,selectedStudentId,handoff,preparing,providedLessonSource,readOnly,historical]);
   const scopeFor=(studentId:string)=>({...scope,studentId});
   useEffect(()=>{
     if(!editor||!pathProgramId)return;
@@ -328,3 +347,6 @@ export default function MissionAssignmentTab({
     {lesson&&activeSource&&<LessonReader lesson={lesson} source={reader} onBack={()=>history.back()}/>}
   </>;
 }
+
+import {tosMissionAssignmentApi} from "@/lib/tos-mission-assignment-api";
+import {tosClassroomV18bApi} from "@/lib/tos-classroom-v18b-api";
