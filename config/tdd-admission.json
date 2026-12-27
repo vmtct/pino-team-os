@@ -1104,6 +1104,7 @@
         "scripts/pap2750-bills-pilot.test.mjs"
       ],
       "externalReferences": [
+        {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
         {
           "file": "app/bo/components/registration/BoTablePending.tsx",
           "owner": "PAP-2438"
