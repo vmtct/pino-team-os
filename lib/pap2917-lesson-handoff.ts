@@ -3,6 +3,7 @@ export function lessonHandoff(){
  let slot:{key:string;promise:ReturnType<LessonReaderSource>;end:number;clear:()=>void;claim:(signal?:AbortSignal)=>void}|undefined;
  const reset=()=>slot?.clear();
  function start(ref:LessonRef,version:number,source:LessonReaderSource){
+  if(slot?.key===JSON.stringify([ref,version])&&slot.end>performance.now()&&!document.hidden)return;
   reset();
   if(document.hidden||!ref.assignmentId)return;
   const controller=new AbortController();
