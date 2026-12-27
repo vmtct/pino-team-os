@@ -105,8 +105,17 @@ export async function openNativeDraftSession(centerId:string,centerSource:Center
   };
   const binding=bindNativeDraft(controller,session.context);
   const canMedia=(write:boolean)=>Boolean(current()&&actor.authorize("piner.post.view")&&(!write||actor.authorize("piner.post.edit")));
-  const canSubmit=()=>Boolean(current()&&session.context.authorize("piner.post.view")&&session.context.authorize("piner.post.submit"));
-  const submitReview=createNativeSubmitReview({centerId,canSubmit,detail:controller.detail,list:(postId,requestSignal)=>privatePostMediaClient(centerId,postId,guardedFetch).list(requestSignal),workflow});
+  const canSubmit=()=>Boolean(current()&&session.context.authorize("piner.post.view")&&session.context.authorize("piner.post.publish"));
+  const submitReview=createNativeSubmitReview({centerId,canSubmit,publicationState:async(postId,version,s)=>{
+    const res=await guardedFetch("/api/bo/learning/piner-posts/"+postId+"/editorial-state?centerId="+centerId,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",signal:s});
+    if(!res.ok)throw new CoreDraftRequestError(res.status);
+    const state=(await res.json())?.data;
+    if(state?.submittedVersion!==version)throw Error("Bài đăng đã thay đổi.");
+    if(state.status==="PUBLISHED")return "Đã đăng riêng tư";
+    if(state.status==="HIDDEN")return "Đã ẩn";
+    if(state.status==="PENDING_APPROVAL")return "Chờ duyệt";
+    throw Error("Không xác minh được trạng thái bài đăng.");
+   },detail:controller.detail,list:(postId,requestSignal)=>privatePostMediaClient(centerId,postId,guardedFetch).list(requestSignal),workflow});
   const canCompose=()=>Boolean(current()&&session.context.authorize("piner.post.view")&&session.context.authorize("piner.post.diary.compose"));
   const diaryComposer=createNativeDiaryComposer({centerId,canCompose,detail:controller.detail,read:workflowRead,list:(postId,requestSignal)=>privatePostMediaClient(centerId,postId,guardedFetch).list(requestSignal),workflow});
   function rawMediaController(postId:string){

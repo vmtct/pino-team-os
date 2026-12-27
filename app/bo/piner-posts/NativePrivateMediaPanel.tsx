@@ -19,7 +19,7 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
  const [reviewController,setReviewController]=useState<Controller|null>(null);
  const [reviewImage,setReviewImage]=useState<string|undefined>();
  const [compoundPending,setCompoundPending]=useState(false);
- const [submittedOrder,setSubmittedOrder]=useState<{version:number;ids:string[]}|null>(null);
+ const [submittedOrder,setSubmittedOrder]=useState<{version:number;ids:string[];label?:string}|null>(null);
  const controllerRef=useRef<Controller|null>(null),active=useRef<AbortController|null>(null),callback=useRef(onVerified);
  useEffect(()=>{callback.current=onVerified;},[onVerified]);
  const pendingOrder=useCallback(async(data:Listing,row:CoreDraftRow,signal:AbortSignal)=>{
@@ -27,7 +27,8 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
   const value=session.canSubmit?.()?await session.workflowRead.submissionState(postId,signal):afterschool&&session.canCompose?.()?await session.workflowRead.state(postId,signal):null;
   if(!value)return null;
   if(value.status!=="PENDING_APPROVAL"||value.version!==row.version)throw Error("Post đã thay đổi.");
-  return {version:value.version,ids:verifiedSubmittedOrder(value.submittedAttachmentIds,value.version,data)};
+  const label=await session.submitReview?.publicationState?.(postId,row.version,signal);
+  return {version:value.version,...(label?{label}:{}),ids:verifiedSubmittedOrder(value.submittedAttachmentIds,value.version,data)};
  },[session,postId,afterschool]);
  async function accept(data:Listing,signal:AbortSignal){
   const row=await readVerifiedMediaRecord(data,postId,session.controller.detail,signal);
@@ -76,12 +77,12 @@ export function NativePrivateMediaPanel({session,postId,onVerified,readOnly=fals
   retry:refresh
  }}/></>;
  return <>{nativeReview&&status==="ready"&&listing&&review?<div className="pap2337-bo-reviewGrid"><div className="pap2337-bo-sourceColumn">{source}</div><section className="pap2337-bo-reviewCard" aria-label="Xem trước bài đăng">
- <div className="v24-section-heading"><h4>Xem trước &amp; gửi duyệt</h4></div>
- <div className="pap2337-bo-reviewHeading"><span className="pap2337-bo-draftLabel">{readOnly?"Chờ duyệt":"Nháp"}</span><small>{order.length}/5 ảnh</small></div>
+ <div className="v24-section-heading"><h4>Xem trước &amp; đăng bài</h4></div>
+ <div className="pap2337-bo-reviewHeading"><span className="pap2337-bo-draftLabel">{readOnly?(submittedOrder?.label??"Đang xác minh"):"Nháp"}</span><small>{order.length}/5 ảnh</small></div>
  {order.length&&reviewController?<NativeReviewFilmstrip controller={reviewController} version={listing.postVersion} ids={order} selected={reviewImage} onSelect={setReviewImage} busy={busy}/>:<p>{readOnly?"Chưa xác minh được thứ tự ảnh đã gửi.":"Chưa có ảnh."}</p>}
  <div className="pap2337-bo-captionPreview"><strong>Caption</strong><p>{review.caption.trim()||"Chưa có caption."}</p></div>
- {readOnly?<p role="status">Bài đăng đang chờ HO duyệt.</p>:<><ol aria-label="Thứ tự ảnh gửi duyệt">{order.map((id,index)=><li key={id}><span>Ảnh {listing.attachments.findIndex(a=>a.id===id)+1}{index===0?" · Ảnh bìa":""}</span>{" "}<button className="secondary-btn" type="button" disabled={busy||compoundPending||Boolean(workflowPending?.pending)||index===0} aria-label={"Chuyển ảnh "+(index+1)+" lên"} onClick={()=>moveImage(id,-1)}>↑</button>{" "}<button className="secondary-btn" type="button" disabled={busy||compoundPending||Boolean(workflowPending?.pending)||index===order.length-1} aria-label={"Chuyển ảnh "+(index+1)+" xuống"} onClick={()=>moveImage(id,1)}>↓</button></li>)}</ol>
- <button className="primary-btn" type="button" disabled={busy||pending||compoundPending||workflowPending===null||workflowPending.pending||!order.length||!review.caption.trim()} onClick={()=>submitNative(false)}>Gửi duyệt</button></>}
- {workflowPending?.pending&&!compoundPending?<><p role="status">Yêu cầu trước chưa rõ kết quả. Cần xác minh trước khi thao tác tiếp.</p>{workflowPending.retryPostId===postId?<button className="secondary-btn" type="button" disabled={busy} onClick={()=>submitNative(true)}>Thử lại yêu cầu gửi duyệt</button>:<p>Không có yêu cầu gốc trong phiên này. Không gửi lại tự động.</p>}</>:null}
+ {readOnly?<p role="status">{submittedOrder?.label??"Chưa xác minh được trạng thái."}</p>:<><ol aria-label="Thứ tự ảnh đăng bài">{order.map((id,index)=><li key={id}><span>Ảnh {listing.attachments.findIndex(a=>a.id===id)+1}{index===0?" · Ảnh bìa":""}</span>{" "}<button className="secondary-btn" type="button" disabled={busy||compoundPending||Boolean(workflowPending?.pending)||index===0} aria-label={"Chuyển ảnh "+(index+1)+" lên"} onClick={()=>moveImage(id,-1)}>↑</button>{" "}<button className="secondary-btn" type="button" disabled={busy||compoundPending||Boolean(workflowPending?.pending)||index===order.length-1} aria-label={"Chuyển ảnh "+(index+1)+" xuống"} onClick={()=>moveImage(id,1)}>↓</button></li>)}</ol>
+ <button className="primary-btn" type="button" disabled={busy||pending||compoundPending||workflowPending===null||workflowPending.pending||!order.length||!review.caption.trim()} onClick={()=>submitNative(false)}>Đăng bài</button></>}
+ {workflowPending?.pending&&!compoundPending?<><p role="status">Yêu cầu trước chưa rõ kết quả. Cần xác minh trước khi thao tác tiếp.</p>{workflowPending.retryPostId===postId?<button className="secondary-btn" type="button" disabled={busy} onClick={()=>submitNative(true)}>Thử lại yêu cầu đăng bài</button>:<p>Không có yêu cầu gốc trong phiên này. Không gửi lại tự động.</p>}</>:null}
  </section></div>:source}{compoundPending?<p role="status">Cần xác minh ảnh Diary trước khi thay đổi Post.</p>:null}{pending&&!compoundPending&&status!=="loading"&&status!=="denied"?<section className="v24-prop-section"><p role="status">Ảnh trước chưa rõ kết quả. Thử lại đúng yêu cầu cũ trước khi thêm hoặc gỡ ảnh.</p>{canEdit?<button type="button" className="secondary-btn" disabled={busy} onClick={()=>run(async(c,s)=>{setPreview(undefined);await accept(await c.retry(s),s);})}>Thử lại thao tác</button>:null}</section>:null}{status==="ready"&&error&&!pending?<button type="button" className="secondary-btn" disabled={busy} onClick={refresh}>Tải lại ảnh</button>:null}</>;
 }
