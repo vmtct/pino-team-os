@@ -18,7 +18,7 @@ import {observedRuntimeFacts} from "../../lib/pap659-runtime-facts";
 import {makeRuntimeObservation,sendRuntimeObservation} from "../../lib/pap659-runtime-observation-client";
 import {readAppliedSpatialRevision} from "../../lib/pinoria-house-spatial-runtime";
 
-import { advanceHouseSnapshotCursor, housePresenceSceneIsCurrent, houseRefreshSnapshotIsCurrent, selectUnseenHouseEvents } from "./house-event-sequence";
+import { confirmedCenterPrefix, advanceHouseSnapshotCursor, housePresenceSceneIsCurrent, houseRefreshSnapshotIsCurrent, selectUnseenHouseEvents } from "./house-event-sequence";
 import { actorFromArrival, actorHasSource, parsePresenceEventPage, parsePresenceSnapshot, type PresenceActor, type PresenceActorType, type PresenceEvent, type PresenceSourceType } from "./presence-contract";
 import { claimPresentation, completePresentation, presentationStatus, shouldReleaseTvScene, isCurrentTvPresentationClaim, completionAlreadyReleased } from "./presentation-client";
 import { readAmbientWish } from "./wish-shell/ambient";
@@ -238,8 +238,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       + (staffPolicyRef ? "&policyRef=" + encodeURIComponent(staffPolicyRef) : "");
     const snapshotUrl = (staffPolicyRef ? staffBase + "/snapshot" : `${apiBase}/snapshot`) + query;
     const eventsUrl = (staffPolicyRef ? staffBase + "/events" : `${apiBase}/events`) + query;
-    const read = async (url: string) => {
-      const response = streamPage && url.startsWith(eventsUrl + "&") ? streamPage : await fetch(url, { cache: "no-store", signal });
+    const read = async (url: string, fresh = false) => {
+      const response = !fresh && streamPage && url.startsWith(eventsUrl + "&") ? streamPage : await fetch(url, { cache: "no-store", signal });
       if ((response.status === 401 || response.status === 403 || (staffPolicyRef && response.status === 404)) && generation === houseGeneration.current) {
         setInside([]);
         setScenes([]);
@@ -284,9 +284,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       }
       const unseen = selectUnseenHouseEvents(page.events, presentedSequence.current, page.cursor);
       if (unseen.hasGap) {
-        setConnected(false);
-        wasConnected.current = false;
-        return;
+        const after = cursor.current;
+        if (!staffPolicyRef || after !== presentedSequence.current) throw new Error("House gap");
+        const retry = await read(eventsUrl + "&after=" + after + "&t=" + Date.now(), true);
+        if (!retry.ok) throw new Error("House confirmation failed");
+        const body = await retry.json() as { data?: unknown };
+        if (generation !== houseGeneration.current || signal?.aborted) return;
+        verifyCenter(body.data);
+        if (after !== cursor.current || after !== presentedSequence.current ||
+            !confirmedCenterPrefix(after, page, parsePresenceEventPage(body.data))) {
+          throw new Error("House page mismatch");
+        }
       }
       if (staffPolicyRef && !runtimeDisplayId) {
         const candidate = readAmbientWish(json.data, centerId, staffPolicyRef);

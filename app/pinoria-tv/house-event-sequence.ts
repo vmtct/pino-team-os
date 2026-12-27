@@ -94,3 +94,20 @@ export function housePresenceSceneIsCurrent(
 ): boolean {
   return kind === "arrival" ? matchingSourcePresent : !sameActorPresent || matchingSourcePresent;
 }
+
+// Core allocates global IDs but returns an ordered, Center-filtered page.
+// Accept holes only when a fresh authenticated GET from the same cursor
+// confirms the entire prefix. Later arrivals stay queued for the next page.
+export function confirmedCenterPrefix<T extends SequencedHouseEvent>(
+  after: number,
+  page: { cursor: number; events: readonly T[] },
+  fresh: { cursor: number; events: readonly T[] },
+): boolean {
+  const ordered = (rows: readonly T[], cursor: number) =>
+    rows.length > 0 && rows.at(-1)?.sequence === cursor &&
+    rows.every((row, index) => Number.isSafeInteger(row.sequence) &&
+      row.sequence > (index ? rows[index - 1].sequence : after));
+  return Number.isSafeInteger(after) && after >= 0 &&
+    ordered(page.events, page.cursor) && ordered(fresh.events, fresh.cursor) &&
+    page.events.every((event, index) => sameEventPayload(event, fresh.events[index]));
+}
