@@ -185,7 +185,3 @@
 [data-bo-table-pending] { width: 100%; padding: 0 12px; box-sizing: border-box; }
 [data-bo-table-pending] > div { display: grid; grid-template-columns: 2fr 3fr 1fr; gap: 8%; align-items: center; min-height: 44px; }
 [data-bo-table-pending] span { height: 9px; border-radius: 999px; background: var(--bo-color-border); }
-@media (prefers-reduced-motion: no-preference) {
-  [data-bo-table-pending] span { animation: boTablePulse 1.4s ease-in-out infinite; }
-}
-@keyframes boTablePulse { 50% { opacity: .48; } }
