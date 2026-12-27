@@ -1,4 +1,5 @@
 "use client";
+import {consumeHousePages} from "@/lib/house-event-reader";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {parseDialogueConfig,type DialogueConfig} from "../../lib/pap657-dialogue-config";
@@ -228,7 +229,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       horizontalLanes:current.graph.horizontalLanes,rawConnectors:current.graph.rawConnectors};
   },[spatial.active]);
   const configuredAreas=spatial.active?.configuration.areas ?? approvedHouseAreas;
-  const pollHouse = useCallback(async () => {
+  const pollHouse = useCallback(async (streamPage?: Response, signal?: AbortSignal) => {
     if (!centerId || revoked || housePollInFlight.current) return;
     housePollInFlight.current = true;
     const generation = houseGeneration.current;
@@ -238,8 +239,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     const snapshotUrl = (staffPolicyRef ? staffBase + "/snapshot" : `${apiBase}/snapshot`) + query;
     const eventsUrl = (staffPolicyRef ? staffBase + "/events" : `${apiBase}/events`) + query;
     const read = async (url: string) => {
-      const response = await fetch(url, { cache: "no-store" });
-      if (staffPolicyRef && [401, 403, 404].includes(response.status) && generation === houseGeneration.current) {
+      const response = streamPage && url.startsWith(eventsUrl + "&") ? streamPage : await fetch(url, { cache: "no-store", signal });
+      if ((response.status === 401 || response.status === 403 || (staffPolicyRef && response.status === 404)) && generation === houseGeneration.current) {
         setInside([]);
         setScenes([]);
         setRevoked(true);
@@ -370,14 +371,62 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     const generation = houseGeneration.current;
     housePollInFlight.current = false;
     wasConnected.current = false;
-    void pollHouse();
-    const timer = window.setInterval(() => void pollHouse(), 750);
+    if (revoked) return;
+    const base = staffPolicyRef ? "/api/tos-learning/pinoria/tv-policies/house-ambient" : apiBase;
+    let timer: number | undefined, timeout: number | undefined, retryAfter = 0;
+    let controller: AbortController | undefined;
+    const current = () => houseGeneration.current === generation;
+    const loop = async () => {
+      if (!current()) return;
+      const connection = new AbortController();
+      controller = connection;
+      const heartbeat = () => {
+        window.clearTimeout(timeout);
+        timeout = window.setTimeout(() => connection.abort(), 6000);
+      };
+      heartbeat();
+      try {
+        if (!wasConnected.current || Date.now() < retryAfter || location.hostname !== "tos.staging.pinohouse.art") {
+          await pollHouse(undefined,connection.signal);
+          return;
+        }
+        const query = new URLSearchParams({centerId,after:String(cursor.current),t:String(Date.now())});
+        if (staffPolicyRef) query.set("policyRef",staffPolicyRef);
+        const response = await fetch(base+"/events?"+query,{
+          headers:{"x-pinoria-house-stream":"1"},cache:"no-store",signal:connection.signal,
+        });
+        const apply = async (page: Response) => {
+          if (!current() || connection.signal.aborted) return false;
+          await pollHouse(page,connection.signal);
+          return current() && wasConnected.current;
+        };
+        if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
+          retryAfter=Date.now()+60000;
+          await apply(response);
+        } else if (!await consumeHousePages(response,apply,heartbeat)) {
+          retryAfter=Date.now()+30000;
+          if (current()) wasConnected.current=false;
+        }
+      } catch {
+        if (current()) {
+          retryAfter=Date.now()+30000;
+          wasConnected.current=false;
+          setConnected(false);
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        if (current()) timer=window.setTimeout(loop,750);
+      }
+    };
+    void loop();
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      window.clearTimeout(timeout);
       if (houseGeneration.current === generation) houseGeneration.current += 1;
+      controller?.abort();
       housePollInFlight.current = false;
     };
-  }, [centerId, pollHouse]);
+  }, [centerId, pollHouse, apiBase, staffPolicyRef, revoked]);
   const pollOnboardingPreview = useCallback(async () => {
     if (!centerId || staffPolicyRef) return;
     try {
@@ -735,6 +784,10 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   },[offers,offerScope,mediaReady]);
   const giftDressing=(!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null;
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
+  const houseLooks=tvAvatar.enabled&&connected&&!revoked?ambientActors.flatMap(({id})=>{
+    const frame=ambientAvatarFrame(id);
+    return frame&&giftAmbient?.selfId!==id?[{id,frame}]:[];
+  }):[];
   // Commit only frames still authorized for a live actor. A checkout event may copy one
   // exact entry into its short-lived display scene before the next House snapshot removes it.
   useLayoutEffect(()=>{
@@ -883,7 +936,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     <div className={styles.sky} />
     <div className={styles.orbOne} />
     <div className={styles.orbTwo} />
-    <div className={styles.houseCanvas}><AmbientHouseRuntime actors={ambientActors} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient||canonicalTvSurface||tvAvatar.enabled?(actor,className)=>{if(giftAmbient&&actor.id===giftAmbient.selfId)return <StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className} houseSquare/>;const frame=ambientAvatarFrame(actor.id);return frame?<TvPresenceAvatarSprite frame={frame} className={className} houseSquare/>:canonicalTvSurface?null:<LayeredCharacter className={className} config={actor.config??{}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>;}:undefined} /></div>
+    <div className={styles.houseCanvas}><AmbientHouseRuntime actors={ambientActors} gpuLooks={houseLooks} gpuScope={JSON.stringify([centerId,departureScope,avatarPolicy])} areas={configuredAreas} motionGraph={spatialGraph} emergencePins={spatial.active?.configuration.emergencePins} departingId={departingId} suppressedIds={arrivalActorIds} frozenIds={arrivalActorIds} publishedDialogue={publishedDialogue} showText={false} renderCharacter={giftAmbient||canonicalTvSurface||tvAvatar.enabled?(actor,className)=>{if(giftAmbient&&actor.id===giftAmbient.selfId)return <StudentHouseProjectedWearingSprite wearing={giftAmbient.wearing} layers={giftAmbient.layers} className={className} houseSquare/>;const frame=ambientAvatarFrame(actor.id);return frame?<TvPresenceAvatarSprite frame={frame} className={className} houseSquare/>:canonicalTvSurface?null:<LayeredCharacter className={className} config={actor.config??{}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI"/>;}:undefined} /></div>
 
     {visualScene ? <section
       key={visualScene.id}

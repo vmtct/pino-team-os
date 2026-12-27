@@ -441,10 +441,32 @@ export function reconcileAmbientAgents(
       ? candidates.find((candidate) => preferred.has(candidate.lane.id) && slotCanReserve(candidate, next, graph))
       : undefined;
     const slot = pinnedSlot ?? preferredSlot ?? candidates.find((candidate) => slotCanReserve(candidate, next, graph));
-    if (!slot) throw new Error("AMBIENT_HOUSE_CAPACITY_EXCEEDED");
+    // Randomized placement can fragment a lane before its physical limit.
+    // Retry once with dense, collision-checked positions on the published mesh.
+    if (!slot) return compactHouse([...desired],graph,preferredLaneIds,next);
     next.push(createAmbientAgentAtSlot(id, slot));
   }
   return next;
+}
+function compactHouse(ids:string[],graph:AmbientMotionGraph,preferred:ReadonlyMap<string,readonly string[]>,fallback:AmbientAgent[]){
+  const slots:AmbientPlacementSlot[]=[];
+  for(const lane of usableLanes(graph)){
+    const bounds=motionBounds(lane);
+    for(let x=bounds.x1;x<=bounds.x2;x+=MIN_GAP_PX+0.01){
+      const candidate={lane,x,y:lane.y};
+      if(slots.every(s=>Math.hypot(x-s.x,lane.y-s.y)>=SAFE_CLEARANCE_PX))slots.push(candidate);
+    }
+  }
+  // Never add fictitious lanes or overlap actors when the mesh is full.
+  if(slots.length<fallback.length)return fallback;
+  const result:AmbientAgent[]=[];
+  for(const id of ids){
+    if(!slots.length)break;
+    const lanes=preferred.get(id);
+    const at=lanes?.length?slots.findIndex(s=>lanes.includes(s.lane.id)):0;
+    result.push(createAmbientAgentAtSlot(id,slots.splice(Math.max(0,at),1)[0]!));
+  }
+  return result;
 }
 export function stepAmbientAgents(
   previous: readonly AmbientAgent[],
