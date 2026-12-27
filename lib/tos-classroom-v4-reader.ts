@@ -14,8 +14,8 @@ export function classroomReadErrorMessage(status:unknown):string {
 type Preview=(model:ReturnType<typeof classroomV4ReadModel>)=>void;
 type DayRequest=ReturnType<typeof tosClassroomV18bApi.today>;
 export function classroomDayWindow(centerId:string){
- const pending=new Map<string,{at:number;day:DayRequest}>();
- return (date:string)=>{
+ const pending=new Map<string,{at:number;day:DayRequest;taken?:boolean}>();
+ const read=(date:string)=>{
   const now=Date.now();
   for(const [key,value] of pending)if(now-value.at>15000)pending.delete(key);
   const hit=pending.get(date);
@@ -26,6 +26,17 @@ export function classroomDayWindow(centerId:string){
   void day.catch(()=>{if(pending.get(date)?.day===day)pending.delete(date)});
   return day;
  };
+ // The first roster can consume the same authenticated day as the date rail.
+ // Never extend the lifetime on a hit or retry a failed request from memory.
+ function takeRosterDay(center:string,date:string){
+  const hit=pending.get(date);
+  if(center!==centerId||!hit||hit.taken)return;
+  hit.taken=true;
+  const age=Date.now()-hit.at;
+  if(age<0||age>=3000||typeof document!=="undefined"&&document.hidden)return;
+  return hit.day;
+ }
+ return Object.assign(read,{takeRosterDay});
 }
 export async function loadClassroomV4(centerId:string,localDate:string,staffLabel:string,preview?:Preview,request?:DayRequest){
  const day=await (request??tosClassroomV18bApi.today(centerId,localDate));

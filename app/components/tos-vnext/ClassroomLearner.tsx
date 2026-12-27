@@ -45,8 +45,8 @@ export function LearnerEntry({student,read,logged,onSelect}:{student:Student;rea
   </span><span aria-hidden="true">›</span>
  </button>;
 }
-export default function ClassroomLearner({model,group,historical=false,initialStudent="",onProfile,diaryEditor}:{diaryEditor?:React.ReactNode;onProfile?:()=>void;historical?:boolean;initialStudent?:string;model:ClassroomV4ViewModel;group:ScheduledClass}){
- const [rosterFlight]=useState(classroomRosterFlight);
+export default function ClassroomLearner({takeRosterDay,model,group,historical=false,initialStudent="",onProfile,diaryEditor}:{takeRosterDay?:Parameters<typeof classroomRosterFlight>[0];diaryEditor?:React.ReactNode;onProfile?:()=>void;historical?:boolean;initialStudent?:string;model:ClassroomV4ViewModel;group:ScheduledClass}){
+ const [rosterFlight]=useState(()=>classroomRosterFlight(takeRosterDay));
  const [handoff]=useState(lessonHandoff);
  useEffect(()=>()=>handoff.reset(),[handoff,model.centerId,model.today,group.id]);
  const [id,pick]=useState(initialStudent),[tab,go]=useState(0);

@@ -93,18 +93,19 @@ export function missionTabReadMessage(error: unknown): string {
 
 // One classroom instance owns this read. A switch to a learner in the same
 // React commit can take the outstanding read, never a completed result.
-export function classroomRosterFlight() {
+export function classroomRosterFlight(takeDay?:(center:string,date:string)=>ReturnType<Dependencies["today"]>|undefined) {
   type Flight = { key:string; publish?: (state:MissionTabReadState)=>void; stop:()=>void };
   let current:Flight|undefined;
   function start(scope:MissionTabScope, publish:NonNullable<Flight["publish"]>, api:Dependencies=live) {
     current?.stop();
     const flight:Flight={key:JSON.stringify(scope),publish,stop:()=>{}};
     current=flight;
+    const reader=takeDay?{...api,today:(center:string,date:string)=>takeDay(center,date)??api.today(center,date)}:api;
     flight.stop=startMissionAssignmentTabRead(scope,state=>{
       if(current!==flight)return;
       if(state.state!=="LOADING")current=undefined;
       flight.publish?.(state);
-    },api);
+    },reader);
     return ()=>{
       flight.publish=undefined;
       queueMicrotask(()=>{

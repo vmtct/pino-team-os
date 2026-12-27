@@ -61,7 +61,7 @@ function PreparationDay({readDay,onDetail,centerId,date,label,historical}:{readD
  return <section key={id} ref={node=>{if(node&&!id)node.scrollTop=offset.current}} className={rail.panel} aria-label={historical?"Lịch sử lớp học":"Chuẩn bị bài"}>
  {current&&model?<>
  <h3>{current.name} · {date.slice(8)}/{date.slice(5,7)}</h3>
- <ClassroomLearner key={current.id} group={current} model={{...model,staffLabel:label}} historical={historical}/></>:classes.map(c=>{
+ <ClassroomLearner key={current.id} takeRosterDay={readDay.takeRosterDay} group={current} model={{...model,staffLabel:label}} historical={historical}/></>:classes.map(c=>{
  return <article key={c.id} className={styles.classCard} data-tos-slot={slot(styles.classCard)}>
   <div className={styles.classTop} data-tos-slot={slot(styles.classTop)}>
    <div className={styles.classIcon} data-tos-slot={slot(styles.classIcon)}><FontAwesomeIcon icon={faBookOpen}/></div>
