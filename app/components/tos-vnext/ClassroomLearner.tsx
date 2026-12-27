@@ -1,4 +1,5 @@
 "use client";
+import {classroomRosterFlight} from "@/lib/tos-mission-assignment-tab-read";
 import {lessonHandoff} from "@/lib/pap2917-lesson-handoff";
 import {nativeLessonTarget,readPublishedLesson} from "@/lib/pap2999-native-lesson";
 import {Journey} from "./Journey";
@@ -45,6 +46,7 @@ export function LearnerEntry({student,read,logged,onSelect}:{student:Student;rea
  </button>;
 }
 export default function ClassroomLearner({model,group,historical=false,initialStudent="",onProfile,diaryEditor}:{diaryEditor?:React.ReactNode;onProfile?:()=>void;historical?:boolean;initialStudent?:string;model:ClassroomV4ViewModel;group:ScheduledClass}){
+ const [rosterFlight]=useState(classroomRosterFlight);
  const [handoff]=useState(lessonHandoff);
  useEffect(()=>()=>handoff.reset(),[handoff,model.centerId,model.today,group.id]);
  const [id,pick]=useState(initialStudent),[tab,go]=useState(0);
@@ -62,7 +64,7 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
  const rows=learnerRows(model,group),selected=rows.find(x=>x.student.id===id);
  const scope={centerId:model.centerId,localDate:model.today,runningClassId:group.runningClassId,teachingContextKey:group.id,pathProgramId:group.pathProgramId,pathLabel:group.path};
  if(!selected)return <section aria-label="Danh sách học viên">
-  <MissionAssignmentTab visible={false} preparing readOnly historical={historical} scope={scope} key={JSON.stringify(scope)}
+  <MissionAssignmentTab visible={false} preparing rosterFlight={rosterFlight} readOnly historical={historical} scope={scope} key={JSON.stringify(scope)}
    renderRoster={read=><Roster people={rows.map(r=>r.student)} render={student=><article key={student.id} className={rail.row}>
     <LearnerEntry student={student} read={read} logged={(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED"?!!rows.find(r=>r.student.id===student.id)?.diaries.length:undefined} onSelect={()=>{
      const card=read.groups.find(g=>g.studentId===student.id)?.cards.find(c=>c.status==="ASSIGNED"&&c.lessonAvailable&&nativeLessonTarget(window.location.host,c.missionId));
@@ -76,7 +78,7 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
  const writable=!!diaryEditor&&!historical&&!diaries.length&&(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED";
  return <>
   <h2 className={rail.title}>{student.name}</h2>
-  <MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id} handoff={handoff} diaryAction={{label:writable?"Ghi nhật ký":"Xem nhật ký",open:()=>{if(writable)edit(true);go(2)}}}
+  <MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing rosterFlight={rosterFlight} readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id} handoff={handoff} diaryAction={{label:writable?"Ghi nhật ký":"Xem nhật ký",open:()=>{if(writable)edit(true);go(2)}}}
    renderOverview={(cards,choose)=>tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
    <article className={rail.course} data-tos-slot={slot(styles.classCard)}>
     <h3>Khóa học</h3><strong>{group.path==="—"?student.path:group.path}</strong>

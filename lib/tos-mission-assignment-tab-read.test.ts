@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { TosMissionAssignmentApiError, type TosMissionAssignmentRecord } from "./tos-mission-assignment-api";
 import { V18bCoreError, type V18bClassroomToday } from "./tos-classroom-v18b-api";
 import {
-  readMissionAssignmentTab, startMissionAssignmentTabRead, missionTabReadMessage,
+  classroomRosterFlight, readMissionAssignmentTab, startMissionAssignmentTabRead, missionTabReadMessage,
   type MissionTabScope, type MissionTabReadState,
 } from "./tos-mission-assignment-tab-read";
 
@@ -183,4 +183,28 @@ test("PAP-1488: empty assigned list retains verified candidate for first Create,
   const result=await readMissionAssignmentTab(scope,dependencies(day(),[]));
   assert.equal(result.state,"EMPTY");
   assert.deepEqual(result.groups,[{studentId:student,studentName:"Core learner",cards:[]}]);
+});
+test("PAP-2917 Mission Pathway transfers an in-flight roster once without another day or list read",async()=>{
+  const gate=deferred<V18bClassroomToday>(),api=dependencies(),flight=classroomRosterFlight();
+  const list=api.assignments.list;
+  let count=0;
+  api.today=()=>gate.promise;
+  api.assignments.list=q=>{count++;return list(q)};
+  const old:string[]=[],next:string[]=[];
+  flight.start(scope,x=>old.push(x.state),api)();
+  assert.equal(flight.take({...scope,centerId:other},()=>{}),undefined);
+  const stop=flight.take({...scope},x=>next.push(x.state));
+  assert.ok(stop);
+  assert.equal(flight.take(scope,()=>{}),undefined);
+  gate.resolve(day());await flush();
+  assert.deepEqual(old,["LOADING"]);assert.deepEqual(next,["READY"]);assert.equal(count,1);
+  assert.equal(flight.take(scope,()=>{}),undefined);stop();
+});
+test("PAP-2917 Mission Pathway drops an abandoned roster before assignment fetch",async()=>{
+  const gate=deferred<V18bClassroomToday>(),api=dependencies(),flight=classroomRosterFlight();
+  let calls=0;
+  api.today=()=>gate.promise;api.assignments.list=async()=>{calls++;return []};
+  flight.start(scope,()=>{},api)();await flush();
+  gate.resolve(day());await flush();assert.equal(calls,0);
+  assert.equal(flight.take(scope,()=>{}),undefined);
 });

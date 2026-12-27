@@ -90,3 +90,37 @@ export function missionTabReadMessage(error: unknown): string {
   if (status === 403) return "Bạn chưa có quyền xem nhiệm vụ trong lớp này.";
   return "Chưa tải được nhiệm vụ đã giao. Vui lòng thử lại.";
 }
+
+// One classroom instance owns this read. A switch to a learner in the same
+// React commit can take the outstanding read, never a completed result.
+export function classroomRosterFlight() {
+  type Flight = { key:string; publish?: (state:MissionTabReadState)=>void; stop:()=>void };
+  let current:Flight|undefined;
+  function start(scope:MissionTabScope, publish:NonNullable<Flight["publish"]>, api:Dependencies=live) {
+    current?.stop();
+    const flight:Flight={key:JSON.stringify(scope),publish,stop:()=>{}};
+    current=flight;
+    flight.stop=startMissionAssignmentTabRead(scope,state=>{
+      if(current!==flight)return;
+      if(state.state!=="LOADING")current=undefined;
+      flight.publish?.(state);
+    },api);
+    return ()=>{
+      flight.publish=undefined;
+      queueMicrotask(()=>{
+        if(current===flight&&!flight.publish){current=undefined;flight.stop()}
+      });
+    };
+  }
+  function take(scope:MissionTabScope,publish:NonNullable<Flight["publish"]>){
+    const flight=current;
+    if(!flight||flight.publish||flight.key!==JSON.stringify(scope))return;
+    // Keep the normal cancellation and full-roster admission path.
+    flight.publish=publish;
+    return ()=>{
+      if(current===flight)current=undefined;
+      flight.stop();
+    };
+  }
+  return {start,take};
+}
