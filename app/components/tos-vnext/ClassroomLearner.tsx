@@ -68,7 +68,7 @@ export default function ClassroomLearner({model,group,historical=false,initialSt
  const writable=!!diaryEditor&&!historical&&!diaries.length&&(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED";
  return <>
   <h2 className={rail.title}>{student.name}</h2>
-  <MissionAssignmentTab diaryAction={{label:writable?"Ghi nhật ký":"Xem nhật ký",open:()=>{if(writable)edit(true);go(2)}}} visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id}
+  <MissionAssignmentTab visible={tab===1} key={JSON.stringify([model.centerId,model.today,group.id,student.id])} preparing readOnly={historical} historical={historical} scope={scope} selectedStudentId={student.id} diaryAction={{label:writable?"Ghi nhật ký":"Xem nhật ký",open:()=>{if(writable)edit(true);go(2)}}}
    renderOverview={(cards,choose)=>tab===0&&<section role="tabpanel" aria-labelledby="learner-tab-0">
    <article className={rail.course} data-tos-slot={slot(styles.classCard)}>
     <h3>Khóa học</h3><strong>{group.path==="—"?student.path:group.path}</strong>
