@@ -111,9 +111,9 @@ function createSurfaceSession(surface: "BO" | "HO", origin: string | undefined, 
     signal.throwIfAborted();
     const current = ++generation;
     // Each pre/post proof stays independent and uncached.
-    const parallel = surface === "BO" && base.origin === "https://bo.staging.pinohouse.art" && center?.source === "centers";
+    const parallel = surface === "BO" && base.origin === "https://bo.staging.pinohouse.art" && center !== undefined && center !== null;
     const [raw, directory] = parallel
-      ? await Promise.all([json("context", signal), json("centers", signal)])
+      ? await Promise.all([json("context", signal), json(center.source, signal)])
       : [await json("context", signal), undefined];
     const data = raw as Record<string, unknown>;
     // HO uses the existing server HO gate before receiving this BO Core principal.
