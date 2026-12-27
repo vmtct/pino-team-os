@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFilter, faTableColumns, faRotateLeft, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 import { frozenPrefix, normalizeFreezeBoundary } from "@/lib/tdd-column-freeze";
+import {BoStagingPresentation} from "./BoStagingPresentation";
+import {fitColumns} from "@/lib/bo-fit-columns";
 import { BoViewTabs } from "./BoViewTabs";
 import { BoValue } from "./BoValue";
 import { BoFilters, type BoSavedView, type BoTableUpdate } from "./BoTableSettings";
@@ -13,13 +15,27 @@ import { display, opLabels, tableRows, type BoField, type BoModule, type BoRecor
 import type { TablePolicy } from "@/app/components/workspace-renderer/TablePolicy";
 import { registeredTableRows } from "@/app/components/workspace-renderer/tableRows";
 export function BoDataTable({ module, rows, loadState, value, update, page, setPage, onOpen, onPrimaryCellOpen, selected, onSettings, filterOpen, filterContent, setFilterOpen, views, changeViews, activeView, applyView, reset, undo, canUndo, minimal = false, legacyStyles = false, showChrome = true, hideViewTabs = false, policy, serverTotal, onCellEdit, canEditCell, builtInViews, freezeEnabled = false, totalKnown = true, openEnabled = true, nativeAvatarOpener = false, renderReadOnlyCell, readOnlyCellLabel }: { renderReadOnlyCell?: (record: BoRecord, field: BoField) => ReactNode | undefined; readOnlyCellLabel?: (record: BoRecord, field: BoField) => string | undefined; openEnabled?: boolean; nativeAvatarOpener?: boolean; totalKnown?: boolean; freezeEnabled?: boolean; policy?: TablePolicy; serverTotal?: number; onCellEdit?: (record: BoRecord, field: string, anchor: HTMLButtonElement) => void; canEditCell?: (record: BoRecord, field: string) => boolean; builtInViews?: ReactNode; legacyStyles?: boolean; minimal?: boolean; showChrome?: boolean; hideViewTabs?: boolean; module: BoModule; rows: BoRecord[]; loadState: string; value: BoTableState; update: BoTableUpdate; page: number; setPage: (p: number) => void; onOpen: (r: BoRecord) => void; onPrimaryCellOpen?: (r: BoRecord) => void; selected?: string; onSettings: (s: string) => void; filterOpen: boolean; filterContent?: ReactNode; setFilterOpen: (v: boolean) => void; views: BoSavedView[]; changeViews: (v: BoSavedView[]) => void; activeView: string | null; applyView: (v: BoSavedView | null) => void; reset: () => void; undo: () => void; canUndo: boolean }) {
-  const fields = useMemo(() => value.order.filter(key => value.visible.includes(key)).map(key => module.fields.find(f => f.key === key)!), [value.order, value.visible, module.fields]);
+  const schemaFields = useMemo(() => value.order.filter(key => value.visible.includes(key)).map(key => module.fields.find(f => f.key === key)!), [value.order, value.visible, module.fields]);
   const found = serverTotal !== undefined ? rows : policy ? registeredTableRows(rows, module.fields, value, policy) : tableRows(rows, module.fields, value);
   const total = serverTotal ?? found.length, pages = Math.max(1, Math.ceil(total / value.pageSize)), current = Math.min(page, pages), offset = (current - 1) * value.pageSize, visible = serverTotal !== undefined ? found : found.slice(offset, offset + value.pageSize);
   const identity = policy?.identity ?? "name";
   const scrollRef = useRef<HTMLDivElement>(null);
   // PAP-2110: a colspan status must fit the visible scroll viewport, not the full table.
   const boShell = useContext(BoApplicationShellContext);
+  const fit=useContext(BoStagingPresentation)&&!legacyStyles;
+  const [space,setSpace]=useState(0);
+  useEffect(()=>{
+    const node=scrollRef.current;
+    if(!fit||!node||typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(()=>setSpace(node.clientWidth));
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[fit]);
+  const fields=useMemo(()=>{
+    if(!fit)return schemaFields;
+    const fitted=fitColumns(schemaFields,identity,space-(nativeAvatarOpener?56:0));
+    return fitted.size?schemaFields.map(f=>({...f,w:fitted.get(f.key)??f.w})):schemaFields;
+  },[schemaFields,identity,fit,space,nativeAvatarOpener]);
   const statusOnly = loadState !== "ready" || found.length === 0;
   useEffect(() => {
     const scroll = scrollRef.current;
