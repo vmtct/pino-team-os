@@ -145,13 +145,11 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     return <div key={agent.id} className={styles.agent} style={style} data-pinoria-effect={effect?.key ?? ""} data-effect-speed={effect?.speedMultiplier ?? 1} data-ambient-runtime-character={agent.id} data-ambient-runtime-self={agent.id} data-ambient-runtime-actor-type={actor.actorType} data-suppressed={suppressed.has(agent.id) ? "true" : "false"} data-lane={agent.laneId} data-motion-state={agent.motionState} data-connector={agent.connectorId ?? ""} data-departing={departing.has(agent.id) ? "true" : "false"}>
       {planes.ids.has(agent.id)?<span hidden data-character-state="canonical-self"/>:renderCharacter?renderCharacter(actor,styles.character):<LayeredCharacter className={styles.character} config={actor.config ?? {}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI" />}
       {showText ? <span>{actor.name}</span> : null}
-      {showText && dialogues.flatMap((dialogue) => {
-        const line = visibleDialogueLine(dialogue, agent.id, renderNow);
-        if (line === null) return [];
-        return [<span key={`${dialogue.actorA}-${dialogue.actorB}`} role="status" aria-live="off" data-social-dialogue={dialogue.zoneId} style={{ display: "block", maxWidth: 180, padding: "4px 8px", background: "white", borderRadius: 12, color: "#222" }}>
-          {line}
-        </span>];
-      })}
+      {showText && dialogues.filter((dialogue) => visibleDialogueLine(dialogue, agent.id, renderNow) !== null).map((dialogue) => (
+        <span key={`${dialogue.actorA}-${dialogue.actorB}`} role="status" aria-live="off" data-social-dialogue={dialogue.zoneId} style={{ display: "block", maxWidth: 180, padding: "4px 8px", background: "white", borderRadius: 12, color: "#222" }}>
+          {visibleDialogueLine(dialogue, agent.id, renderNow)}
+        </span>
+      ))}
     </div>;
   };
 
