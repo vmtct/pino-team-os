@@ -12,7 +12,7 @@ import {TeamAuthError} from "@/lib/team-auth";
 import {configuredTosShiftCameraReview,CAMERA_STAGE_HOST,type CameraStageEnv} from "@/lib/pap1612-camera-stage-route";
 import {authorizeTosCameraStageReview} from "@/lib/pap1612-camera-stage-admission.server";
 import {TosCameraStageReview} from "@/app/components/tos-vnext/TosCameraStageReview";
-import {unscheduledTosReviewEnabled,type UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
+import type {UnscheduledReviewEnv} from "@/lib/pap2906-unscheduled-stage";
 import {shiftRuntimeRoute} from "@/lib/pap1431-shift-runtime-admission";
 import {authorizeShiftRuntime,type ShiftServerEnv} from "@/lib/pap1431-shift-runtime-admission.server";
 import {resolveTosVNextHomeShiftEntry,isTosVNextCenterAuthorized,tosVNextScopedHref} from "@/lib/tos-vnext-canonical-entry";
@@ -103,7 +103,9 @@ export default async function TosCanonicalPage({params,searchParams}:{
     const review=configuredTosShiftCameraReview(url,env,actor.userId,effective);
     if(review)cameraProof=await authorizeTosCameraStageReview(review.reviewUrl,incoming,env,review.actorId);
     if(!cameraProof&&shiftRuntimeRoute(entry)&&entry.centerId)shiftProof=await authorizeShiftRuntime(url,incoming,env,entry);
-    unscheduledReview=!!shiftProof&&!shiftProof.historyRecoveryOnly&&pathname==="/tos/shift/today"&&unscheduledTosReviewEnabled(env,shiftProof);
+    // Staging runtime purity: never hijack canonical /tos/shift/today?centerId=... with M1 mock overlays.
+    // Real Core-backed UnscheduledCheckInSheet is live directly in TosVNextShift.
+    unscheduledReview=false;
    }
   }
  }catch(error){
