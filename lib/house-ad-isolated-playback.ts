@@ -1,4 +1,5 @@
 // PAP-1440 isolated playback controller. It is not installed in ReceptionTv.
+export type HouseAdsBoundary = {scene:"house"|"welcome"|"gift"|"farewell"|"unknown"; online:boolean; visible:boolean; enabled:boolean};
 export type AdOutcome = "completed" | "interrupted" | "skipped";
 export type HouseAd = {revision:number; pngBase64:string; seconds:15; expiresAtMs:number};
 type Port = {
@@ -34,18 +35,32 @@ export class IsolatedHouseAds {
   private pending=false;
   private current:{id:string;cancel:()=>void}|null=null;
   private finishInFlight=false;
+  private online=true;
+  private pendingReceipt:{id:string;outcome:AdOutcome}|null=null;
   constructor(private readonly port:Port){}
+  updateBoundary(boundary:HouseAdsBoundary) {
+    this.online=boundary.online===true;
+    this.setSafeBoundary(boundary.scene==="house"&&this.online&&boundary.visible===true&&boundary.enabled===true);
+  }
   setSafeBoundary(safe:boolean) {
     if(this.ready===safe)return;
     this.ready=safe;
     if(!safe){this.generation++;this.end("interrupted");}
   }
   private async receipt(id:string,outcome:AdOutcome) {
+    this.pendingReceipt={id,outcome};
+    await this.flushReceipt();
+  }
+  private async flushReceipt() {
+    const receipt=this.pendingReceipt;
+    if(!receipt||!this.online||this.finishInFlight)return;
     this.finishInFlight=true;
     try{
-      // Retry the identical id/outcome once. Never retry a start.
-      for(let i=0;i<2;i++){
-        try{await this.port.finish(id,outcome);break;}catch{ /* fail closed */ }
+      // Retry only identical terminal receipt; retain until confirmed. Never retry start.
+      for(let i=0;i<2&&this.online;i++){
+        try{const ack=await this.port.finish(receipt.id,receipt.outcome);
+          if(ack&&typeof ack==="object"&&(ack as {outcome?:unknown}).outcome===receipt.outcome){this.pendingReceipt=null;break;}
+        }catch{ /* retry on next connected poll */ }
       }
     }finally{this.finishInFlight=false;}
   }
@@ -58,7 +73,9 @@ export class IsolatedHouseAds {
     void this.receipt(active.id,outcome);
   }
   async poll(){
-    if(!this.ready||this.pending||this.current||this.finishInFlight)return;
+    if(this.pending||this.current||this.finishInFlight||!this.online)return;
+    if(this.pendingReceipt){await this.flushReceipt();return;}
+    if(!this.ready)return;
     const generation=this.generation;
     this.pending=true;
     let acknowledged:string|null=null;
