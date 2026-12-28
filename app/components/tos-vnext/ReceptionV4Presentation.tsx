@@ -61,7 +61,7 @@ export default function ReceptionV4Presentation({centerName,profileLabel,workDat
   function openFilter(value:ArrivalStatus){setShiftDrilldown(true);setFilter(value);setQuery("");setTab("arrivals");}
   function closeDetail(){setSelectedId(null);setGuardianConfirmed(false);}
   function openDetail(id:string){setSelectedId(id);setGuardianConfirmed(false);}
-  if(!readOnly)return <ReceptionOpenShift centerName={centerName} shiftTime={shiftTime} slots={slots} initialTemplateId={selectedTemplate??""} onReady={receipt=>{setVerified(null);setReadyReceipt(receipt);setReadOnly(true);}} onBypass={()=>{setVerified(null);setReadyReceipt(null);setReadOnly(true);}}/>;
+  if(!readOnly)return <ReceptionOpenShift centerName={centerName} shiftTime={shiftTime} slots={slots} initialTemplateId={readyReceipt?.shift_template_id??""} onReady={receipt=>{setVerified(null);setReadyReceipt(receipt);setReadOnly(true);}} onBypass={()=>{setVerified(null);setReadyReceipt(null);setReadOnly(true);}}/>;
   return <OpsFrame app="reception" title="Tiếp Tân" tabs={TABS} tab={tab} onTab={value=>{setWishSelection(null);setShiftDrilldown(false);setTab(value as Tab);}} notice={notice}>
     {tab==="overview"&&<>
       <div className={css.intro}><span className={css.eyebrow}>{workDate}</span><h2 className={css.title}>Xin chào, {profileLabel||"bạn"} 👋</h2><p className={css.lead}>Học viên đến và về trong ca trực hôm nay.</p></div>
