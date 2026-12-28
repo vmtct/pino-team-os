@@ -19,6 +19,7 @@ import {checklistRuntimeHostDecision} from "./checklist-runtime-ingress";
 import {isNativePayrollNamespace,nativePayrollModule,isNativePayrollApi} from "./bo-native-payroll-route";
 import {matchesProductPayrollAdjustmentPath} from "./bo-payroll-adjustment-host-contract";
 import {isHoTvReadRequest} from "./ho-tv-read-contract";
+import {isHoTvAdsRequest} from "./ho-tv-ads-contract";
 import {isHoTvVisibilityRequest} from "./ho-tv-visibility-contract";
 import {billMethodAllowed} from "./bo-bills-paths";
 import {billTableCenter,billTableRoot} from "./bo-bill-table-contract";
@@ -297,6 +298,8 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   if(pathname.startsWith("/api/ho/pinoria/tv-policies/visibility"))
     return {action:hostname===HO_STAGING_HOSTNAME&&isHoTvVisibilityRequest(pathname,method)?"next":"not_found"};
   // PAP-1418 / PNR-TV: all other TV paths remain exact read-only.
+  if(pathname.startsWith("/api/ho/pinoria/tv-ads"))
+    return {action:hostname===HO_STAGING_HOSTNAME&&isHoTvAdsRequest(pathname,method)?"next":"not_found"};
   if(pathname.startsWith("/api/ho/pinoria/tv-health") || pathname.startsWith("/api/ho/pinoria/tv-config") || pathname.startsWith("/api/ho/pinoria/tv-policies"))
     return {action:hostname===HO_STAGING_HOSTNAME&&isHoTvReadRequest(pathname,method)?"next":"not_found"};
   if (pathname === HO_BILLS_API || pathname.startsWith(HO_BILLS_API + "/"))
