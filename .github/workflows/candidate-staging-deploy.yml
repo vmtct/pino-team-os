@@ -160,14 +160,16 @@ jobs:
           fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env))), { mode: 0o600, flag: 'wx' });
           NODE
       - name: Verify Team supplier admission policy
-        run: node --test scripts/team-supplier-preflight.test.mjs
+        run: node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs
       - name: Preflight Team Staging supplier pins
         id: supplier
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CORE_RELEASE_GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          node scripts/team-supplier-requalification.mjs
           node scripts/team-supplier-preflight.mjs
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
       - run: npm ci --no-audit --no-fund
