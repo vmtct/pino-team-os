@@ -4,6 +4,7 @@
  * No fake opening, MissionResult, media receipt or local-only Diary truth.
  */
 import TosReadSkeleton from "./TosReadSkeleton";
+import {uploadLearnerDiaryPhotos,validDiaryPhoto} from "@/lib/tos-diary-learner-photos";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createV18bApiTransport,V18bCoreError,type V18bEligibleMissionsRead,type V18bEligibleMissionsInput,type V18bPathDiary,type V18bDiaryMissionLink} from "@/lib/tos-classroom-v18b-api";
 import {prepareDiarySubmission,prepareSpecialtyDiarySubmission} from "@/lib/tos-diary-submit-preflight";
@@ -44,6 +45,12 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
 }){
  const students=model.data.students.filter(s=>classroom.eligibleStudentIds.includes(s.id)&&!model.conflictStudentIds.includes(s.id));
  const [studentId,setStudentId]=useState(focusStudent??"");
+ const [wizardStep,setWizardStep]=useState<1|2>(1);
+ const autoSelectedScope=useRef("");
+ const [photos,setPhotos]=useState<File[]>([]);
+ const [photoLocked,lockPhotos]=useState(false);
+ const [photoMessage,setPhotoMessage]=useState("");
+ const learnerWizard=!!focusStudent;
  const [read,setRead]=useState<Read>(idle);
  const [missionIds,setMissionIds]=useState<string[]>([]);
  const [recoveryMissionIds,setRecoveryMissionIds]=useState<string[]>([]);
@@ -116,7 +123,9 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
   setDraftStatus(scopePhase==="loading"
    ?{...emptyDraft,phase:scopePhase,message:"Đang đọc Nhật ký của lần học…"}
    :emptyDraft);
-  setDraftDirty(false);setCloseReceipt(null);setReceipt(null);},[key,permitted]);
+  setDraftDirty(false);setCloseReceipt(null);setReceipt(null);setWizardStep(1);
+  autoSelectedScope.current="";setPhotos([]);lockPhotos(false);setPhotoMessage("");
+ },[key,permitted]);
  useEffect(()=>{
   if(!permitted)return;
   let active=true;
@@ -235,6 +244,15 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
   (completionStatus[item.missionId]==="IN_PROGRESS"||
    (missionIds.includes(item.missionId)&&linkedMissionIds.has(item.missionId))))??[];
  const checkingActiveMissions=eligibility?.items.some(item=>item.assignmentId&&availableIds.has(item.missionId)&&!completionStatus[item.missionId])??false;
+ // PAP-3148: a single verified current assignment is the learner's default.
+ // Selection is UI state only. Multi-assignment sessions retain explicit choices.
+ useEffect(()=>{
+  if(!learnerWizard||!permitted||!eligibility||eligibility.hasMore||checkingActiveMissions||
+     draftStatus.phase==="loading"||draftStatus.phase==="error"||draftStatus.phase==="closed"||
+     autoSelectedScope.current===key||formLocked)return;
+  autoSelectedScope.current=key;
+  if(activeMissions.length===1&&!missionIds.length)setMissionIds([activeMissions[0].missionId]);
+ },[learnerWizard,permitted,eligibility,checkingActiveMissions,draftStatus.phase,key,formLocked,activeMissions,missionIds.length]);
  const submitEligibleMissionIds=[...new Set([...activeMissions.map(item=>item.missionId),
   ...draftStatus.links.map(link=>link.missionId)])];
  const errors=[
@@ -267,7 +285,8 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
   if(selectedIds.length===0){
    if(draftStatus.phase==="ready"&&draftStatus.diary&&draftDirty){
     setBusy(true);setRuntimeError("");
-    try{await persistPartialDraft(draftStatus.diary,draftStatus.links,crypto.randomUUID());}
+    try{const diary=await persistPartialDraft(draftStatus.diary,draftStatus.links,crypto.randomUUID());
+     if(diary)return {...draftStatus,diary};}
     catch(error){setRuntimeError(error instanceof V18bCoreError?error.message:"Chưa lưu được bản nháp.");}
     finally{setBusy(false);}
     return;
@@ -299,7 +318,8 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
     setMissionIds(previous=>[...new Set([...previous,...outcome.links.map(link=>link.missionId)])]);
     if(clearVerifiedDiaryTicket(storage,outcome.submissionKey))setRegisterTicket(readDiaryTicket(storage));
     setReceipt(null);setCloseReceipt(null);
-    if(draftDirty)await persistPartialDraft(outcome.diary,outcome.links,outcome.submissionKey);
+    const diary=draftDirty?await persistPartialDraft(outcome.diary,outcome.links,outcome.submissionKey):outcome.diary;
+    if(diary)return {phase:"ready" as const,diary,links:outcome.links,message:""};
    }else if(outcome.state==="ALREADY_SUBMITTED"){
     setDraftStatus({phase:"closed",diary:outcome.diary,links:[],
      message:"Core xác nhận Nhật ký này đã gửi."});
@@ -361,35 +381,45 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
    setCompletionMessage(error instanceof Error?error.message:"Nhật ký đã gửi; Completion chưa được Core xác nhận.");
   }finally{setCompletionBusy(false);}
  }
+ async function uploadLearnerPhotos(diary:V18bPathDiary){
+  if(!learnerWizard||!photos.length)return;
+  lockPhotos(true);setPhotoMessage("Đang lưu ảnh minh chứng…");
+  const count=await uploadLearnerDiaryPhotos(writerApi,diary,{centerId:model.centerId,studentId,runningClassId:classroom.runningClassId,teachingContextKey:classroom.id},photos);
+  setPhotoMessage("Core đã xác nhận "+count+" ảnh minh chứng.");
+ }
  async function submitDiary(){
   if(!writeAdmitted||busy||!permitted||registerTicket.state!=="EMPTY"||draftStatus.phase==="closed")return;
+  if(learnerWizard&&errors.length){setShowValidation(true);return;}
+  let ready=draftStatus;
   if(draftStatus.phase!=="ready"||!draftStatus.diary||newMissionIds.length>0||draftDirty){
    const showErrors=errors.length>0;
-   await beginDraft();
+   const next=await beginDraft();
    if(showErrors)setShowValidation(true);
-   return;
+   if(!learnerWizard||!next)return;
+   ready=next;
   }
   if(errors.length){setShowValidation(true);return;}
-  if(draftStatus.links.length===0){setRuntimeError("Chưa có liên kết Nhiệm vụ được Core xác nhận.");return;}
+  if(!ready.diary||ready.links.length===0){setRuntimeError("Chưa có liên kết Nhiệm vụ được Core xác nhận.");return;}
   setBusy(true);setRuntimeError("");setCloseReceipt(null);
   try{
+   await uploadLearnerPhotos(ready.diary);
    const plan:DiaryClosePlan={
-    diaryId:draftStatus.diary.id,centerId:model.centerId,studentId,
+    diaryId:ready.diary.id,centerId:model.centerId,studentId,
     runningClassId:classroom.runningClassId,teachingContextKey:classroom.id,
-    pathKey:draftStatus.diary.pathKey,expectedVersion:draftStatus.diary.version,
+    pathKey:ready.diary.pathKey,expectedVersion:ready.diary.version,
     closeKey:crypto.randomUUID(),
-    selected:draftStatus.links.map(link=>({missionId:link.missionId,assignmentId:link.assignmentId})),
+    selected:ready.links.map(link=>({missionId:link.missionId,assignmentId:link.assignmentId})),
     observation:{interest:interest!,notes,difficulty:difficulty.trim()||null},
    };
    const outcome=await resumeDiaryClose(writerApi,plan);
    setCloseReceipt(outcome);
    if(outcome.state==="CLOSED_VERIFIED"&&outcome.diary){
-    setDraftStatus({phase:"closed",diary:outcome.diary,links:draftStatus.links,
+    setDraftStatus({phase:"closed",diary:outcome.diary,links:ready.links,
      message:"Core đã xác nhận Nhật ký đã gửi."});
     setNotes(outcome.diary.notes??"");setInterest(outcome.diary.interest);setDifficulty(outcome.diary.difficulty??"");setDraftDirty(false);
     await runC1AfterClose(outcome.plan);
    }else setRuntimeError(outcome.errorMessage??"Nhật ký đang chờ Core xác nhận; không hiển thị là đã gửi.");
-  }catch(error){setRuntimeError(error instanceof V18bCoreError?error.message:"Chưa xác minh được lệnh gửi tại Core.");}
+  }catch(error){setRuntimeError(error instanceof Error?error.message:"Chưa xác minh được lệnh gửi tại Core.");if(photoLocked||photos.length)setPhotoMessage("Ảnh chưa được xác nhận đầy đủ. Giữ nguyên tệp và thử lại cùng Nhật ký.");}
   finally{setBusy(false);}
  }
  async function retryClose(){
@@ -483,33 +513,38 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
   if(!checked)setCompletionIntent(previous=>previous.filter(item=>item!==id));
  }
  return <section className={styles.panel} aria-label="Soạn Nhật ký lớp học từ dữ liệu Core">
-  <div className={styles.heading}><h3>Nhật ký học viên</h3><span role="status" aria-live="polite">{writeView.label}</span></div>
+  {learnerWizard?<div className={styles.wizard} aria-label={"Bước "+wizardStep+" trên 2"}>
+   <span aria-current={wizardStep===1?"step":undefined}>1 · Thành quả</span>
+   <span aria-current={wizardStep===2?"step":undefined}>2 · Trải nghiệm</span>
+  </div>:<div className={styles.heading}><h3>Nhật ký học viên</h3><span role="status" aria-live="polite">{writeView.label}</span></div>}
+  {learnerWizard&&<h3 className={styles.wizardTitle}>{wizardStep===1?"Thành quả nhiệm vụ":"Trải nghiệm buổi học"}</h3>}
+  {(!learnerWizard||!writeAdmitted||draftStatus.phase==="error"||draftStatus.phase==="loading"||draftStatus.phase==="closed"||!!runtimeError)&&
   <p className={styles.hint}>{writeView.message}{current.phase==="error"&&draftStatus.phase==="loading"
    ?" Chưa đọc được danh sách Mission; chưa thể xác định Nhật ký an toàn."
-   :draftStatus.message?" "+draftStatus.message:""}</p>
-  {students.length===0?<p role="status" className={styles.hint}>Lớp chưa có học viên hợp lệ trong roster để tạo Nhật ký.</p>:
+   :draftStatus.message?" "+draftStatus.message:""}</p>}
+  {!learnerWizard&&(students.length===0?<p role="status" className={styles.hint}>Lớp chưa có học viên hợp lệ trong roster để tạo Nhật ký.</p>:
    <label className={styles.field}>Học viên
     <select value={permitted?studentId:""} disabled={locked||!!focusStudent} onChange={e=>onStudent(e.target.value)}>
      <option value="">Chọn học viên</option>
      {students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select>
-   </label>}
-  {permitted&&current.phase==="ready"&&<section aria-label="Danh sách nhiệm vụ và lý do khóa" data-specialty-selection="read-only">
+   </label>)}
+  {!learnerWizard&&permitted&&current.phase==="ready"&&<section aria-label="Danh sách nhiệm vụ và lý do khóa" data-specialty-selection="read-only">
    <TosSpecialtyMissionChoiceList items={specialtyRows}
     studentName={students.find(s=>s.id===studentId)?.name??"Học viên"}
     onSelect={()=>{}} disabled/>
    {eligibility?.hasMore&&<p role="status" className={styles.hint}>Danh sách nhiệm vụ chưa đầy đủ. Chưa thể giao nhiệm vụ.</p>}
   </section>}
-  {permitted&&<fieldset className={styles.missions} disabled={current.phase!=="ready"||formLocked}>
+  {(!learnerWizard||wizardStep===1)&&permitted&&<fieldset className={styles.missions} disabled={current.phase!=="ready"||formLocked}>
    <legend>Nhiệm vụ đang làm có thể ghi Nhật ký <span aria-hidden="true">*</span></legend>
    {current.phase==="idle"||current.phase==="loading"?<TosReadSkeleton label="Đang tải nhiệm vụ" shape="card"/>:
     current.phase==="error"?<p role="alert">{current.message}</p>:
     checkingActiveMissions?<TosReadSkeleton label="Đang kiểm tra nhiệm vụ" shape="line"/>:
-    activeMissions.length===0?<p role="status">Học viên chưa có nhiệm vụ đang làm.</p>:
+    activeMissions.length===0?<><p role="status">Chưa có nhiệm vụ được giao.</p>{learnerWizard&&<label className={styles.disabledCheck}><input type="checkbox" disabled/>Hoàn thành nhiệm vụ</label>}</>:
     <div className={styles.choices}>{activeMissions.map(m=><div key={m.missionId} className={styles.choice}>
-     <label><input type="checkbox" checked={missionIds.includes(m.missionId)} onChange={e=>toggleMission(m.missionId,e.target.checked)}/>
+     {learnerWizard&&activeMissions.length===1?<strong>{m.code} · {m.name}</strong>:<label><input type="checkbox" checked={missionIds.includes(m.missionId)} onChange={e=>toggleMission(m.missionId,e.target.checked)}/>
       <span>{m.code} · {m.name} <small>Cấp {m.level}</small></span>
-     </label>
+     </label>}
      {missionIds.includes(m.missionId)&&<label className={styles.complete}>
       <input type="checkbox" aria-label={"Nhiệm vụ hoàn tất: "+m.name}
        checked={completionStatus[m.missionId]==="VERIFIED"||completionIntent.includes(m.missionId)}
@@ -518,16 +553,26 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
        onChange={e=>setCompletionIntent(previous=>e.target.checked?
         [...previous.filter(id=>id!==m.missionId),m.missionId]:
         previous.filter(id=>id!==m.missionId))}/>
-      Nhiệm vụ hoàn tất <small>{completionStatus[m.missionId]==="VERIFIED"?
+      {learnerWizard?"Hoàn thành nhiệm vụ":"Nhiệm vụ hoàn tất"} {(!learnerWizard||completionStatus[m.missionId]==="UNVERIFIED"||completionStatus[m.missionId]==="VERIFIED")&&<small>{completionStatus[m.missionId]==="VERIFIED"?
        "Core đã xác nhận hoàn tất C1":completionStatus[m.missionId]==="UNVERIFIED"?
        "Chưa xác minh C1; không tự gửi lại":!m.assignmentId?
        "Chưa có Assignment hợp lệ":completionStatus[m.missionId]==="IN_PROGRESS"?
        "Ghi C1 sau khi Nhật ký được Core xác minh":
-       <TosReadSkeleton label="Đang kiểm tra hoàn tất" shape="line"/>}</small>
+       <TosReadSkeleton label="Đang kiểm tra hoàn tất" shape="line"/>}</small>}
      </label>}
     </div>)}</div>}
    {eligibility?.hasMore&&<p className={styles.hint}>Danh sách chưa đầy đủ; chưa cho phép gửi.</p>}
   </fieldset>}
+  {learnerWizard&&wizardStep===1&&<>
+   <label className={styles.upload}>＋ Thêm ảnh minh chứng<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={formLocked||photoLocked||!writeAdmitted||!missionIds.length} onChange={e=>{
+    const incoming=Array.from(e.target.files??[]),valid=incoming.filter(validDiaryPhoto);
+    setPhotos(previous=>[...previous,...valid].slice(0,10));setPhotoMessage(incoming.length!==valid.length?"Chỉ nhận JPEG, PNG hoặc WebP dưới 2 MB mỗi ảnh.":"");e.target.value="";
+   }}/></label>
+   <p className={styles.hint}>Video chưa được hỗ trợ lưu minh chứng.</p>
+   {photos.map((f,i)=><div key={f.name+":"+i} className={styles.photoRow}><span>{f.name}</span><button type="button" disabled={formLocked||photoLocked} onClick={()=>setPhotos(old=>old.filter((_,j)=>j!==i))}>Gỡ</button></div>)}
+   <button className={styles.primary} type="button" disabled={busy||draftStatus.phase==="loading"} onClick={()=>setWizardStep(2)}>Tiếp tục</button>
+  </>}
+  {(!learnerWizard||wizardStep===2)&&<>
   <label className={styles.field}>Ghi chú quan sát
    <textarea rows={3} value={notes} disabled={formLocked} onChange={e=>{setNotes(e.target.value);setDraftDirty(true);}} placeholder="Ghi nhận hoạt động, tương tác và lưu ý của học viên"/>
   </label>
@@ -537,9 +582,12 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
   {interest===1&&<label className={styles.field}>Khó khăn
    <textarea value={difficulty} disabled={formLocked} onChange={e=>{setDifficulty(e.target.value);setDraftDirty(true);}} rows={2}/>
   </label>}
-  <p className={styles.hint}>Ảnh bằng chứng và ghi kết quả MissionResult sẽ được kết nối bằng các writer độc lập; hiện chưa gửi/lưu tệp.</p>
+  {!learnerWizard&&<p className={styles.hint}>Ảnh bằng chứng và ghi kết quả MissionResult sẽ được kết nối bằng các writer độc lập; hiện chưa gửi/lưu tệp.</p>}
+  </>}
+  {learnerWizard&&wizardStep===2&&!missionIds.length&&<p role="status" className={styles.hint}>Cần có nhiệm vụ hợp lệ trước khi lưu Nhật ký.</p>}
+  {photoMessage&&<p role="status" className={styles.hint}>{photoMessage}</p>}
   {showValidation&&errors.length>0&&<ul role="alert" className={styles.errors}>{errors.map(e=><li key={e}>{e}</li>)}</ul>}
-  {permitted&&<section className={styles.reloadPanel} aria-label="Đối soát Nhật ký sau khi tải lại trang">
+  {permitted&&(!learnerWizard||registerTicket.state==="PENDING"||!!receipt||!!runtimeError||draftStatus.phase==="error")&&<section className={styles.reloadPanel} aria-label="Đối soát Nhật ký sau khi tải lại trang">
    <strong>Đối soát Nhật ký đã có</strong>
    <p className={styles.hint}>Sau khi tải lại trang, nhập ID Diary đã ghi nhận và chọn các Mission để kiểm tra trực tiếp trên Core. Chỉ xem, không lưu hoặc retry.</p>
    <fieldset className={styles.missions} disabled={busy||reloadBusy||recovering||!eligibility}>
@@ -599,14 +647,14 @@ export default function DiaryCapturePanel({model,classroom,confirmedSkipClassId,
   </div>}
   {runtimeError&&<p role="alert" className={styles.errors}>{runtimeError}</p>}
   {completionMessage&&<p role="status" aria-live="polite" className={styles.hint}>{completionMessage}</p>}
-  <div className={styles.actions}>
-   <button type="button" className={styles.secondary} disabled={busy} onClick={()=>setShowValidation(true)}>Kiểm tra biểu mẫu</button>
+  {(!learnerWizard||wizardStep===2)&&<div className={styles.actions}>
+   {learnerWizard?<button type="button" className={styles.secondary} disabled={busy} onClick={()=>setWizardStep(1)}>Quay lại</button>:<button type="button" className={styles.secondary} disabled={busy} onClick={()=>setShowValidation(true)}>Kiểm tra biểu mẫu</button>}
    <button type="button" className={styles.primary}
     disabled={!writeAdmitted||busy||!permitted||!eligibility||eligibility.hasMore||!preflight||!missionIds.length||
      draftStatus.phase==="loading"||draftStatus.phase==="closed"||registerTicket.state!=="EMPTY"||
      closeReceipt?.state==="CLOSE_PENDING"}
-    onClick={()=>void submitDiary()} aria-describedby={!writeAdmitted?"tos-diary-admission-message":undefined}>Gửi Nhật ký</button>
-  </div>
+    onClick={()=>void submitDiary()} aria-describedby={!writeAdmitted?"tos-diary-admission-message":undefined}>{learnerWizard?"Lưu nhật ký":"Gửi Nhật ký"}</button>
+  </div>}
   {!writeAdmitted&&<p id="tos-diary-admission-message" className={styles.hint}>Chưa thể gửi Nhật ký ở lớp này.</p>}
  </section>;
 }

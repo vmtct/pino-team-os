@@ -35,4 +35,14 @@
  .primary{border:1px solid var(--tos-color-info-text);background:var(--tos-color-info-text);color:var(--tos-color-surface)}
  .primary:disabled{cursor:not-allowed;opacity:.5}
  @media(max-width:390px){.actions button{flex:1 1 100%}}
+
+ .wizard{display:grid;grid-template-columns:1fr 1fr;gap:var(--tos-space-2)}
+ .wizard span{padding:var(--tos-space-3) var(--tos-space-1);text-align:center;font-size:var(--tos-text-caption);color:var(--tos-color-soft);border-top:3px solid var(--tos-color-border)}
+ .wizard span[aria-current=step]{border-color:var(--tos-color-warning-text);color:var(--tos-color-warning-text);font-weight:var(--tos-weight-strong);background:var(--tos-color-warning-bg);border-radius:0 0 var(--tos-radius-small) var(--tos-radius-small)}
+ .wizardTitle{margin:0;color:var(--tos-color-ink);font-size:var(--tos-text-heading-sm)}
+ .upload{display:grid;gap:var(--tos-space-2);border:1px dashed var(--tos-color-info-text);border-radius:var(--tos-radius-control);padding:var(--tos-space-3);color:var(--tos-color-info-text);font-size:var(--tos-text-caption);min-width:0}
+ .upload{position:relative;text-align:center;min-height:44px;align-items:center;cursor:pointer}.upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.upload:has(input:disabled){opacity:.5;cursor:not-allowed}.upload:focus-within{outline:2px solid var(--tos-color-info-text);outline-offset:2px}
+ .photoRow,.disabledCheck{display:flex;align-items:center;gap:var(--tos-space-2);justify-content:space-between;min-width:0;font-size:var(--tos-text-caption)}
+ .photoRow span{min-width:0;overflow-wrap:anywhere}
+ .panel>.primary,.panel:has(.wizard) .actions .primary{min-height:44px;border-radius:var(--tos-radius-control);font:inherit;font-weight:var(--tos-weight-strong);background:var(--tos-color-classroom-action);color:var(--tos-color-classroom-on-action);border-color:var(--tos-color-classroom-action)}
 }
