@@ -65,3 +65,8 @@ test('reviewed 0254 transition still requires all Core receipt, CI and binding e
  await assert.rejects(qualify(config,live(),'',{...withReview,tree:async s=>({...tree,tree:[...tree.tree,...Object.entries(s===A?old:{...next,'package.json':A}).map(([path,sha])=>({path,type:'blob',sha}))]})}));
  assert.equal(config.vars.CHECKLIST_M3_CORE_VERSION_ID,a);
 });
+test('nightly Core receipt is admissible only with unchanged protected tree',async()=>{
+ const nightly={...evidence,run:async()=>({...cd,event:'schedule'})};
+ assert.equal((await qualify(config,live(),'',nightly)).vars.CHECKLIST_M3_CORE_VERSION_ID,b);
+ await assert.rejects(qualify(config,live(),'',{...nightly,tree:async s=>s===A?tree:{...tree,tree:tree.tree.map(x=>({...x,sha:B}))}}));
+});
