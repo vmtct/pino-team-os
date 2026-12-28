@@ -1,18 +1,22 @@
 "use client";
-import {useLayoutEffect,useRef,useState} from "react";
+import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {AmbientAgent} from "./ambient-house-motion";
-import {eligible,plane,prepareAtlas,pruneTiles,type HouseLook,type TileCache} from "./house-gpu";
+import {eligible,houseTileCount,MAX_HOUSE_TILES,plane,prepareAtlas,pruneTiles,type HouseLook,type TileCache} from "./house-gpu";
 
 const empty = new Set<string>();
 export function useHousePlanes(scope:string,looks:HouseLook[],agents:AmbientAgent[]){
  const back=useRef<HTMLCanvasElement>(null),front=useRef<HTMLCanvasElement>(null);
  const cache=useRef<TileCache>(new Map());
- const selected=looks.filter(l=>eligible(l.frame));
- const signature=JSON.stringify([scope,selected.map(l=>[l.id,l.frame.fingerprint])]);
+ const selected=useMemo(()=>looks.filter(l=>eligible(l.frame)),[looks]);
+ const tileCount=useMemo(()=>houseTileCount(selected),[selected]);
+ const signature=useMemo(()=>JSON.stringify([scope,selected.map(l=>[l.id,l.frame.fingerprint])]),[scope,selected]);
  const [ready,setReady]=useState<{signature:string;ids:Set<string>}|null>(null);
- const motion=useRef({previous:agents,current:agents,at:0});
+ const motion=useRef({previous:agents,current:agents,at:0,intervalMs:50});
  useLayoutEffect(()=>{
-  motion.current={previous:motion.current.current,current:agents,at:performance.now()};
+  const now=performance.now();
+  const prevAt=motion.current.at;
+  const intervalMs=prevAt>0?Math.min(200,Math.max(40,now-prevAt)):50;
+  motion.current={previous:motion.current.current,current:agents,at:now,intervalMs};
  },[agents]);
  useLayoutEffect(()=>{
   const tiles=cache.current;
@@ -20,7 +24,7 @@ export function useHousePlanes(scope:string,looks:HouseLook[],agents:AmbientAgen
  },[scope]);
  useLayoutEffect(()=>{
   const tiles=cache.current;
-  if(!selected.length||!scope||selected.length>64||!back.current||!front.current){
+  if(!selected.length||!scope||tileCount>MAX_HOUSE_TILES||!back.current||!front.current){
    pruneTiles(tiles,new Set());setReady(null);return;
   }
   const ac=new AbortController(),planes:ReturnType<typeof plane>[]=[];
@@ -42,9 +46,10 @@ export function useHousePlanes(scope:string,looks:HouseLook[],agents:AmbientAgen
    function draw(now:number){
     if(ac.signal.aborted)return;
     try{
-     const {previous,current,at}=motion.current;
+     const {previous,current,at,intervalMs}=motion.current;
      pack.blink(now);
-     for(const layer of planes)layer.draw(previous,current,Math.min(1,Math.max(0,(now-at)/50)),pack.slots);
+     const progress=Math.min(1,Math.max(0,(now-at)/intervalMs));
+     for(const layer of planes)layer.draw(previous,current,progress,pack.slots);
      raf=requestAnimationFrame(draw);
     }catch{fail()}
    }

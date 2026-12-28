@@ -174,6 +174,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const presentationGeneration = useRef(0);
   const presentationCenter = useRef("");
   const housePollInFlight = useRef(false);
+  const onboardingPollInFlight = useRef(false);
   const houseSnapshotRefreshedAt = useRef(0);
   const houseGeneration = useRef(0);
   const stageRef = useRef<HTMLElement | null>(null);
@@ -390,7 +391,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       controller = connection;
       const heartbeat = () => {
         window.clearTimeout(timeout);
-        timeout = window.setTimeout(() => connection.abort(), 6000);
+        timeout = window.setTimeout(() => connection.abort(), 20000);
       };
       heartbeat();
       try {
@@ -436,7 +437,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     };
   }, [centerId, pollHouse, apiBase, staffPolicyRef, revoked]);
   const pollOnboardingPreview = useCallback(async () => {
-    if (!centerId || staffPolicyRef) return;
+    if (!centerId || staffPolicyRef || onboardingPollInFlight.current) return;
+    onboardingPollInFlight.current = true;
     try {
       const response = await fetch(`${apiBase}/onboarding-preview?centerId=${encodeURIComponent(centerId)}&t=${Date.now()}`, { cache: "no-store" });
       const json = await response.json() as { data?: OnboardingPreview | null };
@@ -446,6 +448,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       if (next && eligibleTvEvent(policy,"ONBOARDING_CEREMONY",new Date().toISOString(),new Date())) setScenes([]);
     } catch {
       setOnboardingPreview(null);
+    } finally {
+      onboardingPollInFlight.current = false;
     }
   }, [apiBase, centerId, policy, staffPolicyRef]);
 
@@ -774,22 +778,31 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const offers=scopedGiftView?.phase==="CHOICE"?scopedGiftView.offers:null;
   const offerScope=offers&&scopedGiftView?JSON.stringify([centerId,staffPolicyRef,scopedGiftView.visitId,scopedGiftView.selfId]):"";
   const [decoded,setDecoded]=useState<{scope:string;items:readonly DressingItem[]}|null>(null);
+  const [failedOfferScope,setFailedOfferScope]=useState("");
   const mediaReady=!!offers?.length&&decoded?.scope===offerScope&&decoded.items.length===offers.length&&
     offers.every((item,index)=>item.itemId===decoded.items[index].itemId&&item.image.mimeType===decoded.items[index].image.mimeType&&
       item.image.bytesBase64===decoded.items[index].image.bytesBase64);
+  const mediaFailed=!!offerScope&&failedOfferScope===offerScope;
   useEffect(()=>{
-    if(!offers?.length||mediaReady)return;
+    if(!offers?.length||mediaReady||mediaFailed)return;
     let active=true;
     const images=offers.map(({image})=>{
       const img=new Image();
       img.src="data:"+image.mimeType+";base64,"+image.bytesBase64;
       return img;
     });
-    void Promise.all(images.map(img=>img.decode())).then(()=>{
-      if(active)setDecoded({scope:offerScope,items:offers});
-    },()=>{ /* Leave unavailable media out of the transition. */ });
+    void Promise.allSettled(images.map(img=>img.decode())).then((results)=>{
+      if(!active)return;
+      if(results.every(result=>result.status==="fulfilled")){
+        setFailedOfferScope("");
+        setDecoded({scope:offerScope,items:offers});
+      }else{
+        // Fail fast instead of stalling Welcome for LIVE_GIFT_GRACE_MS (10s).
+        setFailedOfferScope(offerScope);
+      }
+    });
     return ()=>{active=false;};
-  },[offers,offerScope,mediaReady]);
+  },[offers,offerScope,mediaReady,mediaFailed]);
   const giftDressing=(!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null;
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
   const houseLooks=tvAvatar.enabled&&connected&&!revoked?ambientActors.flatMap(({id})=>{
@@ -816,7 +829,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       }
     }
     liveDepartureFrames.current=live;
-  });
+  },[tvAvatar,connected,revoked,departureScope,centerId,inside]);
   const liveSceneFrame=scene&&sceneHasMatchingSource?tvAvatar.frame({selfId:scene.pinoriaSelfId,sourceType:scene.sourceType,sourceId:scene.sourceId}):undefined;
   const sceneAvatarFrame=sceneFrame(liveSceneFrame,departureDisplay);
   // Give the display its own bounded preload window. Never restart a running
@@ -835,7 +848,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const waitForCanonicalArrival=waitForReception||waitForWelcomeFrame(canonicalTvSurface,scene?.kind==="arrival",scene?.phase,frameReady);
   const liveArrival=centerGiftSurface&&!!dressingKey;
   const readiness:OfferReadiness=(!giftArrival||!scopedGiftView)?"pending":
-    scopedGiftView.phase==="AMBIENT"?"resolved":scopedGiftView.phase==="HELLO"||!scopedGiftView.offers.length?"empty":mediaReady?"ready":"pending";
+    scopedGiftView.phase==="AMBIENT"?"resolved":scopedGiftView.phase==="HELLO"||!scopedGiftView.offers.length||mediaFailed?"empty":mediaReady?"ready":"pending";
   const latest=useRef<{key:string|null;state:OfferReadiness;singleLiveVisit:boolean}>({key:null,state:"pending",singleLiveVisit:false});
   const singleLiveVisit=!!giftArrival && liveArrival && scenes.length===1;
   useLayoutEffect(()=>{latest.current={key:dressingKey,state:readiness,singleLiveVisit};},[dressingKey,readiness,singleLiveVisit]);
@@ -901,6 +914,8 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     }, duration);
     return () => window.clearTimeout(timer);
   }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival, waitForReception, liveArrival]);
+  const arrivalActorKey = [...new Set([...scenes.filter((queued) => queued.kind === "arrival"&&!(giftAmbient&&nativeGiftReview&&isPinnedGiftScene(nativeGiftReview.admission,queued))).map((queued) => queued.pinoriaSelfId),...(giftDressing?[giftDressing.selfId]:[])])].sort().join("|");
+  const arrivalActorIds = useMemo(() => arrivalActorKey ? arrivalActorKey.split("|") : [], [arrivalActorKey]);
   if (revoked) return <main className={styles.setup} role="alert">TV unavailable</main>;
   if (!centerId) {
     return <main className={styles.setup}>
@@ -915,7 +930,6 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   }
 
   const visualScene = connected && sceneIsCurrent && !waitForCanonicalArrival && !(giftArrival&&(giftAmbient||giftDressing)) && !onboardingPreview && scene && eligibleTvEvent(policy,scene.kind==="arrival"?"ARRIVAL":"DEPARTURE",scene.occurredAt,new Date()) && (scene.phase === "performance" || (scene.kind === "arrival" && scene.phase === "handoff")) ? scene : null;
-  const arrivalActorIds = [...new Set([...scenes.filter((queued) => queued.kind === "arrival"&&!(giftAmbient&&nativeGiftReview&&isPinnedGiftScene(nativeGiftReview.admission,queued))).map((queued) => queued.pinoriaSelfId),...(giftDressing?[giftDressing.selfId]:[])])];
   const departingId = scene?.kind === "departure" && scene.phase === "transition"
     && inside.some((actor) => actor.pinoriaSelfId === scene.pinoriaSelfId && actorHasSource(actor, scene.sourceType, scene.sourceId))
     ? scene.pinoriaSelfId
