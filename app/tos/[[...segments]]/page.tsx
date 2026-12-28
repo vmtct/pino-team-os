@@ -1,3 +1,4 @@
+import {TosVNextShiftLead} from "@/app/components/tos-vnext/TosVNextShiftLead";
 import {guestSessionAvailable} from "@/lib/tos-entry-reads";
 import {selectLessonReviewProof,type LessonReviewEnv} from "@/lib/pap2524-lesson-review-adapter";
 import {privatePilot} from "@/lib/pap2524-lesson-runtime-guard";
@@ -38,6 +39,8 @@ export default async function TosCanonicalPage({params,searchParams}:{
  const pathname="/tos"+(segments?.length?"/"+segments.join("/"):"");
  const query=await searchParams;
  const incoming=new Headers(await headers());
+ // PAP-944 local synthetic-only M1A; exact canonical pathname, no query selector.
+ if(process.env.NODE_ENV==="development" && process.env.PAP938_VNEXT_LOCAL_PREVIEW==="true" && incoming.get("host")==="127.0.0.1:13147" && pathname==="/tos/shift-lead" && Object.keys(query).length===0)return <TosVNextShiftLead centerId="fixture" workDate="2026-12-28" localFixture/>;
  // PAP-2768 exact synthetic Station only. Never activate another TOS app or business runtime.
  if(pathname===PAP2768_STATION_ROUTE&&incoming.get("host")===STUDENT_HOUSE_STAGE_HOST){
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:StudentHouseAdmissionEnv};
