@@ -24,6 +24,7 @@ export const fields=[
  {key:"guest",label:"MyTime Guest",type:"text",icon:"Aa",width:250,...meta,capabilities:base},
  {key:"avatarId",label:"Avatar ID",type:"id",icon:"#",width:280,...meta,capabilities:base},
  {key:"nickname",label:"Nickname",type:"text",icon:"Aa",width:180,...meta,capabilities:base},
+ {key:"plsBalance",label:"Số dư PLS",type:"text",icon:"#",width:140,...meta,capabilities:base},
 ] as const satisfies readonly FieldSchema[];
 export type PersonFields=typeof fields;
 const order=["name","mobile","gender","birthDate","roles","avatarState","identityState","createdAt","createdBy","updatedAt","updatedBy","personId"] as const;
@@ -56,3 +57,10 @@ export const personPreviewSchema = previewRegistry.register({
   extensionId:"ho.people.view-as-preview",approval:viewApproval
  }]}
 });
+
+/** PAP-2170: approved read-only Person PLS review registration; exact admitted fixture only. */
+export const PLS_REVIEW_IDS:readonly string[]=["PAP2170-MOCK-001","PAP2170-MOCK-002","PAP2170-MOCK-003"];
+export const PLS_TAB="pls-logs";
+const plsApproval={jira:"PAP-2170",owner:"PII",designAuthority:"Founder",files:["app/ho/system/people/HoPersonDirectory.tsx","scripts/fixtures/pap2170-person-pls-fixture.tsx","app/ho/system/people/PersonPlsReview.tsx"],tests:["scripts/fixtures/pap2170-person-pls.test.ts","app/ho/system/people/person-pls-stage-admission.test.ts"],reviewBy:"2026-12-22T00:00:00+07:00"} as const;
+export const plsPreviewRegistry=new TddRegistry((a,s)=>s.surface==="HO"&&s.key==="people"&&s.extensionId==="ho.people.pls-m1a"&&a.jira===plsApproval.jira&&a.owner===plsApproval.owner&&a.designAuthority===plsApproval.designAuthority&&JSON.stringify(a.files)===JSON.stringify(plsApproval.files)&&JSON.stringify(a.tests)===JSON.stringify(plsApproval.tests));
+export const personPlsPreviewSchema=plsPreviewRegistry.register({...definition,detail:{...definition.detail,overview:{sections:definition.detail.overview.sections.map(s=>s.id==="pinoria"?{...s,fields:[...s.fields,"plsBalance" as const]}:s)},businessTabs:[{id:PLS_TAB,label:"PLS Logs",kind:"approved-extension",source:{adapter:"pap2170-local-person-pls",permission:READ},extensionId:"ho.people.pls-m1a",approval:plsApproval}]}});
