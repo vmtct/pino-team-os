@@ -46,7 +46,7 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
     const day=new Intl.DateTimeFormat("en-CA",{timeZone:actor.zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const roster=await readReceptionDay(centerId,day,signal);
     const matching=Object.values(roster.activeVisits).filter(v=>v.id===visit&&v.checkedInAt===openedAt);
-    if(matching.length!==1)return;
+    if(matching.length!==1){console.warn("[PinoriaTV:Gift] arrival-desk match count",matching.length);return;}
     profile=matching[0].studentProfileId;
    }
    signal.throwIfAborted();
@@ -64,7 +64,12 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
     }});
    setLive({key,signal,mount:{admission,readLive:port.read}});
   }
-  void mount(visitId,selfId,policyRef).catch(()=>{if(!signal.aborted)setLive(null);});
+  void mount(visitId,selfId,policyRef).catch((error)=>{
+    if(!signal.aborted){
+      console.warn("[PinoriaTV:Gift] mount skipped",error instanceof Error?error.message:"unknown");
+      setLive(null);
+    }
+  });
   return ()=>life.abort();
  },[key,centerId,policyRef,visitId,selfId,openedAt,studentProfileId,sourceType]);
  return key&&live?.key===key&&!live.signal.aborted?live.mount:undefined;

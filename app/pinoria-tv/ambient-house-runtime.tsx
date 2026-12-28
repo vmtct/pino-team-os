@@ -46,27 +46,28 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
   // No mapping is inferred from labels or sample data; empty config safely uses global routing.
   // Stabilize the semantic routing snapshot, not the parent actor-array identity:
   // presence polling can replace actor objects without changing any approved area.
-  const resolvedLaneKey = JSON.stringify(actors.flatMap((actor) => {
+  const resolvedLaneKey = useMemo(() => JSON.stringify(actors.flatMap((actor) => {
     const result = resolveAmbientHouseArea(actor.experience ?? null, GRAPH, areas);
     return result.kind === "AREA" ? [[actor.id, result.laneIds] as const] : [];
-  }).sort(([a], [b]) => a.localeCompare(b)));
+  }).sort(([a], [b]) => a.localeCompare(b))), [actors, GRAPH, areas]);
   const preferredLaneIds = useMemo(
     () => new Map<string, readonly string[]>(JSON.parse(resolvedLaneKey) as [string, string[]][]),
     [resolvedLaneKey],
   );
-  const emergenceKey = JSON.stringify(actors.flatMap((actor) => {
+  const emergenceKey = useMemo(() => JSON.stringify(actors.flatMap((actor) => {
     const resolved = resolveAmbientHouseArea(actor.experience ?? null, GRAPH, areas);
     const assigned = resolved.kind === "AREA" ? emergencePins.filter((pin) => pin.areaId === resolved.areaId) : [];
     const pins = assigned.length ? assigned : emergencePins.filter((pin) => !pin.areaId);
     return [[actor.id, pins
       .map((pin) => ({laneId:pin.laneId,x:pin.x}))] as const];
-  }).sort(([a],[b]) => a.localeCompare(b)));
+  }).sort(([a],[b]) => a.localeCompare(b))), [actors, GRAPH, areas, emergencePins]);
   const preferredEmergencePins = useMemo(() =>
     new Map<string, readonly {laneId:string;x:number}[]>(JSON.parse(emergenceKey) as [string,{laneId:string;x:number}[]][]),
     [emergenceKey]);
   const speedMultipliers = useMemo(() => new Map(actors.map((actor) => [actor.id, resolvePinoriaEffectPresentation(actor.effectKey)?.speedMultiplier ?? 1])), [actors]);
   const departing = useMemo(() => new Set(departingId ? [departingId] : []), [departingId]);
-  const suppressed = new Set(suppressedIds);
+  const suppressedKey = suppressedIds.join("|");
+  const suppressed = useMemo(() => new Set(suppressedKey ? suppressedKey.split("|") : []), [suppressedKey]);
   const frozenKey = JSON.stringify(frozenIds);
   const [agents, setAgents] = useState<AmbientAgent[]>(() => reconcileAmbientAgents([], actors.map((actor) => actor.id), GRAPH, preferredLaneIds, preferredEmergencePins));
   const previousFrame = useRef<number | null>(null);
@@ -90,7 +91,7 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [publishedDialogue, byId, GRAPH, areas, departingId, suppressedIds]);
+  }, [publishedDialogue, byId, GRAPH, areas, departing, suppressed]);
 
   useEffect(() => {
     const desiredIds = idsKey ? idsKey.split("|") : [];
@@ -116,7 +117,12 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
   }, [departing, frozenKey, speedMultipliers, resolvedLaneKey, preferredLaneIds, GRAPH]);
 
   const standard = GRAPH.canvas.width===1920 && GRAPH.canvas.height===1080 && !showText;
-  const planes=useHousePlanes(gpuScope,standard?gpuLooks.filter(({id})=>!departing.has(id)&&!suppressed.has(id)&&!byId.get(id)?.effectKey):[],agents);
+  const gpuLooksForPlanes = useMemo(
+    () => standard ? gpuLooks.filter(({id}) => !departing.has(id) && !suppressed.has(id) && !byId.get(id)?.effectKey) : [],
+    [standard, gpuLooks, departing, suppressed, byId],
+  );
+  const planes=useHousePlanes(gpuScope,gpuLooksForPlanes,agents);
+  const renderNow = showText && dialogues.length ? Date.now() : 0;
   const behind = agents.filter((agent) => agent.depth === "behind");
   const front = agents.filter((agent) => agent.depth === "front");
   const renderAgent = (agent: AmbientAgent) => {
@@ -139,9 +145,9 @@ export function AmbientHouseRuntime({ actors, areas = NO_APPROVED_AREAS, motionG
     return <div key={agent.id} className={styles.agent} style={style} data-pinoria-effect={effect?.key ?? ""} data-effect-speed={effect?.speedMultiplier ?? 1} data-ambient-runtime-character={agent.id} data-ambient-runtime-self={agent.id} data-ambient-runtime-actor-type={actor.actorType} data-suppressed={suppressed.has(agent.id) ? "true" : "false"} data-lane={agent.laneId} data-motion-state={agent.motionState} data-connector={agent.connectorId ?? ""} data-departing={departing.has(agent.id) ? "true" : "false"}>
       {planes.ids.has(agent.id)?<span hidden data-character-state="canonical-self"/>:renderCharacter?renderCharacter(actor,styles.character):<LayeredCharacter className={styles.character} config={actor.config ?? {}} wardRender={actor.wardRender} effectKey={actor.effectKey} effectSurface="HOUSE_MINI" />}
       {showText ? <span>{actor.name}</span> : null}
-      {showText && dialogues.filter((dialogue) => visibleDialogueLine(dialogue, agent.id, Date.now()) !== null).map((dialogue) => (
+      {showText && dialogues.filter((dialogue) => visibleDialogueLine(dialogue, agent.id, renderNow) !== null).map((dialogue) => (
         <span key={`${dialogue.actorA}-${dialogue.actorB}`} role="status" aria-live="off" data-social-dialogue={dialogue.zoneId} style={{ display: "block", maxWidth: 180, padding: "4px 8px", background: "white", borderRadius: 12, color: "#222" }}>
-          {visibleDialogueLine(dialogue, agent.id, Date.now())}
+          {visibleDialogueLine(dialogue, agent.id, renderNow)}
         </span>
       ))}
     </div>;

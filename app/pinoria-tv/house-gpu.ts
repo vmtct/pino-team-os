@@ -6,7 +6,8 @@ type Frame = Pick<AvatarFrameV2,"fingerprint"|"layers">;
 export type HouseLook = {id:string;frame:Frame};
 type Tile = HTMLCanvasElement;
 export type TileCache = Map<string,Tile>;
-const maxTiles = 64;
+export const MAX_HOUSE_TILES = 64;
+const maxTiles = MAX_HOUSE_TILES;
 
 // Keep Wing, Aura and animated media on the shared SVG renderer.
 export function eligible(frame:Frame) {
@@ -19,6 +20,19 @@ export function houseKeys(looks:HouseLook[]){
   open:frame.fingerprint+":open",
   closed:frame.layers.some(l=>l.slot==="FACE"&&l.closeEyeSrc)?frame.fingerprint+":closed":undefined,
  }));
+}
+export function houseTileCount(looks:HouseLook[]){
+ const unique=new Set<string>();
+ for(const {open,closed} of houseKeys(looks)){
+  unique.add(open);
+  if(closed)unique.add(closed);
+ }
+ return unique.size;
+}
+export function buildPrevAgentMap(prev:readonly AmbientAgent[]){
+ const map=new Map<string,AmbientAgent>();
+ for(const agent of prev)map.set(agent.id,agent);
+ return map;
 }
 export function pruneTiles(cache:TileCache,keep:Set<string>){
  for(const [key,tile] of cache)if(!keep.has(key)){
@@ -96,7 +110,9 @@ export function plane(canvas:HTMLCanvasElement,pack:Awaited<ReturnType<typeof pr
  if(!gl)throw Error('WebGL2 unavailable')
  const p=gl.createProgram()!
  for(const [type,source] of [[gl.VERTEX_SHADER,'in vec4 v; out vec2 uv; void main(){gl_Position=vec4(v.x*2.-1.,1.-v.y*2.,0.,1.);uv=v.zw;}'],[gl.FRAGMENT_SHADER,'precision highp float; in vec2 uv; uniform sampler2D tex; out vec4 color; void main(){color=texture(tex,uv);}']] as const){
-  const shader=gl.createShader(type)!;gl.shaderSource(shader,'#version 300 es\n'+source);gl.compileShader(shader);gl.attachShader(p,shader);gl.deleteShader(shader)
+  const shader=gl.createShader(type)!;gl.shaderSource(shader,'#version 300 es\n'+source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){const info=gl.getShaderInfoLog(shader)||'compile failed';gl.deleteShader(shader);throw Error('shader:'+info)}
+  gl.attachShader(p,shader);gl.deleteShader(shader)
  }
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('shader')
  gl.useProgram(p)
@@ -111,9 +127,10 @@ export function plane(canvas:HTMLCanvasElement,pack:Awaited<ReturnType<typeof pr
  const data=new Float32Array(pack.slots.size*24),corners=[0,1,2,2,1,3]
  return {dispose(){gl.deleteProgram(p);gl.deleteBuffer(buf);gl.deleteTexture(texture)},
  draw(prev:AmbientAgent[],next:AmbientAgent[],t:number,slots:Map<string,number>){
+  const prevById=buildPrevAgentMap(prev)
   let written=0
   for(let i=0;i<next.length;i++){
-   const b=next[i],a=prev[i]?.id===b.id?prev[i]:b
+   const b=next[i],a=prevById.get(b.id)??b
    if(!slots.has(b.id))continue
    if((t<.5?a:b).depth!==depth)continue
    const x=(a.x+(b.x-a.x)*t)/1920,y=(a.y+(b.y-a.y)*t)/1080
