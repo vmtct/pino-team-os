@@ -1,3 +1,4 @@
+import { companionPath, companionAllowed } from "./companion-v2-contract";
 import type { JWTVerifyGetKey } from "jose";
 import { BO_HOSTNAME, normalizeHostname } from "./host-boundary";
 import { authorizeHoShell, type HoEnv } from "./ho-auth";
@@ -23,11 +24,12 @@ export async function handleFounderFacadeRequest(
     const url = new URL(request.url);
     const facadePath = "/api/founder/" + path.join("/");
     const tagDefinitionPath = isGlobalTagManagementNamespace(facadePath) || isGlobalTagManagementNamespace(url.pathname);
-    if (tagDefinitionPath) {
+    const companion = companionPath(facadePath) || companionPath(url.pathname);
+    if (companion || tagDefinitionPath) {
       // Defense in depth: decoded route params must match exact canonical ingress.
       if (env.APP_ENV !== "staging" || url.protocol !== "https:" || url.host !== GLOBAL_TAG_HO_HOST ||
           url.username || url.password || url.hash || request.headers.get("host")?.toLowerCase() !== GLOBAL_TAG_HO_HOST ||
-          facadePath !== url.pathname || globalTagDefinitionHostDecision(url.host, url.pathname, request.method) !== "next") {
+          facadePath !== url.pathname || (companion ? !!url.search || !companionAllowed(url.host,url.pathname,request.method) : globalTagDefinitionHostDecision(url.host, url.pathname, request.method) !== "next")) {
         return json({ error: { code: "PLATFORM_NOT_FOUND" } }, 404);
       }
       if (request.method !== "GET" && (request.headers.get("origin") !== "https://" + GLOBAL_TAG_HO_HOST ||
@@ -41,7 +43,7 @@ export async function handleFounderFacadeRequest(
     const contentType = request.headers.get("content-type") ?? "";
     let body: unknown = undefined;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      if (isGlobalTagAssociationCommand(facadePath)) {
+      if (companion || isGlobalTagAssociationCommand(facadePath)) {
         const reader = request.body?.getReader();
         if (!reader) return json({ error: { code: "PLATFORM_INVALID_INPUT" } }, 400);
         const decoder = new TextDecoder();
@@ -52,7 +54,7 @@ export async function handleFounderFacadeRequest(
             const chunk = await reader.read();
             if (chunk.done) break;
             bytes += chunk.value.byteLength;
-            if (bytes > 18000) {
+            if (bytes > (companion ? 512_000 : 18000)) {
               await reader.cancel();
               return json({ error: { code: "PLATFORM_INVALID_INPUT" } }, 413);
             }
@@ -85,7 +87,7 @@ export async function handleFounderFacadeRequest(
       body,
       idempotencyKey: request.headers.get("idempotency-key") ?? undefined,
     };
-    const credential = await teamCredential(request, env, tagDefinitionPath ? "BO" : surface(request), keyResolver);
+    const credential = await teamCredential(request, env, (companion || tagDefinitionPath) ? "BO" : surface(request), keyResolver);
     if (credential.kind !== "password") throw new TeamAuthError(401, "Staff password session is required");
     const result = await callFounderCoreWithStaffPassword(env.PINO_CORE, coreRequest, credential.token);
     return json(result.body, result.status, { "x-request-id": result.requestId });

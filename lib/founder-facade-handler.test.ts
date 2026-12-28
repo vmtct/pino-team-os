@@ -202,3 +202,33 @@ test("PAP-2863 native HO Founder admission must pass before Tag Core command", a
   assert.equal((await handleFounderFacadeRequest(make(),env(binding),parts)).status,201);
   assert.equal(writes,1);
 });
+
+test("PAP-3142 | HO Staging only, exact method, origin, founder and bounded JSON",async()=>{
+  const host="ho.staging.pinohouse.art", root="/api/founder/pinoria/companions/v2/";
+  const {decideHostBoundary}=await import("./host-boundary");
+  const seen:string[]=[];
+  const binding:PinoCoreBinding={async executeWithStaffPassword(request,token){
+    assert.equal(token,"synthetic-founder");
+    seen.push(request.path);
+    return {status:200,body:{data:{}},requestId:"qa"};
+  }};
+  const call=(op:string,method:string,origin="https://"+host,body="{}",e=env(binding))=>{
+    const url="https://"+host+root+op;
+    return handleFounderFacadeRequest(new Request(url,{method,headers:{host,origin,cookie:"pino_staff_password_session=synthetic-founder","content-type":"application/json"},...(method==="GET"?{}:{body})}),e,["pinoria","companions","v2",op]);
+  };
+  for(const op of ["catalog","drafts","preview","publish","owned","grants","hatch"]){
+    const method=op==="catalog"?"GET":"POST";
+    assert.equal(decideHostBoundary(host,root+op,method).action,"next");
+    for(const h of ["bo.staging.pinohouse.art","ho.pinohouse.art","tos.staging.pinohouse.art"])assert.equal(decideHostBoundary(h,root+op,method).action,"not_found");
+    assert.equal((await call(op,method)).status,200);
+    assert.equal(seen.at(-1),"/pinoria/companions/v2/"+op);
+  }
+  assert.equal((await call("catalog","POST")).status,404);
+  assert.equal((await call("drafts","GET")).status,404);
+  assert.equal((await call("drafts","POST","https://foreign.invalid")).status,403);
+  assert.equal((await call("drafts","POST",undefined,"{")).status,400);
+  assert.equal((await call("drafts","POST",undefined," ".repeat(512001))).status,413);
+  assert.equal((await call("drafts","POST",undefined,"{}",{...env(binding),HO_PILOT_FOUNDER_USER_IDS:"no-access"})).status,403);
+  assert.equal((await call("drafts","POST",undefined,"{}",{...env(binding),APP_ENV:"production"})).status,404);
+  assert.equal(seen.length,7);
+});

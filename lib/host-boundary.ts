@@ -1,3 +1,4 @@
+import { companionPath, companionAllowed } from "./companion-v2-contract";
 import {gardenPath,gardenRoute} from "./ho-garden-contract";
 import {globalTagDefinitionHostDecision} from "./global-tag-host-contract";
 import {matchStaffRegistrationEvidencePath} from "./staff-registration-evidence-path";
@@ -54,6 +55,7 @@ export type HostBoundaryDecision =
 
 export function decideHostBoundary(host: string, pathname: string, method = "GET", billingRead = false): HostBoundaryDecision {
   const hostname = normalizeHostname(host);
+  if (companionPath(pathname)) return {action:companionAllowed(host,pathname,method)?"next":"not_found"};
   const globalTag = globalTagDefinitionHostDecision(host, pathname, method);
   if (globalTag) return { action: globalTag };
   const studentHouse=studentHouseIngress(hostname,pathname,method);
