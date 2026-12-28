@@ -1,0 +1,135 @@
+name: PAP-2606 BO read-only candidate Linux preflight
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/pap2606-bo-native-candidate-preflight.yml'
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  verify-candidate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CANDIDATE_SHA: 1be275c786b0f491bc2609b2f2bd060a09a5ef85
+      CANDIDATE_TREE: 6847b3d2cafef742589ba2dd96cc84b34f18ebcb
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Checkout exact approved candidate application source
+        uses: actions/checkout@v4
+        with:
+          ref: 1be275c786b0f491bc2609b2f2bd060a09a5ef85
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Verify exact source and install locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$BASE_SHA" = "$CANDIDATE_SHA"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain)"
+          npm ci
+      - name: Verify generated public bundle reproducibility before full build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pap2606-evidence"
+          node scripts/build-bo-public-views.mjs
+          git status --porcelain=v1 > "$RUNNER_TEMP/pap2606-evidence/generated-status.txt"
+          if ! test -z "$(git status --porcelain)"; then
+            echo "::error::GENERATED_SOURCE_DRIFT"
+            cat "$RUNNER_TEMP/pap2606-evidence/generated-status.txt"
+            git diff --stat
+            file=public/bo-ui-replica/bo-public-views.js
+            if [ "$(git status --porcelain=v1)" = " M $file" ]; then
+              printf "committed_blob=%s\nregenerated_blob=%s\n" "$(git rev-parse "HEAD:$file")" "$(git hash-object "$file")" > "$RUNNER_TEMP/pap2606-evidence/generated-blobs.txt"
+              cat "$RUNNER_TEMP/pap2606-evidence/generated-blobs.txt"
+              sha256sum "$file" > "$RUNNER_TEMP/pap2606-evidence/generated.sha256"
+              cp "$file" "$RUNNER_TEMP/pap2606-evidence/bo-public-views.generated.js"
+            fi
+            exit 1
+          fi
+          echo "GENERATED_SOURCE_REPRODUCIBLE"
+      - name: Build pinned application and verify provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run pino:verify
+          npx --no-install opennextjs-cloudflare build
+          node scripts/pap659-package-provenance.mjs .next .open-next/assets
+          test -s .open-next/worker.js || { echo "::error::MISSING_WORKER"; exit 1; }
+          test -s .open-next/server-functions/default/handler.mjs || { echo "::error::MISSING_SERVER_HANDLER"; exit 1; }
+          cmp .next/pap659-build-provenance.json .open-next/assets/pap659-build-provenance.json || { echo "::error::PROVENANCE_MISMATCH"; exit 1; }
+          git status --porcelain=v1 > "$RUNNER_TEMP/pap2606-evidence/postbuild-status.txt"
+          if ! test -z "$(git status --porcelain)"; then
+            echo "::error::POSTBUILD_SOURCE_DRIFT"; cat "$RUNNER_TEMP/pap2606-evidence/postbuild-status.txt"; git diff --stat; exit 1
+          fi
+          echo "EXACT_SOURCE_AND_PACKAGE_PASS"
+      - name: Generate exact two-route config and perform LOCAL dry-run only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pap2606-evidence"
+          trap 'rm -f .wrangler.pap2606.candidate.json' EXIT
+          node --input-type=commonjs <<'NODE'
+          const fs = require('node:fs'), ts = require('typescript'), assert = require('node:assert/strict'), crypto = require('node:crypto');
+          const src = fs.readFileSync('wrangler.jsonc','utf8');
+          const p = ts.parseConfigFileTextToJson('wrangler.jsonc',src);
+          assert.equal(p.error,undefined);
+          const b = p.config;
+          assert.equal(b.name,'pino-team-os');
+          assert.equal(b.vars.HO_PRODUCTION_ADMISSION,'disabled');
+          assert.equal(b.vars.HO_PRODUCTION_FOUNDER_USER_IDS,'');
+          for(const key of ['APP_ENV','BO_PRODUCTION_NATIVE_READS','BO_UI_ONLY']) assert.equal(b.vars[key],undefined);
+          assert.equal(b.routes,undefined);
+          assert.equal(b.d1_databases,undefined);
+          assert.ok(!Object.keys(b.vars).some(k=>/FIXTURE|STAGE_REVIEW|STAGING_BYPASS|M1_REVIEW/.test(k)));
+          const expected = [
+            ['PINO_CORE','pino-core','FounderControlPlane'],
+            ['PINO_WORKFORCE_CORE','pino-core','WorkforceControlPlane'],
+            ['PINO_BO_CORE','pino-core','BoAccessControlPlane'],
+            ['PINO_STAFF_REGISTRATION_CORE','pino-core','StaffRegistrationControlPlane'],
+            ['PINO_TOS_LEARNING_CORE','pino-core','TosLearningControlPlane'],
+            ['PINO_STAFF_PASSWORD_CORE','pino-core','StaffPasswordControlPlane'],
+            ['PINO_PINORIA_TV_CORE','pino-core','PinoriaTvControlPlane'],
+            ['PINO_TV_RUNTIME_CORE','pino-core','DisplayRuntimeControlPlane'],
+            ['PINO_ACCESS_SYNC','pino-access-evaluator','AccessSyncControlPlane']
+          ];
+          assert.deepEqual(b.services.map(x=>[x.binding,x.service,x.entrypoint]),expected);
+          const c=structuredClone(b);
+          c.vars.APP_ENV='production';
+          c.vars.BO_PRODUCTION_NATIVE_READS='workforce-read-v1';
+          const restored=structuredClone(c);
+          delete restored.vars.APP_ENV; delete restored.vars.BO_PRODUCTION_NATIVE_READS;
+          assert.deepEqual(restored,b);
+          const body=JSON.stringify(c,null,2)+'\n';
+          const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
+          assert.equal(sha(body),'74a7d192660e0efcfa916b61044240bdaa8052138f0331faef3c2557a96711e5');
+          fs.writeFileSync('.wrangler.pap2606.candidate.json',body,{flag:'wx'});
+          const receipt={source:process.env.CANDIDATE_SHA,tree:process.env.CANDIDATE_TREE,scope:'workforce-read-v1',configSha256:sha(body),baselineConfigSha256:sha(src),services:expected.length,ho:'disabled',d1:0,providerMutation:false};
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/pap2606-evidence/config.json',JSON.stringify(receipt,null,2)+'\n');
+          NODE
+          npx --no-install wrangler deploy --dry-run --no-autoconfig --config .wrangler.pap2606.candidate.json --outdir "$RUNNER_TEMP/pap2606-bundle"
+          (cd "$RUNNER_TEMP/pap2606-bundle" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/pap2606-evidence/bundle.sha256"
+          test -s "$RUNNER_TEMP/pap2606-evidence/bundle.sha256"
+          cp .next/pap659-build-provenance.json "$RUNNER_TEMP/pap2606-evidence/build-provenance.json"
+          rm .wrangler.pap2606.candidate.json
+          test -z "$(git status --porcelain)"
+          printf 'LINUX_CANDIDATE_DIAGNOSTIC_PASS source=%s no-provider-mutation\n' "$CANDIDATE_SHA"
+      - name: Retain nonpromoting diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pap2606-bo-native-linux-preflight
+          path: ${{ runner.temp }}/pap2606-evidence/
+          if-no-files-found: error
+          retention-days: 7
