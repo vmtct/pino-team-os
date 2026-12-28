@@ -29,7 +29,7 @@ import {studentHouseIngress,isStudentHouseStagePage} from "./pap2768-student-hou
 import {resolveTosVNextStaticPath,resolveTosClassroomOpeningPath} from "./tos-vnext-pathnames";
 function isScopedTosCanonicalPath(pathname:string):boolean{
  const route=resolveTosVNextStaticPath(pathname);
- return route?.app==="home"||route?.app==="shift"||route?.app==="classroom"||resolveTosClassroomOpeningPath(pathname)!==null;
+ return route?.app==="home"||route?.app==="shift"||route?.app==="classroom"||route?.app==="shift-lead"||resolveTosClassroomOpeningPath(pathname)!==null;
 }
 import {HO_BILLS_API,isHoBillsRequest} from "./ho-bills-contract";
 import { HO_PAGE_PATHS, HO_HOME_PATH } from "./ho-routes";

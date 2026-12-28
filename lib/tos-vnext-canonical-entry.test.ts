@@ -16,6 +16,11 @@ test("PAP-2450 rejects unfinished routes, query-only preview, duplicates and mal
  for(const path of ["/tos/reception/arrivals","/tos/station/tv","/tos/classroom/record","/tos/shift/today/","/tos/shift/%74oday"])assert.equal(resolve(path,{}),null,path);
  for(const query of [{cameraReview:"1"},{centerId:[center,center]},{centerId:"foreign"},{centerId:center,from:"extra-time"},{returnTo:"//evil.example"}])assert.equal(resolve("/tos/shift/today",query),null);
 });
+test("PAP-944 canonical shift-lead requires explicit Center, never query preview",()=>{
+ assert.equal(resolve("/tos/shift-lead",{}) ,null);
+ assert.equal(resolve("/tos/shift-lead",{centerId:center})?.route.app,"shift-lead");
+ assert.equal(resolve("/tos/shift-lead",{centerId:center,review:"1"}),null);
+});
 test("PAP-2450 URL scope is exact and requires existing authorized Center membership",()=>{
  assert.equal(allowed(center,[{id:center}]),true);
  assert.equal(allowed(center,[{id:"other"}]),false);
