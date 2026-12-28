@@ -10,13 +10,14 @@ import { Initials } from "./OpsInitials";
 import { StationLogicalTv } from "./StationLogicalTv";
 import { CenterGift } from "./CenterGift";
 import { StationHouseGift, type StationGiftAdapter } from "./StationHouseGift";
+import { StationGarden } from "./StationGarden";
 import { readStaffStationTvs } from "@/lib/pnr-tv-station-read";
 import type { LogicalTvListItem } from "@/lib/pnr-tv-logical-visibility";
 import {unavailableOpsReadModel,type OpsReadModel} from "@/lib/tos-ops-v4-view-model";
 import ops from "./ops.module.css";
 import desk from "./station.module.css";
 
-type Tab="overview"|"pinoria"|"students"|"devices"|"tv";
+type Tab="overview"|"pinoria"|"garden"|"students"|"devices"|"tv";
 const statusText=(value:string)=>value==="ARRIVED"?"Đang ở PINO":value==="LEFT"?"Đã về":value==="EXPECTED"?"Chưa đến":"Chưa xác minh";
 const statusKind=(value:string)=>value==="ARRIVED"?"ok":value==="LEFT"?"left":"waiting";
 
@@ -75,7 +76,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
  };
  return <StationDesktopFrame desktop={desktop} centerName={centerName} tab={tab} onTab={navigate} onHome={onHome} query={query} onQuery={setQuery}
   onReset={()=>{setQuery("");setStudentId(null);if(live)refresh(n=>n+1)}} notice={notice} localReview={localReview}>
-  {live&&(tab==="overview"||tab==="students")&&<div className={ops.row}>
+  {live&&(tab==="overview"||tab==="garden"||tab==="students")&&<div className={ops.row}>
    {model.loaded&&snapshot?.scope===scope&&snapshot.warning&&<span role="status">{snapshot.warning}</span>}
    {failed?<span role="alert">Chưa tải được dữ liệu trong ngày.</span>:!model.loaded?<span role="status">Đang tải danh sách học viên…</span>:null}
    <TosVNextButton variant="secondary" disabled={!failed&&!model.loaded} onClick={()=>refresh(n=>n+1)}>{failed?"Thử lại":"Làm mới"}</TosVNextButton>
@@ -128,6 +129,7 @@ export function TosVNextStation({onHome,desktop,centerName,centerId,authorizedCe
     </div>
     <div className={ops.callout} data-tos-ops="callout"><strong><FontAwesomeIcon icon={faShieldHalved}/> Thao tác chưa khả dụng</strong><span>Trang bị chỉ được cập nhật sau khi có quyền và xác nhận từ hệ thống.</span></div>
   </>}
+  {tab==="garden"&&<StationGarden centerId={centerId} authorizedCenterIds={authorizedCenterIds} model={model} guests={filtered} selectedStudentId={studentId} onSelectStudent={setStudentId} statusText={statusText} statusKind={statusKind}/>}
   {tab==="students"&&<>
     <section className={ops.panel} data-tos-ops="panel">
       <div className={ops.panelTitle} data-tos-ops="panelTitle"><h3>Danh sách học viên</h3><span>{model.loaded?filtered.length:"—"} học viên · lọc bằng ô tìm kiếm phía trên</span></div>
