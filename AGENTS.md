@@ -133,9 +133,10 @@ Do not make backend/schema/API design decisions solely because they are convenie
 
 ## Staging runtime purity (no silent mocks)
 
-Staging is a live runtime environment with real users operating in Center `QA` (and other Staging Centers).
+Staging includes real users operating in non-`QA` Centers; Center `QA` is the dedicated test Center.
 
 - **Never** silently inject mock/review overlays (`"Bản xem mẫu"`, `"M1 · Dữ liệu mẫu"`, fixture `TosCameraReviewContent`, or ephemeral preview state) onto canonical runtime routes (`/tos/**`, `/bo/**`, including `?centerId=...` deep links).
+- Run synthetic/E2E write tests in Center `QA`, never on real user Centers outside `QA`.
 - Once a feature is wired to real Core APIs on Staging (for example, `UnscheduledCheckInSheet` on `/tos/shift/today`), remove its silent M1/mock fallback from canonical runtime routes immediately.
 - Any remaining prototype or visual-review surface must live on an isolated preview route or require an explicit opt-in query parameter (e.g. `?unscheduledReview=pap2906`) so normal user navigation always gets real runtime behavior and real Core data.
 - Before closing any Staging acceptance task, verify both the bare canonical URL and `?centerId=...` deep links render live runtime UI without mock banners.
