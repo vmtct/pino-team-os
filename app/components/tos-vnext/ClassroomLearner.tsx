@@ -91,12 +91,14 @@ export default function ClassroomLearner({takeRosterDay,model,group,historical=f
    </article>
   </section>}/>
   {(tab===2||editing)&&<section hidden={tab!==2} role="tabpanel" aria-labelledby="learner-tab-2">
+    {!(editing&&writable)&&<>
     <h3>Nhật ký · {model.today.split("-").reverse().join("/")}</h3>
     {(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)!=="LOADED"?<p role="status">Chưa tải được nhật ký buổi này.</p>:diaries.length?diaries.map(d=><article key={d.id}>
      <h3>{d.status==="CLOSED"?"Đã đóng":"Đã ghi nhận"}</h3><p>{d.notes||"Chưa có nhận xét."}</p>
      {d.difficulty&&<p>{d.difficulty}</p>}
      {d.missions.map(m=><p key={m.id}>{m.name}</p>)}
     </article>):<p role="status">Buổi này chưa có nhật ký.</p>}
+    </>}
     {!diaryEditor&&initialStudent&&!diaries.length&&<p>Chế độ nhiệm vụ chỉ cho xem nhật ký. Mở lớp theo quy trình để ghi nhật ký.</p>}
     {diaryEditor&&!historical&&!diaries.length&&(model.diaryOccurrenceReadState?.[group.id]??model.diaryReadState)==="LOADED"&&(editing?diaryEditor:<AppButton variant="secondary" onClick={()=>edit(true)}>Ghi nhật ký</AppButton>)}
   </section>}
