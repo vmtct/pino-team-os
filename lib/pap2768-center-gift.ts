@@ -21,7 +21,7 @@ export function giftSubject(inside:readonly Learner[], scene:NativeTvSceneScope|
 }
 export const giftChannel=(centerId:string)=>"pino-station-gift-"+centerId;
 
-export const STICKY_GIFT_TTL_MS=60_000;
+export const STICKY_GIFT_TTL_MS=30_000;
 export type StickyGiftHint=Readonly<{
  center:string;
  visit:string;
