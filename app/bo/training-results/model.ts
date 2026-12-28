@@ -3,16 +3,16 @@ import type {BoField,BoRecord} from "@/lib/bo-registration";
 
 type Attempt={at:number;passed:boolean;score:number}
 type Progress={staff:string;code:string;day:number;pos:number;testing:boolean;attempts:Attempt[]}
-export type Data={staff:{staff:string;name:string}[];modules:{code:string;title:string;total:number}[];results:Progress[]}
+export type Data={staff:{staff:string;name:string}[];modules:{trainingTag?:{key:'tr'|'se'}|null;code:string;title:string;total:number}[];results:Progress[]}
 export const states=['Chưa học','Đang học','Chờ thi','Chưa đạt','Đã đạt','Đang thi']
 export function project(data:Data){
  const lookup=new Map(data.results.map(p=>[p.staff+'~'+p.code,p]))
- return data.staff.flatMap(({staff,name})=>data.modules.map(({code,title,total})=>{
+ return data.staff.flatMap(({staff,name})=>data.modules.map(({code,title,total,trainingTag})=>{
  const id=staff+'~'+code,p=lookup.get(id),pos=p?.pos??0,day=p?.day??null,attempts=p?.attempts??[]
  const scores=attempts.map(a=>a.score),latest=scores.at(-1)
  const status=attempts.some(a=>a.passed)?4:p?.testing?5:scores.length?3:pos===total?2:p?1:0
  const row:BoRecord={id,name,code,progress:pos/total,status:states[status],latest:latest??null,attempts:scores.length,day}
- return {staff,name,code,title,total,pos,day,attempts,scores,status,latest,best:scores.length?Math.max(...scores):undefined,row}
+ return {trainingTag,staff,name,code,title,total,pos,day,attempts,scores,status,latest,best:scores.length?Math.max(...scores):undefined,row}
  }))
 }
 export type Course=ReturnType<typeof project>[number]

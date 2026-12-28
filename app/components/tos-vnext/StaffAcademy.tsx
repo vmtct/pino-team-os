@@ -3,7 +3,7 @@ import {useEffect,useEffectEvent,useRef,useState} from "react";
 import {AppButton,AppSectionHeading,AppSheet} from "../tos-ds";
 import css from "./training.module.css";
 import ui from "./StaffAcademy.module.css";
-type Card={code:string;title:string;summary:string;pos:number;total:number;passed?:boolean;testing?:boolean;version:string};
+type Card={trainingTag?:{key:'tr'|'se'}|null;code:string;title:string;summary:string;pos:number;total:number;passed?:boolean;testing?:boolean;version:string};
 type State=Card&{rev:number;started:boolean;testMinutes:number;passingScore:number;
  slide:null|{id:string;kind:string;title:string;body:string;ask:boolean;correct:boolean;choices:string[];message:string;wait:number};
  exam:null|{id:string;remaining:number;questions:{prompt:string;choices:string[]}[];answers:(number|null)[]};
@@ -17,7 +17,7 @@ async function request<T>(centerId:string,code?:string,body?:Record<string,unkno
 }
 const message=(e:unknown)=>e instanceof Error?e.message:"Vui lòng thử lại.";
 export function StaffAcademy({centerId}:{centerId:string}){
- const [cards,setCards]=useState<Card[]>([]),[s,set]=useState<State|null>(null),[busy,lock]=useState(false),[error,fail]=useState(""),[refresh,reload]=useState(0);
+ const [method,M]=useState(""); const [cards,setCards]=useState<Card[]>([]),[s,set]=useState<State|null>(null),[busy,lock]=useState(false),[error,fail]=useState(""),[refresh,reload]=useState(0);
  const [end,deadline]=useState(0),[tick,time]=useState(0),[index,choose]=useState(0),[question,ask]=useState(false),[text,write]=useState(""),[note,notify]=useState(""),[confirm,confirmExam]=useState(false);
  const active=useRef(false),last=useRef(""),feedbackKey=useRef(""),panel=useRef<HTMLElement>(null);
  useEffect(()=>{let live=true;if(centerId)request<Card[]>(centerId).then(x=>{if(live)setCards(x)}).catch(e=>{if(live)fail(message(e))});return()=>{live=false}},[centerId,refresh]);
@@ -61,8 +61,8 @@ export function StaffAcademy({centerId}:{centerId:string}){
  return <section ref={panel} className={ui.academy} aria-label="Học viện PINO">
  <AppSectionHeading title="Học viện PINO" meta={s?s.code:"Đào tạo nhân viên"}/>
  {error&&<div role="alert">{error} <button type="button" onClick={()=>{fail("");if(s)void run(s.code);else reload(n=>n+1)}}>Tải lại</button></div>}
- {!s&&cards.map(c=><button className={css.courseRow} type="button" key={c.code} disabled={busy} onClick={()=>void run(c.code)}>
- <span className={css.courseText}><strong>{c.code} · {c.title}</strong><small>{c.pos}/{c.total} bước</small></span>
+ {!s&&<select aria-label="Hình thức học" value={method} onChange={e=>M(e.target.value)}><option value="">Tất cả hình thức</option><option value="tr">TR · Có trainer</option><option value="se">SE · Tự học</option><option value="none">Chưa phân loại</option></select>}{!s&&method&&cards.length>0&&!cards.some(c=>(c.trainingTag?.key??"none")===method)&&<p>Chưa có bài học phù hợp.</p>}{!s&&cards.filter(c=>!method||(c.trainingTag?.key??"none")===method).map(c=><button className={css.courseRow} type="button" key={c.code} disabled={busy} onClick={()=>void run(c.code)}>
+ <span className={css.courseText}><strong>{c.trainingTag&&c.trainingTag.key.toUpperCase()+" · "}{c.code} · {c.title}</strong><small>{c.pos}/{c.total} bước</small></span>
  <span className={css.courseState}>{c.testing?"Tiếp tục thi":c.passed?"Đã đạt":c.pos===c.total?"Thi":c.pos?"Học tiếp":"Bắt đầu"}</span></button>)}
  {s&&<>
  <div className={ui.row}><button type="button" disabled={busy} onClick={back}>‹ Danh mục</button><small>{exam?"Đang thi":s.pos+" / "+s.total}</small></div>

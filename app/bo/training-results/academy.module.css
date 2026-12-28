@@ -1,8 +1,8 @@
-.filters { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(144px,auto) auto; gap:10px; max-width:980px }
+.filters { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) repeat(2,minmax(135px,auto)) auto; gap:10px; max-width:980px }
 .unit { display:grid; grid-template-columns:minmax(0,1fr); min-width:0 }
 .course { display:grid; gap:8px; max-width:620px }
 .history { display:grid; gap:12px; min-width:0; width:100% }
 .progress { width:100%; height:7px }
-@media (max-width:760px) {
+@media (max-width:920px) {
  .filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px }
 }
