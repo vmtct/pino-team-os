@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 35
     env:
       EXPECTED_CORE: ${{ inputs.expected_core }}
+      SCHEDULE_CRON: ${{ github.event.schedule }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
       SHA: ${{ inputs.source_sha || github.sha }}
       ACCOUNT: 952c3c8a236f8e4cbcf6ee10b86ad70c
       WORKER: pino-team-os-staging
@@ -265,6 +267,7 @@ jobs:
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
+          node scripts/nightly-staging-admission.mjs
           deploy_attempted=1
           npx wrangler deploy -c .wrangler.guarded-staging.generated.json --tag "team-cd-${SHA:0:12}" --message "$message" --outdir "$RUNNER_TEMP/team-output"
           # PAP-1472: same validated 100%-serving readback is archived in after.json.
