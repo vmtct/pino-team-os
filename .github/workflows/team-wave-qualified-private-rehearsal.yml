@@ -1,5 +1,5 @@
 name: Team wave qualified private rehearsal
-run-name: "${{ github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 Greenfield protected credential review' && format('Team M12 Greenfield protected credential review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 Greenfield protected source review' && format('Team M12 Greenfield protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 protected source review' && format('Team M12 protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && format('Team wave qualified private rehearsal #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave qualified private rehearsal' }}"
+run-name: "${{ github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 Greenfield protected disposable cohort' && format('Team M12 Greenfield protected disposable cohort #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 Greenfield protected credential review' && format('Team M12 Greenfield protected credential review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 Greenfield protected source review' && format('Team M12 Greenfield protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && github.event.issue.title == 'Team M12 protected source review' && format('Team M12 protected source review #{0} @ {1}', github.event.issue.number, github.sha) || github.event.issue.user.login == 'vmtct' && format('Team wave qualified private rehearsal #{0} @ {1}', github.event.issue.number, github.sha) || 'IGNORED Team wave qualified private rehearsal' }}"
 on:
   issues:
     types: [opened]
@@ -82,6 +82,66 @@ jobs:
           PINO_M12_DISPOSABLE_CLEANUP_TOKEN: ${{ secrets.PINO_M12_DISPOSABLE_CLEANUP_TOKEN }}
           PINO_M12_ACCOUNT_POLICY_READER_TOKEN: ${{ secrets.PINO_M12_ACCOUNT_POLICY_READER_TOKEN }}
         run: node scripts/team-m12-greenfield-protected-credential-review.mjs
+
+
+  m12-greenfield-disposable-cohort:
+    if: github.event.issue.title == 'Team M12 Greenfield protected disposable cohort' && github.event.issue.user.login == 'vmtct' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    concurrency:
+      group: pino-team-production
+      cancel-in-progress: false
+    environment: g5-team-private-rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - name: Prepare exact locked Team and Core dependencies without Cloudflare credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --no-audit --no-fund
+          core="$RUNNER_TEMP/pap2724-core-exact"
+          test ! -e "$core"
+          git init -q "$core"
+          git -C "$core" fetch --no-tags --depth=1 https://github.com/vmtct/pino-core.git 63eaab0c0c613908047c197d00ff9e6414d5ce5b
+          git -C "$core" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$core" rev-parse HEAD)" = 63eaab0c0c613908047c197d00ff9e6414d5ce5b
+          test "$(git -C "$core" rev-parse 'HEAD^{tree}')" = ad34efc0cb1f1edd79b4416fabfffb9bbd65814a
+          test "$(sha256sum "$core/package-lock.json" | cut -d' ' -f1)" = b501934c10423c424222459f93cd5823188f0a921f424fc43d6f1a25a5d58a11
+          (cd "$core" && npm ci --no-audit --no-fund)
+          test -z "$(git status --porcelain)"
+          test -z "$(git -C "$core" status --porcelain)"
+      - name: Prepare run plan, require exact Founder decision and execute bounded disposable cohort
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_RELEASE_GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
+          PINO_M12_PROTECTED_ENVIRONMENT: g5-team-private-rehearsal
+          PINO_M12_DISPOSABLE_READER_TOKEN: ${{ secrets.PINO_M12_DISPOSABLE_READER_TOKEN }}
+          PINO_M12_DISPOSABLE_WRITER_TOKEN: ${{ secrets.PINO_M12_DISPOSABLE_WRITER_TOKEN }}
+          PINO_M12_DISPOSABLE_CLEANUP_TOKEN: ${{ secrets.PINO_M12_DISPOSABLE_CLEANUP_TOKEN }}
+          PINO_M12_ACCOUNT_POLICY_READER_TOKEN: ${{ secrets.PINO_M12_ACCOUNT_POLICY_READER_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PINO_M12_DISPOSABLE_WRITER_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: node scripts/team-m12-greenfield-hosted-entry.mjs
+      - name: Retain sanitized preparation and terminal receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m12-greenfield-disposable-receipts
+          path: ${{ runner.temp }}/pap2724-greenfield-hosted-receipts/*.json
+          if-no-files-found: warn
+          retention-days: 7
 
 
   rehearsal:
