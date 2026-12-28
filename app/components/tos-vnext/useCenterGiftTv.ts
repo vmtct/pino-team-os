@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import type {PresenceActor} from "@/app/pinoria-tv/presence-contract";
 import type {WorkforceContext} from "@/lib/workforce-api";
-import {giftChannel,giftSubject} from "@/lib/pap2768-center-gift";
+import {giftChannel,giftSubject,resolveStickyGiftHint,type StickyGiftHint} from "@/lib/pap2768-center-gift";
 import {readReceptionDay} from "@/lib/tos-reception-day-api";
 import {STUDENT_HOUSE_STAGE_HOST} from "@/lib/pap2768-student-house-stage-contract";
 import {createLiveGiftTvPort} from "@/lib/pap2768-student-house-live-tv-port";
@@ -19,9 +19,20 @@ async function viewer(centerId:string,signal:AbortSignal){
 
 export function useCenterGiftTv(centerId:string,policyRef:string|undefined,inside:readonly PresenceActor[],scene:NativeTvSceneScope|null,enabled:boolean){
  const [hint,setHint]=useState<{center:string;visit:string}|null>(null);
+ const [sticky,setSticky]=useState<StickyGiftHint|null>(null);
  const [live,setLive]=useState<{key:string;signal:AbortSignal;mount:NativeLiveGiftTvMount}|null>(null);
  const active=enabled&&!!centerId&&policyRef==="tvp2-house-ambient-"+centerId&&
   typeof window!=="undefined"&&window.location.origin==="https://"+STUDENT_HOUSE_STAGE_HOST;
+ useEffect(()=>{
+  if(!active){setSticky(null);return;}
+  setSticky(current=>resolveStickyGiftHint(current,centerId,inside,scene,Date.now()));
+ },[active,centerId,inside,scene]);
+ useEffect(()=>{
+  if(!active||!sticky)return;
+  const remaining=Math.max(0,sticky.expiresAt-Date.now());
+  const timer=setTimeout(()=>setSticky(current=>current?.visit===sticky.visit&&current.expiresAt===sticky.expiresAt?null:current),remaining);
+  return ()=>clearTimeout(timer);
+ },[active,sticky]);
  useEffect(()=>{
   if(!active||typeof BroadcastChannel==="undefined")return;
   const channel=new BroadcastChannel(giftChannel(centerId));
@@ -33,7 +44,8 @@ export function useCenterGiftTv(centerId:string,policyRef:string|undefined,insid
   };
   return ()=>{clearTimeout(timer);channel.close();};
  },[active,centerId]);
- const subject=active?giftSubject(inside,scene,hint?.center===centerId?hint.visit:null):null;
+ const effectiveHint=(hint?.center===centerId?hint.visit:null)??(sticky?.center===centerId?sticky.visit:null);
+ const subject=active?giftSubject(inside,scene,effectiveHint):null;
  const {selfId,visitId,openedAt,studentProfileId,sourceType}=subject??{};
  const key=subject?JSON.stringify([centerId,policyRef,selfId,visitId,openedAt,studentProfileId,sourceType]):"";
  useEffect(()=>{
