@@ -130,7 +130,8 @@ test("Missing admission never opens a preview-only camera or posts attendance",(
  const shift=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
  assert.doesNotMatch(shift,/FrontCameraEvidenceContent/);
  assert.ok(shift.includes("!current&&!runtimeCameraAdmission&&currentAssignment"));
- assert.ok(shift.includes("staleAfterClose||!runtimeCameraAdmission||!currentAssignment"));
+ assert.ok(shift.includes("recentlyClosed:staleAfterClose,cameraReady:!!runtimeCameraAdmission,assignmentReady:!!currentAssignment"));
+ assert.ok(shift.includes('gate={shiftActionGate('));
  const retry=shift.slice(shift.indexOf("function ShiftVerificationRetry"),shift.indexOf("function TosVNextShiftBody"));
  assert.ok(retry.includes('window.location.assign("/tos/shift/today?centerId="+encodeURIComponent(centerId))'));
  assert.doesNotMatch(retry,/workforceApi|fetch\(|getUserMedia/);
