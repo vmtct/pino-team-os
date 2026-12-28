@@ -14,7 +14,7 @@ const styles=Object.fromEntries(["openPanel","step","photoPicker","openPreview",
 const noop=()=>{};
 const props={styles,slot:(value:string|undefined|null)=>value??"",sample:false,admitted:true,busy:false,overCapacity:false,error:"",onTick:noop,onPhoto:noop,onConfirm:noop,onCancel:noop};
 function render(rows:readonly ChecklistOpeningFormRow[],patch:Partial<typeof props>={}){return renderToStaticMarkup(createElement(ChecklistOpeningForm,{...props,...patch,rows}));}
-const confirmDisabled=(html:string)=>/<button[^>]*data-tos-slot="primaryButtonWide"[^>]*disabled=""/.test(html);
+const confirmDisabled=(html:string)=>/<button[^>]*data-tos-slot="primaryButtonWide"[^>]*aria-disabled="true"/.test(html);
 test("PAP-2439 controlled form preserves native Checklist slots and one sample vs runtime renderer",()=>{
  const draft=syncChecklistDraft(null,scope,snapshot),rows=checklistDraftView(draft).rows;
  const sample=render(rows,{sample:true}),runtime=render(rows);
@@ -22,14 +22,14 @@ test("PAP-2439 controlled form preserves native Checklist slots and one sample v
   assert.match(html,/data-tos-slot="openPanel"/);assert.match(html,/aria-label="Bàn học"/);assert.match(html,/aria-label="Ảnh Học cụ"/);
   assert.match(html,/Bắt buộc có ảnh riêng/);assert.match(html,/0\/2 yêu cầu đã hoàn thành/);
   assert.equal((html.match(/type="file"/g)??[]).length,1);assert.equal((html.match(/type="checkbox"/g)??[]).length,2);
-  assert.equal(confirmDisabled(html),true);
+  assert.equal(confirmDisabled(html),true);assert.doesNotMatch(html,/<button[^>]*data-tos-slot="primaryButtonWide"[^>]*\sdisabled=""/);
  }
  assert.match(sample,/Dữ liệu mẫu, không gửi hệ thống/);assert.doesNotMatch(runtime,/Dữ liệu mẫu/);
  const adapter=readFileSync("app/components/tos-vnext/ClassOpeningChecklistPanel.tsx","utf8");
  assert.match(adapter,/<ChecklistOpeningForm styles=\{styles\} slot=\{slot\} rows=\{rows\} sample admitted/);
  assert.doesNotMatch(adapter,/data-tos-slot=\{slot\(styles.openPanel\)\}/);
 });
-test("PAP-2439 actual draft controls remain disabled for pending, denial, busy, capacity and invalid photo",()=>{
+test("PAP-2439 actual draft controls remain logically blocked but clickable for pending, denial, busy, capacity and invalid photo",()=>{
  let draft=syncChecklistDraft(null,scope,snapshot);
  for(const item of requirements)draft=tickChecklistItem(draft,item.itemId,true);
  const pending=beginChecklistPhoto(draft,id(4));
@@ -42,7 +42,7 @@ test("PAP-2439 actual draft controls remain disabled for pending, denial, busy, 
  const rows=checklistDraftView(ready).rows,html=render(rows);
  assert.match(html,/2\/2 yêu cầu đã hoàn thành/);assert.match(html,/alt="Ảnh Học cụ"/);assert.equal(confirmDisabled(html),false);
  for(const patch of [{admitted:false},{busy:true},{overCapacity:true}])assert.equal(confirmDisabled(render(rows,patch)),true);
- assert.match(render(rows,{busy:true}),/<button[^>]*data-tos-slot="cancel"[^>]*disabled=""/);
+ assert.match(render(rows,{busy:true}),/<button[^>]*data-tos-slot="cancel"[^>]*aria-disabled="true"/);
  assert.match(render(rows,{overCapacity:true}),/10 MB/);
 });
 test("PAP-2439 empty admitted requirement list is a real empty form without camera, not an unauthorized shortcut",()=>{

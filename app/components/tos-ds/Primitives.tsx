@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useRef,type ReactNode,type HTMLAttributes,type ButtonHTMLAttributes} from "react";
 import ui from "./primitives.module.css";
+import {TosIntentButton} from "./TosActionFeedback";
+import type {TosActionGate} from "@/lib/tos-action-intent";
 
 function useModalIsolation(ref:React.RefObject<HTMLElement|null>){
  useEffect(()=>{
@@ -69,9 +71,10 @@ export function AppToast({message,children,className,...props}:HTMLAttributes<HT
 }
 
 export type TosButtonVariant="primary"|"secondary"|"quiet"|"destructive";
-export function AppButton({variant="primary",children,className,...props}:
- ButtonHTMLAttributes<HTMLButtonElement>&{variant?:TosButtonVariant}){
+export function AppButton({variant="primary",children,className,actionCode,gate,...props}:
+ ButtonHTMLAttributes<HTMLButtonElement>&{variant?:TosButtonVariant;actionCode?:string;gate?:TosActionGate}){
  const v=variant==="primary"?ui.button:variant==="secondary"?ui.buttonSecondary:variant==="quiet"?ui.buttonQuiet:ui.buttonDestructive;
+ if(actionCode)return <TosIntentButton {...props} actionCode={actionCode} gate={gate} className={[v,className].filter(Boolean).join(" ")} data-tos-shared="button">{children}</TosIntentButton>;
  return <button {...props} type={props.type??"button"} className={[v,className].filter(Boolean).join(" ")} data-tos-shared="button">{children}</button>
 }
 export type TosStatusKind="neutral"|"success"|"warning"|"danger"|"info";

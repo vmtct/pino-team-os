@@ -258,7 +258,7 @@ export function ReceptionHouseCheckIn({ expectedLearner, centerId, loadRecentLea
         ? <><TosVNextStatus>Đang ở House</TosVNextStatus>
           <p className={styles.hint}>Đã đến lúc {new Date(selected.openVisit.checkedInAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}. Không tạo thêm StudentVisit.</p></>
         : <><p className={styles.help}>Chỉ xác nhận khi học viên đã có mặt tại quầy.</p>
-          <TosVNextButton type="button" onClick={() => void checkIn()} disabled={submitting || loading || guestSubmitting}>
+          <TosVNextButton type="button" actionCode="LEARNER_CHECK_IN" onClick={() => void checkIn()} gate={submitting||guestSubmitting?{code:"ACTION_PENDING",message:"Giao dịch trước đang được xác minh. Vui lòng chờ."}:loading?{code:"LEARNER_LOADING",message:"Đang xác minh thông tin học viên. Vui lòng chờ."}:!centerId?{code:"CENTER_UNAVAILABLE",message:"Chưa xác minh được cơ sở. Hãy tải lại."}:undefined}>
             {submitting ? "Đang xác nhận…" : "Xác nhận đã đến"}
           </TosVNextButton></>}
     </div>}
@@ -269,13 +269,13 @@ export function ReceptionHouseCheckIn({ expectedLearner, centerId, loadRecentLea
     {guestEnabled&&journalPending&&<div className={styles.confirm} aria-label="Đối soát giao dịch khách">
       <div className={styles.selected}><span>Giao dịch chưa xác minh</span><strong>{journalPending.command.action==="CHECK_IN"?"Khách đến":"Khách ra về"}</strong></div>
       <p role="status" className={styles.hint}>{canRecoverGuest?"Thử lại đúng giao dịch đã lưu, kể cả khi khách không còn trong danh sách.":"Chuyển về đúng cơ sở và xác minh tài khoản để đối soát."}</p>
-      <TosVNextButton type="button" onClick={()=>void transitionGuest(true)} disabled={!canRecoverGuest||guestSubmitting||submitting}>{guestSubmitting?"Đang đối soát…":"Đối soát giao dịch trước"}</TosVNextButton>
+      <TosVNextButton type="button" actionCode="GUEST_RECONCILE" onClick={()=>void transitionGuest(true)} gate={guestSubmitting||submitting?{code:"ACTION_PENDING",message:"Giao dịch đang được xác minh. Vui lòng chờ."}:!canRecoverGuest?{code:"GUEST_RECOVERY_SCOPE_INVALID",message:"Chuyển về đúng cơ sở và xác minh tài khoản để đối soát."}:undefined}>{guestSubmitting?"Đang đối soát…":"Đối soát giao dịch trước"}</TosVNextButton>
     </div>}
     {selectedGuest&&!journalPending&&<div className={styles.confirm}>
       <div className={styles.selected}><span>Khách được chọn</span><strong>{selectedGuest.displayName}</strong></div>
       {selectedGuest.openVisit?<TosVNextStatus>Đang ở House</TosVNextStatus>:null}
       {selectedGuest.allowedAction!==null?<><p className={styles.help}>{selectedGuest.allowedAction==="CHECK_OUT"?"Chỉ xác nhận khi đã xác minh khách trưởng thành ra về.":"Chỉ xác nhận khi khách đã có mặt tại quầy."}</p>
-        <TosVNextButton type="button" onClick={()=>void transitionGuest()} disabled={guestSubmitting||submitting||guestLoading||guestJournalBlocked}>
+        <TosVNextButton type="button" actionCode={selectedGuest.allowedAction==="CHECK_OUT"?"GUEST_CHECK_OUT":"GUEST_CHECK_IN"} onClick={()=>void transitionGuest()} gate={guestSubmitting||submitting?{code:"ACTION_PENDING",message:"Giao dịch đang được xác minh. Vui lòng chờ."}:guestLoading?{code:"GUEST_LOADING",message:"Đang xác minh thông tin khách. Vui lòng chờ."}:guestJournalBlocked?{code:"GUEST_RECONCILIATION_REQUIRED",message:"Hãy đối soát giao dịch trước khi thực hiện giao dịch mới."}:undefined}>
           {guestSubmitting?"Đang xác nhận…":selectedGuest.allowedAction==="CHECK_OUT"?"Xác nhận khách ra về":"Xác nhận khách đã đến"}
         </TosVNextButton></>:<p className={styles.help}>Tài khoản chưa có quyền thao tác khách tại trung tâm này.</p>}
     </div>}

@@ -40,3 +40,5 @@
 .fieldError{font-size:var(--tos-text-secondary);color:var(--tos-color-danger-text)}}
 
 @layer tos.controls{:global([data-tone="classroom"]) .button{background:var(--tos-color-classroom-action);color:var(--tos-color-classroom-on-action)}}
+
+.actionFeedbackIdle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
