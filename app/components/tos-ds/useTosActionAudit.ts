@@ -21,14 +21,16 @@ export function useTosActionAudit(actorId:string|undefined,centerId:string|undef
  useEffect(()=>{
   if(!enabled||!actorId||!centerId||window.location.origin!=="https://tos.staging.pinohouse.art")return;
   let storage:Storage|null=null;
-  try{storage=window.sessionStorage}catch{/* Memory fallback. */}
+  try{storage=window.localStorage}catch{/* Memory fallback. */}
   const queue=new TosAuditQueue({actorId,centerId},storage,send);
   queueRef.current={queue,actorId,centerId};
   const flush=()=>{void queue.flush()};
   const tick=window.setInterval(flush,3000);
   window.addEventListener("online",flush);
+  const changed=(event:StorageEvent)=>{if(event.storageArea===storage&&event.key?.startsWith(queue.key))flush()};
+  window.addEventListener("storage",changed);
   flush();
-  return()=>{queue.stop();queueRef.current=null;window.clearInterval(tick);window.removeEventListener("online",flush)}
+  return()=>{queue.stop();queueRef.current=null;window.clearInterval(tick);window.removeEventListener("online",flush);window.removeEventListener("storage",changed)}
  },[actorId,centerId,enabled]);
  return useCallback((event:TosActionIntent)=>{
   if(!enabled||!actorId||!centerId||window.location.origin!=="https://tos.staging.pinohouse.art")return;
