@@ -2,6 +2,10 @@
 import type {LeadM1Record} from "./lead-household-presentation";
 export * from "./lead-household-presentation";
 export const LEAD_M1_FIXTURE: LeadM1Record = {
+  conversations: [
+    { label:"Zalo · Cần Thơ", routingId:"pzl_demo", refId:"pzl_u_demo_01", state:"ready" },
+    { label:"Facebook", routingId:"fb_demo", refId:"demo_02", state:"disabled" },
+  ],
   id: "LEAD-MOCK-001", fixture: true, contactName: "Nguyễn Thị Minh Anh", phone: "0900000000", lifecycle: "ACTIVE",
   members: [
     { id: "MEM-MOCK-001", name: "Nguyễn Thị Minh Anh", age: 35, gender: "Nữ", roles: ["PARENT"], primaryContact: true },

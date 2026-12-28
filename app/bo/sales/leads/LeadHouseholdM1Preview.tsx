@@ -1,4 +1,5 @@
 "use client";
+import { conversationUrl } from "./lead-household-presentation";
 import {ManualIntakeDefinitiveRejection,parseManualIntake,type ManualIntakeInput,type ManualIntakeCenter,type ManualIntakeReceipt,type createLeadManualIntakeApi} from "@/lib/bo-lead-manual-intake-api";
 import type {LeadRecoveryJournal} from "./lead-recovery-journal";
 import type {createLeadIntentApi,IntentAction} from "@/lib/bo-lead-intent-api";
@@ -385,11 +386,26 @@ function ManualIntakeDrawer({api,locked,busy,canRecover,notice,onClose,onSubmit,
  {notice?<p role="status">{notice}</p>:null}
  </div></BoDrawer>;
 }
+function conversationProperties(record: LeadM1Record) {
+  const items = record.conversations;
+  if (!items) return [];
+  if (!items.length) return [{key:"conversations", label:"Pancake", value:"Chưa có hội thoại"}];
+  return items.map((item, index) => {
+    const url = conversationUrl(item);
+    const label = item.label.trim() || "Pancake";
+    const name = items.filter(other => other.label === item.label).length > 1 ? label + " · " + (index+1) : label;
+    return {key:"conversation-" + index, label:name, value:url
+      ? <a className="secondary-btn" href={url} target="_blank" rel="noopener noreferrer" aria-label={"Mở hội thoại " + name + " (tab mới)"}>Mở hội thoại ↗</a>
+      : <span className="pds-compact-muted">{item.state === "disabled" ? "Kênh đã tắt" : "Chưa xác định hội thoại"}</span>};
+  });
+}
+
 function LeadQuickView({ record,presentationLabel }: { record: LeadM1Record;presentationLabel?:string }) {
   return <div className={styles.quickView}>
     {presentationLabel?<div className="pds-compact-muted">{presentationLabel}</div>:null}
     <PropertySection title="Thông tin liên hệ" schema={CONTACT_FIELD_SCHEMA} values={{ contactName: record.contactName, phone: record.phone }} mode="VIEW" />
     <BoProperties compact items={[
+      ...conversationProperties(record),
       ...(record.websiteSubmittedName?[{key:"websiteSubmittedName",label:"Tên gửi từ website",value:record.websiteSubmittedName}]:[]),
       { key: "status", label: "Trạng thái Lead", value: record.lifecycle === "ACTIVE" ? "Đang hoạt động" : "Đã lưu trữ" },
       { key: "members", label: "Household", value: leadM1MemberSummary(record) },
@@ -434,6 +450,7 @@ function LeadOverview({ record, onSave, onSaveInterests,liveContact,reviewEnable
     <BoProperties items={[
       { key: "contact", label: "Người liên hệ", value: liveContact?<LeadContactInline key={record.id+":"+liveContact.version+":name"} value={liveContact.name??""} label="Người liên hệ" disabled={liveContact.disabled} onSave={name=>liveContact.save("name",name)}/>:!reviewEnabled?record.contactName:<LeadInlineText key={record.id + record.contactName} label="Người liên hệ" value={record.contactName} onCommit={name => onSave(name, record.phone)} /> },
       { key: "phone", label: "Số điện thoại", value: liveContact?<LeadContactInline key={record.id+":"+liveContact.version+":phone"} value={liveContact.phone} label="Số điện thoại" inputMode="tel" disabled={liveContact.disabled} onSave={phone=>liveContact.save("phone",phone)}/>:!reviewEnabled?record.phone:<LeadInlineText key={record.id + record.phone} label="Số điện thoại" inputMode="tel" value={record.phone} onCommit={phone => onSave(record.contactName, phone)} /> },
+      ...conversationProperties(record),
       ...(record.websiteSubmittedName?[{key:"websiteSubmittedName",label:"Tên gửi từ website",value:record.websiteSubmittedName}]:[]),
       { key: "status", label: "Trạng thái Lead", value: <BoDataGridStatus value={record.lifecycle === "ACTIVE" ? "Đang hoạt động" : "Đã lưu trữ"} tone={record.lifecycle === "ACTIVE" ? "success" : "neutral"} /> },
       { key: "household", label: "Household", value: record.members.length + " thành viên" },

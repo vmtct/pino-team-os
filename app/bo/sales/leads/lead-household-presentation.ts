@@ -12,7 +12,25 @@ export type LeadM1Intent = {
   id: string; kind: LeadM1IntentKind; source: "PINO Afterschool" | "MyTime by PINO" | "Open Studio" | "Nhập thủ công";
   memberIds: string[]; status: LeadM1IntentStatus; createdAt: null;
 };
+export type LeadConversation = Readonly<{
+  label: string;
+  routingId: string | null;
+  refId: string | null;
+  state: "ready" | "disabled" | "ambiguous" | "unavailable";
+}>;
+
+export function conversationUrl(item: LeadConversation): string | null {
+  const { routingId, refId } = item;
+  if (item.state !== "ready" || typeof routingId !== "string" || typeof refId !== "string"
+    || !/^[a-zA-Z0-9_-]{1,128}$/.test(routingId) || !/^[a-zA-Z0-9_-]{1,320}$/.test(refId)) return null;
+  const url = new URL("https://pancake.vn/");
+  url.pathname = "/" + routingId;
+  url.searchParams.set("c_id", refId);
+  return url.href;
+}
+
 export type LeadM1Record = {
+  conversations?: readonly LeadConversation[];
   id: string; fixture: boolean; contactName: string; phone: string; lifecycle: LeadM1Lifecycle;
   memberCount?: number; intentCount?: number; interestKinds?: LeadM1IntentKind[];
   websiteSubmittedName?: string | null; websiteProgram?: "AFTERSCHOOL" | "MYTIME" | null;
