@@ -39,3 +39,9 @@ Delivery sequence:
 4. Staging native integrated G4: two synthetic Centers, denial across Centers,
    shift change/checkout/offboarding, same-Center handoff, retry, public viewer
    expiry/revoke and snapshot parity. Explicit Gate1A/1B and commercial gates.
+
+## 2026-12-28 - isolated i3 native Quote review
+- Dev-only route http://127.0.0.1:13147/prototype/tos-vnext-integration?review=shift-lead-quote, explicit local flag and loopback-only middleware gate. Canonical authenticated TOS untouched; native shared frame/header/cards/buttons/fields; no fake Core grants.
+- Four recipient cases, 510px drawer, draft reopen in current browser session, AC first course fixture snapshots (258 combinations from original familyQuote; checked source files had no diff against 793289687904e539ed8661c9b71f72eb2dac722c), PH/LP/MyTime consultation-only. No public link or real CRM writes. Duty overview is a synthetic placeholder, not real runtime; not Gate 1A approval.
+- Playwright Chrome 1280x800 PASS four cases, width, quote snapshot, MyTime, invalid input, draft resume; recording/screenshots D:\pino-private-evidence\PAP2733-Team-Quote-M1A. Typecheck pre-final polish PASS; rerun in progress.
+- NEXT: inspect recording; tighten identity per Core contract, actual native ShiftLead integration on serving pin and full catalogue/recipient cases; submit M1A for Founder. No shared deployment, no CD.
