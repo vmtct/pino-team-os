@@ -1,0 +1,41 @@
+# PAP-2624 / PAP-2733 / PAP-3153 - Team OS Quote transition
+
+Founder architecture decision 2026-12-28. Native TOS/BO operator use in pino-team-os;
+HO oversight stays in pino-founder under PAP-2995. Core owns authenticated per-action
+ACL, staff/shift/Center/CRM and domain truth. Public IAP viewer remains narrow bearer
+link. Do not restart PAP-2823 for this feature. Existing Founder operator path remains
+until separately qualified cutover. No duplicate writable store or pricing engine.
+
+Source audit (Team main 56b9ec0af58fd3271c72fc4fc0716d2ff504b744):
+- Actual canonical app/tos/[[...segments]]/page.tsx imports TosVNextIntegrationClient.
+- Existing TosVNextShiftLead.tsx uses real duty context and current leader handoff;
+  lib/tos-vnext-shift-lead.ts has SHIFT_LEAD_STATION_WIDE_WRITES_ADMITTED=false.
+- Existing native frame is phone-oriented. Desktop expansion is a new native M1A
+  revision; cannot count the previous IAP 510px wizard as native Team Gate1A.
+- Do not toggle the station-wide admission constant or reuse handoff permission
+  as quote permission. Preserve mobile and checkout.
+- Core source ba6d4f003828c744827e8939dbda16b5fc825be0 registry query quote found no
+  selected contract. Inspect actual dispatch and reuse existing CRM/workforce
+  contracts before designing new quote endpoints.
+- Founder pinned policy 793289687904e539ed8661c9b71f72eb2dac722c; qualification
+  script extracts exact Git objects into temporary isolated storage, verifies 6
+  policy hashes and runs original policy/lifecycle tests. No production bundle
+  includes this script or a second copy of policy. No pricing logic rewritten.
+- Prior isolated Founder contract 485bf41abf8b48d739b6da6cb2d736b1a9c137e8 remains
+  reference for Core scope/recipient negative cases; not a runtime admission.
+
+Delivery sequence:
+1. Native desktop TOS M1A (actual serving pin, reuse TOS shell/DS + 510px conditional
+   wizard, read-only fixtures and video; separate BO TDD review). Real Core not called
+   by synthetic review. No new production route or bypass.
+2. Core-backed action contract, using authoritative active Shift Leader/open session
+   or BO Manager center assignment and HO Founder privileges. Atomic center filters,
+   idempotency, actor audit, recipient association; no automatic CRM creation.
+3. Decide migration mechanics for the versioned quote domain/service and sole
+   canonical policy artifact; re-use exact original policy and existing snapshots.
+   No duplicate live stores, no changes to parent link/token/expiry; preserve existing
+   Founder quotes, rollback and recovery. Keep gates for retention, PII, finance,
+   consent, AC-first and MyTime/PH/LP consultation-only.
+4. Staging native integrated G4: two synthetic Centers, denial across Centers,
+   shift change/checkout/offboarding, same-Center handoff, retry, public viewer
+   expiry/revoke and snapshot parity. Explicit Gate1A/1B and commercial gates.
