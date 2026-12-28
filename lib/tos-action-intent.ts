@@ -11,7 +11,7 @@ export function shiftActionGate(state:ShiftActionState):TosActionGate|undefined 
  if(state.current)return state.checkoutReady?undefined:{code:"CHECKOUT_NOT_VERIFIED",message:"Chưa xác minh được quyền kết thúc ca. Hãy tải lại để kiểm tra."};
  if(state.recentlyClosed)return {code:"SHIFT_READBACK_REQUIRED",message:"Ca vừa kết thúc. Hãy tải lại để xác minh dữ liệu mới."};
  if(state.ambiguous)return {code:"ASSIGNMENT_AMBIGUOUS",message:"Có nhiều ca đang hiệu lực. Cần xác minh ca trước khi check-in."};
- if(!state.assignmentReady)return {code:"NO_ACTIVE_ASSIGNMENT",message:"Bạn chưa được phân công ca hợp lệ. Check-in ngoài lịch chưa khả dụng trên phiên bản này."};
+ if(!state.assignmentReady)return {code:"NO_ACTIVE_ASSIGNMENT",message:"Bạn chưa được phân công ca hợp lệ. Hãy gửi yêu cầu check-in ngoài lịch để quản lý duyệt."};
  if(!state.cameraReady)return {code:"CHECKIN_NOT_VERIFIED",message:"Chưa xác minh được quyền check-in. Giờ vào ca chưa được ghi nhận."};
  return undefined;
 }
