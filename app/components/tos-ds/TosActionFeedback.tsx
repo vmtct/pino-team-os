@@ -1,20 +1,20 @@
 "use client";
-import {createContext,useContext,useEffect,useRef,useState,type ButtonHTMLAttributes,type ReactNode} from "react";
+import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ButtonHTMLAttributes,type ReactNode} from "react";
 import {planTosAction,type TosActionGate,type TosActionIntent} from "@/lib/tos-action-intent";
 
 type IntentSink=(action:string,gate?:TosActionGate)=>void;
 const ActionFeedbackContext=createContext<IntentSink|null>(null);
-/** Native M1-A: in-memory intent journal only. Backend audit transport is a separate gate. */
-export function TosActionFeedbackProvider({children,onIntent,toastClassName,idleClassName}:{children:ReactNode;onIntent?:(intent:TosActionIntent)=>void;toastClassName?:string;idleClassName?:string}){
+/** Native feedback plus optional authenticated audit sink; domain commands remain independent. */
+export function TosActionFeedbackProvider({children,onIntent,toastClassName,idleClassName}:{children:ReactNode;onIntent?:(intent:TosActionIntent)=>boolean|void;toastClassName?:string;idleClassName?:string}){
  const [notice,setNotice]=useState<{id:string;message:string}|null>(null);
  const journal=useRef<TosActionIntent[]>([]);
- const sinkRef=useRef(onIntent);useEffect(()=>{sinkRef.current=onIntent},[onIntent]);
+ const sinkRef=useRef(onIntent);useLayoutEffect(()=>{sinkRef.current=onIntent},[onIntent]);
  const sink=useRef<IntentSink>((action,gate)=>{
   const id=crypto.randomUUID();
   const intent=planTosAction(action,gate,id,new Date().toISOString());
   journal.current.push(intent);if(journal.current.length>100)journal.current.shift();
-  try{sinkRef.current?.(intent)}catch{/* Observability must not interrupt user action. */}
-  if(gate)setNotice({id,message:gate.message});
+  let queued=true;try{queued=sinkRef.current?.(intent)!==false}catch{queued=false}
+  if(gate||!queued)setNotice({id,message:[gate?.message,!queued?"Chưa ghi nhận được audit thao tác này. Hãy báo quản lý nếu lặp lại.":undefined].filter(Boolean).join(" ")});
  });
  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(null),6500);return()=>clearTimeout(timer)},[notice]);
  return <ActionFeedbackContext.Provider value={sink.current}>{children}<div role="status" aria-live="polite" aria-atomic="true" className={notice?toastClassName:idleClassName} data-tos-action-feedback>{notice?.message}</div></ActionFeedbackContext.Provider>;

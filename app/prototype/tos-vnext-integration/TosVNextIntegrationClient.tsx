@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import TosReadSkeleton from "@/app/components/tos-vnext/TosReadSkeleton";
 import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState} from "react";
+import {useTosActionAudit} from "@/app/components/tos-ds/useTosActionAudit";
 import {shiftRuntimeProps,type ShiftRuntimeProof} from "@/lib/pap1431-shift-runtime-admission";
 import {workforceApi,type WorkforceContext,type FounderCenterTimekeeping,type FounderCenterDuty,type FounderCenterTraining,type FounderCenterStation} from "@/lib/workforce-api";
 import {canPresentUnscheduledReview} from "@/lib/pap2906-unscheduled-stage";
@@ -82,6 +83,7 @@ export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabl
  },[]);
  const center=ctx?.centers.find(c=>c.id===centerId);
  const zone=center?.timeZone||"Asia/Ho_Chi_Minh";
+ const auditIntent=useTosActionAudit(ctx?.userId,center?.id,!!canonicalEntry&&!unscheduledReview&&ctx?.founderMode===false&&!!ctx.staffMemberId&&!loading);
  const fromDate=heldShiftDate??today(zone);
  const giftContext=app==="station"&&desktop&&!loading&&center&&ctx?.founderMode===false&&ctx.userId&&ctx.staffMemberId&&typeof window!=="undefined"&&window.location.origin==="https://"+STUDENT_HOUSE_STAGE_HOST
   ?{actor:ctx.userId,day:today(zone)}:undefined;
@@ -372,10 +374,10 @@ export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabl
    desktop})}
   onOpen={id=>void choose(id)} inboxUser={ctx?.userId}
   notice={homeNotice||error}/>;
- if(app==="station")return <TosVNextFrame app="station" mode="desktop"><TosVNextStation key={JSON.stringify([ctx?.userId,center?.id,today(zone)])} stationDay={ctx?.founderMode?undefined:today(zone)} desktop={desktop} centerName={center?.displayName||""}
+ if(app==="station")return <TosVNextFrame app="station" mode="desktop" onIntent={auditIntent}><TosVNextStation key={JSON.stringify([ctx?.userId,center?.id,today(zone)])} stationDay={ctx?.founderMode?undefined:today(zone)} desktop={desktop} centerName={center?.displayName||""}
    centerId={center?.id??null} authorizedCenterIds={ctx?.founderMode?[]:ctx?.centers.map(c=>c.id)??[]}
    giftContext={giftContext} onHome={()=>void choose("home")}/></TosVNextFrame>;
- return <TosVNextFrame app={app} mode="mobile">
+ return <TosVNextFrame app={app} mode="mobile" onIntent={auditIntent}>
   {(app!=="classroom"||!classDetailOpen)&&<TosVNextAppHeader app={app} station={center?.displayName} onHome={()=>void choose("home")}/> }
   {app==="reception"?<TosVNextReception centerId={centerId} guestActorId={ctx?.userId} guestSessionEnabled={guestSessionEnabled} centerName={center?.displayName||""} profileLabel={profileLabel||""} workDate={today(zone)} assignments={data.shift?.assignments??[]} currentSession={data.shift?.current??null}/>:app==="training"?<TosVNextTraining key={centerId} centerId={centerId??""}/>:app==="classroom"?<div className={frameLayout.nativeBody}><TosVNextClassroom actor={ctx?.userId} centerId={centerId} localDate={fromDate} profileLabel={profileLabel} onDetailChange={setClassDetailOpen} openingRoute={canonicalEntry&&"view" in canonicalEntry.route?canonicalEntry.route:undefined} canonicalNavigation={canonicalEntry?.route.app==="classroom"}/></div>:app==="shift"&&data.shift?<div className={frameLayout.nativeBody}>{canPresentUnscheduledReview(unscheduledReview,shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry).runtimeCameraAdmission,centerId,fromDate,data.shift)?<><p role="status">Bản xem mẫu · không ghi giờ công thật.</p><TosCameraReviewContent key={"pap2906:"+centerId+":"+fromDate} data={{...data.shift,history:[],income:{data:[],total:0,nextOffset:null},dailyIncome:null}} localDate={fromDate} centerId={centerId} centerName={(center?.displayName||"Center QA")+" · Mẫu"} profileLabel={profileLabel}/></>:<TosVNextShift data={data.shift} localDate={fromDate} centerId={centerId} centerName={center?.displayName||""} profileLabel={profileLabel} initialTab={initialShiftTab} onTabChange={canonicalEntry?id=>{if(interactionHeld.current||id===initialShiftTab)return;const path=tosShiftCanonicalPath(id);if(path)router.push(tosVNextScopedHref(path,centerId));}:undefined} {...shiftRuntimeProps(runtimeProof,ctx,centerId,canonicalEntry)} onInteractionChange={holdShiftInteraction} key={centerId+":"+fromDate} authorizedCenters={canonicalEntry&&ctx?.founderMode===false?ctx.centers:undefined}/>}</div>:<TosVNextContent>
    {app==="shift-lead"&&<TosVNextShiftLead centerId={centerId} workDate={today(zone)}/>}
