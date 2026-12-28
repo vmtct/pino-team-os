@@ -1,0 +1,132 @@
+// PAP-3151: qualify only a generated Staging configuration; never mutate protected inputs.
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { decision } from './team-supplier-preflight.mjs';
+import { checklistRuntimeFlag, checklistCoreVersion } from './pap2489-checklist-runtime-guarded-inputs.mjs';
+import { additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
+
+const cameraPin = 'TOS_SHIFT_RUNTIME_CORE_VERSION_ID';
+const repo = 'vmtct/pino-core';
+const sha = /^[a-f0-9]{40}$/;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const requiredJobs = ['Core governance, migrations and typecheck', 'Fast feedback (lint, typecheck, reviewer boundary)', ...[1,2,3,4].map(i=> 'Core Vitest shard '+i+'/4'), 'validate'];
+const protectedPath = p => /^(\.github\/workflows\/(ci|candidate-staging-deploy)\.yml|package(-lock)?\.json|vitest[^/]*|scripts\/.*(staging-cd|staging-deployment-attestation)|(?:src|test|ops|scripts)\/.*(?:checklist|camera|timekeeping|shift-runtime))/i.test(p);
+
+function provenance(response, id) {
+  const v = response?.result;
+  assert(response?.success === true && v?.id === id && uuid.test(id), 'Core version metadata mismatch');
+  const m = /^staging sha=([a-f0-9]{40}) run=([0-9]+)$/.exec(v.annotations?.['workers/message'] ?? '');
+  assert(m && v.annotations?.['workers/tag'] === 'staging-'+m[1].slice(0,12), 'Core version provenance missing');
+  return {source:m[1], run:m[2]};
+}
+function normalize(value) {
+  if (Array.isArray(value)) return value.map(normalize);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k=>[k,normalize(value[k])]));
+  return value;
+}
+function bindings(response) {
+  const rows = response?.result?.resources?.bindings;
+  assert(Array.isArray(rows) && rows.length > 0 && rows.every(b=>b.name && b.type) && new Set(rows.map(b=>b.name)).size === rows.length, 'Core bindings unavailable or ambiguous');
+  assert(rows.some(b=>b.name === 'APP_ENV' && b.type === 'plain_text' && b.text === 'staging'), 'Core is not Staging');
+  return rows.map(b=> b.type === 'secret_text' ? {name:b.name,type:b.type} : normalize(b)).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function protectedTree(tree) {
+  assert(tree?.truncated === false && Array.isArray(tree.tree), 'Core tree incomplete');
+  const entries = tree.tree.filter(x=>x.type === 'blob' && protectedPath(x.path));
+  assert(entries.some(x=>x.path === '.github/workflows/ci.yml') &&
+    entries.some(x=>x.path === 'scripts/pap2484-checklist-cd-guard.node-test.mjs') &&
+    entries.some(x=>x.path === 'ops/pap2473-camera-staging-identity.node-test.mjs'), 'Required Core protected tests absent');
+  return Object.fromEntries(entries.sort((a,b)=>a.path.localeCompare(b.path)).map(x=>[x.path,x.sha]));
+}
+function checkRun(run, path, source, events) {
+  assert(run?.path === path && run.head_sha === source && run.head_branch === 'main' &&
+    events.includes(run.event) && run.status === 'completed' && run.conclusion === 'success', 'Core workflow evidence mismatch');
+}
+export async function qualify(config, deployment, expected, evidence) {
+  const initial = decision(config, deployment, expected);
+  if (initial[0] === 'READY') return config;
+  assert(initial[0] === 'WAITING_CORE', 'Core admission is not eligible for requalification');
+  assert(config.name === 'pino-team-os-staging' && config.vars.APP_ENV === 'staging', 'Only Team Staging may requalify');
+  const live = deployment.result.deployments[0].versions[0].version_id;
+  const keys = [config.vars[checklistRuntimeFlag] === 'enabled' && checklistCoreVersion,
+    Object.hasOwn(config.vars, additionalCenterKey) && cameraPin].filter(Boolean);
+  const anchors = [...new Set(keys.map(k=>config.vars[k]))];
+  assert(anchors.length === 1 && uuid.test(anchors[0]), 'No unique approved Core anchor');
+  const [baseline, current] = await Promise.all([evidence.version(anchors[0]), evidence.version(live)]);
+  const old = provenance(baseline, anchors[0]), now = provenance(current, live);
+  assert(old.source !== now.source, 'Same-source version drift requires explicit review');
+  assert.deepEqual(bindings(current), bindings(baseline), 'Core binding drift requires explicit review');
+  const ancestry = await evidence.compare(old.source, now.source);
+  assert(ancestry?.status === 'ahead' && ancestry?.merge_base_commit?.sha === old.source, 'Core candidate is not a descendant of approved anchor');
+  const [oldTree,newTree,cd] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source), evidence.run(now.run)]);
+  assert.deepEqual(protectedTree(newTree),protectedTree(oldTree),'Core protected contract/test drift requires explicit review');
+  checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch']);
+  assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
+  const receipt = await evidence.receipt(now.run);
+  assert(receipt?.kind === 'CORE_STAGING_CD_PASS' && receipt.sourceSha === now.source && String(receipt.runId) === now.run &&
+    receipt.activeVersionId === live && receipt.trafficPercent === 100 && receipt.productionMutation === false, 'Core CD receipt mismatch');
+  const ci = await evidence.ci(now.source);
+  checkRun(ci,'.github/workflows/ci.yml',now.source,['push']);
+  assert(Date.parse(ci.updated_at) <= Date.parse(cd.updated_at),'Core CI must precede successful CD');
+  const jobs = await evidence.jobs(ci.id);
+  assert(requiredJobs.every(name=>jobs?.filter(j=>j.name===name && j.conclusion==='success').length===1) &&
+    jobs.every(j=>j.conclusion==='success'), 'Core full CI jobs not successful');
+  const result = {...config,vars:{...config.vars,...Object.fromEntries(keys.map(k=>[k,live]))}};
+  assert.deepEqual(decision(result, deployment, expected),['READY','CORE_VERIFIED']);
+  return result;
+}
+
+async function main() {
+  const {ACCOUNT,CLOUDFLARE_API_TOKEN,CORE_RELEASE_GH_TOKEN,EXPECTED_CORE=''} = process.env;
+  assert(ACCOUNT && CLOUDFLARE_API_TOKEN,'Cloudflare read credential missing');
+  const configFile = '.wrangler.guarded-staging.generated.json';
+  const cfBase = 'https://api.cloudflare.com/client/v4/accounts/'+ACCOUNT+'/workers/scripts/pino-core-staging/';
+  async function get(url,token) {
+    const res = await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)});
+    assert(res.ok,'Supplier read failed: HTTP '+res.status);
+    return res.json();
+  }
+  const cf = suffix=>get(cfBase+suffix,CLOUDFLARE_API_TOKEN);
+  const gh = suffix=>{assert(CORE_RELEASE_GH_TOKEN,'Core release read credential missing');return get('https://api.github.com/repos/'+repo+'/'+suffix,CORE_RELEASE_GH_TOKEN);};
+  const evidence = {
+    version:id=>cf('versions/'+id),
+    compare:(a,b)=>gh('compare/'+a+'...'+b+'?per_page=1'),
+    tree:s=>gh('git/trees/'+s+'?recursive=1'),
+    run:id=>gh('actions/runs/'+id),
+    ci:async s=>{
+      const page=await gh('actions/workflows/ci.yml/runs?branch=main&event=push&status=success&head_sha='+s+'&per_page=100');
+      const runs=page.workflow_runs?.filter(r=>r.head_sha===s && r.conclusion==='success');
+      assert(runs?.length && page.total_count<=100,'Exact Core CI run absent or ambiguous');
+      return runs[0];
+    },
+    jobs:async id=>{const page=await gh('actions/runs/'+id+'/jobs?per_page=100');assert(page.total_count===page.jobs?.length,'Core CI jobs incomplete');return page.jobs;},
+    receipt:id=>{
+      assert(CORE_RELEASE_GH_TOKEN,'Core release read credential missing');
+      const dir=mkdtempSync(join(tmpdir(),'pino-core-receipt-'));
+      try {
+        execFileSync('gh',['run','download',String(id),'--repo',repo,'--name','core-staging-cd-receipts','--dir',dir],{env:{...process.env,GH_TOKEN:CORE_RELEASE_GH_TOKEN},stdio:'ignore',timeout:60000});
+        return JSON.parse(readFileSync(join(dir,'staging-release-receipt.json'),'utf8'));
+      } finally { rmSync(dir,{recursive:true,force:true}); }
+    }
+  };
+  const config=JSON.parse(readFileSync(configFile,'utf8'));
+  const deployment=await cf('deployments?per_page=1');
+  const result=await qualify(config,deployment,EXPECTED_CORE,evidence);
+  if(result!==config) {
+    // A second serving read + downstream CAS are mandatory. Never update secret pins.
+    assert.deepEqual(decision(result,await cf('deployments?per_page=1'),EXPECTED_CORE),['READY','CORE_VERIFIED']);
+    writeFileSync(configFile,JSON.stringify(result),{mode:0o600});
+    console.log('CORE_SUPPLIER_REQUALIFIED: independent receipt, full CI, protected contract and bindings verified');
+  } else console.log('CORE_SUPPLIER_ALREADY_PINNED');
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  try { await main(); } catch(e) {
+    // No API response, binding values or credential material in logs.
+    console.error('CORE_SUPPLIER_REQUALIFICATION_BLOCKED:',e.code==='ERR_ASSERTION'?'proof or compatibility check failed': 'supplier evidence unavailable');
+    process.exitCode=1;
+  }
+}

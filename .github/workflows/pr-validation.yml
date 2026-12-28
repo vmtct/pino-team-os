@@ -62,6 +62,7 @@ jobs:
           node scripts/verify-bo-center-ownership.mjs
           node --test scripts/pap1472-guarded-staging-cd.test.mjs
           node --test scripts/pap1475-staging-version-readback.test.mjs
+          node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs
           node --test scripts/pap1568-guest-house-guarded-inputs.test.mjs
           node --test scripts/pap2768-student-house-guarded-inputs.test.mjs scripts/pap2768-native-provenance.test.mjs
           node --test scripts/pap2822-mission-tag-guarded-inputs.test.mjs
