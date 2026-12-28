@@ -3,15 +3,18 @@ import {type ButtonHTMLAttributes,type PropsWithChildren,type ReactNode} from "r
 import "./tokens.css";
 import "./system.css";
 import AppPhoneFrame from "./AppPhoneFrame";
+import type {TosActionIntent} from "@/lib/tos-action-intent";
+import {TosActionFeedbackProvider} from "./TosActionFeedback";
 import {AppBottomNav,AppCard,AppSectionHeading,AppButton,AppSheet,AppField,AppToast,AppStatusBadge} from "./Primitives";
 import header from "./header.module.css";
 import styles from "./components.module.css";
+import feedbackStyles from "./primitives.module.css";
 import {SIX_TOS_APPS,appIcon,appIdentity,type TosVNextAppId,type TosVNextMode} from "../tos-vnext/identity";
 export {SIX_TOS_APPS,appIcon,appIdentity};
 export type {TosVNextAppId,TosVNextMode};
-export function TosVNextFrame({app,mode,children}:PropsWithChildren<{app:TosVNextAppId;mode?:TosVNextMode}>){
- if((mode??appIdentity(app).mode)==="desktop")return <div data-tos-system data-tos-vnext-frame={app} data-tone={app} className={styles.desktop}>{children}</div>;
- return <AppPhoneFrame runtimeApp={app} navigation={app==="training"} viewport={app==="shift"||app==="classroom"} app={app==="shift-lead"?"shift":app}>{children}</AppPhoneFrame>;
+export function TosVNextFrame({app,mode,children,onIntent}:PropsWithChildren<{app:TosVNextAppId;mode?:TosVNextMode;onIntent?:(intent:TosActionIntent)=>boolean|void}>){
+ if((mode??appIdentity(app).mode)==="desktop")return <div data-tos-system data-tos-vnext-frame={app} data-tone={app} className={styles.desktop}><TosActionFeedbackProvider onIntent={onIntent} toastClassName={feedbackStyles.toast} idleClassName={feedbackStyles.actionFeedbackIdle}>{children}</TosActionFeedbackProvider></div>;
+ return <AppPhoneFrame runtimeApp={app} navigation={app==="training"} viewport={app==="shift"||app==="classroom"} app={app==="shift-lead"?"shift":app}><TosActionFeedbackProvider onIntent={onIntent} toastClassName={feedbackStyles.toast} idleClassName={feedbackStyles.actionFeedbackIdle}>{children}</TosActionFeedbackProvider></AppPhoneFrame>;
 }
 export function TosVNextAppHeader({app,station,onHome}:{app:TosVNextAppId;station?:string;onHome:()=>void}){
  return <header className={header.unifiedHeader} data-tos-app-header={app} data-tos-vnext="app-header"><div className={header.unifiedBrand}>

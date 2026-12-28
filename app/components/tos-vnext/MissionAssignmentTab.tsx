@@ -14,6 +14,7 @@ import {useLessonReviewSource} from "@/lib/pap2524-lesson-review-client";
 import {MissionBrief} from "./MissionBrief";
 import briefCss from "./mission-brief.module.css";
 import {AppButton,AppModalRoot,createSlotKeys} from "../tos-ds";
+import {TosIntentButton} from "../tos-ds/TosActionFeedback";
 import {
   startMissionAssignmentTabRead,missionTabReadMessage,
   type MissionTabReadState,type MissionTabScope,
@@ -93,6 +94,7 @@ export default function MissionAssignmentTab({
   },[activeSource,warmRef]);
   const canWrite=!!pathProgramId&&!readOnly&&read.state!=="UNAVAILABLE"&&read.state!=="LOADING"&&
     groups.length>0;
+  const missionGate=readOnly?{code:"MISSION_READ_ONLY",message:"Bạn đang ở chế độ chỉ xem, chưa được phép giao nhiệm vụ."}:!pathProgramId?{code:"MISSION_PATH_REQUIRED",message:"Lớp chưa có Pathway hợp lệ để giao nhiệm vụ."}:read.state==="LOADING"?{code:"MISSION_LOADING",message:"Đang tải danh sách nhiệm vụ. Vui lòng chờ."}:read.state==="UNAVAILABLE"?{code:"MISSION_UNAVAILABLE",message:"Không tải được nhiệm vụ. Hãy tải lại để thử lại."}:groups.length===0?{code:"LEARNER_REQUIRED",message:"Chưa xác định được học viên để giao nhiệm vụ."}:undefined;
   useEffect(()=>{
     const occurrence={centerId,localDate,runningClassId,teachingContextKey};
     if(rosterFlight&&renderRoster&&!selectedStudentId)return rosterFlight.start(occurrence,setRead);
@@ -222,11 +224,11 @@ export default function MissionAssignmentTab({
      {diaryAction&&Number(count)>0&&<AppButton onClick={diaryAction.open}>{diaryAction.label}</AppButton>}
     </div>:<>    <div className={styles.sectionHead} data-tos-slot={slot(styles.sectionHead)}>
       <div><h2>Nhiệm vụ {preparing?localDate.split("-").reverse().join("/"):"hôm nay"} ({count})</h2></div>
-      <button type="button" className={styles.missionAddAction} aria-label="Thêm Nhiệm Vụ" disabled={!canWrite}
+      <TosIntentButton actionCode="MISSION_ADD" gate={missionGate} className={styles.missionAddAction} aria-label="Thêm Nhiệm Vụ" disabled={!canWrite}
         onClick={()=>{if(groups.length===1)open(groups[0]!.studentId);
           else if(groups.length>1)open(groups[0]!.studentId)}}>
         Thêm
-      </button>
+      </TosIntentButton>
     </div>
     {groups.filter(g=>g.cards.length>0).map(group=><section className={styles.missionBatch}
       data-tos-slot={slot(styles.missionBatch)} key={group.studentId}
@@ -249,24 +251,24 @@ export default function MissionAssignmentTab({
           {card.contextLabel&&<small>{card.contextLabel}</small>}
         </div>
         <div className={styles.missionCompactActions} data-tos-slot={slot(styles.missionCompactActions)}>
-          <button type="button" className={styles.missionPrimaryCta}
+          <TosIntentButton actionCode="LESSON_OPEN" gate={!lessonReaderSource&&!nativeCard(card)?{code:"LESSON_UNAVAILABLE",message:"Chưa tải được giáo án. Hãy thử lại sau."}:undefined} className={styles.missionPrimaryCta}
             data-tos-slot={slot(styles.missionPrimaryCta)}
             aria-label={"Giáo Án "+card.missionCodeSnapshot}
             disabled={!lessonReaderSource&&!nativeCard(card)} title={!lessonReaderSource&&!nativeCard(card)?"Chưa tải được giáo án.":undefined} onClick={()=>setLesson({centerId,localDate,runningClassId,teachingContextKey,missionId:card.missionId,name:card.missionNameSnapshot,studentId:group.studentId,assignmentId:card.assignmentId})}>
             <FontAwesomeIcon icon={faBookOpen}/> Giáo Án
-          </button>
-          <button type="button" className={styles.missionNextCta}
+          </TosIntentButton>
+          <TosIntentButton actionCode="MISSION_ADD_NEXT" gate={missionGate} className={styles.missionNextCta}
             data-tos-slot={slot(styles.missionNextCta)}
             aria-label={"Thêm nhiệm vụ sau "+card.missionCodeSnapshot}
             disabled={!canWrite} onClick={()=>open(group.studentId)}>
             Thêm
-          </button>
-          <button type="button" className={styles.missionSwapCta}
+          </TosIntentButton>
+          <TosIntentButton actionCode="MISSION_SWAP" gate={missionGate} className={styles.missionSwapCta}
             data-tos-slot={slot(styles.missionSwapCta)}
             aria-label={"Đổi nhiệm vụ "+card.missionCodeSnapshot}
             hidden={preparing} disabled={preparing||!canWrite} onClick={()=>open(group.studentId,card)}>
             <FontAwesomeIcon icon={faRotate}/> Đổi
-          </button>
+          </TosIntentButton>
         </div>
       </article>)}
     </section>)}

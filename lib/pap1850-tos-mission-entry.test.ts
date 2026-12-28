@@ -36,7 +36,7 @@ test("PAP-1850 Student-tab CTA uses one authorized Mission Assignment editor",()
 });
 test("PAP-1850 Mission Add controls use Founder-approved text-only Thêm (PAP-1942); error retry is contextual only",()=>{
  const s=source("MissionAssignmentTab.tsx"),css=source("classroom.module.css");
- assert.equal((s.match(/>\s*Thêm\s*<\/button>/g)||[]).length,2);
+ assert.equal((s.match(/>\s*Thêm\s*<\/TosIntentButton>/g)||[]).length,2);
  assert.doesNotMatch(s,/faPlus/);
  assert.doesNotMatch(s,/read.state==="UNAVAILABLE"\|\|attempt>0/);
  assert.match(s,/read.state==="UNAVAILABLE"&&<button/);
