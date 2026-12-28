@@ -58,6 +58,6 @@ export default function StationDesktopFrame(props:{
    </div>
    {props.notice?<AppToast message={props.notice} className={[ops.toast,desk.toast].join(" ")}/>:null}
  </main>
-   <div className={desk.mobileNav}><AppBottomNav items={TABS.filter(t=>!props.localReview||t.id==="overview").map(({id,label})=>({id,label,icon:null}))} active={props.tab} onChange={id=>{props.onTab(id as Tab);window.scrollTo({top:0});}} label="Điều hướng Trạm TOS"/></div>
+   <div className={desk.mobileNav}><AppBottomNav items={TABS.filter(t=>(!props.localReview||t.id==="overview")&&t.id!=="devices").map(({id,label})=>({id,label,icon:null}))} active={props.tab} onChange={id=>{props.onTab(id as Tab);window.scrollTo({top:0});}} label="Điều hướng Trạm TOS"/></div>
  </AppPhoneFrame>;
 }
