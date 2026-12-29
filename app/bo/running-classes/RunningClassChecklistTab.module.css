@@ -12,7 +12,7 @@
 .actionGroup{display:inline-grid;grid-template-columns:26px 30px;gap:4px;width:max-content}
 .grip{width:26px;min-width:26px;height:34px}
 .remove{width:30px;min-width:30px;height:34px}
-.bulkBox{display:grid;gap:8px;margin-top:4px}
+.bulkBox{display:grid;gap:8px}
 .bulkHeader{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bulkList{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:220px;overflow:auto;padding:4px 0}
-.bulkItem{display:flex;align-items:center;gap:8px;cursor:pointer}
+.bulkList{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.bulkItem{display:flex;align-items:center;gap:8px}
