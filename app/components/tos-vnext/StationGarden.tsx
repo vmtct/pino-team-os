@@ -235,16 +235,13 @@ export function StationGarden({
             </div>
 
             {student && (
-              <div
-                className={`${ops.row} ${desk.studentSummary}`}
-                style={{ flexWrap: "wrap", rowGap: "10px", alignItems: "center" }}
-              >
+              <div className={`${ops.row} ${desk.studentSummary}`}>
                 <Initials text={student.initials} />
-                <div className={ops.rowCopy} style={{ flex: "1 1 160px", minWidth: "160px" }}>
+                <div className={`${ops.rowCopy} ${desk.gardenStudentCopy}`}>
                   <strong>{student.name}</strong>
                   <small>{student.className}</small>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
+                <div className={desk.gardenStudentActions}>
                   <span className={desk.statusPill} data-kind={statusKind(model.attendance[student.id])}>
                     {statusText(model.attendance[student.id])}
                   </span>
