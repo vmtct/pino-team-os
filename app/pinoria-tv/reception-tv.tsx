@@ -41,6 +41,7 @@ import {useCenterGiftTv} from "@/app/components/tos-vnext/useCenterGiftTv";
 import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
+import {freezeGiftOnArrivalScene,type FrozenGiftPayload} from "@/lib/pinoria-tv-scene-program";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 import {IsolatedHouseAds,houseAdsApi} from "@/lib/house-ad-isolated-playback";
@@ -58,6 +59,7 @@ type Scene = {
   sourceId: string;
   phase: "transition" | "performance" | "dressing" | "handoff";
   departureDisplay?:DepartureDisplaySnapshot;
+  frozenGift?:FrozenGiftPayload<DressingItem>;
 };
 
 const CENTER_STORAGE = "pino.arrival.centerId";
@@ -804,7 +806,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     });
     return ()=>{active=false;};
   },[offers,offerScope,mediaReady,mediaFailed]);
-  const giftDressing=(!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null;
+  useEffect(()=>{
+    if(!mediaReady||!offers?.length||!giftArrival||scopedGiftView?.phase!=="CHOICE"||scene?.frozenGift)return;
+    setScenes(queue=>freezeGiftOnArrivalScene(queue,{
+      visitId:scopedGiftView.visitId,
+      selfId:scopedGiftView.selfId,
+      name:scopedGiftView.name,
+      offers,
+    }));
+  },[mediaReady,offers,giftArrival,scopedGiftView,scene?.frozenGift]);
+  const frozenGift=scene?.kind==="arrival"&&scene.phase==="dressing"&&sceneIsCurrent&&connected&&!revoked&&!presentation&&!onboardingPreview?scene.frozenGift??null:null;
+  const giftDressing=frozenGift??((!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null);
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
   // PAP-1440 / PAP-1443: Welcome-first interstitial ad controller.
   // Core enforces TV_ADS_PILOT_CENTERS + pinoria.tv.ads.receipt; fails closed when disabled/offline.
@@ -905,7 +917,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const waitForReception=!!welcomeKey&&startedWelcome!==welcomeKey;
   const waitForCanonicalArrival=waitForReception||waitForWelcomeFrame(canonicalTvSurface,scene?.kind==="arrival",scene?.phase,frameReady);
   const liveArrival=centerGiftSurface&&!!dressingKey;
-  const readiness:OfferReadiness=(!giftArrival||!scopedGiftView)?"pending":
+  const readiness:OfferReadiness=scene?.frozenGift?"ready":(!giftArrival||!scopedGiftView)?"pending":
     scopedGiftView.phase==="AMBIENT"?"resolved":scopedGiftView.phase==="HELLO"||!scopedGiftView.offers.length||mediaFailed?"empty":mediaReady?"ready":"pending";
   const latest=useRef<{key:string|null;state:OfferReadiness;singleLiveVisit:boolean}>({key:null,state:"pending",singleLiveVisit:false});
   const singleLiveVisit=!!giftArrival && liveArrival && scenes.length===1;
