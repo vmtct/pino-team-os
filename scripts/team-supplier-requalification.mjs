@@ -10,6 +10,7 @@ import { assertReviewedProtectedTree } from './team-reviewed-protected-drift.mjs
 import { isReviewedRecovery, assertReviewedRecoveryBindings, assertReviewedRecoveryTree } from './team-reviewed-recovery.mjs';
 import { checklistRuntimeFlag, checklistCoreVersion } from './pap2489-checklist-runtime-guarded-inputs.mjs';
 import { additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
+import { shiftLeadFlag, shiftLeadPin, shiftLeadSupplierPin } from './pap944-shift-lead-guarded-inputs.mjs';
 
 const cameraPin = 'TOS_SHIFT_RUNTIME_CORE_VERSION_ID';
 const repo = 'vmtct/pino-core';
@@ -48,12 +49,30 @@ function checkRun(run, path, source, events) {
   assert(run?.path === path && run.head_sha === source && run.head_branch === 'main' &&
     events.includes(run.event) && run.status === 'completed' && run.conclusion === 'success', 'Core workflow evidence mismatch');
 }
+// PAP-944: a newly admitted Shift Lead pin is already bound to the exact live
+// Core, whereas approved legacy pins may still need the independent PAP-3151
+// proof. Remove only that live pin from a temporary preflight projection.
+// Any conflicting legacy anchors, malformed or stale Shift Lead pin still fail.
+function initialDecision(config, deployment, expected) {
+  const state=decision(config,deployment,expected);
+  if (state[0]!=='BLOCKED' || state[1]!=='CONFLICTING_PINS') return state;
+  const live=deployment?.result?.deployments?.[0]?.versions?.[0]?.version_id;
+  const lead=shiftLeadSupplierPin(config);
+  if (!lead || lead!==live) return state;
+  const legacy={...config,vars:{...config.vars}};
+  delete legacy.vars[shiftLeadFlag];
+  delete legacy.vars[shiftLeadPin];
+  const oldState=decision(legacy,deployment,expected);
+  return oldState[0]==='WAITING_CORE'?oldState:state;
+}
 export async function qualify(config, deployment, expected, evidence) {
-  const initial = decision(config, deployment, expected);
+  const initial = initialDecision(config, deployment, expected);
   if (initial[0] === 'READY') return config;
   assert(initial[0] === 'WAITING_CORE', 'Core admission is not eligible for requalification');
   assert(config.name === 'pino-team-os-staging' && config.vars.APP_ENV === 'staging', 'Only Team Staging may requalify');
   const live = deployment.result.deployments[0].versions[0].version_id;
+  const lead=shiftLeadSupplierPin(config);
+  assert(!lead || lead===live, 'Shift Lead requires independently admitted exact live Core pin');
   const keys = [config.vars[checklistRuntimeFlag] === 'enabled' && checklistCoreVersion,
     Object.hasOwn(config.vars, additionalCenterKey) && cameraPin].filter(Boolean);
   const anchors = [...new Set(keys.map(k=>config.vars[k]))];
