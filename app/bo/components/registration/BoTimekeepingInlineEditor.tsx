@@ -184,7 +184,10 @@ export function BoTimekeepingInlineEditor({
         <div>
           {isClosed ? (
             <div className="property-row">
-              <label className="property-label" htmlFor="tk-correction-type">Mục điều chỉnh</label>
+              <label className="property-label" htmlFor="tk-correction-type">
+                <span aria-hidden="true">▣</span>
+                <span>Mục điều chỉnh</span>
+              </label>
               <div className="property-control">
                 <select
                   id="tk-correction-type"
@@ -201,7 +204,10 @@ export function BoTimekeepingInlineEditor({
           ) : null}
 
           <div className="property-row">
-            <span className="property-label">{isClosed ? "Hiệu lực hiện tại" : "Check-in gốc"}</span>
+            <span className="property-label">
+              <span aria-hidden="true">◷</span>
+              <span>{isClosed ? "Hiệu lực hiện tại" : "Check-in gốc"}</span>
+            </span>
             <div className="property-control">
               <strong>
                 {formatDateTime(
@@ -214,7 +220,8 @@ export function BoTimekeepingInlineEditor({
 
           <div className="property-row">
             <label className="property-label" htmlFor="tk-local-datetime">
-              {isClosed ? `Giờ thực tế (${timeZone})` : `Giờ ra thực tế (${timeZone})`}
+              <span aria-hidden="true">▦</span>
+              <span>{isClosed ? `Giờ thực tế (${timeZone})` : `Giờ ra thực tế (${timeZone})`}</span>
             </label>
             <div className="property-control">
               <input
@@ -229,7 +236,10 @@ export function BoTimekeepingInlineEditor({
           </div>
 
           <div className="property-row">
-            <label className="property-label" htmlFor="tk-reason">Lý do</label>
+            <label className="property-label" htmlFor="tk-reason">
+              <span aria-hidden="true">Aa</span>
+              <span>Lý do</span>
+            </label>
             <div className="property-control">
               <textarea
                 id="tk-reason"
