@@ -34,7 +34,7 @@ export default function ShiftLeadLive({scope,tab}:{scope:ShiftLeadEntryProof;tab
  {error&&<p role="alert">{error}</p>}
  {data&&board&&<>{(home||tab==="checks")&&<ShiftChecks sample={false} live={data} locked={busy||!!data.handoff.receipt}/> }
  {home&&<><div className={css.metrics}>{[["Việc cần xử lý",board.summary.pendingCount],["Đang chặn",board.summary.blockingCount],["Đang có mặt",day?Object.keys(day.activeVisits).length:"—"]].map(([label,n])=><TosVNextCard key={label}><small>{label}</small><h2>{n}</h2></TosVNextCard>)}</div>
- <TosVNextCard><strong>Ghi chú ca từ BO</strong><p style={{whiteSpace:"pre-wrap"}}>{data.assignment?data.assignment.note?.trim()||"Không có ghi chú.":"Chưa đọc được phân công ca."}</p></TosVNextCard></>}
+ <TosVNextCard><strong>Ghi chú ca từ BO</strong><p className={css.shiftNote}>{data.assignment?data.assignment.note?.trim()||"Không có ghi chú.":"Chưa đọc được phân công ca."}</p></TosVNextCard></>}
  {(home||tab==="checks")&&<TosVNextCard>
  {data.briefing&&<><strong>Thông tin đầu ca</strong>{data.briefing.items.map(i=><p key={i.key}>{i.critical?"⚠ ":""}{i.label} · {i.value}</p>)}{data.acknowledged?<p>Đã xác nhận đọc</p>:<p>Chưa xác nhận đọc · Chỉ xem trong bản thử.</p>}</>}
  <h3>Việc của tôi</h3>{!board.ownDuties.length&&<p>Không có việc được trả về.</p>}{board.ownDuties.map(d=><div key={d.obligationId} className={css.item}><div><strong>{d.type}</strong><small>{d.dueAt?"Hạn "+clock(d.dueAt):d.sourceDomain}</small></div><span>{d.blocking&&["PENDING","BLOCKED"].includes(d.status)?"Đang chặn · ":""}{d.status}</span></div>)}
