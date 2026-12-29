@@ -33,7 +33,6 @@ function resultData(result:BoAccessResponse,expected:number){
  requireValue(result.status===expected,allowedErrors.includes(result.status)?result.status:503);
  return onlyData(result.body);
 }
-function same(a:unknown,b:unknown){return JSON.stringify(a)===JSON.stringify(b);}
 async function readBody(req:Request){
  requireValue(/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")??""),415);
  const length=Number(req.headers.get("content-length")??0);
@@ -96,7 +95,7 @@ export async function handleChecklistConfiguration(req:Request,env:ChecklistFaca
   };
   const before=await capability();
   req.signal.throwIfAborted();
-  if(!target.route){await checkActor();req.signal.throwIfAborted();return Response.json({data:before.data},{headers});}
+  if(!target.route){req.signal.throwIfAborted();return Response.json({data:before.data},{headers});}
   if(writing)requireValue(checklistRuntimeWritable(before.proof),403);
   const key=req.headers.get("idempotency-key")??undefined;
   const body=writing?await readBody(req):undefined;
@@ -111,9 +110,6 @@ export async function handleChecklistConfiguration(req:Request,env:ChecklistFaca
    if(target.surface==="HO")verified=writing?parseCatalogItem(data):parseCatalog(data);
    else {requireValue(target.scope,503);verified=writing?parseAssignment(data,target.scope):parseAssignmentConfiguration(data,target.scope);}
   }catch{throw new FacadeError(503);}
-  await checkActor();
-  const after=await capability();
-  requireValue(same(before.proof,after.proof),403);
   req.signal.throwIfAborted();
   return Response.json({data:verified},{status:target.route.status,headers});
  }catch(e){

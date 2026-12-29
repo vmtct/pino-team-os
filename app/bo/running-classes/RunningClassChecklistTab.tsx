@@ -26,6 +26,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
  const inputId=useId()+"-checklist-item";
  const listId=inputId+"-options";
  const sectionRef=useRef<HTMLElement>(null);
+ const searchInputRef=useRef<HTMLInputElement>(null);
  const drag=useRef<{sourceId:string;kind:"pointer"|"touch";id:number;handle:HTMLButtonElement;startX:number;startY:number;version:number;moved:boolean}|null>(null);
  const [dragging,setDragging]=useState<string|null>(null),[dropTarget,setDropTarget]=useState<string|null>(null);
  const norm=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().trim();
@@ -38,7 +39,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
  const rows:Row[]=assignment.itemIds.flatMap((id,index)=>{const item=catalog.find(row=>row.id===id);return item?[{...item,order:index+1}]:[];});
  const save=(ids:readonly string[])=>{
   if(disabled||pending.current)return;
-  const reset=()=>{setCandidate("");setQuery("");setOpen(false);setActive(0);};
+  const reset=()=>{setCandidate("");setQuery("");setOpen(false);setActive(0);queueMicrotask(()=>searchInputRef.current?.focus({preventScroll:true}));};
   const result=onSave(ids);
   if(typeof result==="boolean"){if(result)reset();return;}
   pending.current=true;setSaving(true);
@@ -163,7 +164,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
   <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor={inputId}>Checklist Item</label><div className={styles.assignmentBar}>
    <div className={styles.field} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
 
-    <input id={inputId} className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
+    <input ref={searchInputRef} id={inputId} className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
      aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible?listId:undefined}
      aria-activedescendant={visible&&results.length?listId+"-"+activeIndex:undefined}
      placeholder="Tìm Checklist Item..." disabled={disabled} value={selected?.label??query}

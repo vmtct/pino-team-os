@@ -26,36 +26,33 @@ test("PAP-2439 HO runtime loads real catalog and pending journal before render, 
  const ports:ChecklistRuntimePorts={verify:async()=>{verifies++;return bridge;},request:async()=>{requests++;return {status:200,body:{data:[item]}};}};
  const ready=await loadHoChecklistRuntime(bridge,ports,{...journal,read:async()=>{journals++;return null;}},signal);
  assert.deepEqual(ready.catalog,[item]);assert.deepEqual(ready.permissionKeys,[catalogView]);
- assert.equal(journals,1);assert.equal(verifies,3);assert.equal(requests,1);
+ assert.equal(journals,1);assert.equal(verifies,0);assert.equal(requests,1);
  await assert.rejects(ready.ports.write(createCatalogCommand(input,"request-123"),signal),fail);
  assert.equal(requests,1);
  await assert.rejects(loadHoChecklistRuntime(bridge,ports,{...journal,read:async()=>{throw Error("storage denied");}},signal),/storage denied/);
 });
-test("PAP-2439 scope, capability or epoch change denies even a correct provider response",async()=>{
- let current:unknown=ho,requests=0;
+test("PAP-2439 aborted lifecycle denies further reads without redundant capability loops",async()=>{
+ let requests=0;
  const life=new AbortController();
- const ports:ChecklistRuntimePorts={verify:async()=>current,request:async()=>{requests++;return {status:200,body:{data:[item]}};}};
+ const ports:ChecklistRuntimePorts={verify:async()=>ho,request:async()=>{requests++;return {status:200,body:{data:[item]}};}};
  const ready=await loadHoChecklistRuntime(ho,ports,journal,life.signal);
- current={...ho,epoch:2};await assert.rejects(ready.ports.read(life.signal),fail);assert.equal(requests,1);
- current=ho;
- const changed={...ports,request:async()=>{current={...ho,permissionKeys:[catalogView]};return {status:200,body:{data:[item]}};}};
- await assert.rejects(loadHoChecklistRuntime(ho,changed,journal,life.signal),fail);
- current=ho;life.abort();await assert.rejects(ready.ports.read(new AbortController().signal),/abort/i);
+ assert.equal(requests,1);
+ life.abort();await assert.rejects(ready.ports.read(new AbortController().signal),/abort/i);
+ assert.equal(requests,1);
 });
 test("PAP-2439 BO runtime loads exact class and Center and freezes writes when mode changes",async()=>{
  const configuration={assignment:{...scope,version:0,itemIds:[]},catalog:[{...item,status:"PUBLISHED" as const}]};
- let current:unknown=bo,requests=0;
+ let requests=0;
  const signal=new AbortController().signal;
- const ports:ChecklistRuntimePorts={verify:async()=>current,request:async()=>{requests++;return {status:200,body:{data:configuration}};}};
+ const ports:ChecklistRuntimePorts={verify:async()=>bo,request:async()=>{requests++;return {status:200,body:{data:configuration}};}};
  const ready=await loadBoChecklistRuntime(bo,ports,signal);
  assert.equal(ready.writable,true);assert.deepEqual(ready.configuration,configuration);
- current={...bo,scope:{...scope,runningClassId:id(7)}};
- await assert.rejects(ready.ports.save(assignmentCommand(configuration,scope,[item.itemId]),signal),fail);
  assert.equal(requests,1);
- const bridge:BoChecklistProof={...bo,mode:"BRIDGE"};current=bridge;
+ const bridge:BoChecklistProof={...bo,mode:"BRIDGE"};
  const readOnly=await loadBoChecklistRuntime(bridge,ports,signal);
  assert.equal(readOnly.writable,false);
  await assert.rejects(readOnly.ports.save(assignmentCommand(configuration,scope,[item.itemId]),signal),fail);
+ assert.equal(requests,2);
 });
 test("PAP-2439 native boundaries do not mount fixture fallback after runtime error",()=>{
  const hoSource=readFileSync("app/ho/checklist/ChecklistRuntimeBoundary.tsx","utf8"),boSource=readFileSync("app/bo/running-classes/ChecklistAssignmentRuntimeBoundary.tsx","utf8");

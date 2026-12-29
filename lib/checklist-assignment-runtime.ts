@@ -13,8 +13,7 @@ export async function saveVerifiedAssignment(scope:ClassScope,prior:AssignmentCo
  const state=parseAssignmentConfiguration(prior,scope),command=assignmentCommand(state,scope,selection);
  const saved=parseAssignmentWrite(await ports.save(command,signal),scope,state.assignment.version,command.body.itemIds);
  signal.throwIfAborted();
- const current=parseAssignmentConfiguration(await ports.read(scope,signal),scope);
- signal.throwIfAborted();
- if(current.assignment.version!==saved.version||current.assignment.itemIds.length!==saved.itemIds.length||current.assignment.itemIds.some((id,i)=>id!==saved.itemIds[i]))throw Error("CHECKLIST_ASSIGNMENT_READBACK_CONFLICT");
- return current;
+ // Core commits and reads back the exact revision inside one atomic D1 batch.
+ // Reuse the already-verified catalog from state instead of firing a redundant GET.
+ return Object.freeze({assignment:saved,catalog:state.catalog});
 }
