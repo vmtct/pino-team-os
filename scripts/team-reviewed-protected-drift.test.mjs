@@ -10,8 +10,8 @@ const before = {
 };
 const after = {...before,
   'package.json':'8e2c7e861ed771c65ddfff4499684faa6e6bebdd',
-  'scripts/staging-cd-guard.mjs':'3f997a3e023505bb0029d45a6f92fceaaa59e383',
-  'scripts/staging-cd-guard.node-test.mjs':'e2fe6d174f19303d484b907f093a08c02c21a5a6',
+  'scripts/staging-cd-guard.mjs':'6769d2e17e72814832baa5bafe2fb2cfc7536a21',
+  'scripts/staging-cd-guard.node-test.mjs':'2423a03ef38250e72c06f552e56ca3264ca3bd7d',
 };
 test('unchanged protected tree stays eligible',()=>verify(before,{...before}));
 test('exact reviewed blob transition remains eligible',()=>verify(before,after));
