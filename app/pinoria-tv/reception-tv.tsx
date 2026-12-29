@@ -41,9 +41,10 @@ import {useCenterGiftTv} from "@/app/components/tos-vnext/useCenterGiftTv";
 import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
+import {freezeGiftOnArrivalScene,type FrozenGiftPayload} from "@/lib/pinoria-tv-scene-program";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
-import {IsolatedHouseAds,houseAdsApi} from "@/lib/house-ad-isolated-playback";
+import {IsolatedHouseAds,houseAdsApi,type AdMediaMime} from "@/lib/house-ad-isolated-playback";
 
 
 type Scene = {
@@ -58,6 +59,7 @@ type Scene = {
   sourceId: string;
   phase: "transition" | "performance" | "dressing" | "handoff";
   departureDisplay?:DepartureDisplaySnapshot;
+  frozenGift?:FrozenGiftPayload<DressingItem>;
 };
 
 const CENTER_STORAGE = "pino.arrival.centerId";
@@ -630,10 +632,12 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const dressingKey = dressingVisit ? centerId + ":" + staffPolicyRef + ":" + scene?.id + ":" + dressingVisit : null;
   const [dressing,setDressing]=useState<{key:string;items:DressingItem[]}|null>(null);
   const dressingReady=useRef<{key:string;items:DressingItem[]}|null>(null);
+  const dressingSelfId = scene?.pinoriaSelfId ?? "";
+  const dressingName = scene?.name ?? "";
   useEffect(()=>{
     dressingReady.current=null;
     setDressing(null);
-    if(centerGiftSurface||!dressingKey||!dressingVisit||!staffPolicyRef)return;
+    if(!dressingKey||!dressingVisit||!staffPolicyRef)return;
     const scope={centerId,policyRef:staffPolicyRef,visitId:dressingVisit};
     const url=dressingReadUrl(scope);
     if(!url)return;
@@ -646,10 +650,30 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         if(items===null||controller.signal.aborted)return;
         const result={key:dressingKey,items};
         dressingReady.current=result;setDressing(result);
+        // PAP-3170: predecode and freeze 1-call Gift offers onto the head arrival
+        // scene so Welcome -> Gift (15s) works across devices without waiting on
+        // the 7-roundtrip live gift port or same-browser BroadcastChannel.
+        if(items.length&&dressingSelfId){
+          const images=items.map(({image})=>{
+            const img=new Image();
+            img.src="data:"+image.mimeType+";base64,"+image.bytesBase64;
+            return img;
+          });
+          const settled=await Promise.allSettled(images.map(img=>img.decode()));
+          if(controller.signal.aborted)return;
+          if(settled.every(r=>r.status==="fulfilled")){
+            setScenes(queue=>freezeGiftOnArrivalScene(queue,{
+              visitId:dressingVisit,
+              selfId:dressingSelfId,
+              name:dressingName,
+              offers:items,
+            }));
+          }
+        }
       }catch{/* Optional scene fails closed; ordinary arrival continues. */}
     })();
     return()=>{controller.abort();dressingReady.current=null;};
-  },[centerId,staffPolicyRef,dressingVisit,dressingKey,centerGiftSurface]);
+  },[centerId,staffPolicyRef,dressingVisit,dressingKey,dressingSelfId,dressingName]);
 
 
 
@@ -804,11 +828,21 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     });
     return ()=>{active=false;};
   },[offers,offerScope,mediaReady,mediaFailed]);
-  const giftDressing=(!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null;
+  useEffect(()=>{
+    if(!mediaReady||!offers?.length||!giftArrival||scopedGiftView?.phase!=="CHOICE"||scene?.frozenGift)return;
+    setScenes(queue=>freezeGiftOnArrivalScene(queue,{
+      visitId:scopedGiftView.visitId,
+      selfId:scopedGiftView.selfId,
+      name:scopedGiftView.name,
+      offers,
+    }));
+  },[mediaReady,offers,giftArrival,scopedGiftView,scene?.frozenGift]);
+  const frozenGift=scene?.kind==="arrival"&&scene.phase==="dressing"&&sceneIsCurrent&&connected&&!revoked&&!presentation&&!onboardingPreview?scene.frozenGift??null:null;
+  const giftDressing=frozenGift??((!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null);
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
   // PAP-1440 / PAP-1443: Welcome-first interstitial ad controller.
   // Core enforces TV_ADS_PILOT_CENTERS + pinoria.tv.ads.receipt; fails closed when disabled/offline.
-  const [adSource,setAdSource]=useState<string|null>(null);
+  const [adMedia,setAdMedia]=useState<{src:string;mime:AdMediaMime}|null>(null);
   const [adPageVisible,setAdPageVisible]=useState(()=>typeof document==="undefined"?true:document.visibilityState==="visible");
   const adControllerRef=useRef<IsolatedHouseAds|null>(null);
   const adPolicyRef=centerId&&(staffPolicyRef==="tvp2-house-ambient-"+centerId||(!staffPolicyRef&&!!runtimeIdentity))?"tvp2-house-ambient-"+centerId:"";
@@ -825,20 +859,21 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     return()=>document.removeEventListener("visibilitychange",sync);
   },[]);
   useEffect(()=>{
-    setAdSource(null);
+    setAdMedia(null);
     if(!centerId||!adPolicyRef)return;
     const api=houseAdsApi(centerId,adPolicyRef);
     const controller=new IsolatedHouseAds({
       next:api.next,
       start:api.start,
       finish:api.finish,
-      decode:async(src:string)=>{
+      decode:async(src:string,mime:AdMediaMime="image/png")=>{
+        if(mime==="video/mp4")return;
         const img=new Image();
         img.src=src;
         await img.decode();
       },
-      show:(src:string)=>setAdSource(src),
-      hide:()=>setAdSource(null),
+      show:(src:string,mime:AdMediaMime="image/png")=>setAdMedia({src,mime}),
+      hide:()=>setAdMedia(null),
       now:()=>Date.now(),
       id:()=>crypto.randomUUID(),
       later:(ms:number,cb:()=>void)=>{
@@ -905,7 +940,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const waitForReception=!!welcomeKey&&startedWelcome!==welcomeKey;
   const waitForCanonicalArrival=waitForReception||waitForWelcomeFrame(canonicalTvSurface,scene?.kind==="arrival",scene?.phase,frameReady);
   const liveArrival=centerGiftSurface&&!!dressingKey;
-  const readiness:OfferReadiness=(!giftArrival||!scopedGiftView)?"pending":
+  const readiness:OfferReadiness=scene?.frozenGift?"ready":(!giftArrival||!scopedGiftView)?"pending":
     scopedGiftView.phase==="AMBIENT"?"resolved":scopedGiftView.phase==="HELLO"||!scopedGiftView.offers.length||mediaFailed?"empty":mediaReady?"ready":"pending";
   const latest=useRef<{key:string|null;state:OfferReadiness;singleLiveVisit:boolean}>({key:null,state:"pending",singleLiveVisit:false});
   const singleLiveVisit=!!giftArrival && liveArrival && scenes.length===1;
@@ -1055,7 +1090,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     {visiblePresentation?.kind === "ONBOARDING_CEREMONY" ? <OnboardingCeremonyScene key={replaySceneKey && replayedPresentationId === visiblePresentation.id ? replaySceneKey : visiblePresentation.id} ceremony={visiblePresentation.projection} /> : null}
     {!presentation && onboardingPreview ? <OnboardingPreviewScene preview={onboardingPreview} /> : null}
     {!scene && !presentation && !onboardingPreview && wardLearner?.wardSession && eligibleTvEvent(policy,"QUICK_CHOICE",new Date().toISOString(),new Date()) ? <WardSessionTv learnerName={displayNameForSharedTv(policy,wardLearner.displayName)} session={wardLearner.wardSession} /> : null}
-    {adSource && adScene === "house" && adCanRun && !active ? <div className={styles.interstitialAd} data-house-ad="active" aria-live="off"><img src={adSource} alt="" /></div> : null}
+    {adMedia && adScene === "house" && adCanRun && !active ? <div className={styles.interstitialAd} data-house-ad="active" data-house-ad-mime={adMedia.mime} aria-live="off">{adMedia.mime === "video/mp4" ? <video src={adMedia.src} autoPlay muted playsInline /> : <img src={adMedia.src} alt="" />}</div> : null}
 
   </main></div>;
 }

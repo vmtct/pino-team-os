@@ -1,5 +1,7 @@
 name: Team Staging CD (Guarded)
 on:
+  schedule:
+    - cron: '0 15 * * *'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -27,12 +29,16 @@ jobs:
   deploy:
     if: >-
       github.repository == 'vmtct/pino-team-os' &&
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && github.actor == 'vmtct' && github.triggering_actor == 'vmtct'))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       EXPECTED_CORE: ${{ inputs.expected_core }}
-      SHA: ${{ inputs.source_sha }}
+      SCHEDULE_CRON: ${{ github.event.schedule }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      SHA: ${{ inputs.source_sha || github.sha }}
       ACCOUNT: 952c3c8a236f8e4cbcf6ee10b86ad70c
       WORKER: pino-team-os-staging
     steps:
@@ -45,6 +51,11 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Admit nightly window or Founder manual CD
+        env:
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: node scripts/nightly-staging-admission.mjs
       - name: Admit exact current main, successful push CI and staging-only artifact
         id: admission
         env:
@@ -52,6 +63,10 @@ jobs:
           VALIDATION_RUN: ${{ inputs.validation_run_id }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            ci="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pr-validation.yml/runs?head_sha=$SHA&branch=main&event=push&per_page=20")"
+            VALIDATION_RUN="$(jq -er --arg sha "$SHA" '[.workflow_runs[] | select(.head_sha==$sha and .head_branch=="main" and .event=="push")] | sort_by(.id) | last | select(.status=="completed" and .conclusion=="success") | .id' <<<"$ci")"
+          fi
           [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$VALIDATION_RUN" =~ ^[1-9][0-9]*$ ]]
           test "$GITHUB_SHA" = "$SHA"
           test "$(git rev-parse HEAD)" = "$SHA"
@@ -164,6 +179,22 @@ jobs:
           NODE
       - name: Verify Team supplier admission policy
         run: node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs scripts/pap944-shift-lead-guarded-inputs.test.mjs
+      - name: Pin exact successful Core supplier for nightly Team CD
+        if: github.event_name == 'schedule'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" && test -n "$CLOUDFLARE_API_TOKEN"
+          core="vmtct/pino-core"
+          current="$(gh api "repos/$core/git/ref/heads/main" --jq .object.sha)"
+          runs="$(gh api "repos/$core/actions/workflows/candidate-staging-deploy.yml/runs?head_sha=$current&branch=main&per_page=20")"
+          run="$(jq -er --arg sha "$current" '[.workflow_runs[] | select(.head_sha==$sha and .head_branch=="main" and (.event=="schedule" or .event=="workflow_dispatch" or .event=="workflow_run"))] | sort_by(.id) | last | select(.status=="completed" and .conclusion=="success") | .id' <<<"$runs")"
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/pino-core-staging"
+          active="$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?per_page=1" | jq -er 'select(.success and (.result.deployments[0].versions|length==1) and .result.deployments[0].versions[0].percentage==100) | .result.deployments[0].versions[0].version_id')"
+          curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -e --arg id "$active" --arg msg "staging sha=$current run=$run" '.success and .result.id==$id and .result.annotations["workers/message"]==$msg' >/dev/null
+          echo "EXPECTED_CORE=$active" >> "$GITHUB_ENV"
       - name: Preflight Team Staging supplier pins
         id: supplier
         env:
@@ -240,6 +271,7 @@ jobs:
           test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$SHA"
           test "$(active "$WORKER")" = "$PREVIOUS"
           test "$(active pino-core-staging)" = "$CORE_VERSION"
+          node scripts/nightly-staging-admission.mjs
           deploy_attempted=1
           npx wrangler deploy -c .wrangler.guarded-staging.generated.json --tag "team-cd-${SHA:0:12}" --message "$message" --outdir "$RUNNER_TEMP/team-output"
           # PAP-1472: same validated 100%-serving readback is archived in after.json.

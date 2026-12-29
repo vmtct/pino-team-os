@@ -213,4 +213,4 @@
 
 /* PAP-1440 / PAP-1443: Full-screen interstitial ad layer (House idle only; Welcome/Gift/Farewell always preempt). */
 .interstitialAd{position:absolute;inset:0;z-index:30;background:#09080c;display:grid;place-items:center;pointer-events:none}
-.interstitialAd img{width:100%;height:100%;object-fit:contain}
+.interstitialAd img,.interstitialAd video{width:100%;height:100%;object-fit:contain}

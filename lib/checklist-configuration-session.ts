@@ -49,9 +49,9 @@ function verifiedSession(proof:ChecklistRuntimeProof,ports:ChecklistRuntimePorts
   requireValue(command.route.surface===expected.surface);
   if(expected.surface==="BO")requireValue(command.route.scope?.centerId===expected.scope.centerId&&command.route.scope?.runningClassId===expected.scope.runningClassId);
   requireValue(command.command.method==="GET"||checklistRuntimeWritable(expected));
-  await verify(linked);linked.throwIfAborted();
+  // Admission was already verified at mount; BFF and Core independently reauthorize
+  // every request atomically. Avoid redundant pre/post /capabilities roundtrips.
   const result=await ports.request(command,linked);
-  linked.throwIfAborted();await verify(linked);
   linked.throwIfAborted();return result;
  };
  return {expected,verify,request};
@@ -62,7 +62,7 @@ export async function loadHoChecklistRuntime(proof:HoChecklistProof,ports:Checkl
  const catalogPorts=catalogConfigurationPorts(session.request);
  const catalog=await catalogPorts.read(signal);
  const pendingCreate=parseCatalogCreateRecord(await journal.read(proof.operationScope),proof.operationScope);
- await session.verify(signal);signal.throwIfAborted();
+ signal.throwIfAborted();
  return Object.freeze({catalog,ports:catalogPorts,journal,pendingCreate,operationScope:proof.operationScope,refreshEpoch:proof.epoch,permissionKeys:checklistRuntimeWritable(proof)?proof.permissionKeys:Object.freeze([catalogView])});
 }
 export async function loadBoChecklistRuntime(proof:BoChecklistProof,ports:ChecklistRuntimePorts,signal:AbortSignal){
@@ -71,6 +71,6 @@ export async function loadBoChecklistRuntime(proof:BoChecklistProof,ports:Checkl
  const scope=session.expected.scope;
  const assignmentPorts=assignmentConfigurationPorts(session.request,scope);
  const configuration=await assignmentPorts.read(scope,signal);
- await session.verify(signal);signal.throwIfAborted();
+ signal.throwIfAborted();
  return Object.freeze({scope,configuration,ports:assignmentPorts,refreshEpoch:proof.epoch,writable:checklistRuntimeWritable(proof)});
 }

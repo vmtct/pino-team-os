@@ -68,8 +68,7 @@ export async function openRunningClassProvider(options:{centerId:string;expected
   const current=await options.context();
   if(disposed||options.selectedCenter()!==centerId||current.userId!==actorId||current.surface!=="BO"||current.entitled!==true||(writable?!current.permissionKeys?.includes("delivery.schedule.manage"):!current.permissionKeys?.includes("membership.subscription.view")))fail("Running Class scope denied.");
  };
- await verify();
- const guardedFetch=(async(input:RequestInfo|URL,init?:RequestInit)=>{await verify();const headers=new Headers(init?.headers);if(init?.method==="POST"||init?.method==="PATCH")headers.set("x-pino-expected-principal",actorId);const response=await options.fetcher(input,{...init,headers});await verify();return response;}) as typeof fetch;
+ const guardedFetch=(async(input:RequestInfo|URL,init?:RequestInit)=>{if(disposed||options.selectedCenter()!==centerId)fail("Running Class scope changed.");const headers=new Headers(init?.headers);if(init?.method==="POST"||init?.method==="PATCH")headers.set("x-pino-expected-principal",actorId);const response=await options.fetcher(input,{...init,headers});if(disposed||options.selectedCenter()!==centerId)fail("Running Class scope changed.");return response;}) as typeof fetch;
  const scope=await runningClassJournalScope(actorId,centerId);
  const recovery=createRunningClassRecovery({centerId,scope,storage:options.storage,verify,client:createRunningClassCommandClient(centerId,guardedFetch),newKey:options.newKey});
  let state:ReturnType<typeof parseRunningClassBootstrap>|undefined,busy=false;

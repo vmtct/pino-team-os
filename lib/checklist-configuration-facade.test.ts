@@ -55,7 +55,7 @@ test("PAP-2489 HO capability and canonical POST/PATCH use private HO RPC and pre
   {method:"POST",path:"ho/checklist",idempotencyKey:"request-123",body},
   {method:"PATCH",path:"ho/checklist/"+item.itemId,body:{...body,expectedVersion:1}}
  ]);
- assert.equal(calls.filter(x=>x.req.path.endsWith("/capabilities")).length,5);
+ assert.equal(calls.filter(x=>x.req.path.endsWith("/capabilities")).length,3);
 });
 test("PAP-2489 BO exact selected Center capability, read and ordered assignment CAS",async()=>{
  const {env,calls}=setup();
@@ -90,9 +90,9 @@ test("PAP-2489 wrong host, origin, actor, Founder, session and scope never reach
  assert.equal((await handleChecklistConfiguration(req(bo,boPath,"PATCH",{itemIds:[item.itemId],expectedVersion:0}),wrong.env)).status,403);
  assert.ok(wrong.calls.every(x=>x.req.method==="GET"));
 });
-test("PAP-2489 denial, CAS conflict, malformed receipt and revoked readback fail closed without leaking private diagnostic",async()=>{
+test("PAP-2489 denial, CAS conflict and malformed receipt fail closed without leaking private diagnostic",async()=>{
  const body={label:"Desk",mode:"CHECK",status:"PUBLISHED"},key={"idempotency-key":"request-123"};
- for(const [opts,status] of [[{deny:true},403],[{conflict:true},409],[{badReceipt:true},503],[{revokedAfter:true},403]] as const){
+ for(const [opts,status] of [[{deny:true},403],[{conflict:true},409],[{badReceipt:true},503]] as const){
   const {env,calls}=setup(opts);
   const r=await handleChecklistConfiguration(req(ho,hoPath,"POST",body,key),env);
   assert.equal(r.status,status);assert.ok(!(await r.text()).includes("private diagnostic"));

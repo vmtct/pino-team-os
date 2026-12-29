@@ -1,13 +1,14 @@
 // PAP-1440 isolated playback controller. It is not installed in ReceptionTv.
 export type HouseAdsBoundary = {scene:"house"|"welcome"|"gift"|"farewell"|"unknown"; online:boolean; visible:boolean; enabled:boolean};
 export type AdOutcome = "completed" | "interrupted" | "skipped";
-export type HouseAd = {revision:number; pngBase64:string; seconds:15; expiresAtMs:number};
+export type AdMediaMime = "image/png" | "video/mp4";
+export type HouseAd = {revision:number; mime:AdMediaMime; pngBase64?:string; mediaUrl?:string; seconds:number; expiresAtMs:number};
 type Port = {
   next:()=>Promise<unknown>;
   start:(playId:string,revision:number)=>Promise<unknown>;
   finish:(playId:string,outcome:AdOutcome)=>Promise<unknown>;
-  decode:(source:string)=>Promise<void>;
-  show:(source:string)=>void;
+  decode:(source:string,mime?:AdMediaMime)=>Promise<void>;
+  show:(source:string,mime?:AdMediaMime)=>void;
   hide:()=>void;
   now:()=>number;
   id:()=>string;
@@ -17,13 +18,19 @@ function offer(raw:unknown,now:number):HouseAd|null {
   if(!raw||typeof raw!=="object")return null;
   const a=(raw as {ad?:unknown}).ad;
   if(!a||typeof a!=="object")return null;
-  const v=a as Partial<HouseAd>&{mime?:string};
-  if(v.mime!=="image/png"||!Number.isSafeInteger(v.revision)||v.revision!<1||
-     v.seconds!==15||typeof v.expiresAtMs!=="number"||!Number.isFinite(v.expiresAtMs)||
-     v.expiresAtMs<now+15000||v.expiresAtMs>now+60000||
+  const v=a as Partial<HouseAd>;
+  if(!Number.isSafeInteger(v.revision)||v.revision!<1||
+     !Number.isSafeInteger(v.seconds)||v.seconds!<1||v.seconds!>60||
+     typeof v.expiresAtMs!=="number"||!Number.isFinite(v.expiresAtMs)||
+     v.expiresAtMs<now+v.seconds!*1000||v.expiresAtMs>now+60000)return null;
+  if(v.mime==="video/mp4"){
+    if(typeof v.mediaUrl!=="string"||!v.mediaUrl.startsWith("/api/tos-learning/pinoria/tv-ads/house/media?"))return null;
+    return {revision:v.revision!,mime:"video/mp4",mediaUrl:v.mediaUrl,seconds:v.seconds!,expiresAtMs:v.expiresAtMs};
+  }
+  if(v.mime!=="image/png"||v.seconds!==15||
      typeof v.pngBase64!=="string"||v.pngBase64.length>2666668||
      !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(v.pngBase64))return null;
-  return {revision:v.revision!,pngBase64:v.pngBase64,seconds:15,expiresAtMs:v.expiresAtMs};
+  return {revision:v.revision!,mime:"image/png",pngBase64:v.pngBase64,seconds:15,expiresAtMs:v.expiresAtMs};
 }
 function isNewStart(v:unknown):boolean {
   return !!v&&typeof v==="object"&&(v as {outcome?:unknown}).outcome==="started"&&
@@ -83,17 +90,18 @@ export class IsolatedHouseAds {
     try{
       const value=offer(await this.port.next(),this.port.now());
       if(!value||!valid())return;
-      const source="data:image/png;base64,"+value.pngBase64;
-      await this.port.decode(source);
-      if(!valid()||this.port.now()+15000>value.expiresAtMs)return;
+      const durationMs=value.seconds*1000;
+      const source=value.mime==="video/mp4"?value.mediaUrl!:"data:image/png;base64,"+value.pngBase64!;
+      await this.port.decode(source,value.mime);
+      if(!valid()||this.port.now()+durationMs>value.expiresAtMs)return;
       const id=this.port.id();
       if(!isNewStart(await this.port.start(id,value.revision)))return;
       acknowledged=id;
-      if(!valid()||this.port.now()+15000>value.expiresAtMs){
+      if(!valid()||this.port.now()+durationMs>value.expiresAtMs){
         await this.receipt(id,"interrupted");acknowledged=null;return;
       }
-      this.port.show(source);
-      const cancel=this.port.later(15000,()=>this.end("completed"));
+      this.port.show(source,value.mime);
+      const cancel=this.port.later(durationMs,()=>this.end("completed"));
       this.current={id,cancel};
       acknowledged=null;
     }catch{

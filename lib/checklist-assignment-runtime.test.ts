@@ -13,14 +13,14 @@ test("PAP-2439 actual configuration projects only verified rows with original ca
  assert.deepEqual(view.catalog.map(r=>[r.id,r.version]),[[a,1],[b,2]]);
  assert.throws(()=>assignmentPresentation(prior,{...scope,centerId:id(5)}),/UNVERIFIED/);
 });
-test("PAP-2439 assignment save requires ordered CAS and fresh exact readback",async()=>{
+test("PAP-2439 assignment save requires ordered CAS and uses atomic Core write receipt without extra read",async()=>{
  const signal=new AbortController().signal,steps:string[]=[];
- const result=await saveVerifiedAssignment(scope,prior,[b,a],{save:async(cmd,s)=>{assert.equal(s,signal);assert.equal(cmd.body.expectedVersion,1);assert.deepEqual(cmd.body.itemIds,[b,a]);assert.deepEqual(cmd.resource,{centerId:scope.centerId});steps.push("write");return saved;},read:async(s)=>{assert.deepEqual(s,scope);steps.push("read");return next;}},signal);
- assert.deepEqual(steps,["write","read"]);assert.deepEqual(result.assignment,saved);assert.deepEqual(prior.assignment.itemIds,[a]);
+ const result=await saveVerifiedAssignment(scope,prior,[b,a],{save:async(cmd,s)=>{assert.equal(s,signal);assert.equal(cmd.body.expectedVersion,1);assert.deepEqual(cmd.body.itemIds,[b,a]);assert.deepEqual(cmd.resource,{centerId:scope.centerId});steps.push("write");return saved;},read:async()=>{throw Error("unexpected read");}},signal);
+ assert.deepEqual(steps,["write"]);assert.deepEqual(result.assignment,saved);assert.deepEqual(result.catalog,catalog);assert.deepEqual(prior.assignment.itemIds,[a]);
 });
 test("PAP-2439 invalid, stale and aborted assignment never become optimistic rows",async()=>{
  const signal=new AbortController().signal;
- await assert.rejects(saveVerifiedAssignment(scope,prior,[b,a],{save:async()=>saved,read:async()=>({...next,assignment:{...saved,itemIds:[a,b]}})},signal),/READBACK_CONFLICT/);
+ await assert.rejects(saveVerifiedAssignment(scope,prior,[b,a],{save:async()=>({...saved,itemIds:[a,b]}),read:async()=>{throw Error("unexpected read");}},signal),/UNVERIFIED/);
  await assert.rejects(saveVerifiedAssignment(scope,prior,[b,a],{save:async()=>({...saved,version:3}),read:async()=>{throw Error("unexpected read");}},signal),/UNVERIFIED/);
  const c=new AbortController();c.abort();
  await assert.rejects(saveVerifiedAssignment(scope,prior,[b,a],{save:async()=>{throw Error("unexpected write");},read:async()=>next},c.signal),/abort/i);

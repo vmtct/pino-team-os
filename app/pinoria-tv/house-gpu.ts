@@ -6,7 +6,7 @@ type Frame = Pick<AvatarFrameV2,"fingerprint"|"layers">;
 export type HouseLook = {id:string;frame:Frame};
 type Tile = HTMLCanvasElement;
 export type TileCache = Map<string,Tile>;
-export const MAX_HOUSE_TILES = 64;
+export const MAX_HOUSE_TILES = 128;
 const maxTiles = MAX_HOUSE_TILES;
 
 // Keep Wing, Aura and animated media on the shared SVG renderer.

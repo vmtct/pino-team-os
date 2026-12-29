@@ -41,6 +41,76 @@ async function handle(request: Request, context: Context) {
         return await handleTosLessonCandidate(request,normalizedPath,env.PINO_TOS_LEARNING_CORE,credential)??denied(404);
       }catch{return denied(403)}
     }
+    if (request.method === "GET" && normalizedPath === "pinoria/tv-ads/house/media") {
+      const denied = (status: number) => Response.json({ error: { code: "TV_AD_MEDIA_UNAVAILABLE" } }, { status, headers: { "cache-control": "private, no-store" } });
+      const url = new URL(request.url);
+      const centerId = url.searchParams.get("centerId") ?? "";
+      const policyRef = url.searchParams.get("policyRef") ?? "";
+      const creativeId = url.searchParams.get("creativeId") ?? "";
+      if (!/^[a-z0-9-]{36}$/.test(centerId) || policyRef !== "tvp2-house-ambient-" + centerId || !/^[a-f0-9]{64}$/.test(creativeId)) return denied(400);
+      const credential = await teamCredential(request, env, "TOS");
+      const rangeHeader = request.headers.get("range");
+      let start = 0;
+      let requestedEnd: number | null = null;
+      if (rangeHeader) {
+        const m = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader.trim());
+        if (!m) return denied(416);
+        start = Number(m[1]);
+        requestedEnd = m[2] ? Number(m[2]) : null;
+        if (!Number.isSafeInteger(start) || (requestedEnd !== null && (!Number.isSafeInteger(requestedEnd) || requestedEnd < start))) return denied(416);
+      }
+      const chunkSize = 1048576;
+      const firstLength = requestedEnd !== null ? Math.min(chunkSize, requestedEnd - start + 1) : chunkSize;
+      const first = await callTosLearningCoreWithCredential(env.PINO_TOS_LEARNING_CORE, {
+        method: "GET",
+        path: "/pinoria/tv-ads/house/media",
+        body: { centerId, policyRef, creativeId, offset: start, length: firstLength },
+      }, credential);
+      if (first.status !== 200) return denied(first.status);
+      const data = (first.body as { data?: { totalBytes?: number; offset?: number; length?: number; chunkBase64?: string } })?.data;
+      if (!data || typeof data.totalBytes !== "number" || typeof data.chunkBase64 !== "string") return denied(502);
+      const total = data.totalBytes;
+      const end = requestedEnd !== null ? Math.min(requestedEnd, total - 1) : total - 1;
+      if (start >= total || end < start) return new Response(null, { status: 416, headers: { "content-range": `bytes */${total}`, "cache-control": "private, no-store" } });
+      const decode = (b64: string) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          try {
+            const firstBytes = decode(data.chunkBase64!);
+            controller.enqueue(firstBytes);
+            let cursor = start + firstBytes.byteLength;
+            while (cursor <= end) {
+              const len = Math.min(chunkSize, end - cursor + 1);
+              const next = await callTosLearningCoreWithCredential(env.PINO_TOS_LEARNING_CORE, {
+                method: "GET",
+                path: "/pinoria/tv-ads/house/media",
+                body: { centerId, policyRef, creativeId, offset: cursor, length: len },
+              }, credential);
+              if (next.status !== 200) { controller.error(new Error("TV_AD_STREAM_FAILED")); return; }
+              const nextData = (next.body as { data?: { chunkBase64?: string } })?.data;
+              if (!nextData?.chunkBase64) { controller.error(new Error("TV_AD_STREAM_INVALID")); return; }
+              const bytes = decode(nextData.chunkBase64);
+              if (!bytes.byteLength) break;
+              controller.enqueue(bytes);
+              cursor += bytes.byteLength;
+            }
+            controller.close();
+          } catch (err) { controller.error(err); }
+        },
+      });
+      const contentLength = end - start + 1;
+      const isPartial = Boolean(rangeHeader);
+      return new Response(stream, {
+        status: isPartial ? 206 : 200,
+        headers: {
+          "content-type": "video/mp4",
+          "accept-ranges": "bytes",
+          "content-length": String(contentLength),
+          ...(isPartial ? { "content-range": `bytes ${start}-${end}/${total}` } : {}),
+          "cache-control": "private, no-store",
+        },
+      });
+    }
     if(isReceptionGuestPath(normalizedPath))return handleTosReceptionGuest(request,env,normalizedPath);
     if (request.method === "POST" && /^tv\/displays\/[0-9a-f-]{36}\/launch$/.test(normalizedPath)) {
       return Response.json({ error: { code: "PLATFORM_NOT_FOUND", message: "TOS learning operation not found" } }, { status: 404, headers: { "cache-control": "no-store" } });

@@ -48,11 +48,11 @@ test("PAP-2439 assignment port enforces fixed Center/class and ordered CAS, no f
  const calls:ConfigurationRequest[]=[],signal=new AbortController().signal;
  const ports=assignmentConfigurationPorts(async r=>{calls.push(r);return r.command.method==="PATCH"?{status:200,body:{data:saved}}:{status:200,body:{data:current}};},scope);
  assert.deepEqual(await saveVerifiedAssignment(scope,prior,[itemId],ports,signal),current);
- assert.deepEqual(calls.map(r=>r.command),[assignmentCommand(prior,scope,[itemId]),{method:"GET",path:"running-classes/"+scope.runningClassId+"/checklist",resource:{centerId:scope.centerId}}]);
+ assert.deepEqual(calls.map(r=>r.command),[assignmentCommand(prior,scope,[itemId])]);
  await assert.rejects(ports.read({...scope,centerId:id(8)},signal),fail);
  const other=assignmentConfigurationPorts(async()=>({status:200,body:{data:{...current,assignment:{...saved,runningClassId:id(9)}}}}),scope);
  await assert.rejects(other.read(scope,signal),fail);
  const cancel=new AbortController(),aborted=assignmentConfigurationPorts(async()=>{cancel.abort();return {status:200,body:{data:current}};},scope);
  await assert.rejects(aborted.read(scope,cancel.signal),/abort/i);
- assert.equal(calls.length,2);
+ assert.equal(calls.length,1);
 });

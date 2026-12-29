@@ -16,16 +16,18 @@ export function RunningClassChecklistTab({classId,review}:{classId:string;review
  const [assignment,setAssignment]=useState(()=>review.read(classId)),[error,setError]=useState("");
  return <RunningClassChecklistFields assignment={assignment} catalog={review.catalog} sample writable busy={false} error={error} onSave={ids=>{try{setAssignment(review.save(classId,ids,assignment.version));setError("");return true;}catch{setAssignment(review.read(classId));setError("Yêu cầu không còn hợp lệ hoặc dữ liệu đã thay đổi. Kiểm tra lại.");return false;}}}/>;
 }
-type FieldsProps={closing?:boolean;assignment:ChecklistAssignment;catalog:readonly ChecklistItem[];sample:boolean;writable:boolean;busy:boolean;error:string;onSave:(ids:readonly string[])=>boolean|Promise<boolean>};
-export function RunningClassChecklistFields({closing=false,assignment,catalog,sample,writable,busy,error,onSave}:FieldsProps){
+type FieldsProps={closing?:boolean;assignment:ChecklistAssignment;catalog:readonly ChecklistItem[];sample:boolean;writable:boolean;busy:boolean;error:string;onSave:(ids:readonly string[])=>boolean|Promise<boolean>;copyPanel?:React.ReactNode};
+export function RunningClassChecklistFields({closing=false,assignment,catalog,sample,writable,busy,error,onSave,copyPanel}:FieldsProps){
  const [candidate,setCandidate]=useState("");
  const pending=useRef(false);
  const [saving,setSaving]=useState(false);
  const disabled=!writable||busy||saving;
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[active,setActive]=useState(0);
+ const [bulkOpen,setBulkOpen]=useState(false),[bulkSelected,setBulkSelected]=useState<readonly string[]>([]);
  const inputId=useId()+"-checklist-item";
  const listId=inputId+"-options";
  const sectionRef=useRef<HTMLElement>(null);
+ const searchInputRef=useRef<HTMLInputElement>(null);
  const drag=useRef<{sourceId:string;kind:"pointer"|"touch";id:number;handle:HTMLButtonElement;startX:number;startY:number;version:number;moved:boolean}|null>(null);
  const [dragging,setDragging]=useState<string|null>(null),[dropTarget,setDropTarget]=useState<string|null>(null);
  const norm=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase().trim();
@@ -38,7 +40,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
  const rows:Row[]=assignment.itemIds.flatMap((id,index)=>{const item=catalog.find(row=>row.id===id);return item?[{...item,order:index+1}]:[];});
  const save=(ids:readonly string[])=>{
   if(disabled||pending.current)return;
-  const reset=()=>{setCandidate("");setQuery("");setOpen(false);setActive(0);};
+  const reset=()=>{setCandidate("");setQuery("");setOpen(false);setActive(0);setBulkSelected([]);queueMicrotask(()=>searchInputRef.current?.focus({preventScroll:true}));};
   const result=onSave(ids);
   if(typeof result==="boolean"){if(result)reset();return;}
   pending.current=true;setSaving(true);
@@ -163,7 +165,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
   <div className={styles.assignmentForm}><label className="pds-property-label" htmlFor={inputId}>Checklist Item</label><div className={styles.assignmentBar}>
    <div className={styles.field} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setOpen(false);}}>
 
-    <input id={inputId} className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
+    <input ref={searchInputRef} id={inputId} className="edit-input edit-search" type="search" role="combobox" autoComplete="off"
      aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={visible} aria-controls={visible?listId:undefined}
      aria-activedescendant={visible&&results.length?listId+"-"+activeIndex:undefined}
      placeholder="Tìm Checklist Item..." disabled={disabled} value={selected?.label??query}
@@ -175,6 +177,32 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
    </div>
    <button type="button" className={"primary-btn "+styles.addAction} disabled={disabled||!selected} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
   </div>
+  {writable&&available.length>1&&<div className={styles.bulkBox}>
+   <div className={styles.bulkHeader}>
+    <button type="button" className="secondary-btn" disabled={disabled} aria-expanded={bulkOpen} onClick={()=>{setBulkOpen(v=>!v);if(bulkOpen)setBulkSelected([]);}}>
+     {bulkOpen?"Ẩn chọn nhiều":"Chọn nhiều ("+available.length+")"}
+    </button>
+    {bulkOpen&&<>
+     <button type="button" className="secondary-btn" disabled={disabled} onClick={()=>setBulkSelected(bulkSelected.length===available.length?[]:available.map(i=>i.id))}>
+      {bulkSelected.length===available.length?"Bỏ chọn tất cả":"Chọn tất cả"}
+     </button>
+     <button type="button" className="primary-btn" disabled={disabled||bulkSelected.length===0} onClick={()=>{const valid=available.filter(i=>bulkSelected.includes(i.id)).map(i=>i.id);if(valid.length)save([...assignment.itemIds,...valid]);}}>
+      ＋ Thêm {bulkSelected.length||""} yêu cầu đã chọn
+     </button>
+    </>}
+   </div>
+   {bulkOpen&&<div className={styles.bulkList} role="group" aria-label="Chọn nhiều Checklist Item">
+    {available.map(item=>{
+     const checked=bulkSelected.includes(item.id);
+     return <label key={item.id} className={"option-item "+styles.option+" "+styles.bulkItem}>
+      <input type="checkbox" disabled={disabled} checked={checked} onChange={()=>setBulkSelected(prev=>prev.includes(item.id)?prev.filter(id=>id!==item.id):[...prev,item.id])}/>
+      <span>{item.label}</span>
+      <small className="datatag tag-blue">{modeLabel(item.mode)}</small>
+     </label>;
+    })}
+   </div>}
+  </div>}
+  {copyPanel}
   </div>
   {error&&<p role="alert">{error}</p>}
   <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><BusinessDataGrid caption={closing?"Yêu cầu đóng lớp":"Yêu cầu mở lớp"} rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Chưa có yêu cầu" emptyMessage="Thêm Checklist Item đã xuất bản từ danh mục HO."/></Suspense>
@@ -183,14 +211,15 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
 
 /** Caller provides the actual scoped configuration and authorized command
  * ports. A refresh epoch changes only on a newly verified provider read. */
-type RuntimeProps={closing?:boolean;scope:ClassScope;configuration:unknown;refreshEpoch:number;writable:boolean;ports:AssignmentPorts;onVerified:(value:AssignmentConfiguration)=>void};
+type RuntimeProps={closing?:boolean;scope:ClassScope;configuration:unknown;refreshEpoch:number;writable:boolean;ports:AssignmentPorts;onVerified:(value:AssignmentConfiguration)=>void;actorId?:string};
 export function RuntimeRunningClassChecklistTab(props:RuntimeProps){
  let verified:AssignmentConfiguration;
  try{verified=parseAssignmentConfiguration(props.configuration,props.scope);}catch{return <p role="alert">Chưa xác minh được Checklist của lớp.</p>;}
  return <RuntimeAssignmentSession key={JSON.stringify([props.scope,props.refreshEpoch,verified,props.writable])} {...props} configuration={verified}/>;
 }
-function RuntimeAssignmentSession({closing=false,scope,configuration,writable,ports,onVerified}:Omit<RuntimeProps,"configuration">&{configuration:AssignmentConfiguration}){
+function RuntimeAssignmentSession({closing=false,scope,configuration,writable,ports,onVerified,actorId}:Omit<RuntimeProps,"configuration">&{configuration:AssignmentConfiguration}){
  const [current,setCurrent]=useState(configuration),[busy,setBusy]=useState(false),[error,setError]=useState(""),[blocked,setBlocked]=useState(false);
+ const [copyOpen,setCopyOpen]=useState(false),[copyLoading,setCopyLoading]=useState(false),[copyError,setCopyError]=useState(""),[sourceClasses,setSourceClasses]=useState<{id:string;name:string}[]>([]),[sourceClassId,setSourceClassId]=useState("");
  const lifecycle=useRef<AbortController|null>(null),lock=useRef(false);
  useLayoutEffect(()=>{const controller=new AbortController();lifecycle.current=controller;return()=>{controller.abort();lifecycle.current=null;};},[]);
  const view=assignmentPresentation(current,scope);
@@ -208,5 +237,62 @@ function RuntimeAssignmentSession({closing=false,scope,configuration,writable,po
    return false;
   }finally{lock.current=false;if(!signal.aborted)setBusy(false);}
  };
- return <RunningClassChecklistFields closing={closing} assignment={view.assignment} catalog={view.catalog} sample={false} writable={writable&&!blocked} busy={busy} error={error} onSave={save}/>;
+ const toggleCopy=async()=>{
+  if(copyOpen){setCopyOpen(false);setCopyError("");return;}
+  setCopyOpen(true);setCopyError("");
+  if(sourceClasses.length>0)return;
+  const signal=lifecycle.current?.signal;
+  if(!signal||signal.aborted)return;
+  setCopyLoading(true);
+  try{
+   const res=await fetch("/api/bo/delivery/bootstrap-state?centerId="+encodeURIComponent(scope.centerId),{method:"GET",credentials:"same-origin",cache:"no-store",signal});
+   if(!res.ok)throw Error("Không tải được danh sách lớp trong cơ sở.");
+   const json=await res.json() as {data?:{runningClasses?:{id?:unknown;operationalName?:unknown;centerId?:unknown}[]}};
+   const rows=(json.data?.runningClasses??[]).filter(r=>r&&typeof r.id==="string"&&typeof r.operationalName==="string"&&r.centerId===scope.centerId&&r.id!==scope.runningClassId).map(r=>({id:r.id as string,name:r.operationalName as string})).sort((a,b)=>a.name.localeCompare(b.name,"vi"));
+   if(!signal.aborted){setSourceClasses(rows);setSourceClassId(rows[0]?.id??"");}
+  }catch(e){
+   if(!signal.aborted)setCopyError(e instanceof Error?e.message:"Không tải được danh sách lớp.");
+  }finally{if(!signal.aborted)setCopyLoading(false);}
+ };
+ const applyCopy=async()=>{
+  if(!sourceClassId||!actorId||busy||blocked||copyLoading)return;
+  const signal=lifecycle.current?.signal;
+  if(!signal||signal.aborted)return;
+  setCopyLoading(true);setCopyError("");
+  try{
+   const headers:Record<string,string>={accept:"application/json","x-pino-expected-checklist-principal":actorId};
+   if(closing)headers["x-pino-checklist-phase"]="CLOSING";
+   const res=await fetch("/api/bo/delivery/running-classes/"+encodeURIComponent(sourceClassId)+"/checklist?centerId="+encodeURIComponent(scope.centerId),{method:"GET",credentials:"same-origin",cache:"no-store",headers,signal});
+   if(!res.ok)throw Error("Không đọc được Checklist của lớp nguồn.");
+   const json=await res.json() as {data?:{assignment?:{itemIds?:unknown}}};
+   const sourceIds=Array.isArray(json.data?.assignment?.itemIds)?(json.data!.assignment!.itemIds as unknown[]).filter((x):x is string=>typeof x==="string"):[];
+   const published=new Set(current.catalog.filter(i=>i.status==="PUBLISHED").map(i=>i.itemId));
+   const existing=new Set(current.assignment.itemIds);
+   const toAdd=sourceIds.filter(id=>published.has(id)&&!existing.has(id));
+   if(!toAdd.length){setCopyError("Lớp nguồn không có yêu cầu mới nào chưa gắn.");return;}
+   const ok=await save([...current.assignment.itemIds,...toAdd]);
+   if(ok&&!signal.aborted){setCopyOpen(false);setCopyError("");}
+  }catch(e){
+   if(!signal.aborted)setCopyError(e instanceof Error?e.message:"Không sao chép được Checklist.");
+  }finally{if(!signal.aborted)setCopyLoading(false);}
+ };
+ const copyPanel=writable&&actorId?<div className={styles.bulkBox}>
+  <div className={styles.bulkHeader}>
+   <button type="button" className="secondary-btn" disabled={busy||blocked||copyLoading} aria-expanded={copyOpen} onClick={()=>{void toggleCopy();}}>
+    {copyOpen?"Ẩn sao chép từ lớp khác":"Sao chép từ lớp khác"}
+   </button>
+   {copyOpen&&sourceClasses.length>0&&<>
+    <select aria-label="Chọn lớp nguồn" className="edit-input" disabled={busy||blocked||copyLoading} value={sourceClassId} onChange={e=>setSourceClassId(e.target.value)}>
+     {sourceClasses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+    </select>
+    <button type="button" className="primary-btn" disabled={busy||blocked||copyLoading||!sourceClassId} onClick={()=>{void applyCopy();}}>
+     {copyLoading?"Đang sao chép…":"Áp dụng sao chép"}
+    </button>
+   </>}
+  </div>
+  {copyOpen&&copyLoading&&sourceClasses.length===0&&<p role="status">Đang tải danh sách lớp…</p>}
+  {copyOpen&&!copyLoading&&sourceClasses.length===0&&!copyError&&<p role="status">Không có lớp khác trong cơ sở.</p>}
+  {copyOpen&&copyError&&<p role="alert">{copyError}</p>}
+ </div>:null;
+ return <RunningClassChecklistFields closing={closing} assignment={view.assignment} catalog={view.catalog} sample={false} writable={writable&&!blocked} busy={busy} error={error} onSave={save} copyPanel={copyPanel}/>;
 }

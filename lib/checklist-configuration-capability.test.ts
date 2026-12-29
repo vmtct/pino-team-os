@@ -35,12 +35,12 @@ test("PAP-2439 read rejects noncanonical envelope, wrong status and aborted resu
  await assert.rejects(readChecklistCapability(ho,async()=>{cancel.abort();return {status:200,body:{data:rawHo}};},cancel.signal),/abort/i);
 });
 test("PAP-2439 provider mode and effective keys independently fence HO write, no fallback",async()=>{
- let receipt=rawHo,reads=0,writes=0;
- const ports=checklistCapabilityPorts(ho,async()=>({status:200,body:{data:receipt}}),async r=>{if(r.command.method==="GET"){reads++;return {status:200,body:{data:[]}};}writes++;return {status:201,body:{data:item}};});
+ let reads=0,writes=0;
+ const bridge={...rawHo,mode:"BRIDGE"};
+ const ports=checklistCapabilityPorts(ho,async()=>({status:200,body:{data:bridge}}),async r=>{if(r.command.method==="GET"){reads++;return {status:200,body:{data:[]}};}writes++;return {status:201,body:{data:item}};});
  const proof=await ports.verify(signal),journal={read:async()=>null,claim:async()=>true,clear:async()=>true};
  assert.equal((proof as {surface:string}).surface,"HO");
- const ready=await loadHoChecklistRuntime(decodeChecklistCapability(rawHo,ho) as Extract<ReturnType<typeof decodeChecklistCapability>,{surface:"HO"}>,ports,journal,signal);
- receipt={...rawHo,mode:"BRIDGE"};
+ const ready=await loadHoChecklistRuntime(decodeChecklistCapability(bridge,ho) as Extract<ReturnType<typeof decodeChecklistCapability>,{surface:"HO"}>,ports,journal,signal);
  await assert.rejects(ready.ports.write(createCatalogCommand({label:item.label,mode:item.mode,status:item.status},"request-123"),signal),failure);
  assert.equal(writes,0);assert.equal(reads,1);
 });

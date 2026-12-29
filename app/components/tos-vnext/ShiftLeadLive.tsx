@@ -1,4 +1,5 @@
 "use client";
+import ShiftChecks from "./ShiftChecks";
 import {useEffect,useRef,useState} from "react";
 import {loadLive,submitDuty,type Live} from "@/lib/shift-lead-live";
 import type {ShiftLeadEntryProof} from "@/lib/tos-shift-lead-entry";
@@ -39,7 +40,7 @@ export default function ShiftLeadLive({scope,tab}:{scope:ShiftLeadEntryProof;tab
  return <>
  <div className={css.top}><TosVNextHeading title={({overview:"Tổng quan ca",classes:"Lớp học",reception:"Tiếp tân",checks:"Checklist",handover:"Bàn giao ca"} as Record<string,string>)[tab]??""} meta={scope.workDate}/><TosVNextButton variant="secondary" onClick={()=>void run("refresh")}>{busy?"Đang tải…":"Làm mới"}</TosVNextButton></div>
  {error&&<p role="alert">{error}</p>}
- {data&&board&&<>
+ {data&&board&&<>{(home||tab==="checks")&&<ShiftChecks sample={false} live={data} locked={busy||!!data.handoff.receipt}/> }
  {home&&<><div className={css.metrics}>{[["Việc cần xử lý",board.summary.pendingCount],["Đang chặn",board.summary.blockingCount],["Đang có mặt",day?Object.keys(day.activeVisits).length:"—"]].map(([label,n])=><TosVNextCard key={label}><small>{label}</small><h2>{n}</h2></TosVNextCard>)}</div>
  <TosVNextCard><strong>Ghi chú ca từ BO</strong><p style={{whiteSpace:"pre-wrap"}}>{data.assignment?data.assignment.note?.trim()||"Không có ghi chú.":"Chưa đọc được phân công ca."}</p></TosVNextCard></>}
  {(home||tab==="checks")&&<TosVNextCard>
