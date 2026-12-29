@@ -181,7 +181,7 @@ export function BoTimekeepingInlineEditor({
           </button>
         </>
       ) : (
-        <div className="property-rows">
+        <div>
           {isClosed ? (
             <div className="property-row">
               <label className="property-label" htmlFor="tk-correction-type">Mục điều chỉnh</label>
