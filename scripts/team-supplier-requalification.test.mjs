@@ -70,3 +70,49 @@ test('nightly Core receipt is admissible only with unchanged protected tree',asy
  assert.equal((await qualify(config,live(),'',nightly)).vars.CHECKLIST_M3_CORE_VERSION_ID,b);
  await assert.rejects(qualify(config,live(),'',{...nightly,tree:async s=>s===A?tree:{...tree,tree:tree.tree.map(x=>({...x,sha:B}))}}));
 });
+
+test('PAP-3172 exact recovery pair qualifies only with exact binding addition, protected blobs, and full independent evidence',async()=>{
+ const anchor='43bb1ab4-1401-4589-948b-fbefeb8d73cc',current='dec38a02-ed0d-42cf-8509-85bbd8d1e7af';
+ const oldSha='f1f243ceb163347fadf2bafb7663d1ff010f2281',newSha='95d2964293e9e6c52b261a0ae3318bb4523f7cd4';
+ const oldRun='52316742657',newRun='52637014210';
+ // Exact non-secret provider metadata fixture; no Center-based product authorization.
+ const addition={"name":"TV_ADS_PILOT_CENTERS","type":"plain_text","text":"01a208c1-8909-7aee-891b-109558e986f9"};
+ const pairs={
+  '.github/workflows/candidate-staging-deploy.yml':['8706e5a9590851b05a7735225569de5d07dc0fa1','86068a8251362aec4dd7631cf723dd2290378373'],
+  'package.json':['8e2c7e861ed771c65ddfff4499684faa6e6bebdd','f344297101acd961e3619de8b41411586942bdf2'],
+  'scripts/staging-cd-guard.mjs':['3f997a3e023505bb0029d45a6f92fceaaa59e383','6769d2e17e72814832baa5bafe2fb2cfc7536a21'],
+  'scripts/staging-cd-guard.node-test.mjs':['e2fe6d174f19303d484b907f093a08c02c21a5a6','2423a03ef38250e72c06f552e56ca3264ca3bd7d'],
+  'src/modules/delivery/application/opening-checklist-configuration-store.ts':['edb52e7b4175f3e9ea6ddffd5bf6307b99654a5d','f14d075a68c9e02ea202a5a5e80b634c1aa2bd18'],
+  'src/transport/bo/checklist-configuration-transport.ts':['08aeaf4b0ce799bebfa4b1358934216d01691589','16a869962469554ee79c1b93dd364014da8b3de1'],
+ };
+ const ready={...config,vars:{...config.vars,CHECKLIST_M3_CORE_VERSION_ID:anchor,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:anchor}};
+ const nextTree=s=>({...tree,tree:[...tree.tree,...Object.entries(pairs).map(([path,blobs])=>({path,type:'blob',sha:blobs[s===oldSha?0:1]}))]});
+ const versionEvidence=id=>{
+  const v=id===anchor?version(anchor,oldSha,oldRun):version(id,newSha,newRun);
+  if(id!==anchor)v.result.resources.bindings.push({...addition});
+  return v;
+ };
+ const receiptEvidence={...receipt,sourceSha:newSha,runId:newRun,activeVersionId:current};
+ const exact={...evidence,version:async id=>versionEvidence(id),tree:async s=>nextTree(s),
+  compare:async()=>({status:'ahead',merge_base_commit:{sha:oldSha}}),
+  run:async()=>({...cd,id:Number(newRun),head_sha:newSha}),
+  ci:async()=>({...ci,head_sha:newSha}),receipt:async()=>receiptEvidence};
+ assert.deepEqual(await qualify(ready,live(current),current,exact),{...ready,vars:{...ready.vars,CHECKLIST_M3_CORE_VERSION_ID:current,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:current}});
+ assert.equal(ready.vars.CHECKLIST_M3_CORE_VERSION_ID,anchor);
+ // A different serving immutable version must never inherit this review.
+ await assert.rejects(qualify(ready,live(b),b,exact));
+ const mutations=[
+  {version:async id=>{const v=versionEvidence(id);if(id===current)v.result.resources.bindings.pop();return v;}},
+  {version:async id=>{const v=versionEvidence(id);if(id===current)v.result.resources.bindings.at(-1).text+='-drift';return v;}},
+  {version:async id=>{const v=versionEvidence(id);if(id===current)v.result.resources.bindings.push({name:'OTHER',type:'plain_text',text:'unreviewed'});return v;}},
+  {version:async id=>{const v=versionEvidence(id);if(id===current)v.result.resources.bindings.find(x=>x.name==='DB').id='other-db';return v;}},
+  {tree:async s=>{const t=nextTree(s);if(s===newSha)t.tree.find(x=>x.path==='package.json').sha=B;return t;}},
+  {tree:async s=>{const t=nextTree(s);if(s===newSha)t.tree.push({path:'src/modules/checklist/new.ts',type:'blob',sha:B});return t;}},
+  {compare:async()=>({status:'diverged'})},
+  {receipt:async()=>({...receiptEvidence,productionMutation:true})},
+  {receipt:async()=>({...receiptEvidence,activeVersionId:anchor})},
+  {run:async()=>({...cd,id:Number(newRun),head_sha:newSha,conclusion:'failure'})},
+  {jobs:async()=>jobs.slice(0,-1)}
+ ];
+ for(const mutation of mutations)await assert.rejects(qualify(ready,live(current),current,{...exact,...mutation}));
+});
