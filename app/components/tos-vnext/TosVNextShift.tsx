@@ -15,7 +15,7 @@ import {shiftActionGate} from "@/lib/tos-action-intent";
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import {UnscheduledCheckInSheet} from "./UnscheduledCheckInSheet";
 import styles from "./shift.module.css";
@@ -32,6 +32,11 @@ const TosShiftCameraCheckin=dynamic(()=>import("./TosShiftCameraCheckin").then(m
 const TosShiftCameraRecovery=dynamic(()=>import("./TosShiftCameraRecovery").then(module=>module.TosShiftCameraRecovery),{loading:CameraLoading});
 const TosShiftCheckout=dynamic(()=>import("./TosShiftCheckout").then(module=>module.TosShiftCheckout),{loading:CameraLoading});
 
+function AssignmentNote({row,centerId,showHours=false}:{row:Assignment;centerId:string;showHours?:boolean}){
+ const note=assignmentManagerNote(row,centerId);
+ if(!note)return null;
+ return <div className={styles.assignmentNote}><strong>Ghi chú từ quản lý{showHours?" · "+assignmentHours(row):""}</strong><div>{note}</div></div>;
+}
 const slot=createSlotKeys(styles);
 export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;warnings:TosVNextShiftReadWarnings};
 type TosVNextShiftProps={authorizedCenters?:readonly ShiftCenter[];data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;runtimeCheckoutRecoveryAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
@@ -150,6 +155,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
      {!localCameraReview&&!current&&!currentAssignment&&!data.warnings.timekeeping&&!ambiguousAssignment&&!staleAfterClose&&<div className={styles.unscheduledActions}><AppButton variant="secondary" disabled={cameraLocked} onClick={()=>setSheet("unscheduled")}>Yêu cầu check-in ngoài lịch</AppButton></div>}
      {localCameraReview?<small>{data.current?"Check-out yêu cầu ảnh camera trước và kiểm tra nhiệm vụ.":mockClosed?"Đã hoàn thành phiên mô phỏng.":"Check-in yêu cầu bằng chứng ảnh và xác nhận từ Core."}</small>:
       <small>{current?checkoutReady?"Kết thúc ca sau khi xác minh nhiệm vụ.":"Chưa xác minh được quyền kết thúc ca. Giờ ra chưa được ghi nhận.":staleAfterClose?"Đã xác minh Check-out. Tải lại để nhận ca mới từ Core.":runtimeCameraAdmission&&!localCameraReview?"Chụp camera trước; nếu không thể chụp, có thể xác nhận thiếu ảnh.":null}</small>}
+     {activeToday.map(row=><AssignmentNote key={row.id} row={row} centerId={centerId} showHours={activeToday.length>1}/>)}
      {localCameraReview&&mockSession&&mockSession.assignmentId===null&&<p role="status">Ngoài lịch · Giờ công chờ Manager đối soát.</p>}
       {localCameraReview&&mockCheckin&&<p role="status">Ảnh Check-in: {mockCheckin==="PHOTO"?"Đã xác nhận mẫu":"Thiếu ảnh · mẫu"}</p>}
      {localCameraReview&&mockCheckout&&<p role="status">Ảnh Check-out: {mockCheckout==="PHOTO"?"Đã xác nhận mẫu":"Thiếu ảnh · mẫu"}</p>}
@@ -178,7 +184,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
     <AppCard className={styles.card}><div className={styles.row}><h3>Ngày {selected}</h3><span className={styles.pill}>{assignments.length?"Đã phân công":"Chưa có ca"}</span></div>
      {weekFailed&&<p role="alert">{weekError.message}</p>}
      {!weekReady&&!weekFailed&&<TosReadSkeleton label="Đang tải lịch ca" shape="list"/>}
-     {weekReady&&assignments.map(row=><div key={row.id}><p><strong>{assignmentHours(row)}</strong> · {centerName}</p><p>{shiftRoleLabel(row)}</p><small>{row.status}</small></div>)}
+     {weekReady&&assignments.map(row=><div key={row.id}><p><strong>{assignmentHours(row)}</strong> · {centerName}</p><p>{shiftRoleLabel(row)}</p><small>{row.status}</small><AssignmentNote row={row} centerId={centerId}/></div>)}
      {weekReady&&!assignments.length&&<p>Chưa có ca được phân công cho ngày này.</p>}
      {localCameraReview?<p role="status">Đăng ký ca không khả dụng trong phiên review.</p>:<TosVNextAvailability key={centerId+":"+weekStart} centerId={centerId} weekStart={weekStart} weekEnd={weekEnd} selectedDate={selected}/>}
     </AppCard><AppCard className={styles.card}><h3>Quy trình đăng ký</h3><p>Nhân viên đăng ký thời gian có thể làm. Vai trò trong ca do quản lý phân công sau.</p></AppCard>
