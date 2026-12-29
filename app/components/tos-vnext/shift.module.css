@@ -50,3 +50,8 @@
  .registration{--gutter:12px;width:calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));max-width:none}
 }
 @media(max-height:480px){.registrationBody{flex:none;overflow:visible}}
+
+@layer tos.apps{
+ .assignmentNote{min-width:0;border-radius:var(--tos-radius-control);background:var(--tos-color-warning-bg);color:var(--tos-color-ink);padding:var(--tos-space-3);font-size:var(--tos-text-caption);line-height:1.6;margin:var(--tos-space-2) 0;overflow-wrap:anywhere;white-space:pre-wrap}
+ .assignmentNote strong{display:block;font-weight:var(--tos-weight-strong);color:var(--tos-color-warm);margin-bottom:var(--tos-space-1)}
+}
