@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {shiftWeek,assignmentHours,formatIncome,incomeBreakdown,shiftRoleLabel} from "./tos-vnext-shift-view-model";
+import {shiftWeek,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel} from "./tos-vnext-shift-view-model";
 import type {Assignment} from "./workforce-api";
 test("center-local carousel spans seven days across month and year boundaries",()=>{
  assert.deepEqual(shiftWeek("2027-01-01").map(x=>x.date),["2026-12-28","2026-12-29","2026-12-30","2026-12-31","2027-01-01","2027-01-02","2027-01-03"]);
@@ -63,4 +63,17 @@ test("PAP-2824 current income excludes future, archived and expired periods with
  const cross={...base,startDate:"2026-11-27",endDate:"2026-12-03"};
  assert.equal(currentIncomePeriod([cross],"2026-12-01"),cross);
  assert.equal(currentIncomePeriod([base,{...base,periodId:"overlap"}],"2026-12-15"),undefined);
+});
+
+test("PAP-3162 notes are scoped to the active assignment and center; preserve Unicode and long text",()=>{
+ const a={id:"a",centerId:"center-a",status:"ACTIVE",note:"Chuẩn bị đàn.\nHỗ trợ học viên mới."} as Assignment;
+ const b={...a,id:"b",centerId:"center-b",note:"Ghi chú riêng"};
+ assert.equal(assignmentManagerNote(a,"center-a"),a.note);
+ assert.equal(assignmentManagerNote(b,"center-b"),b.note);
+ assert.equal(assignmentManagerNote(a,"center-b"),null);
+ assert.equal(assignmentManagerNote(b,"center-a"),null);
+ for(const note of [undefined,null,"","  \n  "])assert.equal(assignmentManagerNote({...a,note},"center-a"),null);
+ assert.equal(assignmentManagerNote({...a,status:"CANCELLED"},"center-a"),null);
+ assert.equal(assignmentManagerNote({...a,note:"Đ".repeat(500)},"center-a"),"Đ".repeat(500));
+ assert.equal(assignmentManagerNote({...a,note:"Đã sửa"},"center-a"),"Đã sửa");
 });

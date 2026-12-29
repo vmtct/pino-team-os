@@ -31,6 +31,10 @@ export function shiftWeekOffset(localDate:string,weeks:number){
 export function activeScheduleAssignments(rows:Assignment[],selectedDate:string){
  return rows.filter(row=>row.workDate===selectedDate&&row.status==="ACTIVE");
 }
+/** PAP-3162: read-only note for the active assignment in the selected Center. */
+export function assignmentManagerNote(row:Assignment,centerId:string):string|null{
+ return row.centerId===centerId&&row.status==="ACTIVE"&&typeof row.note==="string"&&row.note.trim()?row.note:null;
+}
 export function assignmentHours(row:Assignment){
  const clock=(value:string|null|undefined)=>{if(!value)return null;const match=value.match(/(?:T|^)(\d{2}:\d{2})(?::\d{2})?/);return match?.[1]??null};
  const start=clock(row.effectiveStartLocal??row.shift?.startLocalTime),end=clock(row.effectiveEndLocal??row.shift?.endLocalTime);
