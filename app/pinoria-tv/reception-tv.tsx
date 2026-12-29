@@ -632,10 +632,12 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const dressingKey = dressingVisit ? centerId + ":" + staffPolicyRef + ":" + scene?.id + ":" + dressingVisit : null;
   const [dressing,setDressing]=useState<{key:string;items:DressingItem[]}|null>(null);
   const dressingReady=useRef<{key:string;items:DressingItem[]}|null>(null);
+  const dressingSelfId = scene?.pinoriaSelfId ?? "";
+  const dressingName = scene?.name ?? "";
   useEffect(()=>{
     dressingReady.current=null;
     setDressing(null);
-    if(centerGiftSurface||!dressingKey||!dressingVisit||!staffPolicyRef)return;
+    if(!dressingKey||!dressingVisit||!staffPolicyRef)return;
     const scope={centerId,policyRef:staffPolicyRef,visitId:dressingVisit};
     const url=dressingReadUrl(scope);
     if(!url)return;
@@ -648,10 +650,30 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         if(items===null||controller.signal.aborted)return;
         const result={key:dressingKey,items};
         dressingReady.current=result;setDressing(result);
+        // PAP-3170: predecode and freeze 1-call Gift offers onto the head arrival
+        // scene so Welcome -> Gift (15s) works across devices without waiting on
+        // the 7-roundtrip live gift port or same-browser BroadcastChannel.
+        if(items.length&&dressingSelfId){
+          const images=items.map(({image})=>{
+            const img=new Image();
+            img.src="data:"+image.mimeType+";base64,"+image.bytesBase64;
+            return img;
+          });
+          const settled=await Promise.allSettled(images.map(img=>img.decode()));
+          if(controller.signal.aborted)return;
+          if(settled.every(r=>r.status==="fulfilled")){
+            setScenes(queue=>freezeGiftOnArrivalScene(queue,{
+              visitId:dressingVisit,
+              selfId:dressingSelfId,
+              name:dressingName,
+              offers:items,
+            }));
+          }
+        }
       }catch{/* Optional scene fails closed; ordinary arrival continues. */}
     })();
     return()=>{controller.abort();dressingReady.current=null;};
-  },[centerId,staffPolicyRef,dressingVisit,dressingKey,centerGiftSurface]);
+  },[centerId,staffPolicyRef,dressingVisit,dressingKey,dressingSelfId,dressingName]);
 
 
 
