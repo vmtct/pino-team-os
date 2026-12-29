@@ -91,7 +91,7 @@
 .toast{left:calc(50% + 128px);bottom:25px}
 @media(max-width:1240px){.desktopShell{grid-template-columns:220px minmax(0,1fr)}.workspaceContent{padding:var(--tos-space-8) var(--tos-space-5)}.topbar{padding:var(--tos-space-3) var(--tos-space-5)}.stationCenter{display:none}.dashboardGrid{grid-template-columns:1fr}.dashboardAside{display:grid;grid-template-columns:1fr 1fr}.metricGrid{grid-template-columns:repeat(2,1fr)}.twoColumn{grid-template-columns:1fr 1.25fr}}
 
-.studentSummary{margin-top:var(--tos-space-4)}
+.studentSummary{margin-top:var(--tos-space-4);flex-wrap:wrap;row-gap:var(--tos-space-2);align-items:center}.gardenStudentCopy{flex:1 1 160px;min-width:160px}.gardenStudentActions{display:flex;align-items:center;gap:var(--tos-space-2);flex-wrap:wrap;margin-left:auto}
 .deviceFilter{max-width:340px;margin-bottom:var(--tos-space-4)}
 .tableName .deviceAvatar{background:var(--tos-color-info-bg);color:var(--tos-color-accent)}
 .tvStatus .tvPlaybackButton{width:auto;min-width:200px}}
