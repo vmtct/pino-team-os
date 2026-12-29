@@ -57,7 +57,7 @@ test('qualification runs before original supplier preflight, build and exact CAS
 
 test('reviewed 0254 transition still requires all Core receipt, CI and binding evidence',async()=>{
  const old={'package.json':'ddd30be63194e52c76fd838ad8d3864adcac990f','scripts/staging-cd-guard.mjs':'3ead26c4c66974fe5923970cc4c3ab45a7ddf8d4','scripts/staging-cd-guard.node-test.mjs':'f513b2ce934c0aeee85bbb914358911b9760b8c0'};
- const next={'package.json':'8e2c7e861ed771c65ddfff4499684faa6e6bebdd','scripts/staging-cd-guard.mjs':'3f997a3e023505bb0029d45a6f92fceaaa59e383','scripts/staging-cd-guard.node-test.mjs':'e2fe6d174f19303d484b907f093a08c02c21a5a6'};
+ const next={'package.json':'8e2c7e861ed771c65ddfff4499684faa6e6bebdd','scripts/staging-cd-guard.mjs':'6769d2e17e72814832baa5bafe2fb2cfc7536a21','scripts/staging-cd-guard.node-test.mjs':'2423a03ef38250e72c06f552e56ca3264ca3bd7d'};
  const withReview={...evidence,tree:async s=>({...tree,tree:[...tree.tree,...Object.entries(s===A?old:next).map(([path,sha])=>({path,type:'blob',sha}))]})};
  assert.equal((await qualify(config,live(),'',withReview)).vars.CHECKLIST_M3_CORE_VERSION_ID,b);
  await assert.rejects(qualify(config,live(),'',{...withReview,receipt:async()=>({...receipt,productionMutation:true})}));
