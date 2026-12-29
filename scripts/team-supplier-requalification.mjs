@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { decision } from './team-supplier-preflight.mjs';
 import { assertReviewedProtectedTree } from './team-reviewed-protected-drift.mjs';
+import { isReviewedRecovery, assertReviewedRecoveryBindings, assertReviewedRecoveryTree } from './team-reviewed-recovery.mjs';
 import { checklistRuntimeFlag, checklistCoreVersion } from './pap2489-checklist-runtime-guarded-inputs.mjs';
 import { additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
 
@@ -60,11 +61,14 @@ export async function qualify(config, deployment, expected, evidence) {
   const [baseline, current] = await Promise.all([evidence.version(anchors[0]), evidence.version(live)]);
   const old = provenance(baseline, anchors[0]), now = provenance(current, live);
   assert(old.source !== now.source, 'Same-source version drift requires explicit review');
-  assert.deepEqual(bindings(current), bindings(baseline), 'Core binding drift requires explicit review');
+  const recovery = isReviewedRecovery(anchors[0], live, old, now);
+  if (recovery) assertReviewedRecoveryBindings(bindings(baseline),bindings(current));
+  else assert.deepEqual(bindings(current), bindings(baseline), 'Core binding drift requires explicit review');
   const ancestry = await evidence.compare(old.source, now.source);
   assert(ancestry?.status === 'ahead' && ancestry?.merge_base_commit?.sha === old.source, 'Core candidate is not a descendant of approved anchor');
   const [oldTree,newTree,cd] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source), evidence.run(now.run)]);
-  assertReviewedProtectedTree(protectedTree(oldTree), protectedTree(newTree));
+  if (recovery) assertReviewedRecoveryTree(protectedTree(oldTree),protectedTree(newTree));
+  else assertReviewedProtectedTree(protectedTree(oldTree), protectedTree(newTree));
   checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch','schedule']);
   assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
   const receipt = await evidence.receipt(now.run);
