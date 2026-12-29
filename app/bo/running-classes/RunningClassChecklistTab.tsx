@@ -23,6 +23,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
  const [saving,setSaving]=useState(false);
  const disabled=!writable||busy||saving;
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false),[active,setActive]=useState(0);
+ const [bulkOpen,setBulkOpen]=useState(false),[bulkSelected,setBulkSelected]=useState<readonly string[]>([]);
  const inputId=useId()+"-checklist-item";
  const listId=inputId+"-options";
  const sectionRef=useRef<HTMLElement>(null);
@@ -39,7 +40,7 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
  const rows:Row[]=assignment.itemIds.flatMap((id,index)=>{const item=catalog.find(row=>row.id===id);return item?[{...item,order:index+1}]:[];});
  const save=(ids:readonly string[])=>{
   if(disabled||pending.current)return;
-  const reset=()=>{setCandidate("");setQuery("");setOpen(false);setActive(0);queueMicrotask(()=>searchInputRef.current?.focus({preventScroll:true}));};
+  const reset=()=>{setCandidate("");setQuery("");setOpen(false);setActive(0);setBulkSelected([]);queueMicrotask(()=>searchInputRef.current?.focus({preventScroll:true}));};
   const result=onSave(ids);
   if(typeof result==="boolean"){if(result)reset();return;}
   pending.current=true;setSaving(true);
@@ -176,6 +177,31 @@ export function RunningClassChecklistFields({closing=false,assignment,catalog,sa
    </div>
    <button type="button" className={"primary-btn "+styles.addAction} disabled={disabled||!selected} onClick={()=>save([...assignment.itemIds,candidate])}>＋ Thêm yêu cầu</button>
   </div>
+  {writable&&available.length>1&&<div className={styles.bulkBox}>
+   <div className={styles.bulkHeader}>
+    <button type="button" className="secondary-btn" disabled={disabled} aria-expanded={bulkOpen} onClick={()=>{setBulkOpen(v=>!v);if(bulkOpen)setBulkSelected([]);}}>
+     {bulkOpen?"Ẩn chọn nhiều":"Chọn nhiều ("+available.length+")"}
+    </button>
+    {bulkOpen&&<>
+     <button type="button" className="secondary-btn" disabled={disabled} onClick={()=>setBulkSelected(bulkSelected.length===available.length?[]:available.map(i=>i.id))}>
+      {bulkSelected.length===available.length?"Bỏ chọn tất cả":"Chọn tất cả"}
+     </button>
+     <button type="button" className="primary-btn" disabled={disabled||bulkSelected.length===0} onClick={()=>{const valid=available.filter(i=>bulkSelected.includes(i.id)).map(i=>i.id);if(valid.length)save([...assignment.itemIds,...valid]);}}>
+      ＋ Thêm {bulkSelected.length||""} yêu cầu đã chọn
+     </button>
+    </>}
+   </div>
+   {bulkOpen&&<div className={styles.bulkList} role="group" aria-label="Chọn nhiều Checklist Item">
+    {available.map(item=>{
+     const checked=bulkSelected.includes(item.id);
+     return <label key={item.id} className={"option-item "+styles.option+" "+styles.bulkItem}>
+      <input type="checkbox" disabled={disabled} checked={checked} onChange={()=>setBulkSelected(prev=>prev.includes(item.id)?prev.filter(id=>id!==item.id):[...prev,item.id])}/>
+      <span>{item.label}</span>
+      <small className="datatag tag-blue">{modeLabel(item.mode)}</small>
+     </label>;
+    })}
+   </div>}
+  </div>}
   </div>
   {error&&<p role="alert">{error}</p>}
   <Suspense fallback={<p role="status">Đang tải Checklist…</p>}><BusinessDataGrid caption={closing?"Yêu cầu đóng lớp":"Yêu cầu mở lớp"} rows={rows} columns={columns} rowKey={row=>row.id} showToolbar={false} emptyTitle="Chưa có yêu cầu" emptyMessage="Thêm Checklist Item đã xuất bản từ danh mục HO."/></Suspense>
