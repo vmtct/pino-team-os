@@ -235,18 +235,23 @@ export function StationGarden({
             </div>
 
             {student && (
-              <div className={`${ops.row} ${desk.studentSummary}`}>
+              <div
+                className={`${ops.row} ${desk.studentSummary}`}
+                style={{ flexWrap: "wrap", rowGap: "10px", alignItems: "center" }}
+              >
                 <Initials text={student.initials} />
-                <div className={ops.rowCopy}>
+                <div className={ops.rowCopy} style={{ flex: "1 1 160px", minWidth: "160px" }}>
                   <strong>{student.name}</strong>
                   <small>{student.className}</small>
                 </div>
-                <span className={desk.statusPill} data-kind={statusKind(model.attendance[student.id])}>
-                  {statusText(model.attendance[student.id])}
-                </span>
-                <TosVNextButton variant="primary" disabled={!authorized || busy} onClick={openGarden}>
-                  {busy ? "Đang tải…" : activeGarden ? "Làm mới vườn" : "Mở Sky Garden"}
-                </TosVNextButton>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
+                  <span className={desk.statusPill} data-kind={statusKind(model.attendance[student.id])}>
+                    {statusText(model.attendance[student.id])}
+                  </span>
+                  <TosVNextButton variant="primary" disabled={!authorized || busy} onClick={openGarden}>
+                    {busy ? "Đang tải…" : activeGarden ? "Làm mới vườn" : "Mở Sky Garden"}
+                  </TosVNextButton>
+                </div>
               </div>
             )}
 
