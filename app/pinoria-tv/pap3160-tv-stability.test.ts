@@ -45,12 +45,12 @@ function makeAgent(id: string, x: number, y: number): AmbientAgent {
 }
 
 test("PAP-3160: houseTileCount accurately accounts for blinking pairs against MAX_HOUSE_TILES", () => {
-  const exactly32Blinking = Array.from({ length: 32 }, (_, i) => makeLook(`a-${i}`, `fp-${i}`, true));
-  assert.equal(houseTileCount(exactly32Blinking), MAX_HOUSE_TILES);
+  const exactly64Blinking = Array.from({ length: 64 }, (_, i) => makeLook(`a-${i}`, `fp-${i}`, true));
+  assert.equal(houseTileCount(exactly64Blinking), MAX_HOUSE_TILES);
 
-  const thirtyThreeBlinking = Array.from({ length: 33 }, (_, i) => makeLook(`a-${i}`, `fp-${i}`, true));
-  assert.equal(houseTileCount(thirtyThreeBlinking), 66);
-  assert.ok(houseTileCount(thirtyThreeBlinking) > MAX_HOUSE_TILES);
+  const sixtyFiveBlinking = Array.from({ length: 65 }, (_, i) => makeLook(`a-${i}`, `fp-${i}`, true));
+  assert.equal(houseTileCount(sixtyFiveBlinking), 130);
+  assert.ok(houseTileCount(sixtyFiveBlinking) > MAX_HOUSE_TILES);
 });
 
 test("PAP-3160: houseTileCount deduplicates actors sharing the same outfit fingerprint", () => {
