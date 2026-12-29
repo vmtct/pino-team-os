@@ -55,14 +55,16 @@ function formatDateVi(isoDate: string): string {
   return `${d}/${m}/${y}`;
 }
 
+const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function formatDateTimeVi(iso: string): string {
-  return new Date(iso).toLocaleString("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return vnDateTimeFormatter.format(new Date(iso));
 }
 
 function InlineLink({ link, onPreviewClick }: { link: DeepLinkRef; onPreviewClick?: (link: DeepLinkRef) => void }) {
