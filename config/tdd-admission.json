@@ -1114,6 +1114,7 @@
         {"file":"lib/bo-api.ts","owner":"PAP-3121"},
         {"file":"app/bo/pinoria-avatars/centers.ts","owner":"PAP-3124"},
         {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
+        {"file":"app/bo/components/registration/BoFullDetail.tsx","owner":"PAP-3164"},
         {"file":"lib/bo-read-handler.ts","owner":"PAP-1017"},
         {
           "file": "app/bo/components/registration/BoTablePending.tsx",
@@ -1552,6 +1553,7 @@
         {"file":"lib/workspace-adapters/session.ts","owner":"PAP-1221"},
         {"file":"lib/ho-routes.ts","owner":"PAP-2164"},
         {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
+        {"file":"app/bo/components/registration/BoFullDetail.tsx","owner":"PAP-3164"},
         {"file":"app/components/mytime-workshop/datetime.ts","owner":"PAP-2199"},
         {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
       ]
@@ -1588,6 +1590,7 @@
         {"file":"app/ho/HoWorkspace.tsx","owner":"PAP-2164"},
         {"file":"app/components/mytime-workshop/nav-access.ts","owner":"PAP-2164"},
         {"file":"app/bo/components/registration/BoQuickView.tsx","owner":"PAP-1669"},
+        {"file":"app/bo/components/registration/BoFullDetail.tsx","owner":"PAP-3164"},
         {"file":"app/components/mytime-workshop/datetime.ts","owner":"PAP-2199"},
         {"file":"lib/ho-auth.ts","owner":"PAP-1017"},
         {"file":"lib/workspace-adapters/navigation.ts","owner":"PAP-1017"}
