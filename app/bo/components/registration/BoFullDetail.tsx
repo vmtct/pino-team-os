@@ -16,7 +16,6 @@ import { BoParentReadTabs } from "./BoParentReadTabs";
 import { BoPayrollPeriodDetail } from "./BoPayrollPeriodDetail";
 import { BoStaffIncomeReadTab } from "./BoStaffIncomeReadTab";
 import { BoWorkforceRegistrationEditor } from "./BoWorkforceRegistrationEditor";
-import { BoTimekeepingInlineEditor } from "./BoTimekeepingInlineEditor";
 import { BoStudentNameInlineCell } from "./BoStudentNameInlineCell";
 import { BoStudentBirthDateLocalField, BoStudentDetailLocalField, isStudentHouseMemberField, studentEditableKind } from "./BoStudentDetailLocalField";
 import { useBoCenterSelection } from "./BoCenterSelection";
@@ -47,14 +46,13 @@ const BoStudentSpecialtyTab = lazy(async () => {
 import type { BoModule, BoRecord } from "@/lib/bo-registration";
 
 export function BoFullDetail({
-  module, moduleKey, record, onBack, onStudentRenamed, onTimekeepingSaved, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, subscriptionReview, staffDetailContent, staffDetailLiveContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
+  module, moduleKey, record, onBack, onStudentRenamed, mobileMenu, enableStudentSubscriptions = false, onEnrollmentChanged, onWorkforcePlanChanged, initialTab, onTabChanged, reviewOnly = false, staffReviewOnly = false, subscriptionReview, staffDetailContent, staffDetailLiveContent, runningClassReview, onRunningClassSaved, runningClassLive, runningClassLiveEditable, onRunningClassLiveEdit, runningClassChecklistActorId,
 }: {
   module: BoModule;
   moduleKey: string;
   record: BoRecord;
   onBack: () => void;
   onStudentRenamed?: (nextName: string) => void;
-  onTimekeepingSaved?: (updated: BoRecord) => void;
   mobileMenu: React.ReactNode;
   enableStudentSubscriptions?: boolean;
   onEnrollmentChanged?: () => void;
@@ -172,9 +170,6 @@ export function BoFullDetail({
                   </div>)}
                   {!reviewOnly && moduleKey === "students" && <BoStudentNameInlineCell key={"gender:" + record.id + ":" + centerId} studentId={record.id} displayName={record.name} centerId={centerId} centerReady={centerReady} editGender />}
                 </div>
-                {!reviewOnly && moduleKey === "timekeeping" && onTimekeepingSaved ? (
-                  <BoTimekeepingInlineEditor key={record.id + ":" + String(record.status ?? "") + ":" + String(record.latestCorrectionId ?? "")} record={record} onSaved={onTimekeepingSaved} />
-                ) : null}
               </section>
             : activeTab === "Diary" && moduleKey === "students"
               ? <Suspense fallback={<p role="status">Đang tải Diary…</p>}>

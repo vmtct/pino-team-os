@@ -89,13 +89,13 @@ test("PAP-3164 applies missed checkout resolution and closes OPEN session", () =
 
 test("PAP-3164 wires inline editor into Quick View, Full Detail, and canonical nav", () => {
   const quickView = readFileSync("app/bo/components/registration/BoQuickView.tsx", "utf8");
-  const fullDetail = readFileSync("app/bo/components/registration/BoFullDetail.tsx", "utf8");
+  const workspace = readFileSync("app/bo/components/registration/BoRegistrationWorkspace.tsx", "utf8");
   const nav = readFileSync("app/bo/navigation.ts", "utf8");
   const legacyPage = readFileSync("app/bo/workforce/timekeeping/page.tsx", "utf8");
   const adapter = readFileSync("public/bo-authority-source/school-adapters.js", "utf8");
 
   assert.match(quickView, /BoTimekeepingInlineEditor/);
-  assert.match(fullDetail, /BoTimekeepingInlineEditor/);
+  assert.match(workspace, /BoTimekeepingInlineEditor/);
   assert.match(nav, /href: "\/bo\?module=timekeeping", label: "Timekeeping"/);
   assert.match(legacyPage, /canonicalTimekeepingRedirect/);
   assert.match(adapter, /latestCorrectionId/);
