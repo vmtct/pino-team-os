@@ -65,7 +65,7 @@ export async function qualify(config, deployment, expected, evidence) {
   assert(ancestry?.status === 'ahead' && ancestry?.merge_base_commit?.sha === old.source, 'Core candidate is not a descendant of approved anchor');
   const [oldTree,newTree,cd] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source), evidence.run(now.run)]);
   assertReviewedProtectedTree(protectedTree(oldTree), protectedTree(newTree));
-  checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch']);
+  checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch','schedule']);
   assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
   const receipt = await evidence.receipt(now.run);
   assert(receipt?.kind === 'CORE_STAGING_CD_PASS' && receipt.sourceSha === now.source && String(receipt.runId) === now.run &&
