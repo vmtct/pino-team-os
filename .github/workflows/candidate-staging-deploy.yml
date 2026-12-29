@@ -100,6 +100,8 @@ jobs:
           TOS_CHECKLIST_M1_REVIEW_ACTOR_ID: ${{ secrets.TOS_CHECKLIST_M1_REVIEW_ACTOR_ID }}
           CHECKLIST_M3_RUNTIME: ${{ secrets.CHECKLIST_M3_RUNTIME }}
           CHECKLIST_M3_CORE_VERSION_ID: ${{ secrets.CHECKLIST_M3_CORE_VERSION_ID }}
+          TOS_SHIFT_LEAD_WORKSPACE_ADMISSION: ${{ secrets.TOS_SHIFT_LEAD_WORKSPACE_ADMISSION }}
+          TOS_SHIFT_LEAD_CORE_VERSION_ID: ${{ secrets.TOS_SHIFT_LEAD_CORE_VERSION_ID }}
           TOS_SHIFT_RUNTIME_ADMISSION: ${{ secrets.TOS_SHIFT_RUNTIME_ADMISSION }}
           TOS_SHIFT_RUNTIME_ACTOR_ID: ${{ secrets.TOS_SHIFT_RUNTIME_ACTOR_ID }}
           TOS_SHIFT_RUNTIME_STAFF_ID: ${{ secrets.TOS_SHIFT_RUNTIME_STAFF_ID }}
@@ -139,6 +141,7 @@ jobs:
           import { resolveMissionTagReviewBindings } from './scripts/pap2822-mission-tag-guarded-inputs.mjs';
           import { resolveLessonReviewBindings } from './scripts/pap2524-lesson-review-guarded-inputs.mjs';
           import { resolveUnscheduledReviewBindings } from './scripts/pap2906-unscheduled-review-guarded-inputs.mjs';
+          import { resolveShiftLeadBindings } from './scripts/pap944-shift-lead-guarded-inputs.mjs';
           import { resolvePathwayReviewBindings } from './scripts/pap2917-pathway-review-guarded-inputs.mjs';
           const config = resolveLessonReviewBindings(JSON.parse(fs.readFileSync('./wrangler.team-release.json', 'utf8')), process.env);
           const keys = [
@@ -157,10 +160,10 @@ jobs:
           }
           import { addStaffRecoveryMail } from './scripts/pap2931-staff-recovery-binding.mjs';
           const guardedJson = JSON.stringify(resolveMissionTagReviewBindings(resolveStudentHouseReviewBindings(resolveGuestHouseBindings(resolvePostReviewBindings(resolveBoEvidenceRuntimeBindings(resolveShiftRuntimeBindings(resolveChecklistReviewBindings(config, process.env), process.env), process.env), process.env), process.env), process.env), process.env));
-          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env))), { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveShiftLeadBindings(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env)),process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - name: Verify Team supplier admission policy
-        run: node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs
+        run: node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs scripts/pap944-shift-lead-guarded-inputs.test.mjs
       - name: Preflight Team Staging supplier pins
         id: supplier
         env:
@@ -211,6 +214,7 @@ jobs:
           [[ -z "$EXPECTED_CORE" || "$CORE_VERSION" == "$EXPECTED_CORE" ]]
           node --input-type=module -e 'import fs from "node:fs";import {assertChecklistSupplierVersion} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";assertChecklistSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           node --input-type=module -e 'import fs from "node:fs";import {assertDualCameraSupplierVersion} from "./scripts/pap1431-shift-guarded-inputs.mjs";assertDualCameraSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
+          node --input-type=module -e 'import fs from "node:fs";import {assertShiftLeadSupplierVersion} from "./scripts/pap944-shift-lead-guarded-inputs.mjs";assertShiftLeadSupplierVersion(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),process.argv[1]);' "$CORE_VERSION"
           curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$WORKER/versions/$PREVIOUS" > previous-version.json
           # PAP-1568: exact supplier metadata, before any Worker mutation.
           guest_mode="$(node --input-type=module -e 'import fs from "node:fs";import {guestMode} from "./scripts/pap1568-guest-house-guarded-inputs.mjs";const v=JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")).vars[guestMode];if(v!==undefined&&v!=="GUEST_V1")throw Error("Invalid Guest mode");process.stdout.write(v??"");')"
@@ -246,6 +250,7 @@ jobs:
           # PAP-1475: version metadata may lag a 100%-serving deployment. Bound 404 retries,
           # require exact version ID, then retain the complete existing binding/ACL jq guard.
           node scripts/pap1475-staging-version-readback.mjs "$ACCOUNT" "$WORKER" "$deployed" version.json
+          node --input-type=module -e 'import fs from "node:fs";import {verifyShiftLeadDeployment} from "./scripts/pap944-shift-lead-guarded-inputs.mjs";verifyShiftLeadDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyChecklistDeployment} from "./scripts/pap2489-checklist-runtime-guarded-inputs.mjs";verifyChecklistDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyMissionTagReviewDeployment} from "./scripts/pap2822-mission-tag-guarded-inputs.mjs";verifyMissionTagReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
           node --input-type=module -e 'import fs from "node:fs";import {verifyLessonReviewDeployment} from "./scripts/pap2524-lesson-review-guarded-inputs.mjs";verifyLessonReviewDeployment(JSON.parse(fs.readFileSync(".wrangler.guarded-staging.generated.json","utf8")),JSON.parse(fs.readFileSync("version.json","utf8")));'
