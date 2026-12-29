@@ -237,16 +237,18 @@ export function StationGarden({
             {student && (
               <div className={`${ops.row} ${desk.studentSummary}`}>
                 <Initials text={student.initials} />
-                <div className={ops.rowCopy}>
+                <div className={`${ops.rowCopy} ${desk.gardenStudentCopy}`}>
                   <strong>{student.name}</strong>
                   <small>{student.className}</small>
                 </div>
-                <span className={desk.statusPill} data-kind={statusKind(model.attendance[student.id])}>
-                  {statusText(model.attendance[student.id])}
-                </span>
-                <TosVNextButton variant="primary" disabled={!authorized || busy} onClick={openGarden}>
-                  {busy ? "Đang tải…" : activeGarden ? "Làm mới vườn" : "Mở Sky Garden"}
-                </TosVNextButton>
+                <div className={desk.gardenStudentActions}>
+                  <span className={desk.statusPill} data-kind={statusKind(model.attendance[student.id])}>
+                    {statusText(model.attendance[student.id])}
+                  </span>
+                  <TosVNextButton variant="primary" disabled={!authorized || busy} onClick={openGarden}>
+                    {busy ? "Đang tải…" : activeGarden ? "Làm mới vườn" : "Mở Sky Garden"}
+                  </TosVNextButton>
+                </div>
               </div>
             )}
 
