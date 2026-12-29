@@ -44,7 +44,7 @@ import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} f
 import {freezeGiftOnArrivalScene,type FrozenGiftPayload} from "@/lib/pinoria-tv-scene-program";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
-import {IsolatedHouseAds,houseAdsApi} from "@/lib/house-ad-isolated-playback";
+import {IsolatedHouseAds,houseAdsApi,type AdMediaMime} from "@/lib/house-ad-isolated-playback";
 
 
 type Scene = {
@@ -820,7 +820,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
   // PAP-1440 / PAP-1443: Welcome-first interstitial ad controller.
   // Core enforces TV_ADS_PILOT_CENTERS + pinoria.tv.ads.receipt; fails closed when disabled/offline.
-  const [adSource,setAdSource]=useState<string|null>(null);
+  const [adMedia,setAdMedia]=useState<{src:string;mime:AdMediaMime}|null>(null);
   const [adPageVisible,setAdPageVisible]=useState(()=>typeof document==="undefined"?true:document.visibilityState==="visible");
   const adControllerRef=useRef<IsolatedHouseAds|null>(null);
   const adPolicyRef=centerId&&(staffPolicyRef==="tvp2-house-ambient-"+centerId||(!staffPolicyRef&&!!runtimeIdentity))?"tvp2-house-ambient-"+centerId:"";
@@ -837,20 +837,21 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     return()=>document.removeEventListener("visibilitychange",sync);
   },[]);
   useEffect(()=>{
-    setAdSource(null);
+    setAdMedia(null);
     if(!centerId||!adPolicyRef)return;
     const api=houseAdsApi(centerId,adPolicyRef);
     const controller=new IsolatedHouseAds({
       next:api.next,
       start:api.start,
       finish:api.finish,
-      decode:async(src:string)=>{
+      decode:async(src:string,mime:AdMediaMime="image/png")=>{
+        if(mime==="video/mp4")return;
         const img=new Image();
         img.src=src;
         await img.decode();
       },
-      show:(src:string)=>setAdSource(src),
-      hide:()=>setAdSource(null),
+      show:(src:string,mime:AdMediaMime="image/png")=>setAdMedia({src,mime}),
+      hide:()=>setAdMedia(null),
       now:()=>Date.now(),
       id:()=>crypto.randomUUID(),
       later:(ms:number,cb:()=>void)=>{
@@ -1067,7 +1068,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     {visiblePresentation?.kind === "ONBOARDING_CEREMONY" ? <OnboardingCeremonyScene key={replaySceneKey && replayedPresentationId === visiblePresentation.id ? replaySceneKey : visiblePresentation.id} ceremony={visiblePresentation.projection} /> : null}
     {!presentation && onboardingPreview ? <OnboardingPreviewScene preview={onboardingPreview} /> : null}
     {!scene && !presentation && !onboardingPreview && wardLearner?.wardSession && eligibleTvEvent(policy,"QUICK_CHOICE",new Date().toISOString(),new Date()) ? <WardSessionTv learnerName={displayNameForSharedTv(policy,wardLearner.displayName)} session={wardLearner.wardSession} /> : null}
-    {adSource && adScene === "house" && adCanRun && !active ? <div className={styles.interstitialAd} data-house-ad="active" aria-live="off"><img src={adSource} alt="" /></div> : null}
+    {adMedia && adScene === "house" && adCanRun && !active ? <div className={styles.interstitialAd} data-house-ad="active" data-house-ad-mime={adMedia.mime} aria-live="off">{adMedia.mime === "video/mp4" ? <video src={adMedia.src} autoPlay muted playsInline /> : <img src={adMedia.src} alt="" />}</div> : null}
 
   </main></div>;
 }
