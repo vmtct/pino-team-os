@@ -43,6 +43,7 @@ import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stag
 import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
+import {IsolatedHouseAds,houseAdsApi} from "@/lib/house-ad-isolated-playback";
 
 
 type Scene = {
@@ -805,6 +806,63 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
   },[offers,offerScope,mediaReady,mediaFailed]);
   const giftDressing=(!centerGiftSurface||mediaReady)&&giftView?.phase==="CHOICE"&&!presentation&&!onboardingPreview&&(!scene||giftArrival&&(!centerGiftSurface||scene.phase==="dressing"))?giftView:null;
   const giftAmbient=giftView?.phase==="AMBIENT"?giftView:null;
+  // PAP-1440 / PAP-1443: Welcome-first interstitial ad controller.
+  // Core enforces TV_ADS_PILOT_CENTERS + pinoria.tv.ads.receipt; fails closed when disabled/offline.
+  const [adSource,setAdSource]=useState<string|null>(null);
+  const [adPageVisible,setAdPageVisible]=useState(()=>typeof document==="undefined"?true:document.visibilityState==="visible");
+  const adControllerRef=useRef<IsolatedHouseAds|null>(null);
+  const adPolicyRef=centerId&&(staffPolicyRef==="tvp2-house-ambient-"+centerId||(!staffPolicyRef&&!!runtimeIdentity))?"tvp2-house-ambient-"+centerId:"";
+  const adScene:"house"|"welcome"|"gift"|"farewell"|"unknown"=
+    scene?.kind==="arrival"?"welcome"
+      :scene?.kind==="departure"?"farewell"
+        :(giftDressing||presentation||onboardingPreview||(wardLearner?.wardSession&&eligibleTvEvent(policy,"QUICK_CHOICE",new Date().toISOString(),new Date())))?"gift"
+          :"house";
+  const adCanRun=Boolean(centerId&&adPolicyRef&&connected&&!revoked);
+  useEffect(()=>{
+    if(typeof document==="undefined")return;
+    const sync=()=>setAdPageVisible(document.visibilityState==="visible");
+    document.addEventListener("visibilitychange",sync);
+    return()=>document.removeEventListener("visibilitychange",sync);
+  },[]);
+  useEffect(()=>{
+    setAdSource(null);
+    if(!centerId||!adPolicyRef)return;
+    const api=houseAdsApi(centerId,adPolicyRef);
+    const controller=new IsolatedHouseAds({
+      next:api.next,
+      start:api.start,
+      finish:api.finish,
+      decode:async(src:string)=>{
+        const img=new Image();
+        img.src=src;
+        await img.decode();
+      },
+      show:(src:string)=>setAdSource(src),
+      hide:()=>setAdSource(null),
+      now:()=>Date.now(),
+      id:()=>crypto.randomUUID(),
+      later:(ms:number,cb:()=>void)=>{
+        const timer=window.setTimeout(cb,ms);
+        return()=>window.clearTimeout(timer);
+      },
+    });
+    adControllerRef.current=controller;
+    void controller.poll();
+    const pollTimer=window.setInterval(()=>void controller.poll(),15000);
+    return()=>{
+      window.clearInterval(pollTimer);
+      controller.stop();
+      if(adControllerRef.current===controller)adControllerRef.current=null;
+    };
+  },[centerId,adPolicyRef]);
+  useLayoutEffect(()=>{
+    adControllerRef.current?.updateBoundary({
+      scene:adScene,
+      online:connected&&!revoked,
+      visible:adPageVisible,
+      enabled:adCanRun,
+    });
+  },[adScene,connected,revoked,adPageVisible,adCanRun]);
   const houseLooks=tvAvatar.enabled&&connected&&!revoked?ambientActors.flatMap(({id})=>{
     const frame=ambientAvatarFrame(id);
     return frame&&giftAmbient?.selfId!==id?[{id,frame}]:[];
@@ -997,6 +1055,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     {visiblePresentation?.kind === "ONBOARDING_CEREMONY" ? <OnboardingCeremonyScene key={replaySceneKey && replayedPresentationId === visiblePresentation.id ? replaySceneKey : visiblePresentation.id} ceremony={visiblePresentation.projection} /> : null}
     {!presentation && onboardingPreview ? <OnboardingPreviewScene preview={onboardingPreview} /> : null}
     {!scene && !presentation && !onboardingPreview && wardLearner?.wardSession && eligibleTvEvent(policy,"QUICK_CHOICE",new Date().toISOString(),new Date()) ? <WardSessionTv learnerName={displayNameForSharedTv(policy,wardLearner.displayName)} session={wardLearner.wardSession} /> : null}
+    {adSource && adScene === "house" && adCanRun && !active ? <div className={styles.interstitialAd} data-house-ad="active" aria-live="off"><img src={adSource} alt="" /></div> : null}
 
   </main></div>;
 }
