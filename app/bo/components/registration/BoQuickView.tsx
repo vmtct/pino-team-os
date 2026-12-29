@@ -9,6 +9,7 @@ import { useBoCenterSelection } from "./BoCenterSelection";
 import { BoTypedEditor } from "./BoTypedEditor";
 import { BoParentReadTabs } from "./BoParentReadTabs";
 import { BoWorkforceAssignmentNoteEditor } from "./BoWorkforceAssignmentNoteEditor";
+import { BoTimekeepingInlineEditor } from "./BoTimekeepingInlineEditor";
 import type { BoField, BoModule, BoRecord, BoValue } from "@/lib/bo-registration";
 
 /** Controller owns domain validation and API; renderer always owns identical View/Create DOM. */
@@ -26,11 +27,12 @@ export interface BoQuickViewCreate {
   title?: string;
   path?: string;
 }
-export function BoQuickView({ module, record, onClose, onDetail, hideDetailAction = false, legacyStyles = false, detailLoading = false, detailError = "", onRetryDetail, extraSection, moduleKey, create }: {
+export function BoQuickView({ module, record, onClose, onDetail, hideDetailAction = false, legacyStyles = false, detailLoading = false, detailError = "", onRetryDetail, extraSection, moduleKey, create, onTimekeepingSaved }: {
   moduleKey?: string; legacyStyles?: boolean; detailLoading?: boolean; detailError?: string;
   onRetryDetail?: () => void; module: BoModule; record: BoRecord | null;
   onClose: () => void; onDetail?: () => void; hideDetailAction?: boolean;
   extraSection?: React.ReactNode; create?: BoQuickViewCreate;
+  onTimekeepingSaved?: (updated: BoRecord) => void;
 }) {
   const [draft, setDraft] = useState<BoRecord>({ id: "", name: "" });
   const staging=useContext(BoStagingPresentation);
@@ -63,7 +65,10 @@ export function BoQuickView({ module, record, onClose, onDetail, hideDetailActio
           })} />}
     {student && <BoStudentBirthDateLocalField key={student.id + ":" + (center?.selected ?? "")} record={student} centerId={center?.selected ?? ""} readOnly />}
     {extraSection ?? (!legacyStyles && moduleKey === "workforce-assignments" && record
-      ? <BoWorkforceAssignmentNoteEditor record={record} onSaved={() => window.location.reload()} /> : null)}
+      ? <BoWorkforceAssignmentNoteEditor record={record} onSaved={() => window.location.reload()} />
+      : !legacyStyles && moduleKey === "timekeeping" && record && onTimekeepingSaved
+        ? <BoTimekeepingInlineEditor key={record.id + ":" + String(record.status ?? "") + ":" + String(record.latestCorrectionId ?? "")} record={record} onSaved={onTimekeepingSaved} />
+        : null)}
     {detailLoading ? <p role="status" className="settings-hint">Đang tải chi tiết…</p>
       : detailError ? <div className="edit-error" role="alert">{detailError} {onRetryDetail
         ? <button type="button" onClick={onRetryDetail}>Thử lại</button> : null}</div> : null}
