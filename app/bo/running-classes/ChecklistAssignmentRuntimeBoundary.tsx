@@ -23,5 +23,7 @@ export function ChecklistAssignmentRuntimeBoundary(props:Props){
 }
 function Session({closing,proofKey,ports,onVerified}:{closing:boolean;proofKey:string;ports:ChecklistRuntimePorts;onVerified:Props["onVerified"]}){
  const state=useChecklistRuntimeLoad(proofKey,ports,load);
- return state.kind==="loading"?<p role="status">Đang tải Checklist…</p>:state.kind==="error"?<p role="alert">Chưa xác minh được Checklist của lớp.</p>:<RuntimeRunningClassChecklistTab closing={closing} {...state.value} onVerified={onVerified}/>;
+ let actorId:string|undefined;
+ try{const parsed=JSON.parse(proofKey) as {operationScope?:string};const scopeTuple=parsed.operationScope?JSON.parse(parsed.operationScope):null;if(Array.isArray(scopeTuple)&&typeof scopeTuple[2]==="string")actorId=scopeTuple[2];}catch{actorId=undefined;}
+ return state.kind==="loading"?<p role="status">Đang tải Checklist…</p>:state.kind==="error"?<p role="alert">Chưa xác minh được Checklist của lớp.</p>:<RuntimeRunningClassChecklistTab closing={closing} {...state.value} actorId={actorId} onVerified={onVerified}/>;
 }

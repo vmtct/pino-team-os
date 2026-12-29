@@ -17,7 +17,10 @@ import type { TablePolicy } from "@/app/components/workspace-renderer/TablePolic
 import { registeredTableRows } from "@/app/components/workspace-renderer/tableRows";
 export function BoDataTable({ module, rows, loadState, value, update, page, setPage, onOpen, onPrimaryCellOpen, selected, onSettings, filterOpen, filterContent, setFilterOpen, views, changeViews, activeView, applyView, reset, undo, canUndo, minimal = false, legacyStyles = false, showChrome = true, hideViewTabs = false, policy, serverTotal, onCellEdit, canEditCell, builtInViews, freezeEnabled = false, totalKnown = true, openEnabled = true, nativeAvatarOpener = false, renderReadOnlyCell, readOnlyCellLabel }: { renderReadOnlyCell?: (record: BoRecord, field: BoField) => ReactNode | undefined; readOnlyCellLabel?: (record: BoRecord, field: BoField) => string | undefined; openEnabled?: boolean; nativeAvatarOpener?: boolean; totalKnown?: boolean; freezeEnabled?: boolean; policy?: TablePolicy; serverTotal?: number; onCellEdit?: (record: BoRecord, field: string, anchor: HTMLButtonElement) => void; canEditCell?: (record: BoRecord, field: string) => boolean; builtInViews?: ReactNode; legacyStyles?: boolean; minimal?: boolean; showChrome?: boolean; hideViewTabs?: boolean; module: BoModule; rows: BoRecord[]; loadState: string; value: BoTableState; update: BoTableUpdate; page: number; setPage: (p: number) => void; onOpen: (r: BoRecord) => void; onPrimaryCellOpen?: (r: BoRecord) => void; selected?: string; onSettings: (s: string) => void; filterOpen: boolean; filterContent?: ReactNode; setFilterOpen: (v: boolean) => void; views: BoSavedView[]; changeViews: (v: BoSavedView[]) => void; activeView: string | null; applyView: (v: BoSavedView | null) => void; reset: () => void; undo: () => void; canUndo: boolean }) {
   const schemaFields = useMemo(() => value.order.filter(key => value.visible.includes(key)).map(key => module.fields.find(f => f.key === key)!), [value.order, value.visible, module.fields]);
-  const found = serverTotal !== undefined ? rows : policy ? registeredTableRows(rows, module.fields, value, policy) : tableRows(rows, module.fields, value);
+  const found = useMemo(
+    () => serverTotal !== undefined ? rows : policy ? registeredTableRows(rows, module.fields, value, policy) : tableRows(rows, module.fields, value),
+    [serverTotal, rows, policy, module.fields, value],
+  );
   const total = serverTotal ?? found.length, pages = Math.max(1, Math.ceil(total / value.pageSize)), current = Math.min(page, pages), offset = (current - 1) * value.pageSize, visible = serverTotal !== undefined ? found : found.slice(offset, offset + value.pageSize);
   const identity = policy?.identity ?? "name";
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -133,8 +136,10 @@ export function BoDataTable({ module, rows, loadState, value, update, page, setP
     freezeTrigger.current?.focus({ preventScroll: true });
   };
 
-  const candidates = [...new Set([...found.map(r => display(r[value.group])), ...(module.fields.find(f => f.key === value.group)?.options ?? [])])].sort((a, b) => a.localeCompare(b, "vi"));
-  if (value.groupDesc) candidates.reverse();
+  const candidates = useMemo(() => {
+    const list = [...new Set([...found.map(r => display(r[value.group])), ...(module.fields.find(f => f.key === value.group)?.options ?? [])])].sort((a, b) => a.localeCompare(b, "vi"));
+    return value.groupDesc ? list.reverse() : list;
+  }, [found, module.fields, value.group, value.groupDesc]);
   const cellLabel = (record: BoRecord, field: BoField) => (policy && !policy.edit.includes(field.key) ? readOnlyCellLabel?.(record, field) : undefined) ?? display(record[field.key]);
   function row(record: BoRecord) {
     return <tr key={record.id} data-record={record.id} data-open={openEnabled ? record.id : undefined}
