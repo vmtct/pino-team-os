@@ -20,3 +20,43 @@ export function giftSubject(inside:readonly Learner[], scene:NativeTvSceneScope|
  return item;
 }
 export const giftChannel=(centerId:string)=>"pino-station-gift-"+centerId;
+
+export const STICKY_GIFT_TTL_MS=30_000;
+export type StickyGiftHint=Readonly<{
+ center:string;
+ visit:string;
+ selfId:string;
+ sourceType:string;
+ expiresAt:number;
+}>;
+
+/** Keep the most recent arrival visit eligible for cross-device Gift display
+ * after the Welcome/dressing scene ends, without relying on same-browser
+ * BroadcastChannel. Never grants identity or authorization by itself. */
+export function resolveStickyGiftHint(
+ current:StickyGiftHint|null,
+ centerId:string,
+ inside:readonly Learner[],
+ scene:NativeTvSceneScope|null,
+ nowMs:number,
+):StickyGiftHint|null{
+ if(!centerId)return null;
+ if(scene?.kind==="arrival"){
+  return {
+   center:centerId,
+   visit:scene.sourceId,
+   selfId:scene.pinoriaSelfId,
+   sourceType:scene.sourceType,
+   expiresAt:nowMs+STICKY_GIFT_TTL_MS,
+  };
+ }
+ if(!current||current.center!==centerId||current.expiresAt<=nowMs)return null;
+ if(scene?.kind==="departure"&&scene.sourceId===current.visit&&scene.pinoriaSelfId===current.selfId){
+  return null;
+ }
+ const stillPresent=inside.some(a=>
+  a.pinoriaSelfId===current.selfId&&
+  a.sources.some(s=>s.sourceType===current.sourceType&&s.sourceId===current.visit),
+ );
+ return stillPresent?current:null;
+}

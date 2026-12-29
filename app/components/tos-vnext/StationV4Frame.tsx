@@ -2,17 +2,18 @@
 /* eslint-disable @next/next/no-img-element */
 import type { ReactNode } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronRight, faDesktop, faGear, faHouse, faMagnifyingGlass, faRotate, faStar, faTv, faUsers, faWifi } from "@fortawesome/free-solid-svg-icons";
+import { faChevronRight, faDesktop, faGear, faHouse, faMagnifyingGlass, faRotate, faSeedling, faStar, faTv, faUsers, faWifi } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import ops from "./ops.module.css";
 import {appIcon} from "./identity";
 import desk from "./station.module.css";
 import {AppNavRail,AppToast,AppPhoneFrame,AppHeader,AppBottomNav} from "../tos-ds";
 
-type Tab = "overview" | "pinoria" | "students" | "devices" | "tv";
+type Tab = "overview" | "pinoria" | "garden" | "students" | "devices" | "tv";
 const TABS:{id:Tab;label:string;icon:IconDefinition;detail:string}[]=[
   {id:"overview",label:"Tổng quan",icon:faDesktop,detail:"Bảng điều phối"},
   {id:"pinoria",label:"Pinoria",icon:faStar,detail:"House & Wardrobe"},
+  {id:"garden",label:"Sky Garden",icon:faSeedling,detail:"Khu vườn & thu hoạch"},
   {id:"students",label:"Học viên",icon:faUsers,detail:"Tra cứu & trạng thái"},
   {id:"devices",label:"Thiết bị",icon:faGear,detail:"Quản lý node"},
   {id:"tv",label:"TV",icon:faTv,detail:"Nội dung trình chiếu"}
@@ -57,6 +58,6 @@ export default function StationDesktopFrame(props:{
    </div>
    {props.notice?<AppToast message={props.notice} className={[ops.toast,desk.toast].join(" ")}/>:null}
  </main>
-   <div className={desk.mobileNav}><AppBottomNav items={TABS.filter(t=>!props.localReview||t.id==="overview").map(({id,label})=>({id,label,icon:null}))} active={props.tab} onChange={id=>{props.onTab(id as Tab);window.scrollTo({top:0});}} label="Điều hướng Trạm TOS"/></div>
+   <div className={desk.mobileNav}><AppBottomNav items={TABS.filter(t=>(!props.localReview||t.id==="overview")&&t.id!=="devices").map(({id,label})=>({id,label,icon:null}))} active={props.tab} onChange={id=>{props.onTab(id as Tab);window.scrollTo({top:0});}} label="Điều hướng Trạm TOS"/></div>
  </AppPhoneFrame>;
 }
