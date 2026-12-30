@@ -5,7 +5,7 @@ export const ADS_BODY_LIMIT=2700000;
 export class InvalidAdsRequest extends Error {}
 export function isHoTvAdsRequest(path:string,method:string):boolean{
   return path===ROOT+"head"?method==="GET":
-    [ROOT+"publish",ROOT+"withdraw",ROOT+"rollback"].includes(path)&&method==="POST";
+    [ROOT+"publish",ROOT+"publish-playlist",ROOT+"upload-chunk",ROOT+"withdraw",ROOT+"rollback"].includes(path)&&method==="POST";
 }
 export function parseHoTvAds(url:URL,method:string,input?:unknown){
   if(!isHoTvAdsRequest(url.pathname,method))throw new InvalidAdsRequest();
@@ -19,7 +19,7 @@ export function parseHoTvAds(url:URL,method:string,input?:unknown){
     if(url.search||!input||typeof input!=="object"||Array.isArray(input))throw new InvalidAdsRequest();
     body=input as Record<string,unknown>;
   }
-  const required=["centerId","policyRef",...(action==="publish"?["expectedRevision","pngBase64","approved","startMs","endMs"]:action==="withdraw"?["expectedRevision"]:action==="rollback"?["expectedRevision","restoreRevision"]:[])];
+  const required=["centerId","policyRef",...(action==="publish"?["expectedRevision","pngBase64","approved","startMs","endMs"]:action==="publish-playlist"?["expectedRevision","approved","startMs","endMs","gapMinutes","hourlyLimit","dailyLimit","items"]:action==="upload-chunk"?["uploadId","mime","chunkIndex","totalChunks","dataBase64"]:action==="withdraw"?["expectedRevision"]:action==="rollback"?["expectedRevision","restoreRevision"]:[])];
   if(Object.keys(body).length!==required.length||required.some(k=>!Object.hasOwn(body,k)))throw new InvalidAdsRequest();
   if(typeof body.centerId!=="string"||!CENTER.test(body.centerId)||body.policyRef!=="tvp2-house-ambient-"+body.centerId)throw new InvalidAdsRequest();
   return {path:url.pathname.slice("/api/ho/".length),body};
