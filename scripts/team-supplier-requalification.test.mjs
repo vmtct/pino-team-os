@@ -12,7 +12,7 @@ const cd={...common,id:2,event:'workflow_run',path:'.github/workflows/candidate-
 const ci={...common,id:1,event:'push',path:'.github/workflows/ci.yml',updated_at:'2026-01-01T01:00:00Z'};
 const jobs=['Core governance, migrations and typecheck','Fast feedback (lint, typecheck, reviewer boundary)',...Array.from({length:4},(_,i)=>'Core Vitest shard '+(i+1)+'/4'),'validate'].map(name=>({name,conclusion:'success'}));
 const receipt={kind:'CORE_STAGING_CD_PASS',sourceSha:B,runId:'2',activeVersionId:b,trafficPercent:100,productionMutation:false};
-const evidence={version:async id=>id===a?version(a,A,'1'):version(b,B,'2'),compare:async()=>({status:'ahead',merge_base_commit:{sha:A}}),tree:async s=>({...tree,tree:[...tree.tree,{path:'src/modules/pinoria/ads.ts',type:'blob',sha:s}]}),run:async()=>cd,receipt:async()=>receipt,ci:async()=>ci,jobs:async()=>jobs};
+const evidence={version:async id=>id===a?version(a,A,'1'):version(b,B,'2'),compare:async()=>({status:'ahead',merge_base_commit:{sha:A}}),tree:async s=>({...tree,tree:[...tree.tree,{path:'src/modules/pinoria/application/house-ad-store.ts',type:'blob',sha:s}]}),run:async()=>cd,receipt:async()=>receipt,ci:async()=>ci,jobs:async()=>jobs};
 test('unrelated Core change requalifies both generated pins without mutating input or flags',async()=>{
  const result=await qualify(config,live(),'',evidence);
  assert.deepEqual(result,{...config,vars:{...config.vars,CHECKLIST_M3_CORE_VERSION_ID:b,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:b}});
@@ -226,8 +226,18 @@ test('PAP-944 admits a current Shift Lead pin only after independent legacy supp
  assert.equal(out.vars.TOS_SHIFT_RUNTIME_CORE_VERSION_ID,b);
  assert.equal(out.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,b);
  assert.equal(c.vars.CHECKLIST_M3_CORE_VERSION_ID,a);
+ const stale={...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}};
+ const rotated=await qualify(stale,live(),b,evidence);
+ assert.equal(rotated.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,b);
+ assert.equal(stale.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,a);
+ const only={...stale,vars:{...rotated.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}};
+ assert.deepEqual(await qualify(only,live(),b,evidence),rotated);
+ for(const change of [
+   {tree:async s=>({...tree,tree:[...tree.tree,{path:'src/workforce.ts',type:'blob',sha:s}]})},
+   {jobs:async()=>jobs.slice(1)}, {compare:async()=>({status:'behind'})},
+   {receipt:async()=>({...receipt,trafficPercent:99})}
+ ])await assert.rejects(qualify(only,live(),b,{...evidence,...change}));
  for(const invalid of [
-  {...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}},
   {...c,vars:{...c.vars,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:'c'+a.slice(1)}},
   {...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:'c'+a.slice(1)}},
   {...c,keep_vars:true},
@@ -235,4 +245,42 @@ test('PAP-944 admits a current Shift Lead pin only after independent legacy supp
  ])await assert.rejects(qualify(invalid,live(),b,evidence));
  await assert.rejects(qualify(c,live(a),b,evidence));
  await assert.rejects(qualify(c,live(),b,{...evidence,receipt:async()=>({ ...receipt,productionMutation:true})}));
+});
+import {reviewedProjection} from './team-supplier-requalification.mjs';
+test('reviewed self history and migration accept exact blobs only',()=>{
+ const pairs={"src/modules/workforce/application/timekeeping-service.ts":["4bfc2852e6b11564d6da691658ce39759f95307b","4241dbd74dcde3ca0fd42fe07dd85f9d84d1a2d0"],"scripts/staging-cd-guard.node-test.mjs":["2423a03ef38250e72c06f552e56ca3264ca3bd7d","ab0f32660c20141ef1c1e68d3d3b5310470cf4ed"],"scripts/staging-cd-guard.mjs":["6769d2e17e72814832baa5bafe2fb2cfc7536a21","26e9e8bfd2a4ecdd65b549320d9cc68fc4778da8"],"package.json":["f344297101acd961e3619de8b41411586942bdf2","8c4ee069716ba873669d49fe736a91380647e79b"]};
+ const source='a873aedd2e708551063373b2f0bb6ca9e4d305ec';
+ for(const lead of [true,false]){
+  const map=i=>Object.fromEntries(Object.entries(pairs).filter(([k])=>!lead||k.includes('timekeeping')).map(([k,v])=>[k,lead?['blob','100644',v[i]]:v[i]]));
+  const x=map(0),y=map(1);
+  assert(reviewedProjection(x,y,source,lead));
+  assert(!reviewedProjection(x,y,A,lead));
+  assert(!reviewedProjection(x,{...y,extra:B},source,lead));
+  for(const k of Object.keys(x)){
+   assert(!reviewedProjection({...x,[k]:A},y,source,lead));
+   assert(!reviewedProjection(x,{...y,[k]:A},source,lead));
+  }
+ }
+});
+import {verifyContracts} from './team-supplier-requalification.mjs';
+import {contractEvidence} from './supplier-contracts.mjs';
+test('Core contract receipt cannot excuse shared changes or a different emitter',()=>{
+ const base={truncated:false,tree:[...tree.tree,{path:'src/modules/workforce/timekeeping.ts',type:'blob',sha:A}]};
+ const files={
+  '.github/workflows/candidate-staging-deploy.yml':'a9f203365a4b9ffeca4c4767eb6ca6ed14bc9078',
+  'scripts/emit-supplier-contracts.mjs':'733a291484428b7a7259081c2e417353164d5dc6',
+  'scripts/supplier-contracts.mjs':'0f77bde8ffcf7e238d6327666648acf3a1199c60',
+  'scripts/supplier-contracts.node-test.mjs':'61396eb1a9d9cd300e5034b1785f146c8a40823e'
+};
+ const next={truncated:false,tree:[...base.tree,...Object.entries(files).map(([path,sha])=>({path,sha,type:'blob',mode:'100644'}))]};
+ const proof=contractEvidence(B,next.tree);
+ verifyContracts(B,proof,base,next);
+ assert.throws(()=>verifyContracts(A,proof,base,next));
+ assert.throws(()=>verifyContracts(B,undefined,base,next));
+ for(const path of ['src/shared.ts','scripts/staging-cd-guard.mjs','src/modules/workforce/acl.ts','migrations/new.sql']){
+  const t={...next,tree:[...next.tree,{path,type:'blob',sha:B}]};
+  assert.throws(()=>verifyContracts(B,contractEvidence(B,t.tree),base,t));
+ }
+ next.tree.at(-1).sha=A;
+ assert.throws(()=>verifyContracts(B,proof,base,next));
 });

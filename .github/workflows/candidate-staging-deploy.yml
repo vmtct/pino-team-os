@@ -42,6 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          trap 'if [[ "$?" == 0 && "${ready:-}" != true ]]; then echo "Team Staging · SKIPPED · no deployment · $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"; fi' EXIT
           hour=$(date -u +%H)
           if (( 10#$hour >= 10 && 10#$hour < 14 )); then exit 0; fi
           api="repos/$GITHUB_REPOSITORY/actions"
@@ -55,6 +56,7 @@ jobs:
               exit 0
             fi
           fi
+          ready=true
           echo 'ready=true' >> "$GITHUB_OUTPUT"
   deploy:
     needs: batch
@@ -210,8 +212,9 @@ jobs:
           fs.writeFileSync('.wrangler.guarded-staging.generated.json', JSON.stringify(resolveShiftLeadBindings(addStaffRecoveryMail(resolvePathwayReviewBindings(resolveUnscheduledReviewBindings(JSON.parse(guardedJson), process.env), process.env)),process.env)), { mode: 0o600, flag: 'wx' });
           NODE
       - name: Verify Team supplier admission policy
-        run: node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs scripts/pap944-shift-lead-guarded-inputs.test.mjs
+        run: node --test scripts/team-wait-core.test.mjs scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs scripts/pap944-shift-lead-guarded-inputs.test.mjs
       - name: Pin exact successful Core supplier for automatic Team CD
+        id: core_wait
         if: github.event_name != 'workflow_dispatch'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -221,8 +224,7 @@ jobs:
           test -n "$GH_TOKEN" && test -n "$CLOUDFLARE_API_TOKEN"
           core="vmtct/pino-core"
           current="$(gh api "repos/$core/git/ref/heads/main" --jq .object.sha)"
-          runs="$(gh api "repos/$core/actions/workflows/candidate-staging-deploy.yml/runs?head_sha=$current&branch=main&per_page=20")"
-          run="$(jq -er --arg sha "$current" '[.workflow_runs[] | select(.head_sha==$sha and .head_branch=="main" and (.event=="schedule" or .event=="workflow_dispatch" or .event=="workflow_run"))] | sort_by(.id) | last | select(.status=="completed" and .conclusion=="success") | .id' <<<"$runs")"
+          run="$(node scripts/team-wait-core.mjs "$current")"
           api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/pino-core-staging"
           active="$(curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments?per_page=1" | jq -er 'select(.success and (.result.deployments[0].versions|length==1) and .result.deployments[0].versions[0].percentage==100) | .result.deployments[0].versions[0].version_id')"
           curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -e --arg id "$active" --arg msg "staging sha=$current run=$run" '.success and .result.id==$id and .result.annotations["workers/message"]==$msg' >/dev/null
@@ -468,6 +470,8 @@ jobs:
         if: always()
         env:
           RESULT: ${{ job.status }}
+          WAIT_STATE: ${{ steps.core_wait.outputs.state }}
+          WAIT_OUTCOME: ${{ steps.core_wait.outcome }}
           SUPPLIER: ${{ steps.supplier.outputs.state }}
           ADMISSION: ${{ steps.admission.outcome }}
           BINDINGS: ${{ steps.bindings.outcome }}
@@ -475,6 +479,11 @@ jobs:
           state=FAILED
           if [[ "$RESULT" == success && "$SUPPLIER" == READY && -s receipt.json ]]; then
             state=DEPLOYED
+            jq -r '"Serving Team " + .activeVersionId + " · Core " + .coreVersion' receipt.json >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$WAIT_STATE" == WAITING_CORE ]]; then
+            state=WAITING_CORE
+          elif [[ "$WAIT_OUTCOME" == failure ]]; then
+            state=BLOCKED
           elif [[ "$SUPPLIER" == WAITING_CORE || "$SUPPLIER" == BLOCKED ]]; then
             state="$SUPPLIER"
           elif [[ "$ADMISSION" == failure || "$BINDINGS" == failure ]]; then
