@@ -99,6 +99,28 @@ test('PAP-3172 exact recovery pair qualifies only with exact binding addition, p
   ci:async()=>({...ci,head_sha:newSha}),receipt:async()=>receiptEvidence};
  assert.deepEqual(await qualify(ready,live(current),current,exact),{...ready,vars:{...ready.vars,CHECKLIST_M3_CORE_VERSION_ID:current,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:current}});
  assert.equal(ready.vars.CHECKLIST_M3_CORE_VERSION_ID,anchor);
+ // The prior reviewed PAP-3151 input anchors can remain in protected
+ // variables after successful generated-only requalification. Verify the
+ // entire cumulative delta against the immutable source, not the live Team pin.
+ const historicalBefore={'package.json':'ddd30be63194e52c76fd838ad8d3864adcac990f',
+  'scripts/staging-cd-guard.mjs':'3ead26c4c66974fe5923970cc4c3ab45a7ddf8d4',
+  'scripts/staging-cd-guard.node-test.mjs':'f513b2ce934c0aeee85bbb914358911b9760b8c0'};
+ const historicals=[
+  ['9e7ad060-e909-444f-9850-e70b72dfc534','0c567215e9532920ccc450dc8aff732406217776','52265475000'],
+  ['62426e19-4788-4a37-991c-7c166f596481','ba6d4f003828c744827e8939dbda16b5fc825be0','52284902277'],
+ ];
+ for(const [priorId,priorSha,priorRun] of historicals){
+  const c={...ready,vars:{...ready.vars,CHECKLIST_M3_CORE_VERSION_ID:priorId,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:priorId}};
+  const historicalTree=s=>{const t=nextTree(s===priorSha?oldSha:s);if(s===priorSha) for(const x of t.tree) if(Object.hasOwn(historicalBefore,x.path))x.sha=historicalBefore[x.path];return t;};
+  const h={...exact,version:async id=>id===priorId?version(id,priorSha,priorRun):versionEvidence(id),
+   tree:async s=>historicalTree(s),compare:async()=>({status:'ahead',merge_base_commit:{sha:priorSha}})};
+  assert.deepEqual(await qualify(c,live(current),current,h),{...c,vars:{...c.vars,CHECKLIST_M3_CORE_VERSION_ID:current,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:current}});
+  assert.equal(c.vars.CHECKLIST_M3_CORE_VERSION_ID,priorId);
+  await assert.rejects(qualify(c,live(current),current,{...h,version:async id=>id===priorId?version(id,priorSha,'999'):versionEvidence(id)}));
+  await assert.rejects(qualify(c,live(current),current,{...h,tree:async s=>{const t=historicalTree(s);if(s===priorSha)t.tree.find(x=>x.path==='package.json').sha=A;return t;}}));
+  await assert.rejects(qualify(c,live(current),current,{...h,version:async id=>{const v=id===priorId?version(id,priorSha,priorRun):versionEvidence(id);if(id===priorId)v.result.resources.bindings.push({name:'UNREVIEWED',type:'plain_text',text:'drift'});return v;}}));
+  await assert.rejects(qualify(c,live(current),current,{...h,receipt:async()=>({...receiptEvidence,trafficPercent:99})}));
+ }
  // A different serving immutable version must never inherit this review.
  await assert.rejects(qualify(ready,live(b),b,exact));
  const mutations=[
