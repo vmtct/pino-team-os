@@ -42,6 +42,8 @@ import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
 import {freezeGiftOnArrivalScene,retainCurrentScenesOnReconnect,type FrozenGiftPayload} from "@/lib/pinoria-tv-scene-program";
+import {recordTvTimeline,shortRef} from "@/lib/pinoria-tv-timeline-tracker";
+import {TvTimelineDebugOverlay} from "./tv-timeline-debug";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 import {IsolatedHouseAds,houseAdsApi,type AdMediaMime} from "@/lib/house-ad-isolated-playback";
@@ -265,15 +267,28 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         if (generation !== houseGeneration.current) return;
         const advanced = advanceHouseSnapshotCursor(snapshot.cursor, cursor.current, presentedSequence.current);
         if (advanced.applySnapshot) {
+          const cursorBefore = cursor.current;
           cursor.current = advanced.cursor;
           presentedSequence.current = advanced.presentedSequence;
           setInside(snapshot.actors);
           houseSnapshotRefreshedAt.current = Date.now();
           // Snapshot is reconnect truth: drop departed/stale scenes, but preserve
           // active or queued arrivals (including frozen Gift) whose actor is still present.
-          setScenes((queue) => retainCurrentScenesOnReconnect(queue, (queued) =>
-            snapshot.actors.some((actor) => actor.pinoriaSelfId === queued.pinoriaSelfId
-              && actorHasSource(actor, queued.sourceType, queued.sourceId))));
+          setScenes((queue) => {
+            const kept = retainCurrentScenesOnReconnect(queue, (queued) =>
+              snapshot.actors.some((actor) => actor.pinoriaSelfId === queued.pinoriaSelfId
+                && actorHasSource(actor, queued.sourceType, queued.sourceId)));
+            if (queue.length || cursorBefore !== advanced.cursor) {
+              recordTvTimeline({
+                type: "POLL_SNAPSHOT_RECONNECT",
+                cursorBefore,
+                cursorAfter: advanced.cursor,
+                keptCount: kept.length,
+                droppedCount: queue.length - kept.length,
+              });
+            }
+            return kept;
+          });
         }
         setConnected(true);
         wasConnected.current = true;
@@ -292,6 +307,13 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       const unseen = selectUnseenHouseEvents(page.events, presentedSequence.current, page.cursor);
       if (unseen.hasGap) {
         const after = cursor.current;
+        recordTvTimeline({
+          type: "POLL_GAP",
+          cursorBefore: after,
+          cursorAfter: page.cursor,
+          itemCount: unseen.events.length,
+          reason: !staffPolicyRef ? "no_staff_policy" : after !== presentedSequence.current ? "cursor_mismatch" : "confirming",
+        });
         if (!staffPolicyRef || after !== presentedSequence.current) throw new Error("House gap");
         const retry = await read(eventsUrl + "&after=" + after + "&t=" + Date.now(), true);
         if (!retry.ok) throw new Error("House confirmation failed");
@@ -300,6 +322,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         verifyCenter(body.data);
         if (after !== cursor.current || after !== presentedSequence.current ||
             !confirmedCenterPrefix(after, page, parsePresenceEventPage(body.data))) {
+          recordTvTimeline({ type: "POLL_GAP", cursorBefore: after, cursorAfter: page.cursor, reason: "page_mismatch" });
           throw new Error("House page mismatch");
         }
       }
@@ -314,6 +337,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
       presentedSequence.current = Math.max(presentedSequence.current, unseen.lastSequence);
       if (unseen.events.some((event) => event.kind === "RECONCILE_REQUIRED")) {
         // Aggregate source transitions are snapshot-only: never flash a partial hero from the same page.
+        recordTvTimeline({ type: "POLL_RECONCILE", cursorBefore: cursor.current, cursorAfter: page.cursor, itemCount: unseen.events.length });
         setConnected(false);
         wasConnected.current = false;
         return;
@@ -337,8 +361,9 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         houseSnapshotRefreshedAt.current = Date.now();
       }
       setConnected(true);
-    } catch {
+    } catch (error) {
       if (generation === houseGeneration.current) {
+        recordTvTimeline({ type: "POLL_ERROR", cursorBefore: cursor.current, reason: error instanceof Error ? error.message.slice(0, 60) : "poll_error" });
         setConnected(false);
         wasConnected.current = false;
       }
@@ -351,9 +376,13 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     const departureDisplays=new Map(events.map(event=>[event.sequence,captureDepartureDisplay(event,
       liveDepartureFrames.current.get(departureFrameKey(event.pinoriaSelfId,event.sourceType,event.sourceId)),
       centerId,departureScope,displayTime)]));
-    setScenes((queue) => [
-      ...queue,
-      ...events.filter((event,index)=>events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
+    for (const event of events) {
+      if (!eligibleTvEvent(policy, event.type, event.occurredAt, new Date())) {
+        recordTvTimeline({ type: "ENQUEUE_SKIPPED", seq: String(event.sequence), kind: event.type, visitRef: shortRef(event.sourceId), reason: "not_eligible" });
+      }
+    }
+    setScenes((queue) => {
+      const additions = events.filter((event,index)=>events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
         && candidate.sourceType===event.sourceType && candidate.sourceId===event.sourceId)===index
         && eligibleTvEvent(policy,event.type,event.occurredAt,new Date())
         && !queue.some(existing=>existing.id===`${event.sequence}` && existing.pinoriaSelfId===event.pinoriaSelfId
@@ -369,8 +398,19 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
         sourceId: event.sourceId,
         phase: event.type === "DEPARTURE" ? "transition" as const : "performance" as const,
         departureDisplay:departureDisplays.get(event.sequence),
-      })),
-    ]);
+      }));
+      const nextQueue = [...queue, ...additions];
+      for (const item of additions) {
+        recordTvTimeline({
+          type: "ENQUEUE_EVENT",
+          seq: item.id,
+          kind: item.kind,
+          visitRef: shortRef(item.sourceId),
+          queueLen: nextQueue.length,
+        });
+      }
+      return nextQueue;
+    });
     setInside((current) => {
       const next = new Map(current.map((item) => [item.pinoriaSelfId, item]));
       for (const event of events) {
@@ -647,11 +687,20 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     if(!url)return;
     const controller=new AbortController();
     void (async()=>{
+      const fetchStart = Date.now();
       try{
         const response=await fetch(url,{cache:"no-store",credentials:"same-origin",signal:controller.signal});
-        if(!response.ok||controller.signal.aborted)return;
+        if(controller.signal.aborted)return;
+        if(!response.ok){
+          recordTvTimeline({type:"GIFT_FETCH",visitRef:shortRef(dressingVisit),httpStatus:response.status,durationMs:Date.now()-fetchStart,reason:"http_error"});
+          return;
+        }
         const items=parseDressingProjection(await response.json(),scope);
-        if(items===null||controller.signal.aborted)return;
+        if(controller.signal.aborted)return;
+        if(items===null){
+          recordTvTimeline({type:"GIFT_FETCH",visitRef:shortRef(dressingVisit),httpStatus:response.status,durationMs:Date.now()-fetchStart,reason:"parse_null"});
+          return;
+        }
         const result={key:dressingKey,items};
         dressingReady.current=result;setDressing(result);
         // PAP-3170: predecode and freeze 1-call Gift offers onto the head arrival
@@ -665,7 +714,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
           });
           const settled=await Promise.allSettled(images.map(img=>img.decode()));
           if(controller.signal.aborted)return;
-          if(settled.every(r=>r.status==="fulfilled")){
+          const decodeOk=settled.every(r=>r.status==="fulfilled");
+          recordTvTimeline({
+            type:"GIFT_FETCH",
+            visitRef:shortRef(dressingVisit),
+            httpStatus:response.status,
+            itemCount:items.length,
+            decodeOk,
+            durationMs:Date.now()-fetchStart,
+            reason:decodeOk?"frozen":"decode_failed",
+          });
+          if(decodeOk){
             setScenes(queue=>freezeGiftOnArrivalScene(queue,{
               visitId:dressingVisit,
               selfId:dressingSelfId,
@@ -673,8 +732,14 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
               offers:items,
             }));
           }
+        }else{
+          recordTvTimeline({type:"GIFT_FETCH",visitRef:shortRef(dressingVisit),httpStatus:response.status,itemCount:items.length,durationMs:Date.now()-fetchStart,reason:"empty"});
         }
-      }catch{/* Optional scene fails closed; ordinary arrival continues. */}
+      }catch(error){
+        if(!controller.signal.aborted){
+          recordTvTimeline({type:"GIFT_FETCH",visitRef:shortRef(dressingVisit),durationMs:Date.now()-fetchStart,reason:error instanceof Error?error.message.slice(0,40):"fetch_error"});
+        }
+      }
     })();
     return()=>{controller.abort();dressingReady.current=null;};
   },[centerId,staffPolicyRef,dressingVisit,dressingKey,dressingSelfId,dressingName]);
@@ -959,7 +1024,10 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     // Pending avatar cannot start animation or consume its performance window.
     // Bounded fail-closed timeout: skip only visual welcome; never block attendance.
     if(waitForCanonicalArrival){
-      const timer=window.setTimeout(()=>setScenes(queue=>queue[0]?.id===scene.id?queue.slice(1):queue),12000);
+      const timer=window.setTimeout(()=>{
+        recordTvTimeline({type:"SCENE_WAIT_TIMEOUT",seq:scene.id,kind:scene.kind,visitRef:shortRef(scene.sourceId),durationMs:12000,reason:"avatar_frame_timeout"});
+        setScenes(queue=>queue[0]?.id===scene.id?queue.slice(1):queue);
+      },12000);
       return ()=>window.clearTimeout(timer);
     }
     // Never resume a stale dressing projection after connection/Visit loss.
@@ -1011,6 +1079,20 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     }, duration);
     return () => window.clearTimeout(timer);
   }, [presentation, scene, sceneIsCurrent, dressingKey, waitForCanonicalArrival, waitForReception, liveArrival]);
+  const sceneTrackKey = scene ? `${scene.id}:${scene.kind}:${scene.phase}:${scene.sourceId}` : "";
+  const sceneTrackOccurredAt = scene?.occurredAt ?? "";
+  useEffect(() => {
+    if (!sceneTrackKey) return;
+    const [seq, kind, phase, sourceId] = sceneTrackKey.split(":");
+    const startMs = Date.now();
+    const occurredMs = Date.parse(sceneTrackOccurredAt);
+    const lagMs = Number.isFinite(occurredMs) ? Math.max(0, startMs - occurredMs) : undefined;
+    recordTvTimeline({ type: "SCENE_START", seq, kind, phase, visitRef: shortRef(sourceId), ...(lagMs !== undefined ? { lagMs } : {}) }, startMs);
+    return () => {
+      const endMs = Date.now();
+      recordTvTimeline({ type: "SCENE_END", seq, kind, phase, visitRef: shortRef(sourceId), durationMs: Math.max(0, endMs - startMs), reason: "phase_exit" }, endMs);
+    };
+  }, [sceneTrackKey, sceneTrackOccurredAt]);
   const arrivalActorKey = [...new Set([...scenes.filter((queued) => queued.kind === "arrival"&&!(giftAmbient&&nativeGiftReview&&isPinnedGiftScene(nativeGiftReview.admission,queued))).map((queued) => queued.pinoriaSelfId),...(giftDressing?[giftDressing.selfId]:[])])].sort().join("|");
   const arrivalActorIds = useMemo(() => arrivalActorKey ? arrivalActorKey.split("|") : [], [arrivalActorKey]);
   if (revoked) return <main className={styles.setup} role="alert">TV unavailable</main>;
@@ -1095,6 +1177,7 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     {!presentation && onboardingPreview ? <OnboardingPreviewScene preview={onboardingPreview} /> : null}
     {!scene && !presentation && !onboardingPreview && wardLearner?.wardSession && eligibleTvEvent(policy,"QUICK_CHOICE",new Date().toISOString(),new Date()) ? <WardSessionTv learnerName={displayNameForSharedTv(policy,wardLearner.displayName)} session={wardLearner.wardSession} /> : null}
     {adMedia && adScene === "house" && adCanRun && !active ? <div className={styles.interstitialAd} data-house-ad="active" data-house-ad-mime={adMedia.mime} aria-live="off">{adMedia.mime === "video/mp4" ? <video src={adMedia.src} autoPlay muted playsInline /> : <img src={adMedia.src} alt="" />}</div> : null}
+    <TvTimelineDebugOverlay />
 
   </main></div>;
 }
