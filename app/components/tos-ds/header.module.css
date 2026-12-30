@@ -13,3 +13,4 @@
 .unifiedBrand small{font-size:var(--tos-text-caption);letter-spacing:.04em}}
 
 @layer tos.layout{.unifiedHeader{flex-shrink:0}}
+@layer tos.components{.unifiedHeader[data-tos-app-header="shift-lead"]{position:sticky;top:0}}
