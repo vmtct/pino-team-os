@@ -284,3 +284,15 @@ export function freezeGiftOnArrivalScene<
   }
   return [{ ...head, frozenGift: gift }, ...queue.slice(1)];
 }
+
+/** On snapshot reconnect (e.g. after routine SSE stream rotation), keep any
+ * arrival scene whose actor is still present with the exact same source so an
+ * active Welcome or 15s frozen Gift is never wiped mid-display. Departures and
+ * stale/absent arrivals are dropped cleanly. */
+export function retainCurrentScenesOnReconnect<
+  TScene extends {
+    kind: "arrival" | "departure";
+  },
+>(queue: readonly TScene[], isArrivalStillPresent: (scene: TScene) => boolean): TScene[] {
+  return queue.filter((queued) => queued.kind === "arrival" && isArrivalStillPresent(queued));
+}

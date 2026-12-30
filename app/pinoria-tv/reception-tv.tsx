@@ -41,7 +41,7 @@ import {useCenterGiftTv} from "@/app/components/tos-vnext/useCenterGiftTv";
 import {liveGiftTvScene} from "@/lib/pap2768-student-house-live-tv-port";
 import type {NativeGiftStageProof} from "@/lib/pap2768-student-house-native-stage";
 import {finishGiftScene,welcomeExit, waitForWelcomeFrame, type OfferReadiness} from "@/lib/pap2973-welcome";
-import {freezeGiftOnArrivalScene,type FrozenGiftPayload} from "@/lib/pinoria-tv-scene-program";
+import {freezeGiftOnArrivalScene,retainCurrentScenesOnReconnect,type FrozenGiftPayload} from "@/lib/pinoria-tv-scene-program";
 import {StudentHouseProjectedWearingSprite} from "@/app/components/tos-vnext/StudentHouseWearingSprite";
 import {isPinnedGiftScene,nativeGiftMountScope,selectNativeGiftTvView,type NativeAsyncTvMount} from "@/lib/pap2768-student-house-native-tv-mount";
 import {IsolatedHouseAds,houseAdsApi,type AdMediaMime} from "@/lib/house-ad-isolated-playback";
@@ -269,8 +269,11 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
           presentedSequence.current = advanced.presentedSequence;
           setInside(snapshot.actors);
           houseSnapshotRefreshedAt.current = Date.now();
-          // Snapshot is reconnect truth. Never replay or resume a historical presence scene across reconnect.
-          setScenes([]);
+          // Snapshot is reconnect truth: drop departed/stale scenes, but preserve
+          // active or queued arrivals (including frozen Gift) whose actor is still present.
+          setScenes((queue) => retainCurrentScenesOnReconnect(queue, (queued) =>
+            snapshot.actors.some((actor) => actor.pinoriaSelfId === queued.pinoriaSelfId
+              && actorHasSource(actor, queued.sourceType, queued.sourceId))));
         }
         setConnected(true);
         wasConnected.current = true;
@@ -416,8 +419,9 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
           retryAfter=Date.now()+60000;
           await apply(response);
         } else if (!await consumeHousePages(response,apply,heartbeat)) {
+          // Routine server/proxy SSE rotation must not mark the TV disconnected
+          // or trigger a snapshot wipe of an active Welcome / 15s Gift scene.
           retryAfter=Date.now()+30000;
-          if (current()) wasConnected.current=false;
         }
       } catch {
         if (current()) {
