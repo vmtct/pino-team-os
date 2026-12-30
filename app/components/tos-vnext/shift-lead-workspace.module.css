@@ -9,3 +9,29 @@
 @media(prefers-reduced-motion:reduce){.breathing{animation:none}}
 .reviewPhases,.itemActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:680px){.headerShiftAction{margin-inline-start:4px;min-width:auto}}
+
+.mobileNav{display:none}
+@media(max-width:680px){
+ :global([data-tos-vnext-frame="shift-lead"]) :has(>.layout){padding:12px}
+ .layout,.metrics,.two{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
+ .mobileNav{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;color:var(--tos-color-ink);font:inherit;font-weight:600;background:var(--tos-color-surface);border:1px solid var(--tos-color-border);border-radius:12px;min-height:48px}
+ .mobileNav[aria-expanded=false]+.nav{display:none}
+ .nav{border:0;border-radius:12px;background:var(--tos-color-surface);padding:12px}
+ .nav button,.main button,.drawer button,.checkSheet button{min-height:44px}
+ .main{padding:0;overflow-wrap:anywhere}
+ .item,.top,.toolbar{flex-wrap:wrap}
+ .metric{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .metric strong{margin:0;font-size:22px}
+ .table,.table tbody,.table tr,.table td{display:block;width:100%;box-sizing:border-box;overflow:visible}
+ .table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .table tr{padding:12px;border:1px solid var(--tos-color-border);border-radius:12px;margin-bottom:10px;background:var(--tos-color-surface)}
+ .table td{padding:4px 0;border:0;overflow-wrap:anywhere;font-size:14px}
+ .table td:first-child{font-size:16px}
+ .table td:nth-child(2)::before{content:"Liên quan · ";color:var(--tos-color-muted)}
+ .table td:nth-child(3)::before{content:"Bối cảnh · ";color:var(--tos-color-muted)}
+ .table button,.drawer,.checkSheet,.checkSheet footer button{width:100%}
+ .drawer,.checkSheet{height:100dvh;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));overflow-wrap:anywhere}
+ .drawer footer,.checkSheet footer{flex:none}
+ .body>*,.checkRow{flex-shrink:0}
+ .layout input,.body input,.body select,.body textarea{font-size:16px}
+}
