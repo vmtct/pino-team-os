@@ -376,24 +376,17 @@ export function ReceptionTv({ fixedCenterId, apiBase = "/api/pinoria-tv", approv
     const departureDisplays=new Map(events.map(event=>[event.sequence,captureDepartureDisplay(event,
       liveDepartureFrames.current.get(departureFrameKey(event.pinoriaSelfId,event.sourceType,event.sourceId)),
       centerId,departureScope,displayTime)]));
+    for (const event of events) {
+      if (!eligibleTvEvent(policy, event.type, event.occurredAt, new Date())) {
+        recordTvTimeline({ type: "ENQUEUE_SKIPPED", seq: String(event.sequence), kind: event.type, visitRef: shortRef(event.sourceId), reason: "not_eligible" });
+      }
+    }
     setScenes((queue) => {
-      const additions = events.filter((event,index)=>{
-        const isDupInBatch=events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
-          && candidate.sourceType===event.sourceType && candidate.sourceId===event.sourceId)!==index;
-        if(isDupInBatch)return false;
-        const isEligible=eligibleTvEvent(policy,event.type,event.occurredAt,new Date());
-        if(!isEligible){
-          recordTvTimeline({type:"ENQUEUE_SKIPPED",seq:String(event.sequence),kind:event.type,visitRef:shortRef(event.sourceId),reason:"not_eligible"});
-          return false;
-        }
-        const isDupInQueue=queue.some(existing=>existing.id===`${event.sequence}` && existing.pinoriaSelfId===event.pinoriaSelfId
-          && existing.sourceType===event.sourceType && existing.sourceId===event.sourceId);
-        if(isDupInQueue){
-          recordTvTimeline({type:"ENQUEUE_SKIPPED",seq:String(event.sequence),kind:event.type,visitRef:shortRef(event.sourceId),reason:"duplicate"});
-          return false;
-        }
-        return true;
-      }).map((event) => ({
+      const additions = events.filter((event,index)=>events.findIndex(candidate=>candidate.sequence===event.sequence && candidate.pinoriaSelfId===event.pinoriaSelfId
+        && candidate.sourceType===event.sourceType && candidate.sourceId===event.sourceId)===index
+        && eligibleTvEvent(policy,event.type,event.occurredAt,new Date())
+        && !queue.some(existing=>existing.id===`${event.sequence}` && existing.pinoriaSelfId===event.pinoriaSelfId
+          && existing.sourceType===event.sourceType && existing.sourceId===event.sourceId)).map((event) => ({
         id: `${event.sequence}`,
         kind: event.type === "ARRIVAL" ? "arrival" as const : "departure" as const,
         name: displayNameForSharedTv(policy,event.payload.displayName),
