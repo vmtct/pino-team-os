@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { decision } from './team-supplier-preflight.mjs';
 import { assertReviewedProtectedTree } from './team-reviewed-protected-drift.mjs';
-import { reviewedRecoveryKind, assertReviewedRecoveryBindings, assertReviewedRecoveryTree } from './team-reviewed-recovery.mjs';
+import { reviewedRecoveryKind, reviewedRecoveryDescendant, assertReviewedRecoveryBindings, assertReviewedRecoveryTree } from './team-reviewed-recovery.mjs';
 import { checklistRuntimeFlag, checklistCoreVersion } from './pap2489-checklist-runtime-guarded-inputs.mjs';
 import { additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
 import { shiftLeadFlag, shiftLeadPin, shiftLeadSupplierPin } from './pap944-shift-lead-guarded-inputs.mjs';
@@ -81,13 +82,27 @@ export async function qualify(config, deployment, expected, evidence) {
   const old = provenance(baseline, anchors[0]), now = provenance(current, live);
   assert(old.source !== now.source, 'Same-source version drift requires explicit review');
   const recovery = reviewedRecoveryKind(anchors[0], live, old, now);
-  if (recovery) assertReviewedRecoveryBindings(bindings(baseline),bindings(current));
+  const bridge = recovery ? null : reviewedRecoveryDescendant(anchors[0], live, old, now);
+  // The exact approved binding delta is cumulative from the immutable input.
+  // It proves the same normalized bindings as the reviewed reference; no
+  // additional binding change or secret pin mutation is authorized.
+  if (recovery || bridge) assertReviewedRecoveryBindings(bindings(baseline),bindings(current));
   else assert.deepEqual(bindings(current), bindings(baseline), 'Core binding drift requires explicit review');
   const ancestry = await evidence.compare(old.source, now.source);
   assert(ancestry?.status === 'ahead' && ancestry?.merge_base_commit?.sha === old.source, 'Core candidate is not a descendant of approved anchor');
   const [oldTree,newTree,cd] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source), evidence.run(now.run)]);
-  if (recovery) assertReviewedRecoveryTree(protectedTree(oldTree),protectedTree(newTree),recovery);
-  else assertReviewedProtectedTree(protectedTree(oldTree), protectedTree(newTree));
+  const before = protectedTree(oldTree), after = protectedTree(newTree);
+  if (recovery) assertReviewedRecoveryTree(before,after,recovery);
+  else if (bridge) {
+    const [descendant,referenceTree] = await Promise.all([
+      evidence.compare(bridge.source, now.source), evidence.tree(bridge.source)
+    ]);
+    assert(descendant?.status === 'ahead' && descendant?.merge_base_commit?.sha === bridge.source,
+      'Core candidate is not a descendant of reviewed recovery');
+    const reference = protectedTree(referenceTree);
+    assertReviewedRecoveryTree(before,reference,bridge.kind);
+    assert(isDeepStrictEqual(after,reference),'Core protected tree changed since reviewed recovery');
+  } else assertReviewedProtectedTree(before,after);
   checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch','schedule']);
   assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
   const receipt = await evidence.receipt(now.run);
@@ -154,7 +169,8 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
       'Core version metadata mismatch','Core version provenance missing','Same-source version drift requires explicit review',
       'Core is not Staging','Core bindings unavailable or ambiguous','Core binding drift requires explicit review',
       'Reviewed recovery requires exactly one known binding addition','Reviewed recovery binding identity mismatch','Unreviewed Core binding drift',
-      'Core candidate is not a descendant of approved anchor','Core tree incomplete','Required Core protected tests absent',
+      'Core candidate is not a descendant of approved anchor','Core candidate is not a descendant of reviewed recovery',
+      'Core protected tree changed since reviewed recovery','Core tree incomplete','Required Core protected tests absent',
       'Unreviewed Core protected tree drift','Reviewed recovery protected blob mismatch','Core protected contract/test drift requires explicit review',
       'Core workflow evidence mismatch','Core CD run identity mismatch','Core CD receipt mismatch','Exact Core CI run absent or ambiguous',
       'Core CI must precede successful CD','Core full CI jobs not successful','Core CI jobs incomplete',

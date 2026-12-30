@@ -71,7 +71,7 @@ test('nightly Core receipt is admissible only with unchanged protected tree',asy
  await assert.rejects(qualify(config,live(),'',{...nightly,tree:async s=>s===A?tree:{...tree,tree:tree.tree.map(x=>({...x,sha:B}))}}));
 });
 
-test('PAP-3172 exact recovery pair qualifies only with exact binding addition, protected blobs, and full independent evidence',async()=>{
+test('PAP-3172 exact recovery pair qualifies only with exact binding addition, protected blobs, and full independent evidence',async t=>{
  const anchor='43bb1ab4-1401-4589-948b-fbefeb8d73cc',current='dec38a02-ed0d-42cf-8509-85bbd8d1e7af';
  const oldSha='f1f243ceb163347fadf2bafb7663d1ff010f2281',newSha='95d2964293e9e6c52b261a0ae3318bb4523f7cd4';
  const oldRun='52316742657',newRun='52637014210';
@@ -137,7 +137,69 @@ test('PAP-3172 exact recovery pair qualifies only with exact binding addition, p
   await assert.rejects(qualify(c,live(current),current,{...h,version:async id=>{const v=id===priorId?version(id,priorSha,priorRun):versionEvidence(id);if(id===priorId)v.result.resources.bindings.push({name:'UNREVIEWED',type:'plain_text',text:'drift'});return v;}}));
   await assert.rejects(qualify(c,live(current),current,{...h,receipt:async()=>({...receiptEvidence,trafficPercent:99})}));
  }
- // A different serving immutable version must never inherit this review.
+ // Prove a later live Core against the reviewed immutable source, not a
+ // mutable Team pin. BO News changes are outside the protected tree.
+ await t.test('reviewed descendants qualify all three exact input anchors and reject missing or changed proof',async()=>{
+  const descendantId='6804c5a3-d18a-4451-aa42-65d093f01a43';
+  const descendantSha='b57eec267e52b13a8113c6fd69b1d999a317fe43';
+  const descendantRun='52660317466';
+  for(const [priorId,priorSha,priorRun] of [[anchor,oldSha,oldRun],...historicals]){
+   const c={...lead,vars:{...lead.vars,CHECKLIST_M3_CORE_VERSION_ID:priorId,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:priorId,TOS_SHIFT_LEAD_CORE_VERSION_ID:descendantId}};
+   const descendantVersion=id=>{
+    if(id===priorId)return version(id,priorSha,priorRun);
+    if(id!==descendantId)throw Error('Unexpected version request');
+    const v=version(id,descendantSha,descendantRun);
+    v.result.resources.bindings.push({...addition});
+    return v;
+   };
+   const descendantTree=s=>{
+    assert([priorSha,newSha,descendantSha].includes(s),'Unexpected tree source');
+    const v=nextTree(s===priorSha?oldSha:newSha);
+    if(s===priorSha && priorId!==anchor)for(const x of v.tree)if(Object.hasOwn(historicalBefore,x.path))x.sha=historicalBefore[x.path];
+    if(s===descendantSha)v.tree.push({path:'src/transport/bo/bo-news-transport.ts',type:'blob',sha:B});
+    return v;
+   };
+   const descendantReceipt={...receipt,sourceSha:descendantSha,runId:descendantRun,activeVersionId:descendantId};
+   const compare=async(s,end)=>{
+    assert([priorSha,newSha].includes(s) && end===descendantSha,'Unexpected ancestry query');
+    return {status:'ahead',merge_base_commit:{sha:s}};
+   };
+   const proof={...evidence,version:async id=>descendantVersion(id),tree:async s=>descendantTree(s),
+    compare,run:async id=>{assert.equal(id,descendantRun);return {...cd,id:Number(descendantRun),head_sha:descendantSha};},
+    ci:async s=>{assert.equal(s,descendantSha);return {...ci,head_sha:descendantSha};},
+    receipt:async id=>{assert.equal(id,descendantRun);return descendantReceipt;}};
+   const qualified=await qualify(c,live(descendantId),descendantId,proof);
+   for(const key of ['CHECKLIST_M3_CORE_VERSION_ID','TOS_SHIFT_RUNTIME_CORE_VERSION_ID','TOS_SHIFT_LEAD_CORE_VERSION_ID'])assert.equal(qualified.vars[key],descendantId);
+   assert.equal(c.vars.CHECKLIST_M3_CORE_VERSION_ID,priorId);
+   assert.equal(c.vars.TOS_SHIFT_RUNTIME_CORE_VERSION_ID,priorId);
+   assert.equal(qualified.vars.TOS_SHIFT_LEAD_WORKSPACE_ADMISSION,'enabled');
+   const withoutLead={...ready,vars:{...ready.vars,CHECKLIST_M3_CORE_VERSION_ID:priorId,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:priorId}};
+   assert.equal((await qualify(withoutLead,live(descendantId),descendantId,proof)).vars.CHECKLIST_M3_CORE_VERSION_ID,descendantId);
+   const bad=[
+    {compare:async(s,end)=>s===newSha?{status:'diverged'}:compare(s,end)},
+    {compare:async(s,end)=>s===newSha?{status:'ahead',merge_base_commit:{sha:priorSha}}:compare(s,end)},
+    {compare:async(s,end)=>s===priorSha?{status:'diverged'}:compare(s,end)},
+    {tree:async s=>s===newSha?{truncated:true}:descendantTree(s)},
+    {tree:async s=>{const v=descendantTree(s);if(s===newSha)v.tree.find(x=>x.path==='package.json').sha=A;return v;}},
+    {tree:async s=>{const v=descendantTree(s);if(s===descendantSha)v.tree.find(x=>x.path==='package.json').sha=A;return v;}},
+    {tree:async s=>{const v=descendantTree(s);if(s===descendantSha)v.tree.push({path:'src/modules/checklist/changed.ts',type:'blob',sha:B});return v;}},
+    {version:async id=>{const v=descendantVersion(id);if(id===descendantId)v.result.resources.bindings.push({name:'UNREVIEWED',type:'plain_text',text:'drift'});return v;}},
+    {version:async id=>{const v=descendantVersion(id);if(id===descendantId)v.result.resources.bindings.find(x=>x.name==='DB').id='other';return v;}},
+    {version:async id=>id===priorId?version(priorId,priorSha,'999'):descendantVersion(id)},
+    {run:async()=>({...cd,id:Number(descendantRun),head_sha:descendantSha,conclusion:'failure'})},
+    {receipt:async()=>({...descendantReceipt,activeVersionId:current})},
+    {receipt:async()=>({...descendantReceipt,productionMutation:true})},
+    {receipt:async()=>{throw Error('receipt unavailable');}},
+    {ci:async()=>({...ci,head_sha:newSha})},
+    {jobs:async()=>jobs.slice(0,-1)},
+   ];
+   for(const mutation of bad)await assert.rejects(qualify(c,live(descendantId),descendantId,{...proof,...mutation}));
+   await assert.rejects(qualify({...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:current}},live(descendantId),descendantId,proof));
+   await assert.rejects(qualify(c,live(descendantId,99),descendantId,proof));
+   await assert.rejects(qualify(c,live(descendantId),current,proof));
+  }
+ });
+ // A different version of the SAME source must never inherit this review.
  await assert.rejects(qualify(ready,live(b),b,exact));
  const mutations=[
   {version:async id=>{const v=versionEvidence(id);if(id===current)v.result.resources.bindings.pop();return v;}},
