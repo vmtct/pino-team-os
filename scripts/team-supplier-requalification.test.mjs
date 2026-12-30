@@ -276,6 +276,19 @@ test('Core contract receipt cannot excuse shared changes or a different emitter'
  const next={truncated:false,tree:[...base.tree,...Object.entries(files).map(([path,sha])=>({path,sha,type:'blob',mode:'100644'}))]};
  const proof=contractEvidence(B,next.tree);
  verifyContracts(B,proof,base,next);
+ // Only the reviewed TV test transition is eligible, even with a fresh receipt.
+ const path='test/pinoria-tv-spatial-config.test.ts';
+ const prior={path,mode:'100644',type:'blob',sha:'017a7c2b3a7f7bcdde62fab5748e27c4d172a283'};
+ const reviewedTV={...prior,sha:'b5563bb93616df80038816bb237abeb7ba8e7979'};
+ const checkTV=(old,now,...extra)=>{
+  const snapshot={...next,tree:[...next.tree,now,...extra]};
+  verifyContracts(B,contractEvidence(B,snapshot.tree),{...base,tree:[...base.tree,old]},snapshot);
+ };
+ checkTV(prior,reviewedTV);
+ assert.throws(()=>checkTV({...prior,sha:A},reviewedTV));
+ assert.throws(()=>checkTV(prior,{...reviewedTV,sha:B}));
+ assert.throws(()=>checkTV(prior,{...reviewedTV,mode:'100755'}));
+ assert.throws(()=>checkTV(prior,reviewedTV,{...reviewedTV,path:'test/unreviewed.test.ts'}));
  assert.throws(()=>verifyContracts(A,proof,base,next));
  assert.throws(()=>verifyContracts(B,undefined,base,next));
  for(const path of ['src/shared.ts','scripts/staging-cd-guard.mjs','src/modules/workforce/acl.ts','migrations/new.sql']){
