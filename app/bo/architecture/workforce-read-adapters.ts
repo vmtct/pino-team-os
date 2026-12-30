@@ -137,16 +137,45 @@ export const availabilityAdapter = {
   },
 } satisfies BoModuleReadAdapter;
 
+function localClockTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const m = /(?:T|\s)(\d{2}:\d{2})/.exec(value) ?? /^(\d{2}:\d{2})$/.exec(value);
+  return m ? m[1] : "";
+}
+
+const COVERAGE_MODE_LABELS: Record<string, string> = {
+  FULL_SHIFT: "Trọn ca",
+  CUSTOM_RANGE: "Khung giờ riêng",
+  CLASSROOM_TIME: "Theo giờ lớp",
+};
+
 export const assignmentsAdapter = {
   async list(fetcher: typeof fetch = fetch, selectedCenterId?: string) {
     const { snapshots, weeks } = await authorizedWorkforceSnapshots(fetcher, selectedCenterId);
     const display = displayLookups(weeks);
-    return snapshots.flatMap((s) => s.assignments.map((a) => ({
-      id: a.id, name: s.staff.find((staff) => staff.id === a.staffMemberId)?.displayLabel ?? a.staffMemberId,
-      centerName: display.centerName(a.centerId), termWeekLabel: display.weekName(a.centerId,s.termWeekId),
-      centerId: a.centerId, termWeekId: s.termWeekId, workDate: a.workDate,
-      shift: s.templates.find((t) => t.id === a.shiftTemplateId)?.displayLabel ?? a.shiftTemplateId, status: a.status,
-      note: workforceAssignmentNote(a),
-    })));
+    return snapshots.flatMap((s) => s.assignments.map((a) => {
+      const template = s.templates.find((t) => t.id === a.shiftTemplateId);
+      const firstWindow = a.effectiveWork?.windows?.[0];
+      const lastWindow = a.effectiveWork?.windows?.[a.effectiveWork.windows.length - 1];
+      const startTime =
+        localClockTime(a.effectiveStartLocal) ||
+        localClockTime(firstWindow?.startsLocal) ||
+        localClockTime(template?.startLocalTime);
+      const endTime =
+        localClockTime(a.effectiveEndLocal) ||
+        localClockTime(lastWindow?.endsLocal) ||
+        localClockTime(template?.endLocalTime);
+      return {
+        id: a.id, name: s.staff.find((staff) => staff.id === a.staffMemberId)?.displayLabel ?? a.staffMemberId,
+        centerName: display.centerName(a.centerId), termWeekLabel: display.weekName(a.centerId,s.termWeekId),
+        centerId: a.centerId, termWeekId: s.termWeekId, workDate: a.workDate,
+        shift: template?.displayLabel ?? a.shiftTemplateId,
+        startTime,
+        endTime,
+        coverageMode: COVERAGE_MODE_LABELS[a.coverageMode] ?? a.coverageMode ?? "",
+        status: a.status,
+        note: workforceAssignmentNote(a),
+      };
+    }));
   },
 } satisfies BoModuleReadAdapter;
