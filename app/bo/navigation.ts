@@ -4,7 +4,7 @@ export const boNavigation: BoNavGroup[] = [
 
   {
     label: "Workspace",
-    items: [{ href: "/bo", label: "Hôm nay" }, { href: "/bo/workforce-shift-plans", label: "Center Shift Plans" }, { href: "/bo/workforce-availability", label: "Staff Availability" }, { href: "/bo/workforce-assignments", label: "Shift Assignments" }],
+    items: [{ href: "/bo/news", label: "Bản tin" }, { href: "/bo", label: "Hôm nay" }, { href: "/bo/workforce-shift-plans", label: "Center Shift Plans" }, { href: "/bo/workforce-availability", label: "Staff Availability" }, { href: "/bo/workforce-assignments", label: "Shift Assignments" }],
   },
   {
     label: "School",
