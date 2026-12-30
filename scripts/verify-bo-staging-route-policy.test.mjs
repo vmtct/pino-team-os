@@ -27,7 +27,7 @@ function fixture(run) {
   for (const file of [policy, layout, rootLayout, source, gateway, cd, ci, ...pages.map(name => `app/bo/${name}/page.tsx`)]) {
     const content=fs.readFileSync(path.join(repo,file),"utf8");
     // Existing PAP-901 factory fixtures have no TDD manifest; keep scopes independent.
-    write(file,file===policy?content.replace(/\r\n/g,"\n").replace('  "/bo/workforce/timekeeping",\n',"").replace('  "/bo/payroll-daily",\n',"").replace('  "/bo/payroll-exceptions",\n',"").replace('  "/bo/pinoria-avatars",\n',"").replace('  "/bo/afterschool-accounts",\n',"").replace('  "/bo/open-studio-passes",\n',"")
+    write(file,file===policy?content.replace(/\r\n/g,"\n").replace('  "/bo/news",\n',"").replace('  "/bo/workforce/timekeeping",\n',"").replace('  "/bo/payroll-daily",\n',"").replace('  "/bo/payroll-exceptions",\n',"").replace('  "/bo/pinoria-avatars",\n',"").replace('  "/bo/afterschool-accounts",\n',"").replace('  "/bo/open-studio-passes",\n',"")
       .replace(/\s*"\/bo\/classroom-diaries",\r?\n/,"\n").replace('  "/bo/bills",\n',"").replace('  "/bo/missions",\n',"").replace('  "/bo/tvs",\n',"").replace('  "/bo/opening-evidence",\n',"").replace('  "/bo/piner-posts",\n',"").replace('  "/bo/sales/leads",\n',"").replace('  "/bo/pinoria-wish-events",\n',"").replace('  "/bo/mytime-guests",\n',"").replace('  "/bo/guests",\n',"").replace('  "/bo/mytime-workshops",\n',"").replace('  "/bo/enrollments",\n',"").replace('  "/bo/running-classes",\n',"").replace('  "/bo/parents",\n',"").replace('  "/bo/workforce/staffs",\n',""):content);
   }
   const resultsPage="app/bo/training-results/page.tsx";
@@ -391,4 +391,27 @@ test("PAP-3046 BO Manager training results require a real read-only Detail page"
   assert.ok(verifyBoStagingRoutePolicy(root).issues.includes("Invalid read-only Academy results route"));
   fs.unlinkSync(path.join(root,page));
   assert.ok(verifyBoStagingRoutePolicy(root).issues.includes("Invalid read-only Academy results route"));
+}));
+
+test("PAP-3165 native BO Bản tin requires exact live route, proxy and host fence", () => fixture(({ root, read, write }) => {
+  const files = [
+    "app/bo/news/page.tsx",
+    "app/bo/news/BoNewsClient.tsx",
+    "lib/bo-news-api.ts",
+    "lib/bo-news-handler.ts",
+    "app/api/bo/news/[[...path]]/route.ts",
+    "lib/host-boundary.ts",
+    "lib/host-boundary.test.ts",
+    "app/bo/shell/BoApplicationShell.tsx",
+  ];
+  for (const file of files) write(file, fs.readFileSync(path.join(repo, file), "utf8"));
+  write(policy, read(policy).replace('  "/bo/payroll-periods",', '  "/bo/payroll-periods",\n  "/bo/news",'));
+  assert.deepEqual(verifyBoStagingRoutePolicy(root).issues, []);
+  const api = read("lib/bo-news-api.ts");
+  write("lib/bo-news-api.ts", api.replaceAll('cache: "no-store"', 'cache: "default"'));
+  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"), /\/bo\/news: invalid exact native Staging route contract/);
+  write("lib/bo-news-api.ts", api);
+  const client = read("app/bo/news/BoNewsClient.tsx");
+  write("app/bo/news/BoNewsClient.tsx", client + "\n// BoModuleFactory");
+  assert.match(verifyBoStagingRoutePolicy(root).issues.join("\n"), /\/bo\/news: invalid exact native Staging route contract/);
 }));

@@ -386,6 +386,34 @@ test("PAP-1035 staging Worker-first Enrollment GET admission is exact, never Pro
  ]) assert.deepEqual(decideHostBoundary(bo,p),{action:"not_found"},p);
 });
 
+test("PAP-3165 BO Bản tin page and proxy: Staging-only exact host/verb fence", () => {
+  const staging = "bo.staging.pinohouse.art", other = ["bo.pinohouse.art", "ho.staging.pinohouse.art", "tos.staging.pinohouse.art"];
+  const page = "/bo/news", list = "/api/bo/news";
+  const id = "01912345-6789-7abc-8def-0123456789ab";
+  const detail = `${list}/${id}`;
+  const respond = `${list}/${id}/blocks/EX-01/responses`;
+  assert.deepEqual(decideHostBoundary(staging, page, "GET"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, page, "HEAD"), { action: "next" });
+  assert.equal(requiresBoStaffPasswordSession(staging, page), true);
+  assert.deepEqual(decideHostBoundary(staging, list, "GET"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, list, "PUT"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, detail, "GET"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, respond, "POST"), { action: "next" });
+  for (const host of other) {
+    for (const [p, m] of [[page, "GET"], [list, "GET"], [list, "PUT"], [detail, "GET"], [respond, "POST"]] as const) {
+      assert.deepEqual(decideHostBoundary(host, p, m), { action: "not_found" }, `${host} ${m} ${p}`);
+    }
+  }
+  for (const m of ["POST", "PATCH", "DELETE"]) {
+    assert.deepEqual(decideHostBoundary(staging, list, m), { action: "not_found" }, `list ${m}`);
+    assert.deepEqual(decideHostBoundary(staging, detail, m), { action: "not_found" }, `detail ${m}`);
+  }
+  assert.deepEqual(decideHostBoundary(staging, respond, "GET"), { action: "not_found" });
+  for (const bad of [`${list}/`, `${list}/not-a-uuid`, `${list}/${id}/blocks/../responses`, `${list}/${id}/blocks/EX-01/extra`, `${list}/${id}/extra`]) {
+    assert.deepEqual(decideHostBoundary(staging, bad, "POST"), { action: "not_found" }, bad);
+  }
+});
+
 test("PAP-1220 Classroom Diary path and Core read facade: BO Staging-only, no HO/Production/write",()=>{
   const staging="bo.staging.pinohouse.art",other=["bo.pinohouse.art","ho.staging.pinohouse.art","tos.staging.pinohouse.art"];
   const page="/bo/classroom-diaries",list="/api/bo/learning/path-diaries";

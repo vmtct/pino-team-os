@@ -507,6 +507,20 @@ export function decideHostBoundary(host: string, pathname: string, method = "GET
   if (isStaffRegistrationPath(pathname) && !isLocalOrPreviewHostname(hostname)) return { action: "not_found" };
 
   if (hostname === BO_HOSTNAME || hostname === BO_STAGING_HOSTNAME) {
+    // PAP-3165: BO 'Bản tin' (News) Staging-only page & authenticated proxy.
+    // BFF and Core independently enforce Staff auth, role, Center scope, and append-only audit.
+    if (pathname === "/bo/news" || pathname === "/bo/news/") {
+      return hostname === BO_STAGING_HOSTNAME && (method === "GET" || method === "HEAD")
+        ? { action: "next" } : { action: "not_found" };
+    }
+    if (pathname === "/api/bo/news" || pathname.startsWith("/api/bo/news/")) {
+      const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+      const isCollection = pathname === "/api/bo/news" && (method === "GET" || method === "PUT");
+      const isDetail = new RegExp(`^/api/bo/news/${uuid}$`, "i").test(pathname) && method === "GET";
+      const isRespond = new RegExp(`^/api/bo/news/${uuid}/blocks/[A-Za-z0-9_-]{1,64}/responses$`, "i").test(pathname) && method === "POST";
+      return hostname === BO_STAGING_HOSTNAME && (isCollection || isDetail || isRespond)
+        ? { action: "next" } : { action: "not_found" };
+    }
     // PAP-1220: exact Classroom Diary Center read-only module and bounded Core facade,
     // Staging BO only. BFF independently checks credentials/query; Core authorizes Center + Path.
     // No HO GLOBAL, no writes, no Production exposure, no arbitrary Diary child/media route.
