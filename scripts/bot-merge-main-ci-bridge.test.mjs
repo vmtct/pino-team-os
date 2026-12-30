@@ -15,7 +15,7 @@ test('PR Validation retains pull_request/push and permits guarded main workflow 
 
 test('manual CD requires exact main and green CI from push or bot validation', () => {
   assert.doesNotMatch(cd, /^  (workflow_run|push|pull_request|repository_dispatch):/m);
-  assert.ok(cd.includes("cron: '0 15 * * *'"));
+  assert.ok(cd.includes("cron: '0,30 0-9,14-23 * * *'"));
   assert.match(cd, /github.ref == 'refs\/heads\/main'/);
   assert.match(cd, /inputs.source_sha/);
   assert.match(cd, /inputs.validation_run_id/);

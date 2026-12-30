@@ -16,8 +16,7 @@ export function admit({event,actor,triggeringActor,ref,cron,runAttempt,now=new D
   assert.ok(!isBlackout(now),'HOLD: automatic CD paused 17:00-21:00 ICT');
   assert.equal(String(runAttempt),'1','HOLD: automatic reruns are not permitted');
   assert.equal(event,'schedule','HOLD: unsupported CD event');
-  assert.equal(cron,'0 15 * * *','HOLD: nightly catch-up cron only');
-  assert.ok(now.getUTCHours()>=15 && now.getUTCHours()<17,'HOLD: delayed catch-up outside 22:00-24:00 ICT');
+  assert.equal(cron,'0,30 0-9,14-23 * * *','HOLD: guarded batch cron only');
   return 'catch-up';
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {

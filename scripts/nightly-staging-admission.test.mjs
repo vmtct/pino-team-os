@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {admit,isBlackout} from './nightly-staging-admission.mjs';
-const s={ref:'refs/heads/main',event:'schedule',runAttempt:1,cron:'0 15 * * *',now:new Date('2026-12-28T15:00:00Z')};
+const s={ref:'refs/heads/main',event:'schedule',runAttempt:1,cron:'0,30 0-9,14-23 * * *',now:new Date('2026-12-28T15:00:00Z')};
 test('ICT blackout exact boundaries, no DST or midnight rollover regression',()=>{
  for(const [time,blocked] of [['09:59:59',false],['10:00:00',true],['13:59:59',true],['14:00:00',false],['23:59:59',false],['00:00:00',false]]){
   assert.equal(isBlackout(new Date('2026-12-28T'+time+'Z')),blocked,time);
@@ -11,7 +11,12 @@ test('ICT blackout exact boundaries, no DST or midnight rollover regression',()=
 test('scheduled catch-up and stale schedule hold',()=>{
  assert.equal(admit(s),'catch-up');
  assert.throws(()=>admit({...s,now:new Date('2026-12-28T11:00:00Z')}));
- assert.throws(()=>admit({...s,now:new Date('2026-12-28T17:00:00Z')}));
+ for(const time of ['14:00','17:00','00:00','09:59']){
+  assert.equal(admit({...s,now:new Date('2026-12-28T'+time+':00Z')}),'catch-up');
+ }
+ for(const time of ['10:00','13:59']){
+  assert.throws(()=>admit({...s,now:new Date('2026-12-28T'+time+':00Z')}));
+ }
  assert.throws(()=>admit({...s,cron:'* * * * *'}));
  assert.throws(()=>admit({...s,runAttempt:2}));
  assert.throws(()=>admit({...s,event:'push'}));
@@ -27,7 +32,7 @@ test('manual requires original and triggering Founder, even inside blackout',()=
 });
 test('workflow trigger and timing guard before first mutation',()=>{
  const y=readFileSync('.github/workflows/candidate-staging-deploy.yml','utf8');
- assert.ok(y.includes("cron: '0 15 * * *'"));
+ assert.ok(y.includes("cron: '0,30 0-9,14-23 * * *'"));
  assert.match(y,/workflow_dispatch:/);
  assert.doesNotMatch(y,/^  workflow_run:/m);
  assert.ok(y.includes("github.actor == 'vmtct'"));
