@@ -1,5 +1,6 @@
 // PAP-3172: narrow Staging recovery after the Founder-approved rollback.
-// This exception is bound to the prior and serving immutable Core version/source/run.
+// This review is bound to exact historical input and reviewed Core identities.
+// Descendants must prove the same reviewed delta and an unchanged protected tree.
 // All other suppliers still use the original strict compatibility proof.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -33,12 +34,26 @@ const reviewedPairs = Object.freeze({
   'src/modules/delivery/application/opening-checklist-configuration-store.ts': ['edb52e7b4175f3e9ea6ddffd5bf6307b99654a5d','f14d075a68c9e02ea202a5a5e80b634c1aa2bd18'],
   'src/transport/bo/checklist-configuration-transport.ts': ['08aeaf4b0ce799bebfa4b1358934216d01691589','16a869962469554ee79c1b93dd364014da8b3de1'],
 });
-export function reviewedRecoveryKind(anchor, live, old, now) {
-  if (live !== recovery.live || now.source !== recovery.after || now.run !== recovery.afterRun) return null;
+function reviewedAnchorKind(anchor, old) {
   if (anchor === recovery.anchor && old.source === recovery.before && old.run === recovery.beforeRun) return 'ROLLBACK_ANCHOR';
   const prior = Object.hasOwn(historicalAnchors, anchor) ? historicalAnchors[anchor] : undefined;
   if (prior && old.source === prior.source && old.run === prior.run) return 'HISTORICAL_ANCHOR';
   return null;
+}
+
+export function reviewedRecoveryKind(anchor, live, old, now) {
+  if (live !== recovery.live || now.source !== recovery.after || now.run !== recovery.afterRun) return null;
+  return reviewedAnchorKind(anchor, old);
+}
+
+// The approved immutable source is the bridge, not a mutable "last deployed" pin.
+// A different deployment of the SAME source is not a descendant review.
+// This only identifies a proof candidate; qualify() must verify ancestry,
+// the reviewed cumulative binding delta, both protected trees, and live CI/CD.
+export function reviewedRecoveryDescendant(anchor, live, old, now) {
+  if (live === recovery.live || now.source === recovery.after) return null;
+  const kind = reviewedAnchorKind(anchor, old);
+  return kind ? { kind, source: recovery.after } : null;
 }
 
 // Only the exact unrelated TV Ads Staging binding addition is allowed;
