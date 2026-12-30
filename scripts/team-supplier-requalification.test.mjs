@@ -99,6 +99,16 @@ test('PAP-3172 exact recovery pair qualifies only with exact binding addition, p
   ci:async()=>({...ci,head_sha:newSha}),receipt:async()=>receiptEvidence};
  assert.deepEqual(await qualify(ready,live(current),current,exact),{...ready,vars:{...ready.vars,CHECKLIST_M3_CORE_VERSION_ID:current,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:current}});
  assert.equal(ready.vars.CHECKLIST_M3_CORE_VERSION_ID,anchor);
+ // The new Shift Lead pin is already independently pinned to the serving Core;
+ // qualify the two legacy inputs without changing this new pin or activation flag.
+ const lead={...ready,main:'worker.team-staging.mjs',keep_vars:false,preview_urls:false,
+  services:[{binding:'PINO_WORKFORCE_CORE',service:'pino-core-staging',entrypoint:'WorkforceControlPlane'}],
+  vars:{...ready.vars,BO_UI_ONLY:'enabled',TOS_SHIFT_LEAD_WORKSPACE_ADMISSION:'enabled',TOS_SHIFT_LEAD_CORE_VERSION_ID:current}};
+ const qualifiedLead=await qualify(lead,live(current),current,exact);
+ assert.equal(qualifiedLead.vars.CHECKLIST_M3_CORE_VERSION_ID,current);
+ assert.equal(qualifiedLead.vars.TOS_SHIFT_RUNTIME_CORE_VERSION_ID,current);
+ assert.equal(qualifiedLead.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,current);
+ assert.equal(qualifiedLead.vars.TOS_SHIFT_LEAD_WORKSPACE_ADMISSION,'enabled');
  // The prior reviewed PAP-3151 input anchors can remain in protected
  // variables after successful generated-only requalification. Verify the
  // entire cumulative delta against the immutable source, not the live Team pin.
@@ -116,6 +126,12 @@ test('PAP-3172 exact recovery pair qualifies only with exact binding addition, p
    tree:async s=>historicalTree(s),compare:async()=>({status:'ahead',merge_base_commit:{sha:priorSha}})};
   assert.deepEqual(await qualify(c,live(current),current,h),{...c,vars:{...c.vars,CHECKLIST_M3_CORE_VERSION_ID:current,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:current}});
   assert.equal(c.vars.CHECKLIST_M3_CORE_VERSION_ID,priorId);
+  const historicLead={...lead,vars:{...lead.vars,CHECKLIST_M3_CORE_VERSION_ID:priorId,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:priorId}};
+  const qualifiedHistoricLead=await qualify(historicLead,live(current),current,h);
+  for(const key of ['CHECKLIST_M3_CORE_VERSION_ID','TOS_SHIFT_RUNTIME_CORE_VERSION_ID','TOS_SHIFT_LEAD_CORE_VERSION_ID'])assert.equal(qualifiedHistoricLead.vars[key],current);
+  assert.equal(qualifiedHistoricLead.vars.TOS_SHIFT_LEAD_WORKSPACE_ADMISSION,'enabled');
+  assert.equal(historicLead.vars.CHECKLIST_M3_CORE_VERSION_ID,priorId);
+  await assert.rejects(qualify({...historicLead,vars:{...historicLead.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:priorId}},live(current),current,h));
   await assert.rejects(qualify(c,live(current),current,{...h,version:async id=>id===priorId?version(id,priorSha,'999'):versionEvidence(id)}));
   await assert.rejects(qualify(c,live(current),current,{...h,tree:async s=>{const t=historicalTree(s);if(s===priorSha)t.tree.find(x=>x.path==='package.json').sha=A;return t;}}));
   await assert.rejects(qualify(c,live(current),current,{...h,version:async id=>{const v=id===priorId?version(id,priorSha,priorRun):versionEvidence(id);if(id===priorId)v.result.resources.bindings.push({name:'UNREVIEWED',type:'plain_text',text:'drift'});return v;}}));
@@ -137,4 +153,24 @@ test('PAP-3172 exact recovery pair qualifies only with exact binding addition, p
   {jobs:async()=>jobs.slice(0,-1)}
  ];
  for(const mutation of mutations)await assert.rejects(qualify(ready,live(current),current,{...exact,...mutation}));
+});
+
+test('PAP-944 admits a current Shift Lead pin only after independent legacy supplier proof',async()=>{
+ const c={...config,main:'worker.team-staging.mjs',preview_urls:false,keep_vars:false,
+  services:[{binding:'PINO_WORKFORCE_CORE',service:'pino-core-staging',entrypoint:'WorkforceControlPlane'}],
+  vars:{...config.vars,BO_UI_ONLY:'enabled',TOS_SHIFT_LEAD_WORKSPACE_ADMISSION:'enabled',TOS_SHIFT_LEAD_CORE_VERSION_ID:b}};
+ const out=await qualify(c,live(),b,evidence);
+ assert.equal(out.vars.CHECKLIST_M3_CORE_VERSION_ID,b);
+ assert.equal(out.vars.TOS_SHIFT_RUNTIME_CORE_VERSION_ID,b);
+ assert.equal(out.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,b);
+ assert.equal(c.vars.CHECKLIST_M3_CORE_VERSION_ID,a);
+ for(const invalid of [
+  {...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}},
+  {...c,vars:{...c.vars,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:'c'+a.slice(1)}},
+  {...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:'c'+a.slice(1)}},
+  {...c,keep_vars:true},
+  {...c,vars:{...c.vars,APP_ENV:'production'}},
+ ])await assert.rejects(qualify(invalid,live(),b,evidence));
+ await assert.rejects(qualify(c,live(a),b,evidence));
+ await assert.rejects(qualify(c,live(),b,{...evidence,receipt:async()=>({ ...receipt,productionMutation:true})}));
 });

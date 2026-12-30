@@ -1,0 +1,4863 @@
+{
+  "version": "IAP-COMMON-20261211-v1-family",
+  "source": {
+    "quote-manager.mjs": "87089f11e3f6ada7a6e092cba04940a30edcc41cc4469dd43fe8000edc941811",
+    "family-catalogue.mjs": "abf6f7df547dc49e06fcbf346d7020a544b46adf7918ff737b29e8d8622e55e7",
+    "family-policy.mjs": "9a869d21f643b42ec7937b75fe64607d73c11d8d9ebdad3e19295cfa6b60d0b4",
+    "commercial-policy.mjs": "03f178c49e0a7a9d3eb89204a2c9b20dd6bb529a421bf1089f9917a73bdc578a",
+    "payment-policy.js": "e2c8e8d49a40cea8fef3df7f87867efaa0486973f960a24c103d3fa548f28be0",
+    "course-schedule.js": "8b0abe6a4647967de0c4a007df6cbd573e3d030f24f944f6cb4f8e5406192637"
+  },
+  "paths": [
+    {
+      "id": "J01",
+      "name": "Thiết kế nhân vật",
+      "courses": [
+        {
+          "id": "J01-C1",
+          "position": 1,
+          "name": "Vẽ nhân vật theo phong cách của em"
+        },
+        {
+          "id": "J01-C2",
+          "position": 2,
+          "name": "Thổi hồn vào nhân vật"
+        },
+        {
+          "id": "J01-C3",
+          "position": 3,
+          "name": "Thiết kế trang phục và cá tính"
+        },
+        {
+          "id": "J01-C4",
+          "position": 4,
+          "name": "Thiết kế nhân vật OC của riêng em"
+        }
+      ]
+    },
+    {
+      "id": "J02",
+      "name": "Sáng tác truyện tranh",
+      "courses": [
+        {
+          "id": "J02-C1",
+          "position": 1,
+          "name": "Vẽ dàn nhân vật truyện tranh"
+        },
+        {
+          "id": "J02-C2",
+          "position": 2,
+          "name": "Vẽ bối cảnh và góc máy truyện tranh"
+        },
+        {
+          "id": "J02-C3",
+          "position": 3,
+          "name": "Kể chuyện bằng khung tranh"
+        },
+        {
+          "id": "J02-C4",
+          "position": 4,
+          "name": "Sáng tác truyện tranh đầu tay"
+        }
+      ]
+    }
+  ],
+  "amounts": {
+    "1:1": {
+      "total": 3900000,
+      "listPrice": 3900000,
+      "baseSavings": 0,
+      "familySavings": 0,
+      "schedule": [
+        {
+          "amount": 3900000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|1:1": {
+      "total": 7566000,
+      "listPrice": 7800000,
+      "baseSavings": 0,
+      "familySavings": 234000,
+      "schedule": [
+        {
+          "amount": 7566000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|1:1|1:1": {
+      "total": 11115000,
+      "listPrice": 11700000,
+      "baseSavings": 0,
+      "familySavings": 585000,
+      "schedule": [
+        {
+          "amount": 11115000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|1:1|2:1": {
+      "total": 14227200,
+      "listPrice": 15600000,
+      "baseSavings": 624000,
+      "familySavings": 748800,
+      "schedule": [
+        {
+          "amount": 14227200,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|1:1|2:2": {
+      "total": 14449500,
+      "listPrice": 15600000,
+      "baseSavings": 390000,
+      "familySavings": 760500,
+      "schedule": [
+        {
+          "amount": 10929750,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|1:1|4:1": {
+      "total": 20451600,
+      "listPrice": 23400000,
+      "baseSavings": 1872000,
+      "familySavings": 1076400,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|1:1|4:2": {
+      "total": 21044400,
+      "listPrice": 23400000,
+      "baseSavings": 1248000,
+      "familySavings": 1107600,
+      "schedule": [
+        {
+          "amount": 14227200,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|1:1|4:4": {
+      "total": 21489000,
+      "listPrice": 23400000,
+      "baseSavings": 780000,
+      "familySavings": 1131000,
+      "schedule": [
+        {
+          "amount": 10929750,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|2:1": {
+      "total": 10743720,
+      "listPrice": 11700000,
+      "baseSavings": 624000,
+      "familySavings": 332280,
+      "schedule": [
+        {
+          "amount": 10743720,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|2:1|1:1": {
+      "total": 14227200,
+      "listPrice": 15600000,
+      "baseSavings": 624000,
+      "familySavings": 748800,
+      "schedule": [
+        {
+          "amount": 14227200,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|2:1|2:1": {
+      "total": 17339400,
+      "listPrice": 19500000,
+      "baseSavings": 1248000,
+      "familySavings": 912600,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|2:1|2:2": {
+      "total": 17561700,
+      "listPrice": 19500000,
+      "baseSavings": 1014000,
+      "familySavings": 924300,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:1|4:1": {
+      "total": 23563800,
+      "listPrice": 27300000,
+      "baseSavings": 2496000,
+      "familySavings": 1240200,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|2:1|4:2": {
+      "total": 24156600,
+      "listPrice": 27300000,
+      "baseSavings": 1872000,
+      "familySavings": 1271400,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:1|4:4": {
+      "total": 24601200,
+      "listPrice": 27300000,
+      "baseSavings": 1404000,
+      "familySavings": 1294800,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|2:2": {
+      "total": 10970700,
+      "listPrice": 11700000,
+      "baseSavings": 390000,
+      "familySavings": 339300,
+      "schedule": [
+        {
+          "amount": 7376850,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:2|1:1": {
+      "total": 14449500,
+      "listPrice": 15600000,
+      "baseSavings": 390000,
+      "familySavings": 760500,
+      "schedule": [
+        {
+          "amount": 10929750,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:2|2:1": {
+      "total": 17561700,
+      "listPrice": 19500000,
+      "baseSavings": 1014000,
+      "familySavings": 924300,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:2|2:2": {
+      "total": 17784000,
+      "listPrice": 19500000,
+      "baseSavings": 780000,
+      "familySavings": 936000,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:2|4:1": {
+      "total": 23786100,
+      "listPrice": 27300000,
+      "baseSavings": 2262000,
+      "familySavings": 1251900,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:2|4:2": {
+      "total": 24378900,
+      "listPrice": 27300000,
+      "baseSavings": 1638000,
+      "familySavings": 1283100,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|2:2|4:4": {
+      "total": 24823500,
+      "listPrice": 27300000,
+      "baseSavings": 1170000,
+      "familySavings": 1306500,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:1": {
+      "total": 17099160,
+      "listPrice": 19500000,
+      "baseSavings": 1872000,
+      "familySavings": 528840,
+      "schedule": [
+        {
+          "amount": 17099160,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|4:1|1:1": {
+      "total": 20451600,
+      "listPrice": 23400000,
+      "baseSavings": 1872000,
+      "familySavings": 1076400,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|4:1|2:1": {
+      "total": 23563800,
+      "listPrice": 27300000,
+      "baseSavings": 2496000,
+      "familySavings": 1240200,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|4:1|2:2": {
+      "total": 23786100,
+      "listPrice": 27300000,
+      "baseSavings": 2262000,
+      "familySavings": 1251900,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:1|4:1": {
+      "total": 29788200,
+      "listPrice": 35100000,
+      "baseSavings": 3744000,
+      "familySavings": 1567800,
+      "schedule": [
+        {
+          "amount": 29788200,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "1:1|4:1|4:2": {
+      "total": 30381000,
+      "listPrice": 35100000,
+      "baseSavings": 3120000,
+      "familySavings": 1599000,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:1|4:4": {
+      "total": 30825600,
+      "listPrice": 35100000,
+      "baseSavings": 2652000,
+      "familySavings": 1622400,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:2": {
+      "total": 17704440,
+      "listPrice": 19500000,
+      "baseSavings": 1248000,
+      "familySavings": 547560,
+      "schedule": [
+        {
+          "amount": 10743720,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6960720,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:2|1:1": {
+      "total": 21044400,
+      "listPrice": 23400000,
+      "baseSavings": 1248000,
+      "familySavings": 1107600,
+      "schedule": [
+        {
+          "amount": 14227200,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:2|2:1": {
+      "total": 24156600,
+      "listPrice": 27300000,
+      "baseSavings": 1872000,
+      "familySavings": 1271400,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:2|2:2": {
+      "total": 24378900,
+      "listPrice": 27300000,
+      "baseSavings": 1638000,
+      "familySavings": 1283100,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:2|4:1": {
+      "total": 30381000,
+      "listPrice": 35100000,
+      "baseSavings": 3120000,
+      "familySavings": 1599000,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:2|4:2": {
+      "total": 30973800,
+      "listPrice": 35100000,
+      "baseSavings": 2496000,
+      "familySavings": 1630200,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "1:1|4:2|4:4": {
+      "total": 31418400,
+      "listPrice": 35100000,
+      "baseSavings": 2028000,
+      "familySavings": 1653600,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4": {
+      "total": 18158400,
+      "listPrice": 19500000,
+      "baseSavings": 780000,
+      "familySavings": 561600,
+      "schedule": [
+        {
+          "amount": 7376850,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4|1:1": {
+      "total": 21489000,
+      "listPrice": 23400000,
+      "baseSavings": 780000,
+      "familySavings": 1131000,
+      "schedule": [
+        {
+          "amount": 10929750,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4|2:1": {
+      "total": 24601200,
+      "listPrice": 27300000,
+      "baseSavings": 1404000,
+      "familySavings": 1294800,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4|2:2": {
+      "total": 24823500,
+      "listPrice": 27300000,
+      "baseSavings": 1170000,
+      "familySavings": 1306500,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4|4:1": {
+      "total": 30825600,
+      "listPrice": 35100000,
+      "baseSavings": 2652000,
+      "familySavings": 1622400,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4|4:2": {
+      "total": 31418400,
+      "listPrice": 35100000,
+      "baseSavings": 2028000,
+      "familySavings": 1653600,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "1:1|4:4|4:4": {
+      "total": 31863000,
+      "listPrice": 35100000,
+      "baseSavings": 1560000,
+      "familySavings": 1677000,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1": {
+      "total": 7176000,
+      "listPrice": 7800000,
+      "baseSavings": 624000,
+      "familySavings": 0,
+      "schedule": [
+        {
+          "amount": 7176000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|1:1": {
+      "total": 10743720,
+      "listPrice": 11700000,
+      "baseSavings": 624000,
+      "familySavings": 332280,
+      "schedule": [
+        {
+          "amount": 10743720,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|1:1|1:1": {
+      "total": 14227200,
+      "listPrice": 15600000,
+      "baseSavings": 624000,
+      "familySavings": 748800,
+      "schedule": [
+        {
+          "amount": 14227200,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|1:1|2:1": {
+      "total": 17339400,
+      "listPrice": 19500000,
+      "baseSavings": 1248000,
+      "familySavings": 912600,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|1:1|2:2": {
+      "total": 17561700,
+      "listPrice": 19500000,
+      "baseSavings": 1014000,
+      "familySavings": 924300,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|1:1|4:1": {
+      "total": 23563800,
+      "listPrice": 27300000,
+      "baseSavings": 2496000,
+      "familySavings": 1240200,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|1:1|4:2": {
+      "total": 24156600,
+      "listPrice": 27300000,
+      "baseSavings": 1872000,
+      "familySavings": 1271400,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|1:1|4:4": {
+      "total": 24601200,
+      "listPrice": 27300000,
+      "baseSavings": 1404000,
+      "familySavings": 1294800,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|2:1": {
+      "total": 13921440,
+      "listPrice": 15600000,
+      "baseSavings": 1248000,
+      "familySavings": 430560,
+      "schedule": [
+        {
+          "amount": 13921440,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|2:1|1:1": {
+      "total": 17339400,
+      "listPrice": 19500000,
+      "baseSavings": 1248000,
+      "familySavings": 912600,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|2:1|2:1": {
+      "total": 20451600,
+      "listPrice": 23400000,
+      "baseSavings": 1872000,
+      "familySavings": 1076400,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|2:1|2:2": {
+      "total": 20673900,
+      "listPrice": 23400000,
+      "baseSavings": 1638000,
+      "familySavings": 1088100,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:1|4:1": {
+      "total": 26676000,
+      "listPrice": 31200000,
+      "baseSavings": 3120000,
+      "familySavings": 1404000,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|2:1|4:2": {
+      "total": 27268800,
+      "listPrice": 31200000,
+      "baseSavings": 2496000,
+      "familySavings": 1435200,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:1|4:4": {
+      "total": 27713400,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 1458600,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|2:2": {
+      "total": 14148420,
+      "listPrice": 15600000,
+      "baseSavings": 1014000,
+      "familySavings": 437580,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:2|1:1": {
+      "total": 17561700,
+      "listPrice": 19500000,
+      "baseSavings": 1014000,
+      "familySavings": 924300,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:2|2:1": {
+      "total": 20673900,
+      "listPrice": 23400000,
+      "baseSavings": 1638000,
+      "familySavings": 1088100,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:2|2:2": {
+      "total": 20896200,
+      "listPrice": 23400000,
+      "baseSavings": 1404000,
+      "familySavings": 1099800,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:2|4:1": {
+      "total": 26898300,
+      "listPrice": 31200000,
+      "baseSavings": 2886000,
+      "familySavings": 1415700,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:2|4:2": {
+      "total": 27491100,
+      "listPrice": 31200000,
+      "baseSavings": 2262000,
+      "familySavings": 1446900,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|2:2|4:4": {
+      "total": 27935700,
+      "listPrice": 31200000,
+      "baseSavings": 1794000,
+      "familySavings": 1470300,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:1": {
+      "total": 20276880,
+      "listPrice": 23400000,
+      "baseSavings": 2496000,
+      "familySavings": 627120,
+      "schedule": [
+        {
+          "amount": 20276880,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|4:1|1:1": {
+      "total": 23563800,
+      "listPrice": 27300000,
+      "baseSavings": 2496000,
+      "familySavings": 1240200,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|4:1|2:1": {
+      "total": 26676000,
+      "listPrice": 31200000,
+      "baseSavings": 3120000,
+      "familySavings": 1404000,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|4:1|2:2": {
+      "total": 26898300,
+      "listPrice": 31200000,
+      "baseSavings": 2886000,
+      "familySavings": 1415700,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:1|4:1": {
+      "total": 32900400,
+      "listPrice": 39000000,
+      "baseSavings": 4368000,
+      "familySavings": 1731600,
+      "schedule": [
+        {
+          "amount": 32900400,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "2:1|4:1|4:2": {
+      "total": 33493200,
+      "listPrice": 39000000,
+      "baseSavings": 3744000,
+      "familySavings": 1762800,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:1|4:4": {
+      "total": 33937800,
+      "listPrice": 39000000,
+      "baseSavings": 3276000,
+      "familySavings": 1786200,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:2": {
+      "total": 20882160,
+      "listPrice": 23400000,
+      "baseSavings": 1872000,
+      "familySavings": 645840,
+      "schedule": [
+        {
+          "amount": 13921440,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6960720,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:2|1:1": {
+      "total": 24156600,
+      "listPrice": 27300000,
+      "baseSavings": 1872000,
+      "familySavings": 1271400,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:2|2:1": {
+      "total": 27268800,
+      "listPrice": 31200000,
+      "baseSavings": 2496000,
+      "familySavings": 1435200,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:2|2:2": {
+      "total": 27491100,
+      "listPrice": 31200000,
+      "baseSavings": 2262000,
+      "familySavings": 1446900,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:2|4:1": {
+      "total": 33493200,
+      "listPrice": 39000000,
+      "baseSavings": 3744000,
+      "familySavings": 1762800,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:2|4:2": {
+      "total": 34086000,
+      "listPrice": 39000000,
+      "baseSavings": 3120000,
+      "familySavings": 1794000,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:1|4:2|4:4": {
+      "total": 34530600,
+      "listPrice": 39000000,
+      "baseSavings": 2652000,
+      "familySavings": 1817400,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4": {
+      "total": 21336120,
+      "listPrice": 23400000,
+      "baseSavings": 1404000,
+      "familySavings": 659880,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4|1:1": {
+      "total": 24601200,
+      "listPrice": 27300000,
+      "baseSavings": 1404000,
+      "familySavings": 1294800,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4|2:1": {
+      "total": 27713400,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 1458600,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4|2:2": {
+      "total": 27935700,
+      "listPrice": 31200000,
+      "baseSavings": 1794000,
+      "familySavings": 1470300,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4|4:1": {
+      "total": 33937800,
+      "listPrice": 39000000,
+      "baseSavings": 3276000,
+      "familySavings": 1786200,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4|4:2": {
+      "total": 34530600,
+      "listPrice": 39000000,
+      "baseSavings": 2652000,
+      "familySavings": 1817400,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:1|4:4|4:4": {
+      "total": 34975200,
+      "listPrice": 39000000,
+      "baseSavings": 2184000,
+      "familySavings": 1840800,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2": {
+      "total": 7410000,
+      "listPrice": 7800000,
+      "baseSavings": 390000,
+      "familySavings": 0,
+      "schedule": [
+        {
+          "amount": 3705000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3705000,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1": {
+      "total": 10970700,
+      "listPrice": 11700000,
+      "baseSavings": 390000,
+      "familySavings": 339300,
+      "schedule": [
+        {
+          "amount": 7376850,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1|1:1": {
+      "total": 14449500,
+      "listPrice": 15600000,
+      "baseSavings": 390000,
+      "familySavings": 760500,
+      "schedule": [
+        {
+          "amount": 10929750,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1|2:1": {
+      "total": 17561700,
+      "listPrice": 19500000,
+      "baseSavings": 1014000,
+      "familySavings": 924300,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1|2:2": {
+      "total": 17784000,
+      "listPrice": 19500000,
+      "baseSavings": 780000,
+      "familySavings": 936000,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1|4:1": {
+      "total": 23786100,
+      "listPrice": 27300000,
+      "baseSavings": 2262000,
+      "familySavings": 1251900,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1|4:2": {
+      "total": 24378900,
+      "listPrice": 27300000,
+      "baseSavings": 1638000,
+      "familySavings": 1283100,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|1:1|4:4": {
+      "total": 24823500,
+      "listPrice": 27300000,
+      "baseSavings": 1170000,
+      "familySavings": 1306500,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|2:1": {
+      "total": 14148420,
+      "listPrice": 15600000,
+      "baseSavings": 1014000,
+      "familySavings": 437580,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:1|1:1": {
+      "total": 17561700,
+      "listPrice": 19500000,
+      "baseSavings": 1014000,
+      "familySavings": 924300,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:1|2:1": {
+      "total": 20673900,
+      "listPrice": 23400000,
+      "baseSavings": 1638000,
+      "familySavings": 1088100,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:1|2:2": {
+      "total": 20896200,
+      "listPrice": 23400000,
+      "baseSavings": 1404000,
+      "familySavings": 1099800,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:1|4:1": {
+      "total": 26898300,
+      "listPrice": 31200000,
+      "baseSavings": 2886000,
+      "familySavings": 1415700,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:1|4:2": {
+      "total": 27491100,
+      "listPrice": 31200000,
+      "baseSavings": 2262000,
+      "familySavings": 1446900,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:1|4:4": {
+      "total": 27935700,
+      "listPrice": 31200000,
+      "baseSavings": 1794000,
+      "familySavings": 1470300,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|2:2": {
+      "total": 14375400,
+      "listPrice": 15600000,
+      "baseSavings": 780000,
+      "familySavings": 444600,
+      "schedule": [
+        {
+          "amount": 7187700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7187700,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:2|1:1": {
+      "total": 17784000,
+      "listPrice": 19500000,
+      "baseSavings": 780000,
+      "familySavings": 936000,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:2|2:1": {
+      "total": 20896200,
+      "listPrice": 23400000,
+      "baseSavings": 1404000,
+      "familySavings": 1099800,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:2|2:2": {
+      "total": 21118500,
+      "listPrice": 23400000,
+      "baseSavings": 1170000,
+      "familySavings": 1111500,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:2|4:1": {
+      "total": 27120600,
+      "listPrice": 31200000,
+      "baseSavings": 2652000,
+      "familySavings": 1427400,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:2|4:2": {
+      "total": 27713400,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 1458600,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|2:2|4:4": {
+      "total": 28158000,
+      "listPrice": 31200000,
+      "baseSavings": 1560000,
+      "familySavings": 1482000,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:1": {
+      "total": 20503860,
+      "listPrice": 23400000,
+      "baseSavings": 2262000,
+      "familySavings": 634140,
+      "schedule": [
+        {
+          "amount": 16910010,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:1|1:1": {
+      "total": 23786100,
+      "listPrice": 27300000,
+      "baseSavings": 2262000,
+      "familySavings": 1251900,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:1|2:1": {
+      "total": 26898300,
+      "listPrice": 31200000,
+      "baseSavings": 2886000,
+      "familySavings": 1415700,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:1|2:2": {
+      "total": 27120600,
+      "listPrice": 31200000,
+      "baseSavings": 2652000,
+      "familySavings": 1427400,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:1|4:1": {
+      "total": 33122700,
+      "listPrice": 39000000,
+      "baseSavings": 4134000,
+      "familySavings": 1743300,
+      "schedule": [
+        {
+          "amount": 29602950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:1|4:2": {
+      "total": 33715500,
+      "listPrice": 39000000,
+      "baseSavings": 3510000,
+      "familySavings": 1774500,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:1|4:4": {
+      "total": 34160100,
+      "listPrice": 39000000,
+      "baseSavings": 3042000,
+      "familySavings": 1797900,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:2": {
+      "total": 21109140,
+      "listPrice": 23400000,
+      "baseSavings": 1638000,
+      "familySavings": 652860,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10554570,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:2|1:1": {
+      "total": 24378900,
+      "listPrice": 27300000,
+      "baseSavings": 1638000,
+      "familySavings": 1283100,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:2|2:1": {
+      "total": 27491100,
+      "listPrice": 31200000,
+      "baseSavings": 2262000,
+      "familySavings": 1446900,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:2|2:2": {
+      "total": 27713400,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 1458600,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:2|4:1": {
+      "total": 33715500,
+      "listPrice": 39000000,
+      "baseSavings": 3510000,
+      "familySavings": 1774500,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:2|4:2": {
+      "total": 34308300,
+      "listPrice": 39000000,
+      "baseSavings": 2886000,
+      "familySavings": 1805700,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 17154150,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "2:2|4:2|4:4": {
+      "total": 34752900,
+      "listPrice": 39000000,
+      "baseSavings": 2418000,
+      "familySavings": 1829100,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4": {
+      "total": 21563100,
+      "listPrice": 23400000,
+      "baseSavings": 1170000,
+      "familySavings": 666900,
+      "schedule": [
+        {
+          "amount": 7187700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7187700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4|1:1": {
+      "total": 24823500,
+      "listPrice": 27300000,
+      "baseSavings": 1170000,
+      "familySavings": 1306500,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4|2:1": {
+      "total": 27935700,
+      "listPrice": 31200000,
+      "baseSavings": 1794000,
+      "familySavings": 1470300,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4|2:2": {
+      "total": 28158000,
+      "listPrice": 31200000,
+      "baseSavings": 1560000,
+      "familySavings": 1482000,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4|4:1": {
+      "total": 34160100,
+      "listPrice": 39000000,
+      "baseSavings": 3042000,
+      "familySavings": 1797900,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4|4:2": {
+      "total": 34752900,
+      "listPrice": 39000000,
+      "baseSavings": 2418000,
+      "familySavings": 1829100,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "2:2|4:4|4:4": {
+      "total": 35197500,
+      "listPrice": 39000000,
+      "baseSavings": 1950000,
+      "familySavings": 1852500,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1": {
+      "total": 13728000,
+      "listPrice": 15600000,
+      "baseSavings": 1872000,
+      "familySavings": 0,
+      "schedule": [
+        {
+          "amount": 13728000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|1:1": {
+      "total": 17099160,
+      "listPrice": 19500000,
+      "baseSavings": 1872000,
+      "familySavings": 528840,
+      "schedule": [
+        {
+          "amount": 17099160,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|1:1|1:1": {
+      "total": 20451600,
+      "listPrice": 23400000,
+      "baseSavings": 1872000,
+      "familySavings": 1076400,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|1:1|2:1": {
+      "total": 23563800,
+      "listPrice": 27300000,
+      "baseSavings": 2496000,
+      "familySavings": 1240200,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|1:1|2:2": {
+      "total": 23786100,
+      "listPrice": 27300000,
+      "baseSavings": 2262000,
+      "familySavings": 1251900,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|1:1|4:1": {
+      "total": 29788200,
+      "listPrice": 35100000,
+      "baseSavings": 3744000,
+      "familySavings": 1567800,
+      "schedule": [
+        {
+          "amount": 29788200,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|1:1|4:2": {
+      "total": 30381000,
+      "listPrice": 35100000,
+      "baseSavings": 3120000,
+      "familySavings": 1599000,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|1:1|4:4": {
+      "total": 30825600,
+      "listPrice": 35100000,
+      "baseSavings": 2652000,
+      "familySavings": 1622400,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|2:1": {
+      "total": 20276880,
+      "listPrice": 23400000,
+      "baseSavings": 2496000,
+      "familySavings": 627120,
+      "schedule": [
+        {
+          "amount": 20276880,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|2:1|1:1": {
+      "total": 23563800,
+      "listPrice": 27300000,
+      "baseSavings": 2496000,
+      "familySavings": 1240200,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|2:1|2:1": {
+      "total": 26676000,
+      "listPrice": 31200000,
+      "baseSavings": 3120000,
+      "familySavings": 1404000,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|2:1|2:2": {
+      "total": 26898300,
+      "listPrice": 31200000,
+      "baseSavings": 2886000,
+      "familySavings": 1415700,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:1|4:1": {
+      "total": 32900400,
+      "listPrice": 39000000,
+      "baseSavings": 4368000,
+      "familySavings": 1731600,
+      "schedule": [
+        {
+          "amount": 32900400,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|2:1|4:2": {
+      "total": 33493200,
+      "listPrice": 39000000,
+      "baseSavings": 3744000,
+      "familySavings": 1762800,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:1|4:4": {
+      "total": 33937800,
+      "listPrice": 39000000,
+      "baseSavings": 3276000,
+      "familySavings": 1786200,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|2:2": {
+      "total": 20503860,
+      "listPrice": 23400000,
+      "baseSavings": 2262000,
+      "familySavings": 634140,
+      "schedule": [
+        {
+          "amount": 16910010,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:2|1:1": {
+      "total": 23786100,
+      "listPrice": 27300000,
+      "baseSavings": 2262000,
+      "familySavings": 1251900,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:2|2:1": {
+      "total": 26898300,
+      "listPrice": 31200000,
+      "baseSavings": 2886000,
+      "familySavings": 1415700,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:2|2:2": {
+      "total": 27120600,
+      "listPrice": 31200000,
+      "baseSavings": 2652000,
+      "familySavings": 1427400,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:2|4:1": {
+      "total": 33122700,
+      "listPrice": 39000000,
+      "baseSavings": 4134000,
+      "familySavings": 1743300,
+      "schedule": [
+        {
+          "amount": 29602950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:2|4:2": {
+      "total": 33715500,
+      "listPrice": 39000000,
+      "baseSavings": 3510000,
+      "familySavings": 1774500,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|2:2|4:4": {
+      "total": 34160100,
+      "listPrice": 39000000,
+      "baseSavings": 3042000,
+      "familySavings": 1797900,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:1": {
+      "total": 26632320,
+      "listPrice": 31200000,
+      "baseSavings": 3744000,
+      "familySavings": 823680,
+      "schedule": [
+        {
+          "amount": 26632320,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|4:1|1:1": {
+      "total": 29788200,
+      "listPrice": 35100000,
+      "baseSavings": 3744000,
+      "familySavings": 1567800,
+      "schedule": [
+        {
+          "amount": 29788200,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|4:1|2:1": {
+      "total": 32900400,
+      "listPrice": 39000000,
+      "baseSavings": 4368000,
+      "familySavings": 1731600,
+      "schedule": [
+        {
+          "amount": 32900400,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|4:1|2:2": {
+      "total": 33122700,
+      "listPrice": 39000000,
+      "baseSavings": 4134000,
+      "familySavings": 1743300,
+      "schedule": [
+        {
+          "amount": 29602950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:1|4:1": {
+      "total": 39124800,
+      "listPrice": 46800000,
+      "baseSavings": 5616000,
+      "familySavings": 2059200,
+      "schedule": [
+        {
+          "amount": 39124800,
+          "offsetDays": 0
+        }
+      ]
+    },
+    "4:1|4:1|4:2": {
+      "total": 39717600,
+      "listPrice": 46800000,
+      "baseSavings": 4992000,
+      "familySavings": 2090400,
+      "schedule": [
+        {
+          "amount": 32900400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:1|4:4": {
+      "total": 40162200,
+      "listPrice": 46800000,
+      "baseSavings": 4524000,
+      "familySavings": 2113800,
+      "schedule": [
+        {
+          "amount": 29602950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:2": {
+      "total": 27237600,
+      "listPrice": 31200000,
+      "baseSavings": 3120000,
+      "familySavings": 842400,
+      "schedule": [
+        {
+          "amount": 20276880,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6960720,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:2|1:1": {
+      "total": 30381000,
+      "listPrice": 35100000,
+      "baseSavings": 3120000,
+      "familySavings": 1599000,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:2|2:1": {
+      "total": 33493200,
+      "listPrice": 39000000,
+      "baseSavings": 3744000,
+      "familySavings": 1762800,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:2|2:2": {
+      "total": 33715500,
+      "listPrice": 39000000,
+      "baseSavings": 3510000,
+      "familySavings": 1774500,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:2|4:1": {
+      "total": 39717600,
+      "listPrice": 46800000,
+      "baseSavings": 4992000,
+      "familySavings": 2090400,
+      "schedule": [
+        {
+          "amount": 32900400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:2|4:2": {
+      "total": 40310400,
+      "listPrice": 46800000,
+      "baseSavings": 4368000,
+      "familySavings": 2121600,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:1|4:2|4:4": {
+      "total": 40755000,
+      "listPrice": 46800000,
+      "baseSavings": 3900000,
+      "familySavings": 2145000,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4": {
+      "total": 27691560,
+      "listPrice": 31200000,
+      "baseSavings": 2652000,
+      "familySavings": 856440,
+      "schedule": [
+        {
+          "amount": 16910010,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4|1:1": {
+      "total": 30825600,
+      "listPrice": 35100000,
+      "baseSavings": 2652000,
+      "familySavings": 1622400,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4|2:1": {
+      "total": 33937800,
+      "listPrice": 39000000,
+      "baseSavings": 3276000,
+      "familySavings": 1786200,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4|2:2": {
+      "total": 34160100,
+      "listPrice": 39000000,
+      "baseSavings": 3042000,
+      "familySavings": 1797900,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4|4:1": {
+      "total": 40162200,
+      "listPrice": 46800000,
+      "baseSavings": 4524000,
+      "familySavings": 2113800,
+      "schedule": [
+        {
+          "amount": 29602950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4|4:2": {
+      "total": 40755000,
+      "listPrice": 46800000,
+      "baseSavings": 3900000,
+      "familySavings": 2145000,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:1|4:4|4:4": {
+      "total": 41199600,
+      "listPrice": 46800000,
+      "baseSavings": 3432000,
+      "familySavings": 2168400,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2": {
+      "total": 14352000,
+      "listPrice": 15600000,
+      "baseSavings": 1248000,
+      "familySavings": 0,
+      "schedule": [
+        {
+          "amount": 7176000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7176000,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1": {
+      "total": 17704440,
+      "listPrice": 19500000,
+      "baseSavings": 1248000,
+      "familySavings": 547560,
+      "schedule": [
+        {
+          "amount": 10743720,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6960720,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1|1:1": {
+      "total": 21044400,
+      "listPrice": 23400000,
+      "baseSavings": 1248000,
+      "familySavings": 1107600,
+      "schedule": [
+        {
+          "amount": 14227200,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1|2:1": {
+      "total": 24156600,
+      "listPrice": 27300000,
+      "baseSavings": 1872000,
+      "familySavings": 1271400,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1|2:2": {
+      "total": 24378900,
+      "listPrice": 27300000,
+      "baseSavings": 1638000,
+      "familySavings": 1283100,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1|4:1": {
+      "total": 30381000,
+      "listPrice": 35100000,
+      "baseSavings": 3120000,
+      "familySavings": 1599000,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1|4:2": {
+      "total": 30973800,
+      "listPrice": 35100000,
+      "baseSavings": 2496000,
+      "familySavings": 1630200,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|1:1|4:4": {
+      "total": 31418400,
+      "listPrice": 35100000,
+      "baseSavings": 2028000,
+      "familySavings": 1653600,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|2:1": {
+      "total": 20882160,
+      "listPrice": 23400000,
+      "baseSavings": 1872000,
+      "familySavings": 645840,
+      "schedule": [
+        {
+          "amount": 13921440,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6960720,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:1|1:1": {
+      "total": 24156600,
+      "listPrice": 27300000,
+      "baseSavings": 1872000,
+      "familySavings": 1271400,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:1|2:1": {
+      "total": 27268800,
+      "listPrice": 31200000,
+      "baseSavings": 2496000,
+      "familySavings": 1435200,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:1|2:2": {
+      "total": 27491100,
+      "listPrice": 31200000,
+      "baseSavings": 2262000,
+      "familySavings": 1446900,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:1|4:1": {
+      "total": 33493200,
+      "listPrice": 39000000,
+      "baseSavings": 3744000,
+      "familySavings": 1762800,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:1|4:2": {
+      "total": 34086000,
+      "listPrice": 39000000,
+      "baseSavings": 3120000,
+      "familySavings": 1794000,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:1|4:4": {
+      "total": 34530600,
+      "listPrice": 39000000,
+      "baseSavings": 2652000,
+      "familySavings": 1817400,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|2:2": {
+      "total": 21109140,
+      "listPrice": 23400000,
+      "baseSavings": 1638000,
+      "familySavings": 652860,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10554570,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:2|1:1": {
+      "total": 24378900,
+      "listPrice": 27300000,
+      "baseSavings": 1638000,
+      "familySavings": 1283100,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:2|2:1": {
+      "total": 27491100,
+      "listPrice": 31200000,
+      "baseSavings": 2262000,
+      "familySavings": 1446900,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:2|2:2": {
+      "total": 27713400,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 1458600,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:2|4:1": {
+      "total": 33715500,
+      "listPrice": 39000000,
+      "baseSavings": 3510000,
+      "familySavings": 1774500,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:2|4:2": {
+      "total": 34308300,
+      "listPrice": 39000000,
+      "baseSavings": 2886000,
+      "familySavings": 1805700,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 17154150,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|2:2|4:4": {
+      "total": 34752900,
+      "listPrice": 39000000,
+      "baseSavings": 2418000,
+      "familySavings": 1829100,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:1": {
+      "total": 27237600,
+      "listPrice": 31200000,
+      "baseSavings": 3120000,
+      "familySavings": 842400,
+      "schedule": [
+        {
+          "amount": 20276880,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6960720,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:1|1:1": {
+      "total": 30381000,
+      "listPrice": 35100000,
+      "baseSavings": 3120000,
+      "familySavings": 1599000,
+      "schedule": [
+        {
+          "amount": 23563800,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:1|2:1": {
+      "total": 33493200,
+      "listPrice": 39000000,
+      "baseSavings": 3744000,
+      "familySavings": 1762800,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:1|2:2": {
+      "total": 33715500,
+      "listPrice": 39000000,
+      "baseSavings": 3510000,
+      "familySavings": 1774500,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:1|4:1": {
+      "total": 39717600,
+      "listPrice": 46800000,
+      "baseSavings": 4992000,
+      "familySavings": 2090400,
+      "schedule": [
+        {
+          "amount": 32900400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 6817200,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:1|4:2": {
+      "total": 40310400,
+      "listPrice": 46800000,
+      "baseSavings": 4368000,
+      "familySavings": 2121600,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:1|4:4": {
+      "total": 40755000,
+      "listPrice": 46800000,
+      "baseSavings": 3900000,
+      "familySavings": 2145000,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:2": {
+      "total": 27842880,
+      "listPrice": 31200000,
+      "baseSavings": 2496000,
+      "familySavings": 861120,
+      "schedule": [
+        {
+          "amount": 13921440,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13921440,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:2|1:1": {
+      "total": 30973800,
+      "listPrice": 35100000,
+      "baseSavings": 2496000,
+      "familySavings": 1630200,
+      "schedule": [
+        {
+          "amount": 17339400,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:2|2:1": {
+      "total": 34086000,
+      "listPrice": 39000000,
+      "baseSavings": 3120000,
+      "familySavings": 1794000,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:2|2:2": {
+      "total": 34308300,
+      "listPrice": 39000000,
+      "baseSavings": 2886000,
+      "familySavings": 1805700,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 17154150,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:2|4:1": {
+      "total": 40310400,
+      "listPrice": 46800000,
+      "baseSavings": 4368000,
+      "familySavings": 2121600,
+      "schedule": [
+        {
+          "amount": 26676000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13634400,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:2|4:2": {
+      "total": 40903200,
+      "listPrice": 46800000,
+      "baseSavings": 3744000,
+      "familySavings": 2152800,
+      "schedule": [
+        {
+          "amount": 20451600,
+          "offsetDays": 0
+        },
+        {
+          "amount": 20451600,
+          "offsetDays": 30
+        }
+      ]
+    },
+    "4:2|4:2|4:4": {
+      "total": 41347800,
+      "listPrice": 46800000,
+      "baseSavings": 3276000,
+      "familySavings": 2176200,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 17154150,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4": {
+      "total": 28296840,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 875160,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10554570,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4|1:1": {
+      "total": 31418400,
+      "listPrice": 35100000,
+      "baseSavings": 2028000,
+      "familySavings": 1653600,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4|2:1": {
+      "total": 34530600,
+      "listPrice": 39000000,
+      "baseSavings": 2652000,
+      "familySavings": 1817400,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4|2:2": {
+      "total": 34752900,
+      "listPrice": 39000000,
+      "baseSavings": 2418000,
+      "familySavings": 1829100,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4|4:1": {
+      "total": 40755000,
+      "listPrice": 46800000,
+      "baseSavings": 3900000,
+      "familySavings": 2145000,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4|4:2": {
+      "total": 41347800,
+      "listPrice": 46800000,
+      "baseSavings": 3276000,
+      "familySavings": 2176200,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 17154150,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:2|4:4|4:4": {
+      "total": 41792400,
+      "listPrice": 46800000,
+      "baseSavings": 2808000,
+      "familySavings": 2199600,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4": {
+      "total": 14820000,
+      "listPrice": 15600000,
+      "baseSavings": 780000,
+      "familySavings": 0,
+      "schedule": [
+        {
+          "amount": 3705000,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3705000,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3705000,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3705000,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1": {
+      "total": 18158400,
+      "listPrice": 19500000,
+      "baseSavings": 780000,
+      "familySavings": 561600,
+      "schedule": [
+        {
+          "amount": 7376850,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1|1:1": {
+      "total": 21489000,
+      "listPrice": 23400000,
+      "baseSavings": 780000,
+      "familySavings": 1131000,
+      "schedule": [
+        {
+          "amount": 10929750,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1|2:1": {
+      "total": 24601200,
+      "listPrice": 27300000,
+      "baseSavings": 1404000,
+      "familySavings": 1294800,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1|2:2": {
+      "total": 24823500,
+      "listPrice": 27300000,
+      "baseSavings": 1170000,
+      "familySavings": 1306500,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1|4:1": {
+      "total": 30825600,
+      "listPrice": 35100000,
+      "baseSavings": 2652000,
+      "familySavings": 1622400,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1|4:2": {
+      "total": 31418400,
+      "listPrice": 35100000,
+      "baseSavings": 2028000,
+      "familySavings": 1653600,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|1:1|4:4": {
+      "total": 31863000,
+      "listPrice": 35100000,
+      "baseSavings": 1560000,
+      "familySavings": 1677000,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1": {
+      "total": 21336120,
+      "listPrice": 23400000,
+      "baseSavings": 1404000,
+      "familySavings": 659880,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1|1:1": {
+      "total": 24601200,
+      "listPrice": 27300000,
+      "baseSavings": 1404000,
+      "familySavings": 1294800,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1|2:1": {
+      "total": 27713400,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 1458600,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1|2:2": {
+      "total": 27935700,
+      "listPrice": 31200000,
+      "baseSavings": 1794000,
+      "familySavings": 1470300,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1|4:1": {
+      "total": 33937800,
+      "listPrice": 39000000,
+      "baseSavings": 3276000,
+      "familySavings": 1786200,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1|4:2": {
+      "total": 34530600,
+      "listPrice": 39000000,
+      "baseSavings": 2652000,
+      "familySavings": 1817400,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:1|4:4": {
+      "total": 34975200,
+      "listPrice": 39000000,
+      "baseSavings": 2184000,
+      "familySavings": 1840800,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2": {
+      "total": 21563100,
+      "listPrice": 23400000,
+      "baseSavings": 1170000,
+      "familySavings": 666900,
+      "schedule": [
+        {
+          "amount": 7187700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7187700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2|1:1": {
+      "total": 24823500,
+      "listPrice": 27300000,
+      "baseSavings": 1170000,
+      "familySavings": 1306500,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2|2:1": {
+      "total": 27935700,
+      "listPrice": 31200000,
+      "baseSavings": 1794000,
+      "familySavings": 1470300,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2|2:2": {
+      "total": 28158000,
+      "listPrice": 31200000,
+      "baseSavings": 1560000,
+      "familySavings": 1482000,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2|4:1": {
+      "total": 34160100,
+      "listPrice": 39000000,
+      "baseSavings": 3042000,
+      "familySavings": 1797900,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2|4:2": {
+      "total": 34752900,
+      "listPrice": 39000000,
+      "baseSavings": 2418000,
+      "familySavings": 1829100,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|2:2|4:4": {
+      "total": 35197500,
+      "listPrice": 39000000,
+      "baseSavings": 1950000,
+      "familySavings": 1852500,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1": {
+      "total": 27691560,
+      "listPrice": 31200000,
+      "baseSavings": 2652000,
+      "familySavings": 856440,
+      "schedule": [
+        {
+          "amount": 16910010,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1|1:1": {
+      "total": 30825600,
+      "listPrice": 35100000,
+      "baseSavings": 2652000,
+      "familySavings": 1622400,
+      "schedule": [
+        {
+          "amount": 20266350,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1|2:1": {
+      "total": 33937800,
+      "listPrice": 39000000,
+      "baseSavings": 3276000,
+      "familySavings": 1786200,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1|2:2": {
+      "total": 34160100,
+      "listPrice": 39000000,
+      "baseSavings": 3042000,
+      "familySavings": 1797900,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1|4:1": {
+      "total": 40162200,
+      "listPrice": 46800000,
+      "baseSavings": 4524000,
+      "familySavings": 2113800,
+      "schedule": [
+        {
+          "amount": 29602950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1|4:2": {
+      "total": 40755000,
+      "listPrice": 46800000,
+      "baseSavings": 3900000,
+      "familySavings": 2145000,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:1|4:4": {
+      "total": 41199600,
+      "listPrice": 46800000,
+      "baseSavings": 3432000,
+      "familySavings": 2168400,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2": {
+      "total": 28296840,
+      "listPrice": 31200000,
+      "baseSavings": 2028000,
+      "familySavings": 875160,
+      "schedule": [
+        {
+          "amount": 10554570,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10554570,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3593850,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2|1:1": {
+      "total": 31418400,
+      "listPrice": 35100000,
+      "baseSavings": 2028000,
+      "familySavings": 1653600,
+      "schedule": [
+        {
+          "amount": 14041950,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2|2:1": {
+      "total": 34530600,
+      "listPrice": 39000000,
+      "baseSavings": 2652000,
+      "familySavings": 1817400,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2|2:2": {
+      "total": 34752900,
+      "listPrice": 39000000,
+      "baseSavings": 2418000,
+      "familySavings": 1829100,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2|4:1": {
+      "total": 40755000,
+      "listPrice": 46800000,
+      "baseSavings": 3900000,
+      "familySavings": 2145000,
+      "schedule": [
+        {
+          "amount": 23378550,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10336950,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2|4:2": {
+      "total": 41347800,
+      "listPrice": 46800000,
+      "baseSavings": 3276000,
+      "familySavings": 2176200,
+      "schedule": [
+        {
+          "amount": 17154150,
+          "offsetDays": 0
+        },
+        {
+          "amount": 17154150,
+          "offsetDays": 30
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 60
+        },
+        {
+          "amount": 3519750,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:2|4:4": {
+      "total": 41792400,
+      "listPrice": 46800000,
+      "baseSavings": 2808000,
+      "familySavings": 2199600,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4": {
+      "total": 28750800,
+      "listPrice": 31200000,
+      "baseSavings": 1560000,
+      "familySavings": 889200,
+      "schedule": [
+        {
+          "amount": 7187700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7187700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7187700,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7187700,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4|1:1": {
+      "total": 31863000,
+      "listPrice": 35100000,
+      "baseSavings": 1560000,
+      "familySavings": 1677000,
+      "schedule": [
+        {
+          "amount": 10744500,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4|2:1": {
+      "total": 34975200,
+      "listPrice": 39000000,
+      "baseSavings": 2184000,
+      "familySavings": 1840800,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4|2:2": {
+      "total": 35197500,
+      "listPrice": 39000000,
+      "baseSavings": 1950000,
+      "familySavings": 1852500,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4|4:1": {
+      "total": 41199600,
+      "listPrice": 46800000,
+      "baseSavings": 3432000,
+      "familySavings": 2168400,
+      "schedule": [
+        {
+          "amount": 20081100,
+          "offsetDays": 0
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4|4:2": {
+      "total": 41792400,
+      "listPrice": 46800000,
+      "baseSavings": 2808000,
+      "familySavings": 2199600,
+      "schedule": [
+        {
+          "amount": 13856700,
+          "offsetDays": 0
+        },
+        {
+          "amount": 13856700,
+          "offsetDays": 30
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 60
+        },
+        {
+          "amount": 7039500,
+          "offsetDays": 90
+        }
+      ]
+    },
+    "4:4|4:4|4:4": {
+      "total": 42237000,
+      "listPrice": 46800000,
+      "baseSavings": 2340000,
+      "familySavings": 2223000,
+      "schedule": [
+        {
+          "amount": 10559250,
+          "offsetDays": 0
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 30
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 60
+        },
+        {
+          "amount": 10559250,
+          "offsetDays": 90
+        }
+      ]
+    }
+  }
+}

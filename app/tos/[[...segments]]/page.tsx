@@ -1,3 +1,5 @@
+import {TosVNextShiftLead} from "@/app/components/tos-vnext/TosVNextShiftLead";
+import {loadShiftLeadWorkspace,type ShiftLeadServerEnv} from "@/lib/tos-shift-lead-entry.server";
 import {guestSessionAvailable} from "@/lib/tos-entry-reads";
 import {selectLessonReviewProof,type LessonReviewEnv} from "@/lib/pap2524-lesson-review-adapter";
 import {privatePilot} from "@/lib/pap2524-lesson-runtime-guard";
@@ -38,6 +40,8 @@ export default async function TosCanonicalPage({params,searchParams}:{
  const pathname="/tos"+(segments?.length?"/"+segments.join("/"):"");
  const query=await searchParams;
  const incoming=new Headers(await headers());
+ // PAP-944 local synthetic-only M1A; exact canonical pathname, no query selector.
+ if(process.env.NODE_ENV==="development" && process.env.PAP938_VNEXT_LOCAL_PREVIEW==="true" && incoming.get("host")==="127.0.0.1:13147" && pathname==="/tos/shift-lead" && Object.keys(query).length===0)return <TosVNextShiftLead centerId="fixture" workDate="2026-12-28" localFixture/>;
  // PAP-2768 exact synthetic Station only. Never activate another TOS app or business runtime.
  if(pathname===PAP2768_STATION_ROUTE&&incoming.get("host")===STUDENT_HOUSE_STAGE_HOST){
   const {env}=await getCloudflareContext({async:true}) as unknown as {env:StudentHouseAdmissionEnv};
@@ -61,15 +65,23 @@ export default async function TosCanonicalPage({params,searchParams}:{
  let shiftProof:Awaited<ReturnType<typeof authorizeShiftRuntime>>=null;
  let giftProof:NativeGiftStageProof|undefined;
  let guestSessionEnabled=false;
+ let shiftLeadWorkspaceEnabled=false;
  let unscheduledReview=false;
  let assignedLessons=false;
  let pathwayProof:Awaited<ReturnType<typeof authorizePathwayReview>>|null=null;
  try{
-  const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;TOS_GUEST_HOUSE_MODE?:string}&TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv&UnscheduledReviewEnv&PathwayReviewServerEnv&LessonReviewEnv};
+  const {env}=await getCloudflareContext({async:true}) as unknown as {env:{APP_ENV?:string;TOS_GUEST_HOUSE_MODE?:string}&TosV4GateEnv&CameraStageEnv&ShiftServerEnv&Parameters<typeof authorizeTosChecklistStage>[2]&StudentHouseAdmissionEnv&UnscheduledReviewEnv&PathwayReviewServerEnv&LessonReviewEnv&ShiftLeadServerEnv};
 
   const actor=await authorizeTosV4Staging(incoming,env);
   guestSessionEnabled=guestSessionAvailable(env);
+  shiftLeadWorkspaceEnabled=env.APP_ENV==="staging"&&incoming.get("host")===TOS_STAGING_RETURN_HOST&&env.TOS_SHIFT_LEAD_WORKSPACE_ADMISSION==="enabled";
   if(!isTosVNextCenterAuthorized(entry.centerId,actor.centers))forbidden();
+  if(entry.route.app==="shift-lead"){
+   if(!entry.centerId||env.TOS_SHIFT_LEAD_WORKSPACE_ADMISSION!=="enabled")forbidden();
+   const model=await loadShiftLeadWorkspace(incoming,env,entry.centerId);
+   if(!model)forbidden();
+   return <TosVNextShiftLead centerId={entry.centerId} workDate={model.scope.workDate} runtimeModel={model}/>;
+  }
   if(entry.route.app==="shift"&&pathname==="/tos/shift/today"&&entry.centerId&&actor.founderMode!==true&&typeof actor.userId==="string"&&actor.userId&&typeof actor.staffMemberId==="string"&&actor.staffMemberId){
    shiftActor={userId:actor.userId,staffMemberId:actor.staffMemberId,centerId:entry.centerId};
   }
@@ -118,5 +130,5 @@ export default async function TosCanonicalPage({params,searchParams}:{
  if(pathwayProof)return <TosPathwayStageReview key={pathname} classContext={pathwayProof} assignedLessons={assignedLessons}/>;
  if(checklistProof)return <TosChecklistStageReview key={checklistProof.actorId+":"+checklistProof.centerId+":"+pathname} proof={checklistProof}/>;
  if(cameraProof)return <TosCameraStageReview key={cameraProof.actorId+":"+cameraProof.centerId+":"+pathname} proof={{...cameraProof,canonical:true,canonicalPath:pathname}}/>;
- return <TosVNextIntegrationClient progressiveHome guestSessionEnabled={guestSessionEnabled} canonicalEntry={entry} classActor={classActor} shiftActor={shiftActor} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
+ return <TosVNextIntegrationClient progressiveHome shiftLeadWorkspaceEnabled={shiftLeadWorkspaceEnabled} guestSessionEnabled={guestSessionEnabled} canonicalEntry={entry} classActor={classActor} shiftActor={shiftActor} runtimeProof={shiftProof} nativeGiftProof={giftProof} unscheduledReview={unscheduledReview} key={tosVNextScopedHref(entry.route.path,entry.centerId)}/>;
 }

@@ -52,7 +52,7 @@ const LazyClassroom=dynamic(()=>import("@/app/components/tos-vnext/TosVNextClass
 const TosVNextReception=dynamic(()=>import("@/app/components/tos-vnext/TosVNextReception").then(m=>m.TosVNextReception),{loading:()=> <TosReadSkeleton label="Đang mở tiếp tân" shape="list"/>});
 const TosVNextStation=dynamic(()=>import("@/app/components/tos-vnext/TosVNextStation").then(m=>m.TosVNextStation),{loading:()=> <TosReadSkeleton label="Đang mở trạm" shape="list"/>});
 
-export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabled=false,progressiveHome=false,canonicalEntry,classActor,runtimeProof,unscheduledReview=false}:{shiftActor?:{userId:string;staffMemberId:string;centerId:string};classActor?:{userId:string;staffMemberId:string;centerId:string};guestSessionEnabled?:boolean;progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean}={}){
+export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabled=false,progressiveHome=false,canonicalEntry,classActor,runtimeProof,unscheduledReview=false,shiftLeadWorkspaceEnabled=false}:{shiftActor?:{userId:string;staffMemberId:string;centerId:string};classActor?:{userId:string;staffMemberId:string;centerId:string};guestSessionEnabled?:boolean;progressiveHome?:boolean;canonicalEntry?:TosVNextHomeShiftEntry;runtimeProof?:ShiftRuntimeProof|null;nativeGiftProof?:NativeGiftStageProof;unscheduledReview?:boolean;shiftLeadWorkspaceEnabled?:boolean}={}){
  const router=useRouter();
  const [TosVNextClassroom]=useState(()=>readyClassroom??LazyClassroom);
  const [ctx,setCtx]=useState<WorkforceContext|null>(null);
@@ -218,6 +218,7 @@ export default function TosVNextIntegrationPreview({shiftActor,guestSessionEnabl
    shiftEntry.start({centerId,userId:ctx.userId,staffMemberId:ctx.staffMemberId},()=>staffContext(true));
   }
   if(canonicalEntry&&next==="shift"){router.push(tosVNextScopedHref("/tos/shift/today",centerId));return}
+  if(canonicalEntry&&next==="shift-lead"&&shiftLeadWorkspaceEnabled&&!ctx.founderMode){router.push(tosVNextScopedHref("/tos/shift-lead",centerId));return}
   if(canonicalEntry&&next==="classroom"&&!ctx.founderMode){
    classroomStaff.offer(ctx,centerId);
    if(ctx.staffMemberId)void import("@/lib/tos-classroom-v18b-api").then(({tosClassroomV18bApi:api})=>prepareClassDay(ctx.userId,centerId,fromDate,()=>api.today(centerId,fromDate))).catch(()=>{});
