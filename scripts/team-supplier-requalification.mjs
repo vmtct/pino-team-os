@@ -50,36 +50,21 @@ function checkRun(run, path, source, events) {
   assert(run?.path === path && run.head_sha === source && run.head_branch === 'main' &&
     events.includes(run.event) && run.status === 'completed' && run.conclusion === 'success', 'Core workflow evidence mismatch');
 }
-// PAP-944: a newly admitted Shift Lead pin is already bound to the exact live
-// Core, whereas approved legacy pins may still need the independent PAP-3151
-// proof. Remove only that live pin from a temporary preflight projection.
-// Any conflicting legacy anchors, malformed or stale Shift Lead pin still fail.
-function initialDecision(config, deployment, expected) {
-  const state=decision(config,deployment,expected);
-  if (state[0]!=='BLOCKED' || state[1]!=='CONFLICTING_PINS') return state;
-  const live=deployment?.result?.deployments?.[0]?.versions?.[0]?.version_id;
-  const lead=shiftLeadSupplierPin(config);
-  if (!lead || lead!==live) return state;
-  const legacy={...config,vars:{...config.vars}};
-  delete legacy.vars[shiftLeadFlag];
-  delete legacy.vars[shiftLeadPin];
-  const oldState=decision(legacy,deployment,expected);
-  return oldState[0]==='WAITING_CORE'?oldState:state;
+// PAP-944: legacy exceptions never apply to Shift Lead. Only reviewed TV files
+// may differ. Shared code, migrations, ACL and release tooling require review.
+function leadTree(snapshot) {
+  protectedTree(snapshot);
+  const entries = snapshot.tree.filter(x => x.type !== 'tree' &&
+    !['src/modules/pinoria/application/house-ad-store.ts','src/transport/tos/house-ads.ts'].includes(x.path));
+  assert(entries.some(x => x.path.startsWith('src/')), 'Missing Core runtime');
+  assert(entries.every(x => sha.test(x.sha)), 'Invalid Core blob');
+  return Object.fromEntries(entries.map(x => [x.path,[x.type,x.mode,x.sha]]));
 }
-export async function qualify(config, deployment, expected, evidence) {
-  const initial = initialDecision(config, deployment, expected);
-  if (initial[0] === 'READY') return config;
-  assert(initial[0] === 'WAITING_CORE', 'Core admission is not eligible for requalification');
-  assert(config.name === 'pino-team-os-staging' && config.vars.APP_ENV === 'staging', 'Only Team Staging may requalify');
-  const live = deployment.result.deployments[0].versions[0].version_id;
-  const lead=shiftLeadSupplierPin(config);
-  assert(!lead || lead===live, 'Shift Lead requires independently admitted exact live Core pin');
-  const keys = [config.vars[checklistRuntimeFlag] === 'enabled' && checklistCoreVersion,
-    Object.hasOwn(config.vars, additionalCenterKey) && cameraPin].filter(Boolean);
-  const anchors = [...new Set(keys.map(k=>config.vars[k]))];
+
+async function verifyLegacy(anchors,live,current,now,evidence) {
   assert(anchors.length === 1 && uuid.test(anchors[0]), 'No unique approved Core anchor');
-  const [baseline, current] = await Promise.all([evidence.version(anchors[0]), evidence.version(live)]);
-  const old = provenance(baseline, anchors[0]), now = provenance(current, live);
+  const baseline = await evidence.version(anchors[0]);
+  const old = provenance(baseline, anchors[0]);
   assert(old.source !== now.source, 'Same-source version drift requires explicit review');
   const recovery = reviewedRecoveryKind(anchors[0], live, old, now);
   const bridge = recovery ? null : reviewedRecoveryDescendant(anchors[0], live, old, now);
@@ -90,7 +75,7 @@ export async function qualify(config, deployment, expected, evidence) {
   else assert.deepEqual(bindings(current), bindings(baseline), 'Core binding drift requires explicit review');
   const ancestry = await evidence.compare(old.source, now.source);
   assert(ancestry?.status === 'ahead' && ancestry?.merge_base_commit?.sha === old.source, 'Core candidate is not a descendant of approved anchor');
-  const [oldTree,newTree,cd] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source), evidence.run(now.run)]);
+  const [oldTree,newTree] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source)]);
   const before = protectedTree(oldTree), after = protectedTree(newTree);
   if (recovery) assertReviewedRecoveryTree(before,after,recovery);
   else if (bridge) {
@@ -103,6 +88,37 @@ export async function qualify(config, deployment, expected, evidence) {
     assertReviewedRecoveryTree(before,reference,bridge.kind);
     assert(isDeepStrictEqual(after,reference),'Core protected tree changed since reviewed recovery');
   } else assertReviewedProtectedTree(before,after);
+}
+
+export async function qualify(config, deployment, expected, evidence) {
+  const initial = decision(config, deployment, expected);
+  if (initial[0] === 'READY') return config;
+  assert(initial[0] === 'WAITING_CORE' || initial[1] === 'CONFLICTING_PINS', 'Core admission is not eligible for requalification');
+  assert(config.name === 'pino-team-os-staging' && config.vars.APP_ENV === 'staging', 'Only Team Staging may requalify');
+  const live = deployment.result.deployments[0].versions[0].version_id;
+  const lead=shiftLeadSupplierPin(config);
+  const legacy = {...config,vars:{...config.vars}};
+  delete legacy.vars[shiftLeadFlag];
+  delete legacy.vars[shiftLeadPin];
+  assert(decision(legacy,deployment,expected)[0] !== 'BLOCKED','Invalid legacy anchor');
+  const keys = [config.vars[checklistRuntimeFlag] === 'enabled' && checklistCoreVersion,
+    Object.hasOwn(config.vars, additionalCenterKey) && cameraPin].filter(Boolean);
+  const anchors = [...new Set(keys.map(k=>config.vars[k]))];
+  const current = await evidence.version(live);
+  const now = provenance(current,live);
+  if (lead && lead !== live) {
+    const prior = await evidence.version(lead);
+    const source = provenance(prior,lead).source;
+    assert(source !== now.source, 'Same-source Shift Lead drift');
+    assert.deepEqual(bindings(current),bindings(prior),'Shift Lead binding drift');
+    const diff = await evidence.compare(source,now.source);
+    assert(diff?.status === 'ahead' && diff.merge_base_commit?.sha === source,'Invalid Shift Lead ancestry');
+    const trees = await Promise.all([evidence.tree(source),evidence.tree(now.source)]);
+    assert(isDeepStrictEqual(leadTree(trees[0]),leadTree(trees[1])),'Shift Lead contract review required');
+    keys.push(shiftLeadPin);
+  }
+  if (anchors.length && anchors[0] !== live) await verifyLegacy(anchors,live,current,now,evidence);
+  const cd = await evidence.run(now.run);
   checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch','schedule']);
   assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
   const receipt = await evidence.receipt(now.run);
