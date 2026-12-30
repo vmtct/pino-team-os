@@ -12,6 +12,8 @@ export type AmbientRawConnector = {
   id: string;
   from: { x: number; y: number };
   to: { x: number; y: number };
+  midLayer?: AmbientLaneDepth;
+  junctions?: Record<string, boolean>;
 };
 
 export type AmbientMotionGraph = {
@@ -28,6 +30,16 @@ export type AmbientResolvedConnector = {
   from: { x: number; y: number };
   to: { x: number; y: number };
   path: { x: number; y: number }[];
+  midLayer?: AmbientLaneDepth;
+};
+
+export type AmbientConnectorCrossing = {
+  x: number;
+  y: number;
+  lane: string;
+  t: number;
+  auto: boolean;
+  on: boolean;
 };
 
 export type AmbientAgent = {
@@ -121,9 +133,52 @@ export function resolveAmbientConnectors(graph: AmbientMotionGraph): AmbientReso
       from: fromAnchor,
       to: toAnchor,
       path,
+      midLayer: connector.midLayer,
     });
   }
   return resolved;
+}
+
+export function crossings(graph: AmbientMotionGraph, connector: AmbientResolvedConnector): AmbientConnectorCrossing[] {
+  const raw = graph.rawConnectors?.find((candidate) => candidate.id === connector.id);
+  if (!raw) return [];
+  const dy = raw.to.y - raw.from.y;
+  if (!dy) return [];
+  const out: AmbientConnectorCrossing[] = [];
+  for (const lane of usableLanes(graph)) {
+    if (lane.id === connector.fromLaneId || lane.id === connector.toLaneId) continue;
+    const t = (lane.y - raw.from.y) / dy;
+    const x = raw.from.x + t * (raw.to.x - raw.from.x);
+    if (t <= 0 || t >= 1 || x < lane.x1 || x > lane.x2) continue;
+    const auto = (raw.midLayer ?? "front") === lane.midLayer;
+    out.push({ x, y: lane.y, lane: lane.id, t, auto, on: raw.junctions?.[lane.id] ?? auto });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+export function routes(graph: AmbientMotionGraph): AmbientResolvedConnector[] {
+  return resolveAmbientConnectors(graph).flatMap((connector) => {
+    const raw = graph.rawConnectors?.find((candidate) => candidate.id === connector.id);
+    if (!raw) return [connector];
+    const cuts = crossings(graph, connector).filter((crossing) => crossing.on);
+    const nodes = [{ ...connector.from, lane: connector.fromLaneId }, ...cuts, { ...connector.to, lane: connector.toLaneId }];
+    return nodes.slice(1).map((end, index) => {
+      const start = nodes[index]!;
+      const from = { x: start.x, y: start.y };
+      const to = { x: end.x, y: end.y };
+      const path = [from, ...(index === 0 ? [raw.from] : []), ...(index === cuts.length ? [raw.to] : []), to]
+        .filter((point, pointIndex, points) => !pointIndex || point.x !== points[pointIndex - 1]!.x || point.y !== points[pointIndex - 1]!.y);
+      return {
+        id: connector.id,
+        fromLaneId: start.lane,
+        toLaneId: end.lane,
+        from,
+        to,
+        path,
+        midLayer: raw.midLayer ?? "front",
+      };
+    });
+  });
 }
 
 type DirectedConnector = AmbientResolvedConnector & { length: number };
@@ -153,7 +208,7 @@ function pointOnPath(path: readonly { x: number; y: number }[], progress: number
 }
 
 function directedConnectors(graph: AmbientMotionGraph): DirectedConnector[] {
-  return resolveAmbientConnectors(graph).flatMap((connector) => {
+  return routes(graph).flatMap((connector) => {
     const length = Math.max(1, pathLength(connector.path));
     return [
       { ...connector, length },
@@ -164,6 +219,7 @@ function directedConnectors(graph: AmbientMotionGraph): DirectedConnector[] {
         from: connector.to,
         to: connector.from,
         path: [...connector.path].reverse(),
+        midLayer: connector.midLayer,
         length,
       },
     ];
@@ -520,7 +576,7 @@ export function stepAmbientAgents(
       const destination = lanes.get(connector.toLaneId)!;
       const source = lanes.get(connector.fromLaneId)!;
       const point = pointOnPath(connector.path, progress);
-      if (progress < 1) return { ...agent, ...activity, x: point.x, y: point.y, connectorProgress: progress, depth: progress < 0.5 ? source.midLayer : destination.midLayer };
+      if (progress < 1) return { ...agent, ...activity, x: point.x, y: point.y, connectorProgress: progress, depth: connector.midLayer ?? (progress < 0.5 ? source.midLayer : destination.midLayer) };
       return {
         ...agent,
         ...activity,
@@ -595,6 +651,7 @@ export function stepAmbientAgents(
             direction,
             targetConnectorId: target.id,
             connectorId: target.id,
+            depth: target.midLayer ?? agent.depth,
             connectorFromLaneId: target.fromLaneId,
             connectorToLaneId: target.toLaneId,
             connectorProgress: 0,
