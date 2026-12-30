@@ -1,6 +1,6 @@
 // PAP-3151: qualify only a generated Staging configuration; never mutate protected inputs.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -12,6 +12,34 @@ import { reviewedRecoveryKind, reviewedRecoveryDescendant, assertReviewedRecover
 import { checklistRuntimeFlag, checklistCoreVersion } from './pap2489-checklist-runtime-guarded-inputs.mjs';
 import { additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
 import { shiftLeadFlag, shiftLeadPin, shiftLeadSupplierPin } from './pap944-shift-lead-guarded-inputs.mjs';
+
+import {contractEvidence} from './supplier-contracts.mjs';
+const reviewedSource='a873aedd2e708551063373b2f0bb6ca9e4d305ec';
+const emitter={
+  '.github/workflows/candidate-staging-deploy.yml':'d2b303b9deda9c6b484e7a3d4b24a85f592d1490',
+  'scripts/emit-supplier-contracts.mjs':'08e43689f24db9b171a4e0d6196b4b0438947b96',
+  'scripts/supplier-contracts.mjs':'0f77bde8ffcf7e238d6327666648acf3a1199c60',
+  'scripts/supplier-contracts.node-test.mjs':'61396eb1a9d9cd300e5034b1785f146c8a40823e'
+};
+export function verifyContracts(source,proof,base,current) {
+  const blobs=t=>{
+    protectedTree(t);
+    return t.tree.filter(x=>x.type!=='tree');
+  };
+  const live=blobs(current), prior=blobs(base);
+  const expected=contractEvidence(source,live);
+  assert.deepEqual(proof,expected,'Core contract evidence mismatch');
+  assert.deepEqual(expected.contracts,contractEvidence(reviewedSource,prior).contracts,'Core module contract drift');
+  for(const [path,sha] of Object.entries(emitter)){
+    const file=live.find(x=>x.path===path);
+    assert(file?.sha===sha && file.mode==='100644','Unreviewed emitter');
+  }
+  // Only domain-local Pinoria changes and documentation may accompany the reviewed emitter.
+  const remaining=rows=>Object.fromEntries(rows.filter(x=>!Object.hasOwn(emitter,x.path) &&
+    !/^(docs\/|src\/modules\/pinoria\/|src\/transport\/tos\/house-ads\.ts$)/.test(x.path))
+    .map(x=>[x.path,[x.mode,x.type,x.sha]]));
+  assert.deepEqual(remaining(live),remaining(prior),'Unreviewed shared runtime drift');
+}
 
 const cameraPin = 'TOS_SHIFT_RUNTIME_CORE_VERSION_ID';
 const repo = 'vmtct/pino-core';
@@ -131,6 +159,15 @@ export async function qualify(config, deployment, expected, evidence) {
   const anchors = [...new Set(keys.map(k=>config.vars[k]))];
   const current = await evidence.version(live);
   const now = provenance(current,live);
+  const receipt = await evidence.receipt(now.run);
+  let reviewSource=now.source;
+  if (receipt?.contracts !== undefined) {
+    const diff=await evidence.compare(reviewedSource,now.source);
+    assert(diff.status==='ahead' && diff.merge_base_commit?.sha===reviewedSource);
+    const [base,currentTree]=await Promise.all([evidence.tree(reviewedSource),evidence.tree(now.source)]);
+    verifyContracts(now.source,receipt.contracts,base,currentTree);
+    reviewSource=reviewedSource;
+  }
   if (lead && lead !== live) {
     const prior = await evidence.version(lead);
     const source = provenance(prior,lead).source;
@@ -138,15 +175,15 @@ export async function qualify(config, deployment, expected, evidence) {
     assert.deepEqual(bindings(current),bindings(prior),'Shift Lead binding drift');
     const diff = await evidence.compare(source,now.source);
     assert(diff?.status === 'ahead' && diff.merge_base_commit?.sha === source,'Invalid Shift Lead ancestry');
-    const trees = await Promise.all([evidence.tree(source),evidence.tree(now.source)]);
-    assert(reviewedProjection(leadTree(trees[0]),leadTree(trees[1]),now.source,true),'Shift Lead contract review required');
+    const trees = await Promise.all([evidence.tree(source),evidence.tree(reviewSource)]);
+    assert(reviewedProjection(leadTree(trees[0]),leadTree(trees[1]),reviewSource,true),'Shift Lead contract review required');
     keys.push(shiftLeadPin);
   }
-  if (anchors.length && anchors[0] !== live) await verifyLegacy(anchors,live,current,now,evidence);
+  if (anchors.length && anchors[0] !== live) await verifyLegacy(anchors,live,current,{...now,source:reviewSource},evidence);
   const cd = await evidence.run(now.run);
   checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch','schedule']);
   assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
-  const receipt = await evidence.receipt(now.run);
+
   assert(receipt?.kind === 'CORE_STAGING_CD_PASS' && receipt.sourceSha === now.source && String(receipt.runId) === now.run &&
     receipt.activeVersionId === live && receipt.trafficPercent === 100 && receipt.productionMutation === false, 'Core CD receipt mismatch');
   const ci = await evidence.ci(now.source);
@@ -189,7 +226,9 @@ async function main() {
       const dir=mkdtempSync(join(tmpdir(),'pino-core-receipt-'));
       try {
         execFileSync('gh',['run','download',String(id),'--repo',repo,'--name','core-staging-cd-receipts','--dir',dir],{env:{...process.env,GH_TOKEN:CORE_RELEASE_GH_TOKEN},stdio:'ignore',timeout:60000});
-        return JSON.parse(readFileSync(join(dir,'staging-release-receipt.json'),'utf8'));
+        const receipt=JSON.parse(readFileSync(join(dir,'staging-release-receipt.json'),'utf8'));
+        const proof=join(dir,'supplier-contracts.json');
+        return {...receipt,contracts:existsSync(proof)?JSON.parse(readFileSync(proof,'utf8')):undefined};
       } finally { rmSync(dir,{recursive:true,force:true}); }
     }
   };

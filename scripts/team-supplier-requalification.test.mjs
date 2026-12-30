@@ -262,3 +262,25 @@ test('reviewed self history and migration accept exact blobs only',()=>{
   }
  }
 });
+import {verifyContracts} from './team-supplier-requalification.mjs';
+import {contractEvidence} from './supplier-contracts.mjs';
+test('Core contract receipt cannot excuse shared changes or a different emitter',()=>{
+ const base={truncated:false,tree:[...tree.tree,{path:'src/modules/workforce/timekeeping.ts',type:'blob',sha:A}]};
+ const files={
+  '.github/workflows/candidate-staging-deploy.yml':'d2b303b9deda9c6b484e7a3d4b24a85f592d1490',
+  'scripts/emit-supplier-contracts.mjs':'08e43689f24db9b171a4e0d6196b4b0438947b96',
+  'scripts/supplier-contracts.mjs':'0f77bde8ffcf7e238d6327666648acf3a1199c60',
+  'scripts/supplier-contracts.node-test.mjs':'61396eb1a9d9cd300e5034b1785f146c8a40823e'
+};
+ const next={truncated:false,tree:[...base.tree,...Object.entries(files).map(([path,sha])=>({path,sha,type:'blob',mode:'100644'}))]};
+ const proof=contractEvidence(B,next.tree);
+ verifyContracts(B,proof,base,next);
+ assert.throws(()=>verifyContracts(A,proof,base,next));
+ assert.throws(()=>verifyContracts(B,undefined,base,next));
+ for(const path of ['src/shared.ts','scripts/staging-cd-guard.mjs','src/modules/workforce/acl.ts','migrations/new.sql']){
+  const t={...next,tree:[...next.tree,{path,type:'blob',sha:B}]};
+  assert.throws(()=>verifyContracts(B,contractEvidence(B,t.tree),base,t));
+ }
+ next.tree.at(-1).sha=A;
+ assert.throws(()=>verifyContracts(B,proof,base,next));
+});
