@@ -10,6 +10,7 @@ import {
   emptyProgramQueue,
   enqueueProgram,
   freezeGiftOnArrivalScene,
+  retainCurrentScenesOnReconnect,
   SCENE_STEP_DURATION_MS,
   type FrozenGiftPayload,
 } from "./pinoria-tv-scene-program";
@@ -128,4 +129,15 @@ test("PAP-3170: freezeGiftOnArrivalScene freezes once onto matching head arrival
     offers: ["item-2"],
   });
   assert.equal(second[0].frozenGift?.offers[0], "item-1");
+});
+
+test("PAP-3170: retainCurrentScenesOnReconnect preserves active/frozen arrivals and drops absent or departure scenes", () => {
+  const queue = [
+    { id: "1", kind: "arrival" as const, pinoriaSelfId: "s1", sourceId: "v1", frozenGift: { visitId: "v1", selfId: "s1", name: "A", offers: ["hat-1"] } },
+    { id: "2", kind: "arrival" as const, pinoriaSelfId: "s2", sourceId: "v2" },
+    { id: "3", kind: "departure" as const, pinoriaSelfId: "s3", sourceId: "v3" },
+  ];
+  const kept = retainCurrentScenesOnReconnect(queue, (scene) => scene.sourceId === "v1");
+  assert.deepEqual(kept.map((item) => item.id), ["1"]);
+  assert.equal(kept[0].frozenGift?.offers[0], "hat-1");
 });
