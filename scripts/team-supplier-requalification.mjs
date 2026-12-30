@@ -52,6 +52,31 @@ function checkRun(run, path, source, events) {
 }
 // PAP-944: legacy exceptions never apply to Shift Lead. Only reviewed TV files
 // may differ. Shared code, migrations, ACL and release tooling require review.
+// PAP-3151: reviewed Companion migration guard and additive self-history projection.
+const historyPath = 'src/modules/workforce/application/timekeeping-service.ts';
+const reviewed = {
+  'package.json':['f344297101acd961e3619de8b41411586942bdf2','8c4ee069716ba873669d49fe736a91380647e79b'],
+  'scripts/staging-cd-guard.mjs':['6769d2e17e72814832baa5bafe2fb2cfc7536a21','26e9e8bfd2a4ecdd65b549320d9cc68fc4778da8'],
+  'scripts/staging-cd-guard.node-test.mjs':['2423a03ef38250e72c06f552e56ca3264ca3bd7d','ab0f32660c20141ef1c1e68d3d3b5310470cf4ed'],
+  [historyPath]:['4bfc2852e6b11564d6da691658ce39759f95307b','4241dbd74dcde3ca0fd42fe07dd85f9d84d1a2d0']
+};
+export function reviewedProjection(before,after,source,lead=false) {
+  if (isDeepStrictEqual(before,after)) return true;
+  if (source !== 'a873aedd2e708551063373b2f0bb6ca9e4d305ec') return false;
+  const expected = {...before};
+  for (const [path,[oldHash,newHash]] of Object.entries(reviewed)) {
+    if (lead && path !== historyPath) continue;
+    if (lead) {
+      if (before[path]?.[2] !== oldHash) return false;
+      expected[path] = [before[path][0],before[path][1],newHash];
+    } else {
+      if (before[path] !== oldHash) return false;
+      expected[path] = newHash;
+    }
+  }
+  return isDeepStrictEqual(expected,after);
+}
+
 function leadTree(snapshot) {
   protectedTree(snapshot);
   const entries = snapshot.tree.filter(x => x.type !== 'tree' &&
@@ -86,7 +111,7 @@ async function verifyLegacy(anchors,live,current,now,evidence) {
       'Core candidate is not a descendant of reviewed recovery');
     const reference = protectedTree(referenceTree);
     assertReviewedRecoveryTree(before,reference,bridge.kind);
-    assert(isDeepStrictEqual(after,reference),'Core protected tree changed since reviewed recovery');
+    assert(reviewedProjection(reference,after,now.source),'Core protected tree changed since reviewed recovery');
   } else assertReviewedProtectedTree(before,after);
 }
 
@@ -114,7 +139,7 @@ export async function qualify(config, deployment, expected, evidence) {
     const diff = await evidence.compare(source,now.source);
     assert(diff?.status === 'ahead' && diff.merge_base_commit?.sha === source,'Invalid Shift Lead ancestry');
     const trees = await Promise.all([evidence.tree(source),evidence.tree(now.source)]);
-    assert(isDeepStrictEqual(leadTree(trees[0]),leadTree(trees[1])),'Shift Lead contract review required');
+    assert(reviewedProjection(leadTree(trees[0]),leadTree(trees[1]),now.source,true),'Shift Lead contract review required');
     keys.push(shiftLeadPin);
   }
   if (anchors.length && anchors[0] !== live) await verifyLegacy(anchors,live,current,now,evidence);

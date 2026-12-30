@@ -246,3 +246,19 @@ test('PAP-944 admits a current Shift Lead pin only after independent legacy supp
  await assert.rejects(qualify(c,live(a),b,evidence));
  await assert.rejects(qualify(c,live(),b,{...evidence,receipt:async()=>({ ...receipt,productionMutation:true})}));
 });
+import {reviewedProjection} from './team-supplier-requalification.mjs';
+test('reviewed self history and migration accept exact blobs only',()=>{
+ const pairs={"src/modules/workforce/application/timekeeping-service.ts":["4bfc2852e6b11564d6da691658ce39759f95307b","4241dbd74dcde3ca0fd42fe07dd85f9d84d1a2d0"],"scripts/staging-cd-guard.node-test.mjs":["2423a03ef38250e72c06f552e56ca3264ca3bd7d","ab0f32660c20141ef1c1e68d3d3b5310470cf4ed"],"scripts/staging-cd-guard.mjs":["6769d2e17e72814832baa5bafe2fb2cfc7536a21","26e9e8bfd2a4ecdd65b549320d9cc68fc4778da8"],"package.json":["f344297101acd961e3619de8b41411586942bdf2","8c4ee069716ba873669d49fe736a91380647e79b"]};
+ const source='a873aedd2e708551063373b2f0bb6ca9e4d305ec';
+ for(const lead of [true,false]){
+  const map=i=>Object.fromEntries(Object.entries(pairs).filter(([k])=>!lead||k.includes('timekeeping')).map(([k,v])=>[k,lead?['blob','100644',v[i]]:v[i]]));
+  const x=map(0),y=map(1);
+  assert(reviewedProjection(x,y,source,lead));
+  assert(!reviewedProjection(x,y,A,lead));
+  assert(!reviewedProjection(x,{...y,extra:B},source,lead));
+  for(const k of Object.keys(x)){
+   assert(!reviewedProjection({...x,[k]:A},y,source,lead));
+   assert(!reviewedProjection(x,{...y,[k]:A},source,lead));
+  }
+ }
+});
