@@ -35,3 +35,5 @@
  .body>*,.checkRow{flex-shrink:0}
  .layout input,.body input,.body select,.body textarea{font-size:16px}
 }
+
+.handoffNote{display:block;width:100%;box-sizing:border-box;font:inherit;resize:vertical}
