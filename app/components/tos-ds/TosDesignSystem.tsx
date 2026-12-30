@@ -16,9 +16,9 @@ export function TosVNextFrame({app,mode,children,onIntent}:PropsWithChildren<{ap
  if((mode??appIdentity(app).mode)==="desktop")return <div data-tos-system data-tos-vnext-frame={app} data-tone={app} className={styles.desktop}><TosActionFeedbackProvider onIntent={onIntent} toastClassName={feedbackStyles.toast} idleClassName={feedbackStyles.actionFeedbackIdle}>{children}</TosActionFeedbackProvider></div>;
  return <AppPhoneFrame runtimeApp={app} navigation={app==="training"} viewport={app==="shift"||app==="classroom"} app={app==="shift-lead"?"shift":app}><TosActionFeedbackProvider onIntent={onIntent} toastClassName={feedbackStyles.toast} idleClassName={feedbackStyles.actionFeedbackIdle}>{children}</TosActionFeedbackProvider></AppPhoneFrame>;
 }
-export function TosVNextAppHeader({app,station,onHome}:{app:TosVNextAppId;station?:string;onHome:()=>void}){
+export function TosVNextAppHeader({app,station,onHome,brandAction}:{app:TosVNextAppId;station?:string;onHome:()=>void;brandAction?:ReactNode}){
  return <header className={header.unifiedHeader} data-tos-app-header={app} data-tos-vnext="app-header"><div className={header.unifiedBrand}>
- <img className={header.unifiedAppIcon} src={appIcon(app)} alt=""/><div><strong>{appIdentity(app).title}</strong><small>{station||"PINO · TEAM OPS"}</small></div></div>
+ <img className={header.unifiedAppIcon} src={appIcon(app)} alt=""/><div><strong>{appIdentity(app).title}</strong><small>{station||"PINO · TEAM OPS"}</small></div>{brandAction}</div>
  <div className={header.unifiedHeaderActions}><button className={header.unifiedHome} type="button" aria-label="Về TOS Home" onClick={onHome}><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button></div></header>;
 }
 export function TosVNextContent({children}:PropsWithChildren){return <div className={styles.content}>{children}</div>}

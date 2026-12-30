@@ -1,5 +1,4 @@
 "use client";
-import ShiftChecks from "./ShiftChecks";
 import {useEffect,useRef,useState} from "react";
 import {loadLive,type Live} from "@/lib/shift-lead-live";
 import type {ShiftLeadEntryProof} from "@/lib/tos-shift-lead-entry";
@@ -7,35 +6,41 @@ import {TosVNextCard,TosVNextHeading,TosVNextButton} from "../tos-ds";
 import css from "./shift-lead-workspace.module.css";
 
 const clock=(v:string)=>new Date(v).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Ho_Chi_Minh"});
-export default function ShiftLeadLive({scope,tab}:{scope:ShiftLeadEntryProof;tab:string}){
- const [data,setData]=useState<Live|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState("");
+export function useShiftLeadLive(scope?:ShiftLeadEntryProof){
+ const [data,setData]=useState<Live|null>(null),[busy,setBusy]=useState(!!scope),[error,setError]=useState("");
  const lock=useRef(false);
  useEffect(()=>{
+  if(!scope)return;
+  const activeScope=scope;
   let active=true;
   const refresh=()=>{
    if(lock.current)return;
    setBusy(true);setData(null);setError("");
-   void loadLive(scope).then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError("Không xác minh được ca đang mở. Kiểm tra kết nối và quyền Trưởng Ca.")}).finally(()=>{if(active)setBusy(false)});
+   void loadLive(activeScope).then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError("Không xác minh được ca đang mở. Kiểm tra kết nối và quyền Trưởng Ca.")}).finally(()=>{if(active)setBusy(false)});
   };
   refresh();
   return ()=>{active=false};
  },[scope]);
  async function refresh(){
-  if(busy||lock.current)return;
+  if(!scope||busy||lock.current)return;
   lock.current=true;setBusy(true);setError("");setData(null);
   try{setData(await loadLive(scope))}
   catch{setError("Không tải được ca. Kiểm tra kết nối và quyền.")}
   finally{setBusy(false);lock.current=false}
  }
+ return {data,busy,error,refresh};
+}
+export default function ShiftLeadLive({scope,tab,state}:{scope:ShiftLeadEntryProof;tab:string;state:ReturnType<typeof useShiftLeadLive>}){
+ const {data,busy,error,refresh}=state;
  const day=data?.reception,classes=data?.classes,board=data?.model,home=tab==="overview";
  const url=(path:string)=>path+"?centerId="+encodeURIComponent(scope.centerId);
  return <>
- <div className={css.top}><TosVNextHeading title={({overview:"Tổng quan ca",classes:"Lớp học",reception:"Tiếp tân",checks:"Checklist",handover:"Bàn giao ca"} as Record<string,string>)[tab]??""} meta={scope.workDate}/><TosVNextButton variant="secondary" onClick={()=>void refresh()}>{busy?"Đang tải…":"Làm mới"}</TosVNextButton></div>
+ <div className={css.top}><TosVNextHeading title={({overview:"Tổng quan ca",classes:"Lớp học",reception:"Tiếp tân",handover:"Bàn giao ca"} as Record<string,string>)[tab]??""} meta={scope.workDate}/><TosVNextButton variant="secondary" onClick={()=>void refresh()}>{busy?"Đang tải…":"Làm mới"}</TosVNextButton></div>
  {error&&<p role="alert">{error}</p>}
- {data&&board&&<>{(home||tab==="checks")&&<ShiftChecks sample={false} live={data} locked={busy||!!data.handoff.receipt}/> }
+ {data&&board&&<>
  {home&&<><div className={css.metrics}>{[["Việc cần xử lý",board.summary.pendingCount],["Đang chặn",board.summary.blockingCount],["Đang có mặt",day?Object.keys(day.activeVisits).length:"—"]].map(([label,n])=><TosVNextCard key={label}><small>{label}</small><h2>{n}</h2></TosVNextCard>)}</div>
  <TosVNextCard><strong>Ghi chú ca từ BO</strong><p className={css.shiftNote}>{data.assignment?data.assignment.note?.trim()||"Không có ghi chú.":"Chưa đọc được phân công ca."}</p></TosVNextCard></>}
- {(home||tab==="checks")&&<TosVNextCard>
+ {home&&<TosVNextCard>
  {data.briefing&&<><strong>Thông tin đầu ca</strong>{data.briefing.items.map(i=><p key={i.key}>{i.critical?"⚠ ":""}{i.label} · {i.value}</p>)}{data.acknowledged?<p>Đã xác nhận đọc</p>:<p>Chưa xác nhận đọc · Chỉ xem trong bản thử.</p>}</>}
  <h3>Việc của tôi</h3>{!board.ownDuties.length&&<p>Không có việc được trả về.</p>}{board.ownDuties.map(d=><div key={d.obligationId} className={css.item}><div><strong>{d.type}</strong><small>{d.dueAt?"Hạn "+clock(d.dueAt):d.sourceDomain}</small></div><span>{d.blocking&&["PENDING","BLOCKED"].includes(d.status)?"Đang chặn · ":""}{d.status}</span></div>)}
  {board.handoff.unavailableSources.map(s=><p key={s}>Chưa tải được {s}</p>)}</TosVNextCard>}

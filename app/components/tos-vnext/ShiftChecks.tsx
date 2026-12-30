@@ -1,10 +1,10 @@
 "use client";
 import {useRef,useState} from "react";
 import type {Live} from "@/lib/shift-lead-live";
-import {TosVNextCard,TosVNextButton,TosVNextHeading} from "../tos-ds";
+import {TosVNextButton,TosVNextHeading} from "../tos-ds";
 import css from "./shift-lead-workspace.module.css";
 
-type Props = {sample:true;locked:boolean} | {sample:false;live:Live;locked:boolean};
+type Props = {sample:true;locked:boolean} | {sample:false;live:Live|null;locked:boolean};
 type Row={name:string;info:string;ok:boolean;details?:string[];manual?:boolean};
 export default function ShiftChecks(props:Props){
  const dialog=useRef<HTMLDialogElement>(null);
@@ -49,13 +49,9 @@ export default function ShiftChecks(props:Props){
   if(closing)setClosed(true);else{setOpened(true);setScenario("pending")}
   setMessage(closing?"Đã xác nhận đóng ca mẫu. Trạm Trưởng checkout sau cùng.":"Đã xác nhận mở ca mẫu.");
  }
- return <TosVNextCard>
-  <div className={css.top}><strong>Checklist Trạm Trưởng</strong>
-   <small>{props.sample?(closed?"Đã đóng ca mẫu":opened?"Đã mở ca mẫu":"Ca mẫu"):"Đối chiếu theo quyền xem"}</small></div>
-  <div className={css.actions}>
-   <TosVNextButton variant="secondary" onClick={()=>show(false)}>{opened?"Xem mở ca":"Mở ca"}</TosVNextButton>
-   <TosVNextButton variant="secondary" onClick={()=>show(true)}>{closed?"Xem đóng ca":"Đóng ca"}</TosVNextButton>
-  </div>
+ const phase=closed?"closed":opened?"close":"open";
+ return <>
+  <TosVNextButton variant={phase==="open"?"primary":"secondary"} className={`${css.headerShiftAction} ${phase==="open"?css.breathing:""}`} data-shift-phase={phase} aria-haspopup="dialog" title={props.sample?undefined:"Đối chiếu: chưa có trạng thái mở/đóng toàn ca từ Core"} onClick={()=>show(phase!=="open")}>{phase==="closed"?"Đã đóng ca":phase==="close"?"Đóng ca":"Mở ca"}</TosVNextButton>
   <dialog ref={dialog} aria-label={title} className={css.checkSheet}>
    <div className={css.top}><TosVNextHeading title={title} meta={rows.filter(r=>final||r.ok).length+"/"+rows.length+" mục đạt"}/>
    <TosVNextButton variant="secondary" onClick={()=>dialog.current?.close()}>Đóng</TosVNextButton></div>
@@ -64,7 +60,7 @@ export default function ShiftChecks(props:Props){
     {props.sample&&!final&&!props.locked&&<label>Dữ liệu mẫu<select value={scenario} onChange={e=>{setScenario(e.target.value);setMessage("")}}>
      <option value="pending">Còn việc cần xử lý</option><option value="ready">Đủ điều kiện hệ thống</option><option value="unknown">Mất kết nối</option>
     </select></label>}
-    {!props.sample&&<p role="status">Danh sách trong ngày chỉ để đối chiếu. Chưa có dữ liệu tổng hợp toàn ca.</p>}
+    {!props.sample&&<><p role="status">Danh sách trong ngày chỉ để đối chiếu. Chưa có dữ liệu tổng hợp và trạng thái mở/đóng toàn ca từ Core.</p><div className={css.reviewPhases} aria-label="Đối chiếu checklist"><TosVNextButton variant={!closing?"primary":"secondary"} aria-pressed={!closing} onClick={()=>{setClosing(false);setMessage("")}}>Xem mở ca</TosVNextButton><TosVNextButton variant={closing?"primary":"secondary"} aria-pressed={closing} onClick={()=>{setClosing(true);setMessage("")}}>Xem đóng ca</TosVNextButton></div></>}
     {message&&<p role="status">{message}</p>}
     {rows.map(r=><section key={r.name} className={css.checkRow}>
      <label><input type="checkbox" checked={final||r.ok} disabled={!r.manual||props.locked||final} onChange={e=>{setUniform(e.target.checked);setMessage("")}}/> <strong>{r.name}</strong></label>
@@ -74,5 +70,5 @@ export default function ShiftChecks(props:Props){
    </div>
    {!final&&<footer><TosVNextButton onClick={confirm}>Xác nhận {closing?"đóng":"mở"} ca</TosVNextButton></footer>}
   </dialog>
- </TosVNextCard>
+ </>
 }
