@@ -43,6 +43,7 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   fs.copyFileSync(new URL("./pap2524-lesson-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2524-lesson-review-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2906-unscheduled-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2906-unscheduled-review-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2917-pathway-review-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2917-pathway-review-guarded-inputs.mjs"));
+  fs.copyFileSync(new URL("./pap944-shift-lead-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap944-shift-lead-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2451-checklist-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2451-checklist-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap2489-checklist-runtime-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap2489-checklist-runtime-guarded-inputs.mjs"));
   fs.copyFileSync(new URL("./pap1431-shift-guarded-inputs.mjs",import.meta.url),path.join(dir,"scripts","pap1431-shift-guarded-inputs.mjs"));
@@ -111,6 +112,11 @@ test("PAP-2451 guarded workflow's actual resolver step preserves Camera, fails c
   for(const key of Object.keys(pathway))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
   const pathRun=run({...combined,...nativeGift,...mission,...pathway});assert.equal(pathRun.status,0,pathRun.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission,...pathway}});fs.unlinkSync(output);
   assert.notEqual(run({...combined,...pathway,PATHWAY_M1_REVIEW_CLASS_ID:""}).status,0);assert.equal(fs.existsSync(output),false);
+  // PAP-944: the actual guarded resolver composes paired Shift Lead inputs with existing fixtures.
+  const shiftLead={TOS_SHIFT_LEAD_WORKSPACE_ADMISSION:"enabled",TOS_SHIFT_LEAD_CORE_VERSION_ID:runtime.TOS_SHIFT_RUNTIME_CORE_VERSION_ID};
+  for(const key of Object.keys(shiftLead))assert.ok(step[1].includes(key+": "+String.fromCharCode(36)+"{{ secrets."+key+" }}"));
+  const allLead=run({...combined,...nativeGift,...mission,...pathway,...shiftLead});assert.equal(allLead.status,0,allLead.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission,...pathway,...shiftLead}});fs.unlinkSync(output);
+  for(const bad of [{TOS_SHIFT_LEAD_WORKSPACE_ADMISSION:"enabled"},{TOS_SHIFT_LEAD_CORE_VERSION_ID:shiftLead.TOS_SHIFT_LEAD_CORE_VERSION_ID},{...shiftLead,TOS_SHIFT_LEAD_CORE_VERSION_ID:"invalid"},{...shiftLead,TOS_SHIFT_LEAD_WORKSPACE_ADMISSION:"true"}]){assert.notEqual(run({...combined,...bad}).status,0);assert.equal(fs.existsSync(output),false);}
   // PAP-2906: the actual guarded workflow retains independent fixtures and exact QA-only scope.
   const qaAdditional={CAMERA_RUNTIME_ADDITIONAL_CENTER_ID:"01a2724a-8c36-7c8f-ad95-d9e3521fff6d"},review={PAP2906_M1_REVIEW_STAGING_ACTIVATE:"1"};
   const allReview=run({...combined,...nativeGift,...mission,...qaAdditional,...review});assert.equal(allReview.status,0,allReview.stderr);assert.deepEqual(readConfig(),{...expected,vars:{...expected.vars,...nativeGift,...mission,...qaAdditional,PAP2906_M1_REVIEW:"enabled"}});fs.unlinkSync(output);

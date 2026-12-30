@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { assertChecklistSupplierVersion, checklistCoreVersion, checklistRuntimeFlag } from './pap2489-checklist-runtime-guarded-inputs.mjs';
 import { assertDualCameraSupplierVersion, additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
 
+import {shiftLeadSupplierPin,assertShiftLeadSupplierVersion} from './pap944-shift-lead-guarded-inputs.mjs';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function decision(config, response, expected = '') {
   const versions = response?.result?.deployments?.[0]?.versions;
@@ -15,16 +16,20 @@ export function decision(config, response, expected = '') {
   const v = config.vars;
   const checklist = v[checklistRuntimeFlag] === 'enabled' ? v[checklistCoreVersion] : live;
   const camera = Object.hasOwn(v, additionalCenterKey) ? v.TOS_SHIFT_RUNTIME_CORE_VERSION_ID : live;
+  let shiftLead;
   try {
+    shiftLead=shiftLeadSupplierPin(config);
     assertChecklistSupplierVersion(config, checklist);
     assertDualCameraSupplierVersion(config, camera);
   } catch { return ['BLOCKED', 'INVALID_BINDINGS']; }
   if (Object.hasOwn(v, additionalCenterKey) && v[checklistRuntimeFlag] === 'enabled' && checklist !== camera)
     return ['BLOCKED', 'CONFLICTING_PINS'];
-  if (checklist !== live || camera !== live)
-    return ['WAITING_CORE', [checklist !== live && 'CHECKLIST', camera !== live && 'DUAL_CAMERA'].filter(Boolean).join('+')];
+  if(shiftLead&&((v[checklistRuntimeFlag]==='enabled'&&shiftLead!==checklist)||(Object.hasOwn(v,additionalCenterKey)&&shiftLead!==camera)))return ['BLOCKED','CONFLICTING_PINS'];
+  if (checklist !== live || camera !== live || (shiftLead&&shiftLead!==live))
+    return ['WAITING_CORE', [checklist !== live && 'CHECKLIST', camera !== live && 'DUAL_CAMERA',shiftLead && shiftLead!==live && 'SHIFT_LEAD'].filter(Boolean).join('+')];
   assertChecklistSupplierVersion(config, live);
   assertDualCameraSupplierVersion(config, live);
+  assertShiftLeadSupplierVersion(config,live);
   return ['READY', 'CORE_VERIFIED'];
 }
 

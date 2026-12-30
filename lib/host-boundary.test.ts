@@ -386,6 +386,34 @@ test("PAP-1035 staging Worker-first Enrollment GET admission is exact, never Pro
  ]) assert.deepEqual(decideHostBoundary(bo,p),{action:"not_found"},p);
 });
 
+test("PAP-3165 BO Bản tin page and proxy: Staging-only exact host/verb fence", () => {
+  const staging = "bo.staging.pinohouse.art", other = ["bo.pinohouse.art", "ho.staging.pinohouse.art", "tos.staging.pinohouse.art"];
+  const page = "/bo/news", list = "/api/bo/news";
+  const id = "01912345-6789-7abc-8def-0123456789ab";
+  const detail = `${list}/${id}`;
+  const respond = `${list}/${id}/blocks/EX-01/responses`;
+  assert.deepEqual(decideHostBoundary(staging, page, "GET"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, page, "HEAD"), { action: "next" });
+  assert.equal(requiresBoStaffPasswordSession(staging, page), true);
+  assert.deepEqual(decideHostBoundary(staging, list, "GET"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, list, "PUT"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, detail, "GET"), { action: "next" });
+  assert.deepEqual(decideHostBoundary(staging, respond, "POST"), { action: "next" });
+  for (const host of other) {
+    for (const [p, m] of [[page, "GET"], [list, "GET"], [list, "PUT"], [detail, "GET"], [respond, "POST"]] as const) {
+      assert.deepEqual(decideHostBoundary(host, p, m), { action: "not_found" }, `${host} ${m} ${p}`);
+    }
+  }
+  for (const m of ["POST", "PATCH", "DELETE"]) {
+    assert.deepEqual(decideHostBoundary(staging, list, m), { action: "not_found" }, `list ${m}`);
+    assert.deepEqual(decideHostBoundary(staging, detail, m), { action: "not_found" }, `detail ${m}`);
+  }
+  assert.deepEqual(decideHostBoundary(staging, respond, "GET"), { action: "not_found" });
+  for (const bad of [`${list}/`, `${list}/not-a-uuid`, `${list}/${id}/blocks/../responses`, `${list}/${id}/blocks/EX-01/extra`, `${list}/${id}/extra`]) {
+    assert.deepEqual(decideHostBoundary(staging, bad, "POST"), { action: "not_found" }, bad);
+  }
+});
+
 test("PAP-1220 Classroom Diary path and Core read facade: BO Staging-only, no HO/Production/write",()=>{
   const staging="bo.staging.pinohouse.art",other=["bo.pinohouse.art","ho.staging.pinohouse.art","tos.staging.pinohouse.art"];
   const page="/bo/classroom-diaries",list="/api/bo/learning/path-diaries";
@@ -592,7 +620,7 @@ test("PAP-2358 exact HO Staging Staff directory GET only",()=>{
 
 test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and session gated", () => {
   const hosts = [TOS_STAGING_HOSTNAME,"pino-team-os-staging.minhtri-van42.workers.dev"];
-  const paths = ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/classroom","/tos/classroom/019d9881-1025-7000-8000-000000000400/2026-11-29/opening"];
+  const paths = ["/tos","/tos/shift","/tos/shift/today","/tos/shift/schedule","/tos/shift/history","/tos/shift/income","/tos/shift-lead","/tos/classroom","/tos/classroom/019d9881-1025-7000-8000-000000000400/2026-11-29/opening"];
   for (const path of paths) {
     for (const host of hosts) {
       for (const method of ["GET","HEAD"]) assert.deepEqual(decideHostBoundary(host,path,method),{action:"next"});
@@ -601,7 +629,7 @@ test("PAP-2450 exact canonical TOS static namespace is Staging GET/HEAD and sess
     }
     for (const host of [TOS_HOSTNAME,BO_HOSTNAME,BO_STAGING_HOSTNAME,HO_STAGING_HOSTNAME,"localhost","unknown.example"]) assert.deepEqual(decideHostBoundary(host,path),{action:"not_found"});
   }
-  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/shift-lead","/tos/classroom/record","/tos/training/certificates"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
+  for (const path of ["/tos/","/tos/unknown","/tos/shift/today/","/tos/shift/%74oday","/tos/shift/today/extra","/tos/classroom/PAYROLL-CAMERA-MOCK-001","/tos/reception/arrivals","/tos/station/tv","/tos/classroom/record","/tos/training/certificates"]) assert.deepEqual(decideHostBoundary(TOS_STAGING_HOSTNAME,path),{action:"not_found"});
 });
 
 test("PAP-2838 retired GLOBAL instance host boundary is fail closed without altering HO catalog or scoped World",()=>{

@@ -69,6 +69,49 @@ function nativePayrollRoutes(root,issues){
  }
  return out;
 }
+/** PAP-3165: exact native BO Bản tin Staging route, authenticated proxy and host fence. */
+function nativeNewsRoute(root, issues) {
+  const route = "/bo/news";
+  if (!read(root, POLICY).includes(JSON.stringify(route))) return false;
+  const files = [
+    "app/bo/news/page.tsx",
+    "app/bo/news/BoNewsClient.tsx",
+    "lib/bo-news-api.ts",
+    "lib/bo-news-handler.ts",
+    "app/api/bo/news/[[...path]]/route.ts",
+    "lib/host-boundary.ts",
+    "lib/host-boundary.test.ts",
+    "app/bo/shell/BoApplicationShell.tsx",
+  ];
+  if (files.some(f => !fs.existsSync(path.join(root, f)))) {
+    issues.push(`${route}: missing exact native Staging route contract`);
+    return false;
+  }
+  const [page, client, api, handler, routeFile, host, hostTest, shell] = files.map(f => read(root, f));
+  const forbidden = /BoModuleFactory|BoWorkforceRoute|defineTddModule|SurfaceWorkspace|BoCenterSelectionProvider/;
+  const valid =
+    page.includes("<BoNewsClient />") &&
+    page.includes("force-dynamic") &&
+    !forbidden.test(page) &&
+    client.includes("useBoCenterSelection") &&
+    client.includes("fetchBoNewsList") &&
+    client.includes("fetchBoNewsDetail") &&
+    client.includes("postBoNewsResponse") &&
+    !forbidden.test(client) &&
+    api.includes("/api/bo/news") &&
+    api.includes('credentials: "same-origin"') &&
+    api.includes('cache: "no-store"') &&
+    handler.includes("teamCredential") &&
+    handler.includes("callBoAccessCoreWithCredential") &&
+    routeFile.includes("handleBoNews") &&
+    host.includes('pathname === "/bo/news"') &&
+    host.includes('pathname === "/api/bo/news"') &&
+    hostTest.includes("PAP-3165 BO Bản tin page and proxy") &&
+    shell.includes("news: newsModule");
+  if (!valid) issues.push(`${route}: invalid exact native Staging route contract`);
+  return valid;
+}
+
 /** PAP-1886: exact read-only Accounts page using shared native BO DSA primitives. */
 function nativeAfterschoolAccountsRoute(root, issues) {
   const base = "app/bo/afterschool-accounts/";
@@ -283,6 +326,7 @@ function canonicalRoutes(root, issues) {
     native.add("/bo/pinoria-avatars");
   }
   for(const route of nativePayrollRoutes(root,issues)){routes.add(route);native.add(route);}
+  if (nativeNewsRoute(root, issues)) { routes.add("/bo/news"); native.add("/bo/news"); }
   if (nativeAfterschoolAccountsRoute(root,issues)) {
     routes.add("/bo/afterschool-accounts");
     native.add("/bo/afterschool-accounts");

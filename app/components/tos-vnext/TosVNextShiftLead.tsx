@@ -7,7 +7,15 @@ import {dutyContextReadModel} from "./core-adapters";
 import {ownShiftLeadDutySummary} from "@/lib/tos-vnext-shift-lead";
 import {TosVNextButton,TosVNextCard,TosVNextHeading,TosVNextStatus} from "../tos-ds";
 import styles from "./tos-vnext.module.css";
-export function TosVNextShiftLead({centerId,workDate}:{centerId:string;workDate:string}){
+import {ShiftLeadWorkspace} from "./ShiftLeadWorkspace";
+import type {ShiftLeadWorkspaceRuntimeModel} from "@/lib/tos-shift-lead-workspace-model";
+/** Exact local M1A fixture is injected only by the server-side development entry. */
+export function TosVNextShiftLead({centerId,workDate,localFixture=false,runtimeModel}:{centerId:string;workDate:string;localFixture?:boolean;runtimeModel?:ShiftLeadWorkspaceRuntimeModel}){
+ if(runtimeModel)return <ShiftLeadWorkspace runtime={runtimeModel}/>;
+ if(localFixture)return <ShiftLeadWorkspace/>;
+ return <LiveDutyBoard centerId={centerId} workDate={workDate}/>;
+}
+function LiveDutyBoard({centerId,workDate}:{centerId:string;workDate:string}){
  const [board,setBoard]=useState<StaffDutyBoard|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");

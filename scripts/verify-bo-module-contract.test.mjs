@@ -29,7 +29,8 @@ function fixture() {
     fs.writeFileSync(path.join(tmp,regFile),registry.slice(0,registrationStart)+"\n"+registry.slice(registrationEnd));
   const nav=fs.readFileSync(path.join(tmp,navFile),"utf8");
   fs.writeFileSync(path.join(tmp,navFile),nav
-    .replace(/items: \[\{ href: "\/bo", label: "Hôm nay" \}[^\r\n]*\],/,'items: [{ href: "/bo", label: "Hôm nay" }],')
+    // PAP-3165: strip newly admitted Bản tin nav alongside other non-baseline Workspace items.
+    .replace(/items: \[(?:\{ href: "\/bo\/news", label: "Bản tin" \},\s*)?\{ href: "\/bo", label: "Hôm nay" \}[^\r\n]*\],/,'items: [{ href: "/bo", label: "Hôm nay" }],')
     .replace(/\s*\{ href: "\/bo\/payroll-periods", label: "Kỳ lương \(Read-only\)" \},/,"")
     .replace(/\s*\{ href: "\/bo\/pinoria-avatars", label: "Pinoria Avatar" \},/,"")
     .replace(/\s*\{ href: "\/bo\/open-studio-passes", label: "Pass Trạm Nghệ Thuật" \},/,"")

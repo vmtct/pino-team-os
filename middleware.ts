@@ -22,6 +22,8 @@ export function middleware(request: NextRequest) {
   // Source assets are served only through the authenticated staging controller.
   if (request.nextUrl.pathname.startsWith("/bo-authority-source/")) return new NextResponse("Not Found", { status: 404 });
   const host = request.headers.get("host") ?? request.nextUrl.hostname;
+  // PAP-2733 isolated synthetic M1A only; never admit a canonical or deployed route.
+  if (process.env.NODE_ENV === "development" && process.env.PAP938_VNEXT_LOCAL_PREVIEW === "true" && host === "127.0.0.1:13147" && request.method === "GET" && request.nextUrl.pathname === "/tos/shift-lead" && request.nextUrl.search === "") return NextResponse.next();
   // PAP-1017: both URL and Host are checked before any generic routing or assets.
   if (targetsHoProductionHost(host) || targetsHoProductionHost(new URL(request.url).host)) {
     let env: HoProductionAdmissionEnv = {};

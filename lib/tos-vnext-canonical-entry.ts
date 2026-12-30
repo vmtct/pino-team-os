@@ -1,7 +1,7 @@
 /** PAP-2450: runtime adapter for Home, Ca Làm and Classroom; syntax is not authorization. */
 import {resolveTosVNextStaticPath,tosVNextTabPath,type TosVNextStaticRoute,type TosVNextStaticPath,resolveTosClassroomOpeningPath,type TosClassroomOpeningRoute,type TosClassroomOpeningPath} from "./tos-vnext-pathnames";
 
-type HomeShiftRoute=Extract<TosVNextStaticRoute,{app:"home"|"shift"|"classroom"}>;
+type HomeShiftRoute=Extract<TosVNextStaticRoute,{app:"home"|"shift"|"classroom"|"shift-lead"}>;
 export type TosShiftTab=Extract<HomeShiftRoute,{app:"shift"}>["tab"];
 
 export type TosVNextHomeShiftEntry={route:HomeShiftRoute|(TosClassroomOpeningRoute&{tab:null});centerId:string|null};
@@ -13,7 +13,8 @@ export function resolveTosVNextHomeShiftEntry(pathname:string,query:Record<strin
  const opening=resolveTosClassroomOpeningPath(pathname);
  if(opening)return typeof center==="string"?{route:{...opening,tab:null},centerId:center}:null;
  const route=resolveTosVNextStaticPath(pathname);
- if(!route||(route.app!=="home"&&route.app!=="shift"&&route.app!=="classroom"))return null;
+ if(!route||(route.app!=="home"&&route.app!=="shift"&&route.app!=="classroom"&&route.app!=="shift-lead"))return null;
+ if(route.app==="shift-lead"&&typeof center!=="string")return null;
  return {route,centerId:center??null};
 }
 export function isTosVNextCenterAuthorized(centerId:string|null,centers:unknown):boolean{
