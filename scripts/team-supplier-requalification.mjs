@@ -16,8 +16,8 @@ import { shiftLeadFlag, shiftLeadPin, shiftLeadSupplierPin } from './pap944-shif
 import {contractEvidence} from './supplier-contracts.mjs';
 const reviewedSource='a873aedd2e708551063373b2f0bb6ca9e4d305ec';
 const emitter={
-  '.github/workflows/candidate-staging-deploy.yml':'d2b303b9deda9c6b484e7a3d4b24a85f592d1490',
-  'scripts/emit-supplier-contracts.mjs':'08e43689f24db9b171a4e0d6196b4b0438947b96',
+  '.github/workflows/candidate-staging-deploy.yml':'a9f203365a4b9ffeca4c4767eb6ca6ed14bc9078',
+  'scripts/emit-supplier-contracts.mjs':'733a291484428b7a7259081c2e417353164d5dc6',
   'scripts/supplier-contracts.mjs':'0f77bde8ffcf7e238d6327666648acf3a1199c60',
   'scripts/supplier-contracts.node-test.mjs':'61396eb1a9d9cd300e5034b1785f146c8a40823e'
 };
