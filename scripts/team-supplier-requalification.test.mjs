@@ -12,7 +12,7 @@ const cd={...common,id:2,event:'workflow_run',path:'.github/workflows/candidate-
 const ci={...common,id:1,event:'push',path:'.github/workflows/ci.yml',updated_at:'2026-01-01T01:00:00Z'};
 const jobs=['Core governance, migrations and typecheck','Fast feedback (lint, typecheck, reviewer boundary)',...Array.from({length:4},(_,i)=>'Core Vitest shard '+(i+1)+'/4'),'validate'].map(name=>({name,conclusion:'success'}));
 const receipt={kind:'CORE_STAGING_CD_PASS',sourceSha:B,runId:'2',activeVersionId:b,trafficPercent:100,productionMutation:false};
-const evidence={version:async id=>id===a?version(a,A,'1'):version(b,B,'2'),compare:async()=>({status:'ahead',merge_base_commit:{sha:A}}),tree:async s=>({...tree,tree:[...tree.tree,{path:'src/modules/pinoria/ads.ts',type:'blob',sha:s}]}),run:async()=>cd,receipt:async()=>receipt,ci:async()=>ci,jobs:async()=>jobs};
+const evidence={version:async id=>id===a?version(a,A,'1'):version(b,B,'2'),compare:async()=>({status:'ahead',merge_base_commit:{sha:A}}),tree:async s=>({...tree,tree:[...tree.tree,{path:'src/modules/pinoria/application/house-ad-store.ts',type:'blob',sha:s}]}),run:async()=>cd,receipt:async()=>receipt,ci:async()=>ci,jobs:async()=>jobs};
 test('unrelated Core change requalifies both generated pins without mutating input or flags',async()=>{
  const result=await qualify(config,live(),'',evidence);
  assert.deepEqual(result,{...config,vars:{...config.vars,CHECKLIST_M3_CORE_VERSION_ID:b,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:b}});
@@ -226,8 +226,18 @@ test('PAP-944 admits a current Shift Lead pin only after independent legacy supp
  assert.equal(out.vars.TOS_SHIFT_RUNTIME_CORE_VERSION_ID,b);
  assert.equal(out.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,b);
  assert.equal(c.vars.CHECKLIST_M3_CORE_VERSION_ID,a);
+ const stale={...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}};
+ const rotated=await qualify(stale,live(),b,evidence);
+ assert.equal(rotated.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,b);
+ assert.equal(stale.vars.TOS_SHIFT_LEAD_CORE_VERSION_ID,a);
+ const only={...stale,vars:{...rotated.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}};
+ assert.deepEqual(await qualify(only,live(),b,evidence),rotated);
+ for(const change of [
+   {tree:async s=>({...tree,tree:[...tree.tree,{path:'src/workforce.ts',type:'blob',sha:s}]})},
+   {jobs:async()=>jobs.slice(1)}, {compare:async()=>({status:'behind'})},
+   {receipt:async()=>({...receipt,trafficPercent:99})}
+ ])await assert.rejects(qualify(only,live(),b,{...evidence,...change}));
  for(const invalid of [
-  {...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:a}},
   {...c,vars:{...c.vars,TOS_SHIFT_RUNTIME_CORE_VERSION_ID:'c'+a.slice(1)}},
   {...c,vars:{...c.vars,TOS_SHIFT_LEAD_CORE_VERSION_ID:'c'+a.slice(1)}},
   {...c,keep_vars:true},
