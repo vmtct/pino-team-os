@@ -1,0 +1,56 @@
+.pageRoot {
+  width: 100%;
+  max-width: 1320px;
+  min-width: 0;
+}
+
+.toolbarRow {
+  display: flex;
+  gap: 12px;
+}
+
+.gdocWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.gdocRow {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 32px;
+  gap: 10px;
+}
+
+.propRow {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.evidenceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1120px) {
+  .gdocWrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .propRow {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .evidenceGrid {
+    grid-template-columns: 1fr;
+  }
+  .gdocRow {
+    grid-template-columns: 38px minmax(0, 1fr) 28px;
+    gap: 8px;
+  }
+}

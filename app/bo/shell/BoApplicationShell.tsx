@@ -33,7 +33,8 @@ const productionSource: BoWorkspaceSource = {
 
 // These existing admitted direct pages have their own content adapters. Register
 // presentation destinations only; never call those adapters from the outer shell.
-const directModules = {
+const newsModule = { label: "Bản tin", group: "Workspace", fields: [] };
+const otherDirectModules = {
   enrollments: { label: "Lịch học", group: "SCHOOL", fields: [] },
   "pinoria-wish-events": { label: "Wish Events", group: "Pinoria", fields: [] },
   "opening-evidence": { label: "Mở lớp & ca", group: "SCHOOL", fields: [] },
@@ -43,9 +44,13 @@ const directModules = {
   "payroll-daily": { label: "Bảng lương ngày", group: "WORKFORCE", fields: [] },
   "payroll-exceptions": { label: "Ngoại lệ & thêm giờ", group: "WORKFORCE", fields: [] },
 };
+const directModules = {
+  news: newsModule,
+  ...otherDirectModules,
+};
 const stagingSource: BoWorkspaceSource = {
   ...unifiedBoWorkspaceSource,
-  modules: { ...unifiedBoWorkspaceSource.modules, ...directModules },
+  modules: { news: newsModule, ...unifiedBoWorkspaceSource.modules, ...otherDirectModules },
   routeForModule: key => Object.hasOwn(directModules, key) ? "/bo/" + key : unifiedBoWorkspaceSource.routeForModule!(key),
 };
 
@@ -149,6 +154,8 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   const productionKey = destinationKey(productionDestination?.href ?? "/bo");
   const stagingKey = pathname === "/bo" || pathname === "/bo/"
     ? query.get("module") ?? "students"
+    : pathname === "/bo/news" || pathname.startsWith("/bo/news/")
+    ? "news"
     : pathname==="/bo/running-classes"?"classes":pathname==="/bo/workforce/staffs"?"staffs":nativePayrollModule(pathname) ?? openingEvidenceBoModule(pathname) ?? pathname.slice("/bo/".length);
   return <BoStagingPresentation.Provider value={staging}><BoRegistrationWorkspace shellOnly currentUser={currentUser}
     moduleKey={staging ? stagingKey : productionKey}
