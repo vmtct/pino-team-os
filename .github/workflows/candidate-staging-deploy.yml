@@ -1,5 +1,9 @@
 name: Team Staging CD (Guarded)
 on:
+  workflow_run:
+    workflows: ['PR Validation']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '0,30 0-9,14-23 * * *'
   workflow_dispatch:
@@ -23,11 +27,11 @@ permissions:
   actions: read
   pull-requests: read
 concurrency:
-  group: pino-team-staging-worker-mutation
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_sha == github.sha))) && 'pino-team-staging-worker-mutation' || github.run_id }}
   cancel-in-progress: false
 jobs:
   batch:
-    if: github.event_name == 'schedule' && github.repository == 'vmtct/pino-team-os' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_sha == github.sha)) && github.repository == 'vmtct/pino-team-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -38,6 +42,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          hour=$(date -u +%H)
+          if (( 10#$hour >= 10 && 10#$hour < 14 )); then exit 0; fi
           api="repos/$GITHUB_REPOSITORY/actions"
           ci="$(gh api "$api/workflows/pr-validation.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&per_page=20")"
           jq -e '[.workflow_runs[]] | max_by(.id) | .status=="completed" and .conclusion=="success"' <<<"$ci" >/dev/null || exit 0
@@ -56,7 +62,7 @@ jobs:
       always() && !cancelled() &&
       github.repository == 'vmtct/pino-team-os' &&
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'schedule' && needs.batch.result == 'success' && needs.batch.outputs.ready == 'true') ||
+      ((needs.batch.result == 'success' && needs.batch.outputs.ready == 'true') ||
        (github.event_name == 'workflow_dispatch' && github.actor == 'vmtct' && github.triggering_actor == 'vmtct'))
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -89,7 +95,7 @@ jobs:
           VALIDATION_RUN: ${{ inputs.validation_run_id }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             ci="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pr-validation.yml/runs?head_sha=$SHA&branch=main&event=push&per_page=20")"
             VALIDATION_RUN="$(jq -er --arg sha "$SHA" '[.workflow_runs[] | select(.head_sha==$sha and .head_branch=="main" and .event=="push")] | sort_by(.id) | last | select(.status=="completed" and .conclusion=="success") | .id' <<<"$ci")"
           fi
@@ -203,7 +209,7 @@ jobs:
       - name: Verify Team supplier admission policy
         run: node --test scripts/team-supplier-preflight.test.mjs scripts/team-supplier-requalification.test.mjs
       - name: Pin exact successful Core supplier for scheduled Team CD
-        if: github.event_name == 'schedule'
+        if: github.event_name != 'workflow_dispatch'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GH_TOKEN: ${{ secrets.PINO_CORE_RELEASE_READ_TOKEN }}

@@ -21,9 +21,11 @@ test('scheduled catch-up and stale schedule hold',()=>{
  assert.throws(()=>admit({...s,runAttempt:2}));
  assert.throws(()=>admit({...s,event:'push'}));
 });
-test('ordinary automatic main CI is not a Team per-merge trigger',()=>{
+test('main CI admits only outside blackout',()=>{
  const p={...s,event:'workflow_run'};
- assert.throws(()=>admit(p));
+ assert.equal(admit(p),'main-ci');
+ for(const hour of [10,11,12,13])assert.throws(()=>admit({...p,now:new Date(Date.UTC(2026,11,30,hour))}));
+ assert.throws(()=>admit({...p,runAttempt:2}));
 });
 test('manual requires original and triggering Founder, even inside blackout',()=>{
  const m={...s,event:'workflow_dispatch',actor:'vmtct',triggeringActor:'vmtct',now:new Date('2026-12-28T11:00:00Z')};
@@ -34,7 +36,8 @@ test('workflow trigger and timing guard before first mutation',()=>{
  const y=readFileSync('.github/workflows/candidate-staging-deploy.yml','utf8');
  assert.ok(y.includes("cron: '0,30 0-9,14-23 * * *'"));
  assert.match(y,/workflow_dispatch:/);
- assert.doesNotMatch(y,/^  workflow_run:/m);
+ assert.match(y,/^  workflow_run:/m);
+ for(const gate of ["workflows: ['PR Validation']", "workflow_run.event == 'push'", "workflow_run.conclusion == 'success'", "workflow_run.head_sha == github.sha", "workflow_run.head_repository.full_name == github.repository"]) assert.ok(y.includes(gate));
  assert.ok(y.includes("github.actor == 'vmtct'"));
  assert.ok(y.includes("github.triggering_actor == 'vmtct'"));
  const checks=[...y.matchAll(/node scripts\/nightly-staging-admission\.mjs/g)].map(m=>m.index);
