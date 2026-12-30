@@ -29,13 +29,38 @@ jobs:
           node-version: '24'
       - run: node --test qa/service/*.test.mjs
 
-  offline-after-cd:
+  classify-cd:
     if: >-
       github.event_name == 'workflow_run' &&
       github.repository == 'vmtct/pino-team-os' &&
       github.event.workflow_run.head_repository.full_name == 'vmtct/pino-team-os' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      deployed: ${{ steps.check.outputs.deployed }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CD_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$CD_RUN" =~ ^[0-9]+$ ]]
+          jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CD_RUN/jobs?filter=latest&per_page=100")"
+          status="$(jq -er 'select(.total_count==(.jobs|length)) | [.jobs[]|select(.name=="deploy")] | select(length==1) | .[0].conclusion' <<<"$jobs")"
+          if [[ "$status" == skipped ]]; then
+            jq -e '[.jobs[]|select(.name=="batch")|.conclusion]==["success"]' <<<"$jobs" >/dev/null
+            echo "AUTO_REGRESSION: SKIPPED (batch only)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$status" == success ]]
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+  offline-after-cd:
+    needs: classify-cd
+    if: needs.classify-cd.outputs.deployed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
