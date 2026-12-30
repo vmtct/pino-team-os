@@ -77,3 +77,53 @@ test("PAP-3162 notes are scoped to the active assignment and center; preserve Un
  assert.equal(assignmentManagerNote({...a,note:"Đ".repeat(500)},"center-a"),"Đ".repeat(500));
  assert.equal(assignmentManagerNote({...a,note:"Đã sửa"},"center-a"),"Đã sửa");
 });
+
+import {formatDurationMinutesVi,formatVnTime,formatVnWorkDate,monthToDateHoursSummary,buildHoursSessionCard} from "./tos-vnext-shift-view-model";
+test("PAP-3179 formats VN times and 3g 30p durations; distinguishes scheduled, raw/adjusted, and payable windows",()=>{
+ assert.equal(formatDurationMinutesVi(180),"3g 00p");
+ assert.equal(formatDurationMinutesVi(210),"3g 30p");
+ assert.equal(formatDurationMinutesVi(45),"0g 45p");
+ assert.equal(formatDurationMinutesVi(null),"—");
+ assert.equal(formatVnTime("2026-12-17T11:10:53.384Z"),"18:10");
+ assert.equal(formatVnWorkDate("2026-12-17"),"T5, 17/12");
+
+ const rounded:TimekeepingSession={
+  id:"s1",centerId:"c1",assignmentId:"a1",workDate:"2026-12-17",status:"CLOSED",
+  checkInAt:"2026-12-17T10:34:00.000Z",checkOutAt:"2026-12-17T13:52:00.000Z",
+  effective:{checkInAt:"2026-12-17T10:34:00.000Z",checkOutAt:"2026-12-17T13:52:00.000Z",durationSeconds:11880},
+  corrected:false,
+  assignmentSummary:{displayLabel:"Ca Tối",startLocalTime:"17:30",endLocalTime:"21:00",coverageMode:"FULL_SHIFT",roleLabels:["Giáo viên"]},
+  payroll:{status:"READY",payableStartAt:"2026-12-17T10:45:00.000Z",payableEndAt:"2026-12-17T13:45:00.000Z",payableMinutes:180,adjustmentNote:"Vào trễ 4p → tính từ 17:45 · Ra sớm 8p → tính đến 20:45"},
+ };
+ const adjusted:TimekeepingSession={
+  id:"s2",centerId:"c1",assignmentId:"a2",workDate:"2026-12-16",status:"CLOSED",
+  checkInAt:"2026-12-16T01:12:00.000Z",checkOutAt:"2026-12-16T04:55:00.000Z",
+  effective:{checkInAt:"2026-12-16T01:00:00.000Z",checkOutAt:"2026-12-16T05:00:00.000Z",durationSeconds:14400},
+  corrected:true,
+  assignmentSummary:{displayLabel:"Ca Sáng",startLocalTime:"08:00",endLocalTime:"12:00",coverageMode:"FULL_SHIFT",roleLabels:["Tiếp tân"]},
+  payroll:{status:"READY",payableStartAt:"2026-12-16T01:00:00.000Z",payableEndAt:"2026-12-16T05:00:00.000Z",payableMinutes:240,adjustmentNote:null},
+ };
+ const card1=buildHoursSessionCard(rounded,[]);
+ assert.equal(card1.dateLabel,"T5, 17/12");
+ assert.equal(card1.scheduledRange,"17:30 – 21:00");
+ assert.equal(card1.effectiveClockRange,"17:34 – 20:52");
+ assert.equal(card1.payableRange,"17:45 – 20:45");
+ assert.equal(card1.payableMinutes,180);
+ assert.equal(card1.rawClockRange,null);
+ assert.equal(card1.showActualDiff,true);
+ assert.equal(card1.adjustmentNote,"Vào trễ 4p → tính từ 17:45 · Ra sớm 8p → tính đến 20:45");
+
+ const card2=buildHoursSessionCard(adjusted,[]);
+ assert.equal(card2.effectiveClockRange,"08:00 – 12:00");
+ assert.equal(card2.rawClockRange,"08:12 – 11:55");
+ assert.equal(card2.showActualDiff,false);
+ assert.equal(card2.adjustmentNote,null);
+
+ const summary=monthToDateHoursSummary([rounded,adjusted],"2026-12-17");
+ assert.equal(summary.payableMinutes,420);
+ assert.equal(summary.actualMinutes,438);
+ assert.equal(summary.readyCount,2);
+ assert.equal(summary.openCount,0);
+ assert.equal(summary.pendingCount,0);
+ assert.equal(summary.hasPayableGap,false);
+});

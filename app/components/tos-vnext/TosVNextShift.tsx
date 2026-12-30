@@ -15,7 +15,7 @@ import {shiftActionGate} from "@/lib/tos-action-intent";
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,effectiveHistorySeconds,formatHistoryHours,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthToDateHoursSummary,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import {UnscheduledCheckInSheet} from "./UnscheduledCheckInSheet";
 import styles from "./shift.module.css";
@@ -111,6 +111,8 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
  const latest=currentIncomePeriod(data.income?.data,localDate);
  const paidMinutes=data.income?.data[0]?.paidMinutes;
  const monthHistory=monthToDateHistory(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
+ const hoursSummary=monthToDateHoursSummary(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
+ const hoursStatusMeta=[hoursSummary.readyCount?`${hoursSummary.readyCount} ca đã chốt`:null,hoursSummary.openCount?`${hoursSummary.openCount} đang mở`:null,hoursSummary.pendingCount?`${hoursSummary.pendingCount} chờ đối soát`:null].filter(Boolean).join(" · ")||"Từ đầu tháng đến nay";
  function closeSheet(){if(!cameraLocked){setSheet(null);setCheckoutSession(null);setCheckinScope(null);if(checkinScope||checkoutSession)onInteractionChange?.(false)}}
  function finishMockClock(phase:"CHECK_IN"|"CHECK_OUT",outcome:ReviewCameraOutcome){
   if(!localCameraReview)return;
@@ -190,11 +192,42 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
     </AppCard><AppCard className={styles.card}><h3>Quy trình đăng ký</h3><p>Nhân viên đăng ký thời gian có thể làm. Vai trò trong ca do quản lý phân công sau.</p></AppCard>
    </>}
    {tab==="hours"&&<>
-    <div className={styles.intro}><span>GIỜ CÔNG</span><h2>Lịch sử chấm công</h2><p>Từ đầu tháng đến hiện tại · {monthHistory.seconds===null?"Chưa đủ dữ liệu tổng giờ công":formatHistoryHours(monthHistory.seconds)}</p></div>
+    <div className={styles.intro}><span>GIỜ CÔNG</span><h2>Lịch sử chấm công</h2><p>Đối chiếu ca phân công, giờ chấm công và giờ tính công đầu–đuôi theo giờ Việt Nam.</p></div>
+    <div className={styles.stats} aria-label="Tổng hợp giờ công tháng này">
+     <article><span>Tổng giờ tính công</span><strong>{formatDurationMinutesVi(hoursSummary.payableMinutes)}</strong><small className={styles.hoursSummarySub}>{hoursSummary.payableMinutes===null&&hoursSummary.rows&&hoursSummary.rows.length>0?"Chờ đồng bộ từ Core":hoursStatusMeta}</small></article>
+     <article><span>Thực tế chấm công</span><strong>{formatDurationMinutesVi(hoursSummary.actualMinutes)}</strong><small className={styles.hoursSummarySub}>Theo giờ check-in/out</small></article>
+    </div>
     <AppCard className={styles.card}><h3>Ca gần đây</h3>{data.warnings.history&&<p role="alert">{data.warnings.history}</p>}
-     {monthHistory.rows?.map(row=><div key={row.id}><div className={styles.history}><div><strong>{row.workDate}</strong><p>{row.effective?.checkInAt??row.checkInAt} – {row.effective?.checkOutAt??row.checkOutAt??"Chưa check-out"}</p></div><span className={styles.smallStatus}>{row.status==="OPEN"?"Đang trong ca":formatHistoryHours(effectiveHistorySeconds(row))}{row.corrected?" · Đã điều chỉnh":""}{localCameraReview&&row.id===mockSession?.id&&row.assignmentId===null?<><br/>Ngoài lịch · Chờ đối soát</>:null}</span></div>{historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton>}</div>)}
+     {hoursSummary.rows&&hoursSummary.rows.length>0&&<div className={styles.hoursList}>{hoursSummary.rows.map(row=>{
+      const card=buildHoursSessionCard(row,data.assignments);
+      return <article key={row.id} className={styles.hoursCard} aria-label={`${card.dateLabel} · ${card.shiftLabel}`}>
+       <div className={styles.hoursCardHead}>
+        <div className={styles.hoursTitleWrap}>
+         <strong className={styles.hoursTitle}>{card.dateLabel} · {card.shiftLabel}</strong>
+         {(card.roleLabel||card.coverageLabel||row.corrected)&&<div className={styles.hoursTags}>
+          {card.roleLabel&&<span>{card.roleLabel}</span>}
+          {card.coverageLabel&&<span className={styles.hoursTag}>{card.coverageLabel}</span>}
+          {row.corrected&&<span className={`${styles.hoursTag} ${styles.hoursTagAdjusted}`}>Đã điều chỉnh</span>}
+         </div>}
+        </div>
+        {card.payableMinutes!==null?<span className={styles.hoursHeadline} aria-label={`Thời lượng tính công ${formatDurationMinutesVi(card.payableMinutes)}`}>{formatDurationMinutesVi(card.payableMinutes)}</span>:<span className={styles.hoursHeadlineMuted}>{card.payableStatusLabel}</span>}
+       </div>
+       <dl className={styles.hoursGrid}>
+        <dt>Phân công</dt>
+        <dd>{card.scheduledRange??"Ngoài lịch phân công"}</dd>
+        <dt>{row.corrected?"Sau điều chỉnh":"Chấm công"}</dt>
+        <dd>{card.effectiveClockRange}{card.rawClockRange&&<span className={styles.hoursSubLine}>Chấm gốc: {card.rawClockRange}</span>}</dd>
+        <dt>Tính công</dt>
+        <dd className={card.payableRange?styles.hoursPayable:undefined}>{card.payableRange??(card.payableStatus==="UNAVAILABLE"?"Chờ đồng bộ từ Core":card.payableStatusLabel)}</dd>
+        <dt>Thời lượng tính</dt>
+        <dd>{card.payableMinutes!==null?<><strong className={styles.hoursPayable}>{formatDurationMinutesVi(card.payableMinutes)}</strong>{card.showActualDiff&&card.actualMinutes!==null?<span className={styles.hoursSubLine}>Thực tế: {formatDurationMinutesVi(card.actualMinutes)}</span>:null}</>:"—"}</dd>
+       </dl>
+       {card.adjustmentNote&&<p className={styles.hoursExplain}>{card.adjustmentNote}</p>}
+       {historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<div className={styles.hoursCardActions}><AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton></div>}
+      </article>;
+     })}</div>}
      {historyRecovery&&<section aria-label={"Bằng chứng Check-out "+historyRecovery.workDate}><TosShiftCameraRecovery key={historyRecovery.id+":CHECK_OUT"} session={historyRecovery} phase="CHECK_OUT" onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?historyRecovery:null);setCameraLocked(locked)}}/></section>}
-     {monthHistory.rows?.length===0&&<p>Chưa có phiên chấm công trong khoảng này.</p>}
+     {hoursSummary.rows?.length===0&&<p>Chưa có phiên chấm công trong khoảng này.</p>}
     </AppCard><AppCard className={styles.card}><h3>Có sai lệch giờ công?</h3><button type="button" className={styles.secondary} onClick={()=>setSheet("adjust")}>Yêu cầu điều chỉnh</button></AppCard>
    </>}
    {tab==="pay"&&<>
