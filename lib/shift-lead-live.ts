@@ -8,7 +8,7 @@ export async function verifyDuty(s:ShiftLeadEntryProof){
  const {centerId,sessionId,workDate}=s;
  const [{data:a},{data:t},{data:h}]=await Promise.all([api.context(),api.currentTimekeeping(centerId),api.leaderHandoff({centerId,sessionId,workDate})]);
  if(a.founderMode!==false||a.userId!==s.userId||a.staffMemberId!==s.staffMemberId||!a.centers.some(c=>c.id===centerId)||
- !t||t.id!==sessionId||t.assignmentId!==s.assignmentId||t.centerId!==centerId||t.workDate!==workDate||t.status!=="OPEN"||
+ !t||!("staffMemberId" in t)||t.staffMemberId!==s.staffMemberId||t.id!==sessionId||t.assignmentId!==s.assignmentId||t.centerId!==centerId||t.workDate!==workDate||t.status!=="OPEN"||
  !h.eligible||(h.receipt&&h.receipt.sessionId!==sessionId))throw Error("SCOPE");
  return h;
 }

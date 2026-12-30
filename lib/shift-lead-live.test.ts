@@ -43,3 +43,12 @@ test("handoff refuses duplicate, short note and blocked duty; briefing and valid
  assert.deepEqual(f.calls,["duty/briefing/acknowledge","duty/leader-handoff"]);
  }finally{f.close()}
 });
+
+test("changed staff on an otherwise matching session prevents both writes",async()=>{
+ const f=fixture();try{
+  const live=await loadLive(scope);f.current.staffMemberId="other";
+  await assert.rejects(submitDuty(live,"ack",""),/SCOPE/);
+  await assert.rejects(submitDuty(live,"handoff","Ghi chú"),/SCOPE/);
+  assert.deepEqual(f.calls,[]);
+ }finally{f.close()}
+});
