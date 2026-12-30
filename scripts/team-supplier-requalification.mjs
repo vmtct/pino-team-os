@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { decision } from './team-supplier-preflight.mjs';
 import { assertReviewedProtectedTree } from './team-reviewed-protected-drift.mjs';
-import { isReviewedRecovery, assertReviewedRecoveryBindings, assertReviewedRecoveryTree } from './team-reviewed-recovery.mjs';
+import { reviewedRecoveryKind, assertReviewedRecoveryBindings, assertReviewedRecoveryTree } from './team-reviewed-recovery.mjs';
 import { checklistRuntimeFlag, checklistCoreVersion } from './pap2489-checklist-runtime-guarded-inputs.mjs';
 import { additionalCenterKey } from './pap1431-shift-guarded-inputs.mjs';
 import { shiftLeadFlag, shiftLeadPin, shiftLeadSupplierPin } from './pap944-shift-lead-guarded-inputs.mjs';
@@ -80,13 +80,13 @@ export async function qualify(config, deployment, expected, evidence) {
   const [baseline, current] = await Promise.all([evidence.version(anchors[0]), evidence.version(live)]);
   const old = provenance(baseline, anchors[0]), now = provenance(current, live);
   assert(old.source !== now.source, 'Same-source version drift requires explicit review');
-  const recovery = isReviewedRecovery(anchors[0], live, old, now);
+  const recovery = reviewedRecoveryKind(anchors[0], live, old, now);
   if (recovery) assertReviewedRecoveryBindings(bindings(baseline),bindings(current));
   else assert.deepEqual(bindings(current), bindings(baseline), 'Core binding drift requires explicit review');
   const ancestry = await evidence.compare(old.source, now.source);
   assert(ancestry?.status === 'ahead' && ancestry?.merge_base_commit?.sha === old.source, 'Core candidate is not a descendant of approved anchor');
   const [oldTree,newTree,cd] = await Promise.all([evidence.tree(old.source), evidence.tree(now.source), evidence.run(now.run)]);
-  if (recovery) assertReviewedRecoveryTree(protectedTree(oldTree),protectedTree(newTree));
+  if (recovery) assertReviewedRecoveryTree(protectedTree(oldTree),protectedTree(newTree),recovery);
   else assertReviewedProtectedTree(protectedTree(oldTree), protectedTree(newTree));
   checkRun(cd,'.github/workflows/candidate-staging-deploy.yml',now.source,['workflow_run','workflow_dispatch','schedule']);
   assert(String(cd.id) === now.run, 'Core CD run identity mismatch');
@@ -150,7 +150,18 @@ async function main() {
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   try { await main(); } catch(e) {
     // No API response, binding values or credential material in logs.
-    console.error('CORE_SUPPLIER_REQUALIFICATION_BLOCKED:',e.code==='ERR_ASSERTION'?'proof or compatibility check failed': 'supplier evidence unavailable');
+    const safeReasons = new Set(['Core admission is not eligible for requalification','No unique approved Core anchor',
+      'Core version metadata mismatch','Core version provenance missing','Same-source version drift requires explicit review',
+      'Core is not Staging','Core bindings unavailable or ambiguous','Core binding drift requires explicit review',
+      'Reviewed recovery requires exactly one known binding addition','Reviewed recovery binding identity mismatch','Unreviewed Core binding drift',
+      'Core candidate is not a descendant of approved anchor','Core tree incomplete','Required Core protected tests absent',
+      'Unreviewed Core protected tree drift','Reviewed recovery protected blob mismatch','Core protected contract/test drift requires explicit review',
+      'Core workflow evidence mismatch','Core CD run identity mismatch','Core CD receipt mismatch','Exact Core CI run absent or ambiguous',
+      'Core CI must precede successful CD','Core full CI jobs not successful','Core CI jobs incomplete',
+      'Cloudflare read credential missing','Core release read credential missing']);
+    const reason = safeReasons.has(e.message) ? e.message : /^Supplier read failed: HTTP [0-9]{3}$/.test(e.message) ? e.message :
+      e.code==='ERR_ASSERTION'?'proof or compatibility check failed':'supplier evidence unavailable';
+    console.error('CORE_SUPPLIER_REQUALIFICATION_BLOCKED:',reason);
     process.exitCode=1;
   }
 }
