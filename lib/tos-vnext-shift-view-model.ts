@@ -14,6 +14,108 @@ export function monthToDateHistory(rows:TimekeepingSession[]|null,localDate:stri
 export function formatHistoryHours(seconds:number|null){
  return seconds===null?"—":new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2}).format(seconds/3600)+" giờ";
 }
+/** PAP-3179: duration format `3g 30p` aligned with 15-minute payroll rounding steps. */
+export function formatDurationMinutesVi(minutes:number|null|undefined):string{
+ if(typeof minutes!=="number"||!Number.isFinite(minutes)||minutes<0)return "—";
+ const total=Math.round(minutes);
+ const h=Math.floor(total/60),m=total%60;
+ return `${h}g ${String(m).padStart(2,"0")}p`;
+}
+const vnClockFormatter=new Intl.DateTimeFormat("vi-VN",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Ho_Chi_Minh"});
+const vnWeekdayLabels=["CN","T2","T3","T4","T5","T6","T7"] as const;
+export function formatVnTime(iso:string|null|undefined):string|null{
+ if(!iso)return null;
+ const ms=Date.parse(iso);
+ if(!Number.isFinite(ms))return null;
+ const parts=vnClockFormatter.formatToParts(new Date(ms));
+ const hour=parts.find(p=>p.type==="hour")?.value,minute=parts.find(p=>p.type==="minute")?.value;
+ return hour&&minute?`${hour==="24"?"00":hour}:${minute}`:null;
+}
+export function formatVnWorkDate(workDate:string):string{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(workDate))return workDate;
+ const d=new Date(workDate+"T12:00:00Z");
+ if(!Number.isFinite(d.getTime()))return workDate;
+ return `${vnWeekdayLabels[d.getUTCDay()]}, ${workDate.slice(8,10)}/${workDate.slice(5,7)}`;
+}
+const coverageLabels={FULL_SHIFT:null,CLASSROOM_TIME:"Theo giờ lớp",CUSTOM_RANGE:"Khung tùy chỉnh"} as const;
+const payableStatusLabels={
+ READY:"Đã chốt tính công",
+ OPEN:"Đang trong ca",
+ PENDING_RECONCILIATION:"Chờ đối soát",
+ UNSCHEDULED:"Ngoài lịch",
+ OUTSIDE_SHIFT_WINDOW:"Ngoài khung ca",
+ UNAVAILABLE:"Chờ đồng bộ",
+} as const;
+export function monthToDateHoursSummary(rows:TimekeepingSession[]|null,localDate:string){
+ const base=monthToDateHistory(rows,localDate);
+ if(base.rows===null)return {rows:null,actualMinutes:null,payableMinutes:null,readyCount:0,openCount:0,pendingCount:0,hasPayableGap:false};
+ let actualSum=0,hasActualGap=false,payableSum=0,readyCount=0,openCount=0,pendingCount=0,hasPayableGap=false;
+ for(const row of base.rows){
+  const secs=effectiveHistorySeconds(row);
+  if(secs===null)hasActualGap=true;else actualSum+=secs/60;
+  if(row.status==="OPEN"){openCount++;hasPayableGap=true;continue}
+  const p=row.payroll;
+  if(p?.status==="READY"&&typeof p.payableMinutes==="number"&&Number.isFinite(p.payableMinutes)&&p.payableMinutes>=0){
+   readyCount++;payableSum+=p.payableMinutes;
+  }else if(p?.status==="PENDING_RECONCILIATION"||p?.status==="UNSCHEDULED"||p?.status==="OUTSIDE_SHIFT_WINDOW"){
+   pendingCount++;hasPayableGap=true;
+  }else{
+   hasPayableGap=true;
+  }
+ }
+ return {
+  rows:base.rows,
+  actualMinutes:hasActualGap&&base.rows.length>0&&actualSum===0?null:Math.round(actualSum),
+  payableMinutes:readyCount>0||(!hasPayableGap&&base.rows.length===0)?Math.round(payableSum):null,
+  readyCount,
+  openCount,
+  pendingCount,
+  hasPayableGap,
+ };
+}
+export function buildHoursSessionCard(row:TimekeepingSession,assignments:readonly Assignment[]){
+ const matched=row.assignmentId?assignments.find(a=>a.id===row.assignmentId):undefined;
+ const summary=row.assignmentSummary??null;
+ const isUnscheduled=!row.assignmentId||row.payroll?.status==="UNSCHEDULED";
+ const shiftLabel=summary?.displayLabel??matched?.shift?.displayLabel??(isUnscheduled?"Ngoài lịch phân công":"Ca làm");
+ const roleLabel=summary?.roleLabels?.length?summary.roleLabels.join(" · "):matched?shiftRoleLabel(matched):null;
+ const coverageMode=summary?.coverageMode??matched?.coverageMode??"FULL_SHIFT";
+ const coverageLabel=coverageLabels[coverageMode];
+ const clockShort=(value:string|null|undefined)=>{if(!value)return null;const m=value.match(/(?:T|^)(\d{2}:\d{2})(?::\d{2})?/);return m?.[1]??null};
+ const schedStart=clockShort(summary?.startLocalTime??matched?.effectiveStartLocal??matched?.shift?.startLocalTime);
+ const schedEnd=clockShort(summary?.endLocalTime??matched?.effectiveEndLocal??matched?.shift?.endLocalTime);
+ const scheduledRange=schedStart&&schedEnd?`${schedStart} – ${schedEnd}`:null;
+ const effIn=formatVnTime(row.effective?.checkInAt??row.checkInAt)??"—";
+ const effOut=row.status==="OPEN"?"Chưa check-out":formatVnTime(row.effective?.checkOutAt??row.checkOutAt)??"—";
+ const rawIn=formatVnTime(row.checkInAt),rawOut=row.checkOutAt?formatVnTime(row.checkOutAt):"Chưa check-out";
+ const showRaw=!!row.corrected&&rawIn&&(`${rawIn} – ${rawOut}`!==`${effIn} – ${effOut}`);
+ const secs=effectiveHistorySeconds(row);
+ const actualMinutes=secs===null?null:Math.round(secs/60);
+ const payroll=row.payroll??null;
+ const payableStatus=row.status==="OPEN"?"OPEN":payroll?.status??"UNAVAILABLE";
+ const payIn=formatVnTime(payroll?.payableStartAt),payOut=formatVnTime(payroll?.payableEndAt);
+ const payableRange=payableStatus==="READY"&&payIn&&payOut?`${payIn} – ${payOut}`:null;
+ const payableMinutes=payableStatus==="READY"&&typeof payroll?.payableMinutes==="number"&&Number.isFinite(payroll.payableMinutes)?Math.round(payroll.payableMinutes):null;
+ const adjustmentNote=typeof payroll?.adjustmentNote==="string"&&payroll.adjustmentNote.trim()?payroll.adjustmentNote.trim():null;
+ const showActualDiff=payableMinutes!==null&&actualMinutes!==null&&Math.abs(payableMinutes-actualMinutes)>=1;
+ return {
+  dateLabel:formatVnWorkDate(row.workDate),
+  shiftLabel,
+  roleLabel:roleLabel&&roleLabel!=="Chưa có vai trò được phân công"?roleLabel:null,
+  coverageLabel,
+  isUnscheduled,
+  scheduledRange,
+  effectiveClockRange:`${effIn} – ${effOut}`,
+  rawClockRange:showRaw?`${rawIn} – ${rawOut}`:null,
+  actualMinutes,
+  payableStatus,
+  payableStatusLabel:payableStatusLabels[payableStatus],
+  payableRange,
+  payableMinutes,
+  adjustmentNote,
+  showActualDiff,
+ };
+}
 /** Calendar-only arithmetic; localDate has already been resolved in the authorized center's timezone. */
 export function shiftWeek(localDate:string){
  const date=new Date(localDate+"T12:00:00Z");

@@ -54,4 +54,23 @@
 @layer tos.apps{
  .assignmentNote{min-width:0;border-radius:var(--tos-radius-control);background:var(--tos-color-warning-bg);color:var(--tos-color-ink);padding:var(--tos-space-3);font-size:var(--tos-text-caption);line-height:1.6;margin:var(--tos-space-2) 0;overflow-wrap:anywhere;white-space:pre-wrap}
  .assignmentNote strong{display:block;font-weight:var(--tos-weight-strong);color:var(--tos-color-warm);margin-bottom:var(--tos-space-1)}
+ .hoursSummarySub{font-size:var(--tos-text-caption);color:var(--tos-color-soft);line-height:1.4}
+ .hoursList{display:flex;flex-direction:column;gap:var(--tos-space-3)}
+ .hoursCard{border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-card);background:var(--tos-color-canvas);padding:var(--tos-space-3);display:flex;flex-direction:column;gap:var(--tos-space-2);min-width:0}
+ .hoursCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--tos-space-2);min-width:0}
+ .hoursTitleWrap{display:flex;flex-direction:column;gap:2px;min-width:0}
+ .hoursTitle{font-size:var(--tos-text-secondary);font-weight:var(--tos-weight-strong);color:var(--tos-color-ink);line-height:1.35;overflow-wrap:anywhere}
+ .hoursTags{display:flex;flex-wrap:wrap;gap:var(--tos-space-1);align-items:center;font-size:var(--tos-text-caption);color:var(--tos-color-soft)}
+ .hoursTag{background:var(--tos-color-surface);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-pill);padding:1px var(--tos-space-2);font-size:var(--tos-text-caption);color:var(--tos-color-muted);white-space:nowrap}
+ .hoursTagAdjusted{background:var(--tos-color-warning-bg);border:0;color:var(--tos-color-warm)}
+ .hoursHeadline{font-size:var(--tos-text-label);font-weight:var(--tos-weight-strong);color:var(--tos-color-success);white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
+ .hoursHeadlineMuted{background:var(--tos-color-warning-bg);color:var(--tos-color-warm);border-radius:var(--tos-radius-pill);padding:var(--tos-space-1) var(--tos-space-2);font-size:var(--tos-text-caption);font-weight:var(--tos-weight-medium);white-space:nowrap;flex:none}
+ .hoursGrid{display:grid;grid-template-columns:96px minmax(0,1fr);gap:var(--tos-space-1) var(--tos-space-2);margin:0;padding-top:var(--tos-space-2);border-top:1px solid var(--tos-color-border);font-size:var(--tos-text-caption);line-height:1.45}
+ .hoursGrid dt{color:var(--tos-color-soft);margin:0}
+ .hoursGrid dd{color:var(--tos-color-ink);margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .hoursPayable{font-weight:var(--tos-weight-strong);color:var(--tos-color-ink)}
+ .hoursSubLine{display:block;font-size:var(--tos-text-caption);color:var(--tos-color-soft);margin-top:1px}
+ .hoursExplain{margin:0;padding:var(--tos-space-2);border-radius:var(--tos-radius-control);background:var(--tos-color-warning-bg);color:var(--tos-color-warm);font-size:var(--tos-text-caption);line-height:1.45;overflow-wrap:anywhere}
+ .hoursCardActions{display:flex;justify-content:flex-start;padding-top:var(--tos-space-1)}
+ @media(max-width:359px){.hoursGrid{grid-template-columns:minmax(0,1fr);gap:2px}.hoursGrid dt{margin-top:var(--tos-space-1)}.hoursGrid dt:first-child{margin-top:0}}
 }
