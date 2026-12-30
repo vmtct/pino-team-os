@@ -8,12 +8,12 @@ import {useBoCenterSelection} from "@/app/bo/components/registration/BoCenterSel
 import type {DirectoryCenterSource} from "@/app/bo/pinoria-avatars/centers";
 import {createBoTddAdapter,type AuthenticatedSurfaceAdapter} from "@/lib/workspace-adapters";
 import {SurfaceWorkspace} from "@/app/components/workspace-adapters/SurfaceWorkspace";
-import {browserTddNavigation,type AdapterNavigation} from "@/lib/workspace-adapters/navigation";
+import {browserTddNavigation} from "@/lib/workspace-adapters/navigation";
 import {TddRegistry} from "@/lib/workspace-schema";
 import {diaryDefinition,diaryFields,diaryProvider,diaryQueryForDay,localDayToday,validDiaryDay} from "./schema";
 
 type F=typeof diaryFields;
-type Ready={centerId:string;adapter:AuthenticatedSurfaceAdapter<F>;navigation:AdapterNavigation<F>};
+type Ready={centerId:string;adapter:AuthenticatedSurfaceAdapter<F>};
 const source:BoWorkspaceSource={
  ...readApi,
  modules:{...readApi.modules,"classroom-diaries":{
@@ -46,32 +46,33 @@ export function BoClassroomDiariesTdd(){
    center.error?<p role="alert">{center.error}</p>:
    !selected?<p role="status">Chọn trung tâm tại góc trên trái để xem Nhật ký.</p>:
    !validDate?<p role="alert">Chọn ngày học hợp lệ để đọc Nhật ký.</p>:
-   <ScopedDiary key={selected+":"+sourceKind+":"+date} selected={selected} centerSource={sourceKind} date={date}/>}
+   <ScopedDiary key={selected+":"+sourceKind} selected={selected} centerSource={sourceKind} date={date}/>}
  </section>;
  return <BoRegistrationWorkspace source={source} moduleKey="classroom-diaries" currentUser={{displayName:null}} content={content}/>;
 }
 
-/** Remounting on Center/date change aborts old read/detail and disposes stale TDD. */
+/** Reuse the authenticated BO adapter across date switches within the same Center. */
 function ScopedDiary({selected,centerSource,date}:{selected:string;centerSource:DirectoryCenterSource;date:string}){
  const [ready,setReady]=useState<Ready|null>(null);
  const [error,setError]=useState("");
  const [retry,setRetry]=useState(0);
  const query=useMemo(()=>diaryQueryForDay(date),[date]);
+ const navigation=useMemo(()=>browserTddNavigation("BO","classroom-diaries",query),[query]);
  useEffect(()=>{
   const controller=new AbortController();let adapter:AuthenticatedSurfaceAdapter<F>|null=null;
   void createBoTddAdapter({registry:new TddRegistry(),definition:diaryDefinition,provider:diaryProvider,
    centerId:selected,centerSource},controller.signal).then(bound=>{
    adapter=bound;
    if(controller.signal.aborted){bound.dispose();return;}
-   setReady({centerId:selected,adapter:bound,navigation:browserTddNavigation("BO","classroom-diaries",query)});
+   setReady({centerId:selected,adapter:bound});
   }).catch(e=>{
    if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Không đủ quyền đọc Diary tại Center.");
   });
   return ()=>{controller.abort();adapter?.dispose();};
- },[selected,centerSource,query,retry]);
+ },[selected,centerSource,retry]);
  if(error)return <p role="alert">{error} <button type="button" onClick={()=>{setReady(null);setError("");setRetry(n=>n+1)}}>Thử lại</button></p>;
  if(ready?.centerId!==selected)return <p role="status">Đang xác minh quyền Center và tải Nhật ký…</p>;
  return <>
-  <SurfaceWorkspace key={selected+":"+date} adapter={ready.adapter} navigation={ready.navigation} initialQuery={query}/>
+  <SurfaceWorkspace key={selected+":"+date} adapter={ready.adapter} navigation={navigation} initialQuery={query}/>
  </>;
 }
