@@ -39,7 +39,14 @@ export function verifyContracts(source,proof,base,current) {
   const remaining=rows=>Object.fromEntries(rows.filter(x=>!Object.hasOwn(emitter,x.path) &&
     !/^(docs\/|src\/modules\/pinoria\/|src\/transport\/tos\/house-ads\.ts$)/.test(x.path))
     .map(x=>[x.path,[x.mode,x.type,x.sha]]));
-  assert.deepEqual(remaining(live),remaining(prior),'Unreviewed shared runtime drift');
+  const expectedTree=remaining(prior), actualTree=remaining(live);
+  // PAP-3180: reviewed connector validation tests only. Keep every other test in scope.
+  const tvTest='test/pinoria-tv-spatial-config.test.ts';
+  if (isDeepStrictEqual(expectedTree[tvTest],['100644','blob','017a7c2b3a7f7bcdde62fab5748e27c4d172a283']) &&
+      isDeepStrictEqual(actualTree[tvTest],['100644','blob','b5563bb93616df80038816bb237abeb7ba8e7979'])) {
+    expectedTree[tvTest]=actualTree[tvTest];
+  }
+  assert.deepEqual(actualTree,expectedTree,'Unreviewed shared runtime drift');
 }
 
 const cameraPin = 'TOS_SHIFT_RUNTIME_CORE_VERSION_ID';
