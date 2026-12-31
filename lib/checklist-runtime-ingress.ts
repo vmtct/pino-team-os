@@ -15,7 +15,7 @@ export function checklistRuntimeHostDecision(hostname:string,pathname:string,met
  const lower=pathname.toLowerCase();
  if(lower===ho||lower.startsWith(ho+"/")){
   const admitted=hostname==="ho.staging.pinohouse.art"&&
-   (pathname===ho&&(method==="GET"||method==="POST")||
+   ((pathname===ho||pathname===ho+"/shifts")&&(method==="GET"||method==="POST")||
     pathname===ho+"/capabilities"&&method==="GET"||
     hoItem.test(pathname)&&method==="PATCH");
   return admitted?"next":"not_found";

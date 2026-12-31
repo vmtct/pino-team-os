@@ -1,5 +1,6 @@
 "use client";
 import {useRef,useState} from "react";
+import StationChecklist from "./StationChecklist";
 import type {Live} from "@/lib/shift-lead-live";
 import {TosVNextButton,TosVNextHeading} from "../tos-ds";
 import css from "./shift-lead-workspace.module.css";
@@ -7,6 +8,13 @@ import css from "./shift-lead-workspace.module.css";
 type Props = {sample:true;locked:boolean} | {sample:false;live:Live|null;locked:boolean};
 type Row={name:string;info:string;ok:boolean;details?:string[];manual?:boolean};
 export default function ShiftChecks(props:Props){
+ if(!props.sample){
+  if(!props.live)return <TosVNextButton variant="secondary" onClick={()=>window.location.reload()}>Tải lại trạng thái ca</TosVNextButton>;
+  return <StationChecklist live={props.live} locked={props.locked}/>;
+ }
+ return <PreviewChecks {...props}/>;
+}
+function PreviewChecks(props:Props){
  const dialog=useRef<HTMLDialogElement>(null);
  const [closing,setClosing]=useState(false);
  const [uniform,setUniform]=useState(false);

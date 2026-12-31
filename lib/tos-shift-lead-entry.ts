@@ -5,6 +5,19 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&
 type Read=(path:string,body?:Readonly<Record<string,string>>)=>Promise<unknown>;
 export type ShiftLeadEntryProof=Readonly<{userId:string;staffMemberId:string;centerId:string;sessionId:string;assignmentId:string;workDate:string;handoffReady:boolean;handoffRecorded:boolean}>;
 const day=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+/** The Core custom-role grant opens only the workspace; no session or command proof. */
+export type ShiftLeadWorkspaceAccess=Readonly<{userId:string;staffMemberId:string;centerId:string;workDate:string}>;
+export async function resolveShiftLeadWorkspaceAccess(read:Read,centerId:string):Promise<ShiftLeadWorkspaceAccess|null>{
+ if(!isId(centerId))return null;
+ try{
+  const grant=await read("/duty/station-shift/admission",{centerId});
+  if(!object(grant)||!isId(grant.userId)||!isId(grant.staffMemberId)||grant.centerId!==centerId||!day(grant.workDate))return null;
+  return Object.freeze({userId:grant.userId,staffMemberId:grant.staffMemberId,centerId,workDate:grant.workDate});
+ }catch{return null}
+}
+export function matchesWorkspaceAccess(access:ShiftLeadWorkspaceAccess,proof:ShiftLeadEntryProof):boolean{
+ return access.userId===proof.userId&&access.staffMemberId===proof.staffMemberId&&access.centerId===proof.centerId;
+}
 function validSession(v:unknown,staffId:string,centerId:string):v is Record<string,unknown>&{id:string;assignmentId:string;workDate:string}{
  return object(v)&&isId(v.id)&&isId(v.assignmentId)&&v.staffMemberId===staffId&&v.centerId===centerId&&v.status==="OPEN"&&day(v.workDate);
 }

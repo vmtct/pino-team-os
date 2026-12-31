@@ -20,6 +20,7 @@ function setup(options:{mode?:string;deny?:boolean;founder?:boolean;sessionActor
    return ok({surface,actorId:options.capabilityActor??actor,environment:"staging",mode:options.mode??"CHECKLIST_V1",permissionKeys:surface==="HO"?(options.readOnly?[catalogView]:[catalogView,catalogManage]):(options.readOnly?[assignmentView]:[assignmentView,assignmentManage]),...(surface==="BO"?{scope:options.wrongCenter?{...scope,centerId:id(9)}:scope}:{})});
   }
   if(options.deny)return {status:403,body:{error:{message:"private diagnostic"}},requestId:"synthetic"};
+  if(r.path==="ho/checklist/shifts")return r.method==="GET"?ok({schema:1,templates:[],catalog:[]}):ok({version:1,items:[],shiftTemplateId:id(2),checksum:r.idempotencyKey},201);
   if(r.method!=="GET"){
    changed=true;
    if(options.conflict)return {status:409,body:{error:{message:"private diagnostic"}},requestId:"synthetic"};
@@ -131,4 +132,17 @@ test("PAP-2489 HO runtime page proof derives current actor, never caller asserti
  assert.equal((await readHoChecklistAdmission(incoming,bridge.env))?.proof.mode,"BRIDGE");
  const foreign=new Headers(incoming);foreign.set("host","bo.staging.pinohouse.art");
  assert.equal(await readHoChecklistAdmission(foreign,env),null);
+});
+
+test("PAP-944 Pi3 manual import requires writable Founder HO session, exact host, origin and SHA256",async()=>{
+ const path=hoPath+"/shifts",key={"idempotency-key":"a".repeat(64)};
+ const {env,calls}=setup();
+ const invoke=(request:Request,e=env)=>handleChecklistConfiguration(request,e).then(r=>r.status);
+ assert.equal(await invoke(req(ho,path)),200);
+ assert.equal(await invoke(req(ho,path,"POST",{},key)),201);
+ assert.equal(await invoke(req(ho,path,"POST",{})),400);
+ assert.equal(await invoke(req(ho,path,"POST",{},{...key,origin:bo})),403);
+ assert.equal(await invoke(req(ho,path,"POST",{},key),setup({readOnly:true}).env),403);
+ assert.equal(await invoke(req(bo,path)),404);
+ assert.equal(calls.filter(c=>c.req.path==="ho/checklist/shifts"&&c.req.method==="POST").length,1);
 });

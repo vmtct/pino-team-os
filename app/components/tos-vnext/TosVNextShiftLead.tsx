@@ -11,7 +11,7 @@ import {ShiftLeadWorkspace} from "./ShiftLeadWorkspace";
 import type {ShiftLeadWorkspaceRuntimeModel} from "@/lib/tos-shift-lead-workspace-model";
 /** Exact local M1A fixture is injected only by the server-side development entry. */
 export function TosVNextShiftLead({centerId,workDate,localFixture=false,runtimeModel}:{centerId:string;workDate:string;localFixture?:boolean;runtimeModel?:ShiftLeadWorkspaceRuntimeModel}){
- if(runtimeModel)return <ShiftLeadWorkspace key={[runtimeModel.scope.userId,runtimeModel.scope.centerId,runtimeModel.scope.sessionId,runtimeModel.scope.workDate].join(':')} runtime={runtimeModel}/>;
+ if(runtimeModel)return <ShiftLeadWorkspace key={[runtimeModel.scope.userId,runtimeModel.scope.centerId,runtimeModel.kind==="active"?runtimeModel.scope.sessionId:"standby",runtimeModel.scope.workDate].join(':')} runtime={runtimeModel}/>;
  if(localFixture)return <ShiftLeadWorkspace/>;
  return <LiveDutyBoard centerId={centerId} workDate={workDate}/>;
 }

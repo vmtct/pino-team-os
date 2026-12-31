@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {resolveShiftLeadEntry} from "./tos-shift-lead-entry";
+import {resolveShiftLeadEntry,resolveShiftLeadWorkspaceAccess,matchesWorkspaceAccess} from "./tos-shift-lead-entry";
 const id=(n:number)=>"01800000-0000-7000-8000-"+String(n).padStart(12,"0");
 const date="2026-12-28";
 function fixture(off=0){
@@ -21,3 +21,16 @@ test("leadership not eligible denied regardless of readiness",async()=>{const f=
 test("mismatched handoff receipt denied",async()=>{const f=fixture();f.handoff.receipt={sessionId:id(24)};assert.equal(await resolveShiftLeadEntry(f.read,f.centerId),null)});
 test("session changed during proof cannot enter",async()=>{for(const patch of [{status:"CLOSED"},{id:id(8)},{assignmentId:id(9)},{workDate:"2026-12-29"}]){const f=fixture();f.setFresh(patch);assert.equal(await resolveShiftLeadEntry(f.read,f.centerId),null)}});
 test("incomplete or unavailable Core context denied",async()=>{assert.equal(await resolveShiftLeadEntry(async()=>{throw Error("outage")},id(3)),null);assert.equal(await resolveShiftLeadEntry(async()=>null,id(3)),null);assert.equal(await resolveShiftLeadEntry(async()=>true,"invalid"),null)});
+
+test("workspace role proof has no session dependency and cannot confer operational proof",async()=>{
+ const f=fixture(),calls:string[]=[];
+ const access=await resolveShiftLeadWorkspaceAccess(async(path,body)=>{calls.push(path);assert.deepEqual(body,{centerId:f.centerId});return {...f.actor,centerId:f.centerId,workDate:date}},f.centerId);
+ assert(access);assert.deepEqual(calls,["/duty/station-shift/admission"]);assert(!("sessionId" in access));
+ f.session.status="CLOSED";assert.equal(await resolveShiftLeadEntry(f.read,f.centerId),null);
+});
+test("deny workspace on denied permission, bad grant or wrong Center; active proof must match actor",async()=>{
+ const f=fixture(),grant={userId:f.actor.userId,staffMemberId:f.actor.staffMemberId,centerId:f.centerId,workDate:date};
+ assert.equal(await resolveShiftLeadWorkspaceAccess(async()=>{throw Error("forbidden")},f.centerId),null);
+ for(const patch of [{centerId:id(32)},{staffMemberId:""},{workDate:"today"}])assert.equal(await resolveShiftLeadWorkspaceAccess(async()=>({...grant,...patch}),f.centerId),null);
+ const active=await resolveShiftLeadEntry(f.read,f.centerId);assert(active);assert(matchesWorkspaceAccess(grant,active));assert(!matchesWorkspaceAccess({...grant,userId:id(32)},active));
+});

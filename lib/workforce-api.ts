@@ -31,6 +31,10 @@ async function request<T>(path:string,init:RequestInit={}):Promise<T>{const resp
 const query=(value:Record<string,string|undefined>)=>new URLSearchParams(Object.entries(value).filter((entry):entry is[string,string]=>Boolean(entry[1]))).toString();
 export type TimeReviewReceipt={id:string;createdAt:string;reason:string};
 export const workforceApi={
+ stationReview:(scope:{centerId:string;workDate:string;assignmentId:string;sessionId:string})=>
+  request<{data:unknown}>("/duty/station-shift?"+query(scope)),
+ stationConfirm:(body:{centerId:string;workDate:string;assignmentId:string;sessionId:string;phase:"OPEN"|"CLOSE";expectedStateVersion:number;expectedConfigId:string;expectedConfigVersion:number;checkedItemIds:string[]},key:string)=>
+  request<{data:unknown}>("/duty/station-shift",{method:"POST",headers:{"idempotency-key":key},body:JSON.stringify(body)}),
  timeReviews:(centerId:string,sessionId:string)=>request<{data:TimeReviewReceipt[]}>("/timekeeping/review-requests?"+query({centerId,sessionId})),
  submitTimeReview:(centerId:string,sessionId:string,reason:string)=>request<{data:TimeReviewReceipt[]}>("/timekeeping/review-requests",{method:"POST",body:JSON.stringify({centerId,sessionId,reason})}),
  context:()=>request<{data:WorkforceContext}>("/context"),profile:()=>request<{data:StaffProfile}>("/profile"),updateProfile:(body:{email?:string;mobile?:string;legalAddress?:string})=>request<{data:StaffProfile}>("/profile",{method:"PATCH",body:JSON.stringify(body)}),
