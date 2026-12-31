@@ -298,3 +298,43 @@ test('Core contract receipt cannot excuse shared changes or a different emitter'
  next.tree.at(-1).sha=A;
  assert.throws(()=>verifyContracts(B,proof,base,next));
 });
+
+import {avatarSource,avatarTransition,projectReviewedAvatarTransition} from './team-reviewed-avatar-transition.mjs';
+test('PAP-3181 Avatar delta requires the complete exact before/after transition and original receipt',()=>{
+ const row=(path,sha)=>({path,sha,mode:'100644',type:'blob'});
+ const before=Object.entries(avatarTransition).filter(([,pair])=>pair[0]).map(([path,pair])=>row(path,pair[0]));
+ const after=Object.entries(avatarTransition).map(([path,pair])=>row(path,pair[1]));
+ const stable=tree.tree.filter(x=>!Object.hasOwn(avatarTransition,x.path));
+ const emitterFiles={
+  '.github/workflows/candidate-staging-deploy.yml':'a9f203365a4b9ffeca4c4767eb6ca6ed14bc9078',
+  'scripts/production-authority/core-cd-v2-integrated.node-test.mjs':'6c825b65070a57037c964b7736117e25e51af907',
+  'scripts/emit-supplier-contracts.mjs':'733a291484428b7a7259081c2e417353164d5dc6',
+  'scripts/supplier-contracts.mjs':'0f77bde8ffcf7e238d6327666648acf3a1199c60',
+  'scripts/supplier-contracts.node-test.mjs':'61396eb1a9d9cd300e5034b1785f146c8a40823e'
+ };
+ const emitted=Object.entries(emitterFiles).map(([path,sha])=>row(path,sha));
+ const base={truncated:false,tree:[...stable,...before]};
+ const current={truncated:false,tree:[...stable,...after,...emitted]};
+ const proof=contractEvidence(avatarSource,current.tree);
+ assert.notDeepEqual(proof.contracts,contractEvidence(avatarSource,base.tree).contracts);
+ verifyContracts(avatarSource,proof,base,current);
+ verifyContracts(B,contractEvidence(B,current.tree),base,current);
+ assert.deepEqual(projectReviewedAvatarTransition(avatarSource,base.tree,current.tree).filter(x=>Object.hasOwn(avatarTransition,x.path)),before);
+ assert.deepEqual(current.tree.filter(x=>Object.hasOwn(avatarTransition,x.path)),after);
+ const attempt=(t,b=base,p=contractEvidence(avatarSource,t.tree))=>verifyContracts(avatarSource,p,b,t);
+ for(const x of after){
+   for(const replacement of [{...x,sha:B},{...x,mode:'100755'},undefined]){
+     const modified={...current,tree:current.tree.flatMap(y=>y.path===x.path?(replacement?[replacement]:[]):[y])};
+     assert.throws(()=>attempt(modified),x.path);
+   }
+ }
+ for(const x of before){
+   assert.throws(()=>attempt(current,{...base,tree:base.tree.map(y=>y.path===x.path?{...y,sha:B}:y)}));
+ }
+ assert.throws(()=>attempt({...current,tree:[...current.tree,row('src/modules/workforce/acl.ts',B)]}));
+ assert.throws(()=>attempt({...current,tree:[...current.tree,row('migrations/new.sql',B)]}));
+ assert.throws(()=>attempt({...current,tree:[...current.tree,row('test/unreviewed.test.ts',B)]}));
+ assert.throws(()=>attempt({...current,tree:[...current.tree,after[0]]}));
+ assert.throws(()=>attempt(current,base,contractEvidence(avatarSource,base.tree)));
+ assert.throws(()=>attempt(current,base,{...proof,source:B}));
+});
