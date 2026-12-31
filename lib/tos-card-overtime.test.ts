@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {overtimeEligibility,ownCardRequests,buildCardOvertimePayload,overtimeStatus} from "./tos-card-overtime";
+import {overtimeEligibility,ownCardRequests,buildCardOvertimePayload,overtimeStatus,overtimeSubmitError} from "./tos-card-overtime";
 import type {Assignment,TimekeepingSession} from "./workforce-api";
-import type {OwnExtraTimeRequest} from "./tos-payroll-extra-time-api";
+import {ExtraTimeApiError,type OwnExtraTimeRequest} from "./tos-payroll-extra-time-api";
 const date="2026-12-31",center="qa-center",clock=(s:string)=>date+"T"+s+":00+07:00";
 const base:TimekeepingSession={id:"session",centerId:center,assignmentId:"assignment",workDate:date,status:"CLOSED",checkInAt:clock("17:00"),checkOutAt:clock("21:35"),effective:{checkInAt:clock("17:10"),checkOutAt:clock("21:25"),durationSeconds:15300},assignmentSummary:{displayLabel:"Ca tối",startLocalTime:"17:30",endLocalTime:"21:00",coverageMode:"FULL_SHIFT"},payroll:{status:"READY",payableStartAt:clock("17:30"),payableEndAt:clock("21:00"),payableMinutes:210}};
 const request:OwnExtraTimeRequest={id:"r1",centerId:center,staffMemberId:"self",assignmentId:"assignment",workDate:date,startAt:clock("17:10"),endAt:clock("17:20"),reason:"Hỗ trợ chuẩn bị phòng",status:"PENDING",createdAt:clock("21:30"),createdByUserId:"actor"};
@@ -47,4 +47,26 @@ test("PAP-941 history bound to center/day/unique assignment and partial decision
  assert.equal(overtimeStatus(request),"Chờ duyệt");
  assert.equal(overtimeStatus({...request,status:"APPROVED",review:{type:"APPROVED",reason:"ok",approvedStartAt:clock("17:10"),approvedEndAt:clock("17:15"),reviewedAt:clock("21:40")}}),"Duyệt một phần");
  assert.equal(overtimeStatus({...request,status:"REJECTED"}),"Từ chối");
+});
+
+test("PAP-941 overlap preflight matches D1 reservation across same-day assignments and decisions",()=>{
+ const part=overtimeEligibility(base,[base],[],center).parts[0]!;
+ const reason="Hỗ trợ chuẩn bị phòng";
+ const submit=(r:OwnExtraTimeRequest)=>buildCardOvertimePayload(part,center,"17:15","17:20",reason,[r]);
+ assert.throws(()=>submit({...request,assignmentId:"other-assignment"}),/trùng/);
+ assert.throws(()=>submit({...request,status:"REJECTED"}),/từ chối/);
+ assert.throws(()=>submit({...request,status:"APPROVED",review:{type:"APPROVED",reason:"ok",approvedStartAt:clock("17:10"),approvedEndAt:clock("17:15"),reviewedAt:clock("21:40")}}),/trùng/);
+ assert.doesNotThrow(()=>submit({...request,status:"WITHDRAWN"}));
+ assert.doesNotThrow(()=>submit({...request,centerId:"other"}));
+ assert.doesNotThrow(()=>submit({...request,workDate:"2026-12-30"}));
+});
+test("PAP-941 Core conflict feedback explains what the staff can do",()=>{
+ const err=(message:string)=>new ExtraTimeApiError(409,"CONFLICT",message);
+ assert.match(overtimeSubmitError(err("PAYROLL_EXTRA_SOURCE_CHANGED")),/tải lại/);
+ assert.match(overtimeSubmitError(err("PAYROLL_EXTRA_SOURCE_NOT_ELIGIBLE")),/chấm công/);
+ assert.match(overtimeSubmitError(err("PAYROLL_EXTRA_REQUEST_FINALIZED_LOCK")),/đã được chốt/);
+ assert.match(overtimeSubmitError(err("PAYROLL_EXTRA_ALREADY_PAID_STANDARD")),/ngoài ca/);
+ assert.match(overtimeSubmitError(err("PAYROLL_EXTRA_REQUEST_OVERLAP")),/trùng/);
+ assert.match(overtimeSubmitError(new ExtraTimeApiError(403,"FORBIDDEN","DENIED")),/quyền/);
+ assert.equal(overtimeSubmitError(new Error("Lý do không hợp lệ.")),"Lý do không hợp lệ.");
 });

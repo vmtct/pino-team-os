@@ -1,5 +1,5 @@
 import type {Assignment,TimekeepingSession} from "./workforce-api";
-import {createExtraTimePayload,formatVietnamTime,type EligibleTimeWindow,type OwnExtraTimeRequest} from "./tos-payroll-extra-time-api";
+import {createExtraTimePayload,ExtraTimeApiError,formatVietnamTime,type EligibleTimeWindow,type OwnExtraTimeRequest} from "./tos-payroll-extra-time-api";
 
 export type OvertimePart={label:"Trước ca"|"Sau ca";start:string;end:string;window:EligibleTimeWindow};
 export type OvertimeEligibility={parts:OvertimePart[];reason:string};
@@ -59,10 +59,26 @@ export function ownCardRequests(row:TimekeepingSession,rows:readonly Timekeeping
 export function buildCardOvertimePayload(part:OvertimePart|undefined,centerId:string,start:string,end:string,reason:string,requests:readonly OwnExtraTimeRequest[]){
  const payload=createExtraTimePayload(part?.window,centerId,start,end,reason);
  const a=Date.parse(payload.startAt),b=Date.parse(payload.endAt);
- if(requests.some(r=>r.centerId===centerId&&r.assignmentId===payload.assignmentId&&r.workDate===payload.workDate&&r.status!=="REJECTED"&&r.status!=="WITHDRAWN"&&a<Date.parse(r.endAt)&&b>Date.parse(r.startAt)))throw Error("Khoảng này trùng với yêu cầu đã gửi.");
+ // The current D1 guard reserves the original interval for every non-withdrawn
+ // request, even after a decision, across assignments in the same staff/center/day.
+ const overlap=requests.find(r=>r.centerId===centerId&&r.workDate===payload.workDate&&r.status!=="WITHDRAWN"&&a<Date.parse(r.endAt)&&b>Date.parse(r.startAt));
+ if(overlap)throw Error(overlap.status==="REJECTED"?"Khoảng này đã có yêu cầu bị từ chối; hiện không thể gửi lại khoảng trùng.":"Khoảng này trùng với yêu cầu đã gửi.");
  return payload;
 }
 export function overtimeStatus(r:OwnExtraTimeRequest){
  if(r.status==="APPROVED"&&r.review?.approvedStartAt&&r.review.approvedEndAt&&(Date.parse(r.review.approvedStartAt)!==Date.parse(r.startAt)||Date.parse(r.review.approvedEndAt)!==Date.parse(r.endAt)))return "Duyệt một phần";
  return {PENDING:"Chờ duyệt",APPROVED:"Đã duyệt",REJECTED:"Từ chối",WITHDRAWN:"Đã rút"}[r.status];
+}
+
+export function overtimeSubmitError(error:unknown):string{
+ if(!(error instanceof ExtraTimeApiError))return error instanceof Error?error.message:"Không thể gửi yêu cầu. Vui lòng thử lại.";
+ const detail=error.code+" "+error.message;
+ if(detail.includes("FINALIZED_LOCK"))return "Ngày công đã được chốt; không thể gửi thêm yêu cầu.";
+ if(detail.includes("ALREADY_PAID_STANDARD"))return "Khoảng yêu cầu lấn vào giờ phân công. Vui lòng chọn lại khoảng ngoài ca.";
+ if(detail.includes("OVERLAP"))return "Khoảng này trùng với yêu cầu đã ghi nhận. Vui lòng tải lại lịch sử.";
+ if(detail.includes("SOURCE_CHANGED")||detail.includes("SOURCE_NOT_ELIGIBLE")||detail.includes("OUTSIDE_TIMEKEEPING")||detail.includes("SHIFT_MISMATCH"))return "Giờ phân công hoặc chấm công đã thay đổi. Vui lòng tải lại và kiểm tra.";
+ if(error.status===401||error.status===403)return "Phiên đăng nhập hoặc quyền yêu cầu thêm giờ không hợp lệ.";
+ if(error.status===409)return "Không thể xác nhận yêu cầu với dữ liệu hiện tại. Vui lòng tải lại lịch sử.";
+ if(error.status===400)return "Thông tin yêu cầu không hợp lệ. Vui lòng kiểm tra thời gian và lý do.";
+ return "Không thể gửi yêu cầu lúc này. Vui lòng thử lại.";
 }

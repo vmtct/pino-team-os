@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {AppButton,AppSheet} from "../tos-ds";
 import {extraTimeApi,formatVietnamTime,type OwnExtraTimeRequest} from "@/lib/tos-payroll-extra-time-api";
-import {overtimeEligibility,ownCardRequests,buildCardOvertimePayload,overtimeStatus} from "@/lib/tos-card-overtime";
+import {overtimeEligibility,ownCardRequests,buildCardOvertimePayload,overtimeStatus,overtimeSubmitError} from "@/lib/tos-card-overtime";
 import type {Assignment,TimekeepingSession} from "@/lib/workforce-api";
 import styles from "./shift.module.css";
 
@@ -45,7 +45,7 @@ export default function ExtraTimeReview({row,rows,assignments,centerId,centerNam
   if(!part||!start||!end||start<part.start||end>part.end||start>=end){setMessage("Khoảng yêu cầu phải nằm hoàn toàn trong phần ngoài phân công.");return}
   if(historyWarning||!history?.ready){setMessage("Chưa xác minh đầy đủ lịch sử; vui lòng tải lại.");return}
   try{
-   const payload=buildCardOvertimePayload(part,centerId,start,end,reason,requests);
+   const payload=buildCardOvertimePayload(part,centerId,start,end,reason,history.rows);
    const body=JSON.stringify(payload);
    if(retry.current?.body!==body)retry.current={body,key:crypto.randomUUID()};
    flight.current=true;setBusy(true);onLock(true);setMessage("");
@@ -53,7 +53,7 @@ export default function ExtraTimeReview({row,rows,assignments,centerId,centerNam
    if(data.centerId!==centerId||data.assignmentId!==row.assignmentId||data.workDate!==row.workDate||Date.parse(data.startAt)!==Date.parse(payload.startAt)||Date.parse(data.endAt)!==Date.parse(payload.endAt))throw Error("Chưa xác minh được yêu cầu đã gửi.");
    retry.current=null;
    if(alive.current){setMessage(data.status==="PENDING"?"Đã gửi yêu cầu. Giờ công và thu nhập chưa thay đổi khi đang chờ duyệt.":"Yêu cầu đã được ghi nhận: "+overtimeStatus(data)+".");setReason("");onReload()}
-  }catch(e){if(alive.current)setMessage(e instanceof Error?e.message:"Không thể gửi yêu cầu. Vui lòng thử lại.")}
+  }catch(e){if(alive.current)setMessage(overtimeSubmitError(e))}
   finally{flight.current=false;if(alive.current){setBusy(false);onLock(false)}}
  }
  const unavailable=historyWarning?"Lịch sử chấm công chưa đầy đủ; vui lòng tải lại.":eligibility.reason;
