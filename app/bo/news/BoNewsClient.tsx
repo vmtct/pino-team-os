@@ -673,6 +673,144 @@ export function BoNewsClient() {
         </div>
       );
     }
+    if (bl.type === "evidence" && bl.evidence?.length) {
+      const expanded = openToggles[bl.id] ?? true;
+      const toneBadge = (tone: "ok" | "warn" | "missing") => {
+        if (tone === "ok") return { text: "Đạt", bg: "#eaf6ee", color: "#216b3b", border: "#cbe6d4" };
+        if (tone === "missing") return { text: "Cần xử lý", bg: "#fbeaea", color: "#9c2f2f", border: "#efcaca" };
+        return { text: "Lưu ý", bg: "#fdf3e3", color: "#8c5618", border: "#f1dbb5" };
+      };
+      return (
+        <div key={bl.id} className={styles.gdocRow}>
+          <div style={{ gridColumn: "2 / 3", minWidth: 0 }}>
+            <button
+              type="button"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                border: "none",
+                background: "transparent",
+                padding: "4px 0",
+                fontSize: 13.5,
+                fontWeight: 600,
+                color: "#2c2722",
+                cursor: "pointer",
+              }}
+              onClick={() => setOpenToggles((prev) => ({ ...prev, [bl.id]: !(prev[bl.id] ?? true) }))}
+            >
+              <span>{expanded ? "▾" : "▸"}</span>
+              <span>
+                {bl.title || "Ảnh minh chứng & đánh giá"} ({bl.evidence.length} ảnh)
+              </span>
+            </button>
+            {expanded ? (
+              <div className={styles.evidenceGrid} style={{ paddingTop: 8 }}>
+                {bl.evidence.map((ev) => {
+                  const badge = toneBadge(ev.tone);
+                  const safeImg =
+                    typeof ev.imageUrl === "string" && ev.imageUrl.startsWith("/api/bo/")
+                      ? ev.imageUrl
+                      : null;
+                  const safeHref =
+                    typeof ev.href === "string" && ev.href.startsWith("/bo/") ? ev.href : null;
+                  const imgEl = safeImg ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={safeImg}
+                      alt={ev.label}
+                      loading="lazy"
+                      style={{
+                        width: "100%",
+                        aspectRatio: "4 / 3",
+                        objectFit: "cover",
+                        display: "block",
+                        borderRadius: 6,
+                        background: "#f2eee8",
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "100%",
+                        aspectRatio: "4 / 3",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderRadius: 6,
+                        background: "#f5f1eb",
+                        color: "#7a7167",
+                        fontSize: 12,
+                      }}
+                    >
+                      Chưa có ảnh
+                    </div>
+                  );
+                  return (
+                    <figure
+                      key={ev.id}
+                      style={{
+                        margin: 0,
+                        display: "grid",
+                        gap: 6,
+                        padding: 8,
+                        border: "1px solid #e6dfd5",
+                        borderRadius: 8,
+                        background: "#fcfaf7",
+                        alignContent: "start",
+                      }}
+                    >
+                      {safeHref ? (
+                        <a href={safeHref} title="Mở phiếu mở lớp" style={{ display: "block" }}>
+                          {imgEl}
+                        </a>
+                      ) : (
+                        imgEl
+                      )}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                        {safeHref ? (
+                          <a
+                            href={safeHref}
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: 600,
+                              color: "#2c2722",
+                              textDecoration: "underline",
+                              textDecorationColor: "#cfc6ba",
+                            }}
+                          >
+                            {ev.label} ↗
+                          </a>
+                        ) : (
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "#2c2722" }}>{ev.label}</span>
+                        )}
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: "1px 6px",
+                            borderRadius: 999,
+                            background: badge.bg,
+                            color: badge.color,
+                            border: `1px solid ${badge.border}`,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {badge.text}
+                        </span>
+                      </div>
+                      <figcaption style={{ fontSize: 12.5, lineHeight: 1.5, color: "#4e4740" }}>
+                        {ev.caption}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      );
+    }
     if (bl.type === "checklist" && bl.checklist) {
       const expanded = Boolean(openToggles[bl.id]);
       const doneCount = bl.checklist.filter((c) => c.done).length;

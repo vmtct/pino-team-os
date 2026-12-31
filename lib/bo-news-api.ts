@@ -47,6 +47,8 @@ export interface NewsEvidenceItem {
   label: string;
   caption: string;
   tone: "ok" | "warn" | "missing";
+  imageUrl?: string;
+  href?: string;
 }
 
 export interface NewsBlock {
