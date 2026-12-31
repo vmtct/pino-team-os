@@ -19,6 +19,8 @@ import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assi
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import {UnscheduledCheckInSheet} from "./UnscheduledCheckInSheet";
 import styles from "./shift.module.css";
+import ExtraTimeReview,{OvertimeHistory,useOwnOvertimeHistory} from "./ExtraTimeReview";
+import {ownCardRequests} from "@/lib/tos-card-overtime";
 import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
 import dynamic from "next/dynamic";
 import type {ReviewCameraOutcome} from "./TosShiftCameraClockReview";
@@ -58,6 +60,8 @@ function ShiftVerificationRetry({centerId}:{centerId:string}){
 function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,runtimeCameraAdmission,runtimeCheckoutAdmission,runtimeCheckoutRecoveryAdmission,onTabChange,onInteractionChange}:TosVNextShiftProps){
  const [tab,setTab]=useState<string>(initialTab),[selected,setSelected]=useState(localDate),[weekAnchor,setWeekAnchor]=useState(localDate);
  const [sheet,setSheet]=useState<"camera"|"checkout"|"history"|"adjust"|"unscheduled"|null>(null);
+ const [extraRow,setExtraRow]=useState<TimekeepingSession|null>(null);
+ const overtimeHistory=useOwnOvertimeHistory(centerId,tab==="hours"&&!localCameraReview);
  const [mockSession,setMockSession]=useState<TimekeepingSession|null>(null);
  const [mockReason,setMockReason]=useState("");
  const [mockCheckin,setMockCheckin]=useState<ReviewCameraOutcome|null>(null);
@@ -198,6 +202,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
      <article><span>Thực tế chấm công</span><strong>{formatDurationMinutesVi(hoursSummary.actualMinutes)}</strong><small className={styles.hoursSummarySub}>Theo giờ check-in/out</small></article>
     </div>
     <AppCard className={styles.card}><h3>Ca gần đây</h3>{data.warnings.history&&<p role="alert">{data.warnings.history}</p>}
+     {!localCameraReview&&overtimeHistory.state?.error&&<p role="alert">Không tải được lịch sử thêm giờ. <AppButton variant="quiet" onClick={overtimeHistory.reload}>Tải lại</AppButton></p>}
      {hoursSummary.rows&&hoursSummary.rows.length>0&&<div className={styles.hoursList}>{hoursSummary.rows.map(row=>{
       const card=buildHoursSessionCard(row,data.assignments);
       return <article key={row.id} className={styles.hoursCard} aria-label={`${card.dateLabel} · ${card.shiftLabel}`}>
@@ -223,7 +228,8 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
         <dd>{card.payableMinutes!==null?<><strong className={styles.hoursPayable}>{formatDurationMinutesVi(card.payableMinutes)}</strong>{card.showActualDiff&&card.actualMinutes!==null?<span className={styles.hoursSubLine}>Thực tế: {formatDurationMinutesVi(card.actualMinutes)}</span>:null}</>:"—"}</dd>
        </dl>
        {card.adjustmentNote&&<p className={styles.hoursExplain}>{card.adjustmentNote}</p>}
-       {historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<div className={styles.hoursCardActions}><AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton></div>}
+       {!localCameraReview&&<><div className={styles.hoursCardActions}><AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setExtraRow(row)}>Yêu cầu tính thêm giờ</AppButton></div>{overtimeHistory.state?.ready&&<OvertimeHistory requests={ownCardRequests(row,hoursSummary.rows??[],overtimeHistory.state.rows)}/>}</>}
+        {historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<div className={styles.hoursCardActions}><AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton></div>}
       </article>;
      })}</div>}
      {historyRecovery&&<section aria-label={"Bằng chứng Check-out "+historyRecovery.workDate}><TosShiftCameraRecovery key={historyRecovery.id+":CHECK_OUT"} session={historyRecovery} phase="CHECK_OUT" onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?historyRecovery:null);setCameraLocked(locked)}}/></section>}
@@ -247,6 +253,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
    </>}
   </div>
   <AppBottomNav label="Điều hướng Ca Làm" active={tab} onChange={id=>{if(cameraLocked)return;if(onTabChange)onTabChange(id);else setTab(id)}} items={[{id:"today",label:"Hôm nay",icon:<FontAwesomeIcon icon={faCircleCheck}/>},{id:"calendar",label:"Lịch ca",icon:<FontAwesomeIcon icon={faCalendarDays}/>},{id:"hours",label:"Giờ công",icon:<FontAwesomeIcon icon={faClock}/>},{id:"pay",label:"Thu nhập",icon:<FontAwesomeIcon icon={faWallet}/>}]} />
+  {!localCameraReview&&tab==="hours"&&extraRow?.centerId===centerId&&<ExtraTimeReview key={centerId+":"+extraRow.id} row={hoursSummary.rows?.find(r=>r.id===extraRow.id)??extraRow} rows={hoursSummary.rows??[]} assignments={data.assignments} centerId={centerId} centerName={centerName} history={overtimeHistory.state} historyWarning={!!data.warnings.history} onReload={overtimeHistory.reload} onClose={()=>setExtraRow(null)} onLock={held=>{setCameraLocked(held);onInteractionChange?.(held)}}/>}
   {localCameraReview&&sheet==="unscheduled"&&<AppSheet title="Check-in ngoài lịch" onClose={closeSheet}><p role="alert">Bạn chưa được phân công ca hôm nay. Check-in vẫn hợp lệ; giờ công sẽ chờ Manager đối soát.</p><label className={styles.label}>Lý do check-in ngoài lịch (bắt buộc)<textarea required maxLength={500} value={mockReason} onChange={e=>setMockReason(e.target.value)} placeholder="Nhập lý do bạn đến làm ngoài lịch"/></label><div className={styles.unscheduledActions}><AppButton disabled={!mockReason.trim()} onClick={()=>setSheet("camera")}>Tiếp tục Check-in</AppButton><AppButton variant="secondary" onClick={closeSheet}>Hủy</AppButton></div></AppSheet>}
   {!localCameraReview&&sheet==="unscheduled"&&<UnscheduledCheckInSheet key={centerId} centerId={centerId} onClose={closeSheet}/>}
    {sheet==="camera"&&<AppSheet title="Chụp bằng chứng Check-in" onClose={closeSheet}>{localCameraReview?<TosShiftCameraClockReview phase="CHECK_IN" onFinish={outcome=>finishMockClock("CHECK_IN",outcome)}/>:checkinScope?<TosShiftCameraCheckin scope={checkinScope} onReadback={setVerifiedCurrent} onLock={setCameraLocked} onFinish={()=>{setCameraLocked(false);setCheckinScope(null);setSheet(null);onInteractionChange?.(false)}}/>:<ShiftVerificationRetry centerId={centerId}/>}</AppSheet>}
