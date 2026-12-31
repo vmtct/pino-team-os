@@ -33,22 +33,23 @@ function resultData(result:BoAccessResponse,expected:number){
  requireValue(result.status===expected,allowedErrors.includes(result.status)?result.status:503);
  return onlyData(result.body);
 }
-async function readBody(req:Request){
+async function readBody(req:Request,limit=maxBody){
  requireValue(/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")??""),415);
  const length=Number(req.headers.get("content-length")??0);
- requireValue(Number.isSafeInteger(length)&&length>=0&&length<=maxBody,413);
+ requireValue(Number.isSafeInteger(length)&&length>=0&&length<=limit,413);
  requireValue(req.body);
  const reader=req.body.getReader(),chunks:Uint8Array[]=[];let size=0;
- try{for(;;){const next=await reader.read();if(next.done)break;size+=next.value.byteLength;if(size>maxBody){await reader.cancel();throw new FacadeError(413);}chunks.push(next.value);}}
+ try{for(;;){const next=await reader.read();if(next.done)break;size+=next.value.byteLength;if(size>limit){await reader.cancel();throw new FacadeError(413);}chunks.push(next.value);}}
  finally{reader.releaseLock();}
  const bytes=new Uint8Array(size);let offset=0;
  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)) as unknown;}catch{throw new FacadeError(400);}
 }
-type Selection={surface:"HO"|"BO";route:ConfigurationRoute|null;scope?:{centerId:string;runningClassId:string}};
+type Selection={surface:"HO"|"BO";route:ConfigurationRoute|null;shifts?:true;scope?:{centerId:string;runningClassId:string}};
 function select(u:URL,method:string):Selection|null{
  const path=u.pathname+u.search, surface=u.hostname===HO_STAGING_HOSTNAME?"HO":u.hostname===BO_STAGING_HOSTNAME?"BO":null;
  if(!surface)return null;
+ if(surface==="HO"&&path==="/api/ho/checklist/shifts"&&(method==="GET"||method==="POST"))return {surface,route:null,shifts:true};
  if(surface==="HO"&&path==="/api/ho/checklist/capabilities"&&method==="GET")return {surface,route:null};
  if(surface==="BO"&&method==="GET"&&u.pathname.endsWith("/checklist/capabilities")){
   const base=configurationRoute("BO",u.pathname.slice(0,-"/capabilities".length)+u.search,"GET");
@@ -95,6 +96,26 @@ export async function handleChecklistConfiguration(req:Request,env:ChecklistFaca
   };
   const before=await capability();
   req.signal.throwIfAborted();
+  if(target.shifts){
+   const path="ho/checklist/shifts";
+   const key=req.headers.get("idempotency-key");
+   if(writing){
+    requireValue(checklistRuntimeWritable(before.proof),403);
+    requireValue(key&&/^[a-f0-9]{64}$/.test(key));
+   }
+   const command:BoAccessRequest=writing?{method:"POST",path,body:await readBody(req,16384),idempotencyKey:key!}:{method:"GET",path};
+   req.signal.throwIfAborted();
+   const response=await send(command);
+   const value=resultData(response,writing&&response.status===201?201:200);
+   requireValue(value&&typeof value==="object",503);
+   const data=value as Record<string,unknown>;
+   if(writing){
+    requireValue(data.checksum===key&&Number.isSafeInteger(data.version)&&Array.isArray(data.items)&&typeof data.shiftTemplateId==="string"&&uuid.test(data.shiftTemplateId),503);
+    return Response.json({data:{shiftTemplateId:data.shiftTemplateId,version:data.version,items:data.items,checksum:key,replayed:data.replayed===true}},{status:response.status,headers});
+   }
+   requireValue(data.schema===1&&Array.isArray(data.catalog)&&Array.isArray(data.templates),503);
+   return Response.json({data:{schema:1,catalog:data.catalog,templates:data.templates}},{headers});
+  }
   if(!target.route){req.signal.throwIfAborted();return Response.json({data:before.data},{headers});}
   if(writing)requireValue(checklistRuntimeWritable(before.proof),403);
   const key=req.headers.get("idempotency-key")??undefined;
