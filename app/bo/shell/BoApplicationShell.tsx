@@ -24,8 +24,17 @@ const destinations = boNavigation.flatMap(group => group.items.flatMap(item => [
   ...(item.children ?? []).filter(child => child.href !== item.href).map(child => ({ ...child, group: group.label })),
 ]));
 const destinationKey = (href: string) => href === "/bo" ? "overview" : href.slice("/bo/".length);
+// PAP-3271: Hide salary/payroll entries from BO sidebar navigation while
+// preserving routes, architecture contracts, and timekeeping/extra-time ops.
+const hiddenPayrollNavKeys = new Set([
+  "workforce/compensation",
+  "workforce/payroll",
+  "payroll-periods",
+]);
+const visibleBoModules = <T extends Record<string, unknown>>(modules: T): T =>
+  Object.fromEntries(Object.entries(modules).filter(([key]) => !hiddenPayrollNavKeys.has(key))) as T;
 const productionSource: BoWorkspaceSource = {
-  modules: Object.fromEntries(destinations.map(item => [destinationKey(item.href), { label: item.label, group: item.group, fields: [] }])),
+  modules: visibleBoModules(Object.fromEntries(destinations.map(item => [destinationKey(item.href), { label: item.label, group: item.group, fields: [] }]))),
   routeForModule: key => destinations.find(item => destinationKey(item.href) === key)?.href ?? "/bo",
   scopeLabel: () => "",
   load: async () => { throw Error("Application chrome cannot load module data"); },
@@ -122,14 +131,14 @@ export function BoApplicationShell({ currentUser, staging, productionNativeReads
   const scopedSource = useMemo<BoWorkspaceSource>(() => ({
     ...stagingSource,
     hideAudit: !skip || skip.audit,
-    modules: {
+    modules: visibleBoModules({
       ...stagingSource.modules,
       ...(centerId ? {"training-results":{label:"Kết quả đào tạo",group:"WORKFORCE",fields:[]}} : {}),
       ...(showAccounts ? {"afterschool-accounts": { label: "Tài khoản", group: "SCHOOL", fields: [] }} : {}),
       ...(showPosts ? {"piner-posts": { label: "Posts", group: "Piner App", fields: [] }} : {}),
       ...(showGuests ? {"guests": {label:"Khách",group:"Operations",fields:[]}} : {}),
       ...(showWorkshop ? {"mytime-workshops": {label:"Workshop MyTime",group:"Operations",fields:[]}} : {}),
-    },
+    }),
     routeForModule: key => key === "training-results" ? "/bo/training-results?"+new URLSearchParams({centerId}) : key === "classes" ? "/bo/running-classes"+(centerId?"?"+new URLSearchParams({centerId}):"") : key === "afterschool-accounts" && showAccounts
       ? "/bo/afterschool-accounts?" + new URLSearchParams({ centerId })
       : key === "piner-posts" && showPosts ? "/bo/piner-posts?" + new URLSearchParams({ centerId })
