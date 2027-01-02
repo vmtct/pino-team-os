@@ -15,6 +15,7 @@ import { shiftLeadFlag, shiftLeadPin, shiftLeadSupplierPin } from './pap944-shif
 
 import {contractEvidence} from './supplier-contracts.mjs';
 import {projectReviewedAvatarTransition} from './team-reviewed-avatar-transition.mjs';
+import {projectReviewedExtraTimeTransition} from './team-reviewed-extra-time-transition.mjs';
 const reviewedSource='a873aedd2e708551063373b2f0bb6ca9e4d305ec';
 const emitter={
   '.github/workflows/candidate-staging-deploy.yml':'a9f203365a4b9ffeca4c4767eb6ca6ed14bc9078',
@@ -32,8 +33,8 @@ export function verifyContracts(source,proof,base,current) {
   const expected=contractEvidence(source,live);
   assert.deepEqual(proof,expected,'Core contract evidence mismatch');
   // Recompute the live receipt first. Project only the exact, independently
-  // reviewed PAP-3181 changes for comparison; no live binding or pin is edited.
-  const comparable=projectReviewedAvatarTransition(source,prior,live);
+  // reviewed PAP-3181 and PAP-3182 changes for comparison; no live binding or pin is edited.
+  const comparable=projectReviewedExtraTimeTransition(source,prior,projectReviewedAvatarTransition(source,prior,live));
   assert.deepEqual(contractEvidence(source,comparable).contracts,contractEvidence(reviewedSource,prior).contracts,'Core module contract drift');
   for(const [path,sha] of Object.entries(emitter)){
     const file=live.find(x=>x.path===path);
@@ -264,7 +265,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
       'Core candidate is not a descendant of approved anchor','Core candidate is not a descendant of reviewed recovery',
       'Core protected tree changed since reviewed recovery','Core tree incomplete','Required Core protected tests absent',
       'Unreviewed Core protected tree drift','Reviewed recovery protected blob mismatch','Core protected contract/test drift requires explicit review',
-      'Core contract evidence mismatch','Core module contract drift','Unreviewed shared runtime drift','Unreviewed emitter','Reviewed Avatar baseline mismatch','Reviewed Avatar transition mismatch','Core workflow evidence mismatch','Core CD run identity mismatch','Core CD receipt mismatch','Exact Core CI run absent or ambiguous',
+      'Core contract evidence mismatch','Core module contract drift','Unreviewed shared runtime drift','Unreviewed emitter','Reviewed Avatar baseline mismatch','Reviewed Avatar transition mismatch','Reviewed Extra-Time baseline mismatch','Reviewed Extra-Time transition mismatch','Core workflow evidence mismatch','Core CD run identity mismatch','Core CD receipt mismatch','Exact Core CI run absent or ambiguous',
       'Core CI must precede successful CD','Core full CI jobs not successful','Core CI jobs incomplete',
       'Cloudflare read credential missing','Core release read credential missing']);
     const reason = safeReasons.has(e.message) ? e.message : /^Supplier read failed: HTTP [0-9]{3}$/.test(e.message) ? e.message :
