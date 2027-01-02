@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import {useEffect,useState} from "react";
 import {TosShell} from "@/app/components/tos-shell";
 import {TOS_SHIFT_FOOTER} from "@/app/components/tos-shell/navigation";
@@ -80,10 +79,6 @@ export default function EarningsPage(){
         <div className={styles.row}><span>Điều chỉnh</span><strong>{money(current.adjustmentsMinor)}</strong></div>
         <div className={styles.row}><span>Trạng thái</span><strong>{label(current)}</strong></div>
       </section>:null}
-      <section className={styles.card}><h3>Yêu cầu tính thêm giờ</h3>
-        <p className={styles.muted}>Chỉ thời gian được BO duyệt mới được tính vào bảng lương.</p>
-        <Link href="/earnings/extra-time" className={styles.action}>Tạo yêu cầu / Xem lịch sử →</Link>
-      </section>
       {!loading?<section className={styles.card}><h3>Các kỳ lương</h3>
         {periods.length?periods.map(p=><div key={p.periodId} className={styles.row}>
           <span>{p.name}<br/>{date(p.startDate)} – {date(p.endDate)} · {label(p)}</span>

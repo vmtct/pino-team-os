@@ -153,3 +153,34 @@ test("PAP-3259 month picker handles year boundaries, leap years, future cap, and
  assert.equal(janSummary.rows?.length,1);
  assert.equal(janSummary.payableMinutes,60);
 });
+
+import {computeExtraTimeEligibility,extraTimeStatusMeta} from "./tos-vnext-shift-view-model";
+test("PAP-3263 computes exact pre/post-shift extra-time intervals and blocks invalid/covered/open cases",()=>{
+ const asg={id:"a-eve",centerId:"c1",workDate:"2026-12-17",status:"ACTIVE",effectiveStartLocal:"17:30",effectiveEndLocal:"21:00",shift:{code:"EVE",displayLabel:"Ca Tối",startLocalTime:"17:30",endLocalTime:"21:00"}} as Assignment;
+ const both:TimekeepingSession={
+  id:"s-both",centerId:"c1",assignmentId:"a-eve",workDate:"2026-12-17",status:"CLOSED",
+  checkInAt:"2026-12-17T10:10:00.000Z",checkOutAt:"2026-12-17T14:25:00.000Z",
+  effective:{checkInAt:"2026-12-17T10:10:00.000Z",checkOutAt:"2026-12-17T14:25:00.000Z",durationSeconds:15300},
+ };
+ const res=computeExtraTimeEligibility(both,[asg],[]);
+ assert.equal(res.eligible,true);
+ assert.equal(res.intervals.length,2);
+ assert.deepEqual(res.intervals.map(x=>[x.kind,x.startTime,x.endTime,x.durationMinutes]),[
+  ["BEFORE_SHIFT","17:10","17:30",20],
+  ["AFTER_SHIFT","21:00","21:25",25],
+ ]);
+ // Subtract an already-PENDING pre-shift request -> only AFTER_SHIFT remains.
+ const filtered=computeExtraTimeEligibility(both,[asg],[{assignmentId:"a-eve",workDate:"2026-12-17",status:"PENDING",startAt:"2026-12-17T10:10:00.000Z",endAt:"2026-12-17T10:30:00.000Z"}]);
+ assert.equal(filtered.intervals.length,1);
+ assert.equal(filtered.intervals[0]!.kind,"AFTER_SHIFT");
+ // Open session rejected with clear reason
+ assert.equal(computeExtraTimeEligibility({...both,status:"OPEN",checkOutAt:null},[asg],[]).eligible,false);
+ // Unscheduled session rejected with clear reason
+ assert.equal(computeExtraTimeEligibility({...both,assignmentId:null},[asg],[]).eligible,false);
+ // Inside shift window rejected with clear reason
+ const inside={...both,checkInAt:"2026-12-17T10:35:00.000Z",checkOutAt:"2026-12-17T13:55:00.000Z",effective:{checkInAt:"2026-12-17T10:35:00.000Z",checkOutAt:"2026-12-17T13:55:00.000Z",durationSeconds:12000}};
+ assert.equal(computeExtraTimeEligibility(inside,[asg],[]).eligible,false);
+ // Partial approval status label
+ assert.equal(extraTimeStatusMeta({status:"APPROVED",startAt:"2026-12-17T14:00:00.000Z",endAt:"2026-12-17T14:25:00.000Z",review:{approvedStartAt:"2026-12-17T14:00:00.000Z",approvedEndAt:"2026-12-17T14:20:00.000Z",reason:"Duyệt 20p"}}).label,"Đã duyệt một phần");
+ assert.equal(extraTimeStatusMeta({status:"APPROVED",startAt:"2026-12-17T14:00:00.000Z",endAt:"2026-12-17T14:25:00.000Z",review:{approvedStartAt:"2026-12-17T14:00:00.000Z",approvedEndAt:"2026-12-17T14:25:00.000Z",reason:"Duyệt đủ"}}).label,"Đã duyệt");
+});

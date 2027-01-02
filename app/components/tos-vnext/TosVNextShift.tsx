@@ -15,11 +15,11 @@ import {shiftActionGate} from "@/lib/tos-action-intent";
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthHoursSummary,previousMonthKey,shiftMonthRange,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthHoursSummary,previousMonthKey,shiftMonthRange,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod,computeExtraTimeEligibility,extraTimeStatusMeta,vnTimeToIso} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import {UnscheduledCheckInSheet} from "./UnscheduledCheckInSheet";
 import styles from "./shift.module.css";
-import {caLamExtraTimeHref} from "@/lib/tos-payroll-extra-time-api";
+import {extraTimeApi,type OwnExtraTimeRequest} from "@/lib/tos-payroll-extra-time-api";
 import dynamic from "next/dynamic";
 import type {ReviewCameraOutcome} from "./TosShiftCameraClockReview";
 
@@ -38,7 +38,7 @@ function AssignmentNote({row,centerId,showHours=false}:{row:Assignment;centerId:
  return <div className={styles.assignmentNote}><strong>Ghi chú từ quản lý{showHours?" · "+assignmentHours(row):""}</strong><div>{note}</div></div>;
 }
 const slot=createSlotKeys(styles);
-export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;warnings:TosVNextShiftReadWarnings};
+export type ShiftReadData={assignments:Assignment[];current:TimekeepingSession|null;history:TimekeepingSession[]|null;income:OwnIncomePage|null;dailyIncome?:OwnDailyIncomePage|null;extraTimeHistory?:OwnExtraTimeRequest[]|null;warnings:TosVNextShiftReadWarnings};
 type TosVNextShiftProps={authorizedCenters?:readonly ShiftCenter[];data:ShiftReadData;localDate:string;centerId:string;centerName:string;profileLabel:string|null;initialTab?:"today"|"calendar"|"hours"|"pay";localCameraReview?:boolean;runtimeCameraAdmission?:true;runtimeCheckoutAdmission?:true;runtimeCheckoutRecoveryAdmission?:true;onTabChange?:(tab:string)=>void;onInteractionChange?:(held:boolean)=>void};
 export function TosVNextShift(props:TosVNextShiftProps){
  const {localCameraReview=false}=props;
@@ -57,7 +57,9 @@ function ShiftVerificationRetry({centerId}:{centerId:string}){
 }
 function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,centerName,profileLabel,initialTab="today",localCameraReview=false,runtimeCameraAdmission,runtimeCheckoutAdmission,runtimeCheckoutRecoveryAdmission,onTabChange,onInteractionChange}:TosVNextShiftProps){
  const [tab,setTab]=useState<string>(initialTab),[selected,setSelected]=useState(localDate),[weekAnchor,setWeekAnchor]=useState(localDate);
- const [sheet,setSheet]=useState<"camera"|"checkout"|"history"|"adjust"|"unscheduled"|null>(null);
+ const [sheet,setSheet]=useState<"camera"|"checkout"|"history"|"adjust"|"unscheduled"|"extraTime"|null>(null);
+ const [extraTimeTarget,setExtraTimeTarget]=useState<TimekeepingSession|null>(null);
+ const [extraTimeState,setExtraTimeState]=useState<{centerId:string;rows:OwnExtraTimeRequest[]}|null>(null);
  const [mockSession,setMockSession]=useState<TimekeepingSession|null>(null);
  const [mockReason,setMockReason]=useState("");
  const [mockCheckin,setMockCheckin]=useState<ReviewCameraOutcome|null>(null);
@@ -139,7 +141,21 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
   });
   return()=>{live=false};
  },[centerId,selectedMonthRange.monthKey,selectedMonthRange.startDate,selectedMonthRange.endDate,isCurrentHoursMonth,localCameraReview,tab]);
- function closeSheet(){if(!cameraLocked){setSheet(null);setCheckoutSession(null);setCheckinScope(null);if(checkinScope||checkoutSession)onInteractionChange?.(false)}}
+ function closeSheet(){if(!cameraLocked){setSheet(null);setCheckoutSession(null);setCheckinScope(null);setExtraTimeTarget(null);if(checkinScope||checkoutSession)onInteractionChange?.(false)}}
+ // PAP-3263: load Staff-self extra-time history when viewing Giờ công so each card shows inline status.
+ useEffect(()=>{
+  if(tab!=="hours"||localCameraReview||inputData.extraTimeHistory!=null)return;
+  let live=true;
+  void extraTimeApi.ownHistory(centerId,undefined,100,0).then(res=>{
+   if(live)setExtraTimeState({centerId,rows:res.data.data});
+  }).catch(()=>{
+   if(live)setExtraTimeState(prev=>prev?.centerId===centerId?prev:{centerId,rows:[]});
+  });
+  return()=>{live=false};
+ },[tab,centerId,localCameraReview,inputData.extraTimeHistory]);
+ const allExtraTimeRows:OwnExtraTimeRequest[]=inputData.extraTimeHistory!=null?inputData.extraTimeHistory:(extraTimeState?.centerId===centerId?extraTimeState.rows:[]);
+ const [localMockExtraTime,setLocalMockExtraTime]=useState<OwnExtraTimeRequest[]>([]);
+ const extraTimeRows=localMockExtraTime.length?[...localMockExtraTime,...allExtraTimeRows]:allExtraTimeRows;
  function finishMockClock(phase:"CHECK_IN"|"CHECK_OUT",outcome:ReviewCameraOutcome){
   if(!localCameraReview)return;
   if(phase==="CHECK_IN"&&!mockSession&&(currentAssignment||mockReason.trim())){setMockSession({id:"PAYROLL-CAMERA-MOCK-001",centerId,assignmentId:currentAssignment?.id??null,workDate:localDate,status:"OPEN",checkInAt:localDate+"T11:00:00.000Z",checkOutAt:null,effective:{checkInAt:localDate+"T11:00:00.000Z",checkOutAt:null,durationSeconds:null}});setMockCheckin(outcome);closeSheet();}
@@ -260,7 +276,23 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
         <dd>{card.payableMinutes!==null?<><strong className={styles.hoursPayable}>{formatDurationMinutesVi(card.payableMinutes)}</strong>{card.showActualDiff&&card.actualMinutes!==null?<span className={styles.hoursSubLine}>Thực tế: {formatDurationMinutesVi(card.actualMinutes)}</span>:null}</>:"—"}</dd>
        </dl>
        {card.adjustmentNote&&<p className={styles.hoursExplain}>{card.adjustmentNote}</p>}
-       {historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<div className={styles.hoursCardActions}><AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton></div>}
+       {(() => {
+        const cardRequests=row.assignmentId?extraTimeRows.filter(r=>r.assignmentId===row.assignmentId&&r.workDate===row.workDate):[];
+        return cardRequests.length>0?<div className={styles.extraTimeList} aria-label="Lịch sử yêu cầu tính thêm giờ">
+         {cardRequests.map(req=>{
+          const meta=extraTimeStatusMeta(req);
+          return <div key={req.id} className={styles.extraTimeRow}>
+           <span className={meta.tone==="success"?styles.extraTimePillOk:meta.tone==="warning"?styles.extraTimePillWarn:styles.extraTimePillMuted}>{meta.label}</span>
+           <span className={styles.extraTimeRange}>{meta.range}</span>
+           <small className={styles.extraTimeReason}>{req.review?.reason??req.reason}</small>
+          </div>;
+         })}
+        </div>:null;
+       })()}
+       <div className={styles.hoursCardActions}>
+        <AppButton variant="secondary" disabled={cameraLocked} onClick={()=>{setExtraTimeTarget(row);setSheet("extraTime")}}>Yêu cầu tính thêm giờ</AppButton>
+        {historyCheckoutRecoveryAllowed&&selectCheckoutRecovery(closedRecoveryRows,centerId,{id:row.id})&&<AppButton variant="quiet" disabled={cameraLocked} onClick={()=>setSelectedCheckoutHistory(id=>id===row.id?null:row.id)}>Ảnh Check-out</AppButton>}
+       </div>
       </article>;
      })}</div>}
      {historyRecovery&&<section aria-label={"Bằng chứng Check-out "+historyRecovery.workDate}><TosShiftCameraRecovery key={historyRecovery.id+":CHECK_OUT"} session={historyRecovery} phase="CHECK_OUT" onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?historyRecovery:null);setCameraLocked(locked)}}/></section>}
@@ -271,9 +303,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
     <div className={styles.intro}><span>THU NHẬP</span><h2>{latest?.name??"Thu nhập của tôi"}</h2><p>Theo dõi thu nhập và lịch sử thanh toán.</p></div>
     <section className={styles.hero}><span className={styles.pill}>{latest?.status??"Chưa có kỳ thu nhập"}</span><p>Thu nhập</p><div className={styles.money}>{formatIncome(latest?.amountMinor)}</div><small>{latest?.startDate} {latest?"–":""} {latest?.endDate}</small></section>
     {data.warnings.income&&<p role="alert">{data.warnings.income}</p>}
-    <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{!latest&&<p>Chưa có dữ liệu kỳ lương hiện tại.</p>}{incomeBreakdown(latest).map(([label,value])=>label==="Làm thêm giờ"&&!localCameraReview
-     ?<a className={styles.moneyRow} key={label} href={caLamExtraTimeHref(centerId,!!onTabChange)} aria-label="Làm thêm giờ — gửi yêu cầu và xem lịch sử"><span>{label} ›</span><strong>{formatIncome(value)}</strong></a>
-     :<div className={styles.moneyRow} key={label}><span>{label}</span><strong>{formatIncome(value)}</strong></div>)}<div className={styles.moneyRow}><span>Trạng thái</span><strong>{latest?.status??"—"}</strong></div>{latest?.warnings.map(w=><p key={w}>{w}</p>)}
+    <AppCard className={styles.card}><h3>Chi tiết kỳ này</h3>{!latest&&<p>Chưa có dữ liệu kỳ lương hiện tại.</p>}{incomeBreakdown(latest).map(([label,value])=><div className={styles.moneyRow} key={label}><span>{label}</span><strong>{formatIncome(value)}</strong></div>)}<div className={styles.moneyRow}><span>Trạng thái</span><strong>{latest?.status??"—"}</strong></div>{latest?.warnings.map(w=><p key={w}>{w}</p>)}
      <p>Thu nhập theo ngày · Tháng {localDate.slice(0,7)}</p>
      {data.warnings.dailyIncome&&<p role="alert">{data.warnings.dailyIncome}</p>}
      {data.dailyIncome?.data.map(day=><div className={styles.moneyRow} key={day.workDate}><span>{day.workDate} · {dailyIncomeStatus(day)}</span><strong>{formatIncome(day.amountMinor)}</strong></div>)}
@@ -291,7 +321,83 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
   {!localCameraReview&&sheet==="checkout"&&checkoutSession&&<AppSheet title={runtimeCameraAdmission?"Chụp bằng chứng Check-out":"Xác nhận Check-out"} onClose={closeSheet}><TosShiftCheckout key={checkoutSession.id} session={checkoutSession} cameraAdmission={runtimeCameraAdmission} onLock={setCameraLocked} onClosed={row=>{setVerifiedClosed(row);setVerifiedCurrent(null);setCheckoutSession(null);setCameraLocked(false);setSheet(null);onInteractionChange?.(false);}}/></AppSheet>}
   {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}<OwnIncomeHistoryRows key={centerId} initial={data.income} centerId={centerId} review={localCameraReview}/></AppSheet>}
   {sheet==="adjust"&&<TimeReviewSheet key={centerId+":"+selectedMonthRange.monthKey} centerId={centerId} rows={hoursSummary.rows??monthHistory.rows??[]} close={closeSheet}/>}
+  {sheet==="extraTime"&&extraTimeTarget&&<ExtraTimeCardSheet key={extraTimeTarget.id} session={extraTimeTarget} assignments={data.assignments} existingRequests={extraTimeRows} centerId={centerId} centerName={centerName} mockMode={inputData.extraTimeHistory!=null} onSubmitted={req=>{if(inputData.extraTimeHistory!=null){setLocalMockExtraTime(prev=>[req,...prev])}else{setExtraTimeState(prev=>({centerId,rows:[req,...(prev?.centerId===centerId?prev.rows:[])]}))}}} close={closeSheet}/>}
  </div></main>;
+}
+
+/** PAP-3263: native AppSheet locked to the selected card (Center / Staff / assignment / attendance). */
+function ExtraTimeCardSheet({session,assignments,existingRequests,centerId,centerName,mockMode,onSubmitted,close}:{session:TimekeepingSession;assignments:readonly Assignment[];existingRequests:readonly OwnExtraTimeRequest[];centerId:string;centerName:string;mockMode:boolean;onSubmitted:(req:OwnExtraTimeRequest)=>void;close:()=>void}){
+ const eligibility=computeExtraTimeEligibility(session,assignments,existingRequests);
+ const card=buildHoursSessionCard(session,assignments);
+ const [pickedIdx,setPickedIdx]=useState(0);
+ const picked=eligibility.intervals[pickedIdx]??eligibility.intervals[0]??null;
+ const [startTime,setStartTime]=useState(picked?.startTime??"");
+ const [endTime,setEndTime]=useState(picked?.endTime??"");
+ const [reason,setReason]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [msg,setMsg]=useState("");
+ function pickInterval(idx:number){
+  const item=eligibility.intervals[idx];
+  if(!item)return;
+  setPickedIdx(idx);setStartTime(item.startTime);setEndTime(item.endTime);setMsg("");
+ }
+ async function submit(){
+  if(!picked||!session.assignmentId||busy)return;
+  const startAt=vnTimeToIso(session.workDate,startTime);
+  const endAt=vnTimeToIso(session.workDate,endTime);
+  const trimmed=reason.trim();
+  if(!startAt||!endAt){setMsg("Vui lòng chọn giờ bắt đầu và kết thúc hợp lệ.");return}
+  if(endAt<=startAt){setMsg("Giờ kết thúc phải sau giờ bắt đầu.");return}
+  if(startAt<picked.startAt||endAt>picked.endAt){setMsg(`Chỉ được chọn trong khoảng ${picked.startTime} – ${picked.endTime} (${picked.label}).`);return}
+  if(trimmed.length<10||trimmed.length>500){setMsg("Vui lòng nhập lý do từ 10 đến 500 ký tự.");return}
+  setBusy(true);setMsg("");
+  try{
+   if(mockMode){
+    const fake:OwnExtraTimeRequest={
+     id:`MOCK-ET-${Date.now()}`,centerId,staffMemberId:"MOCK-STAFF",assignmentId:session.assignmentId,
+     workDate:session.workDate,startAt,endAt,reason:trimmed,status:"PENDING",
+     createdAt:new Date().toISOString(),createdByUserId:"MOCK-USER",review:null,
+    };
+    onSubmitted(fake);
+    setMsg("Đã ghi nhận yêu cầu mẫu (chế độ xem thử M1-A).");
+    setReason("");
+    setTimeout(close,450);
+    return;
+   }
+   const idem=crypto.randomUUID();
+   const created=await extraTimeApi.request({centerId,assignmentId:session.assignmentId,workDate:session.workDate,startAt,endAt,reason:trimmed},idem);
+   onSubmitted(created.data);
+   close();
+  }catch(err){
+   setMsg(err instanceof Error?err.message:"Không thể gửi yêu cầu tính thêm giờ.");
+  }finally{
+   setBusy(false);
+  }
+ }
+ return <AppSheet title="Yêu cầu tính thêm giờ" onClose={()=>{if(!busy)close()}}>
+  <div className={styles.extraSheetMeta}>
+   <strong>{card.dateLabel} · {card.shiftLabel}</strong>
+   <span>{centerName} · Phân công: {card.scheduledRange??"Ngoài lịch"} · Chấm công: {card.effectiveClockRange}</span>
+  </div>
+  {!eligibility.eligible?<p role="alert" className={styles.hoursExplain}>{eligibility.reason}</p>:<>
+   <p className={styles.hoursSummarySub}>Chọn khoảng chênh lệch ngoài giờ ca phân công (không gửi xuyên giờ chuẩn):</p>
+   <div className={styles.extraIntervalGroup} role="group" aria-label="Khoảng thêm giờ hợp lệ">
+    {eligibility.intervals.map((item,idx)=><button key={item.kind+":"+item.startAt} type="button" aria-pressed={idx===pickedIdx} className={idx===pickedIdx?`${styles.monthChip} ${styles.monthChipActive}`:styles.monthChip} onClick={()=>pickInterval(idx)}>
+     {item.label}: {item.startTime}–{item.endTime} ({item.durationMinutes}p)
+    </button>)}
+   </div>
+   <div className={styles.extraTimeInputGrid}>
+    <label className={styles.label}>Từ giờ<input type="time" disabled={busy} min={picked?.startTime} max={picked?.endTime} value={startTime} onChange={e=>setStartTime(e.target.value)}/></label>
+    <label className={styles.label}>Đến giờ<input type="time" disabled={busy} min={picked?.startTime} max={picked?.endTime} value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
+   </div>
+   <label className={styles.label}>Lý do tính thêm giờ (bắt buộc)<textarea disabled={busy} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ví dụ: hỗ trợ phụ huynh / dọn lớp sau giờ học"/></label>
+   {msg&&<p role="status">{msg}</p>}
+   <div className={styles.unscheduledActions}>
+    <AppButton disabled={busy||reason.trim().length<10} onClick={()=>void submit()}>{busy?"Đang gửi…":"Gửi yêu cầu"}</AppButton>
+    <AppButton variant="secondary" disabled={busy} onClick={close}>Đóng</AppButton>
+   </div>
+  </>}
+ </AppSheet>;
 }
 
 
