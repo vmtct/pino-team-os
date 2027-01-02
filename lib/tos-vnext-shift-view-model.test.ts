@@ -127,3 +127,29 @@ test("PAP-3179 formats VN times and 3g 30p durations; distinguishes scheduled, r
  assert.equal(summary.pendingCount,0);
  assert.equal(summary.hasPayableGap,false);
 });
+
+import {previousMonthKey,shiftMonthRange,monthHoursSummary} from "./tos-vnext-shift-view-model";
+test("PAP-3259 month picker handles year boundaries, leap years, future cap, and exact month filtering",()=>{
+ assert.equal(previousMonthKey("2027-01"),"2026-12");
+ assert.equal(previousMonthKey("2026-03"),"2026-02");
+ assert.deepEqual(shiftMonthRange("2027-01","2027-01-02"),{monthKey:"2027-01",startDate:"2027-01-01",endDate:"2027-01-02",label:"Tháng 01/2027",isCurrent:true});
+ assert.deepEqual(shiftMonthRange("2026-12","2027-01-02"),{monthKey:"2026-12",startDate:"2026-12-01",endDate:"2026-12-31",label:"Tháng 12/2026",isCurrent:false});
+ assert.equal(shiftMonthRange("2024-02","2027-01-02").endDate,"2024-02-29");
+ assert.equal(shiftMonthRange("2026-02","2027-01-02").endDate,"2026-02-28");
+ assert.equal(shiftMonthRange("2027-08","2027-01-02").monthKey,"2027-01");
+
+ const decRow:TimekeepingSession={
+  id:"d1",centerId:"c1",assignmentId:"a1",workDate:"2026-12-17",status:"CLOSED",
+  checkInAt:"2026-12-17T10:30:00.000Z",checkOutAt:"2026-12-17T13:30:00.000Z",
+  effective:{checkInAt:"2026-12-17T10:30:00.000Z",checkOutAt:"2026-12-17T13:30:00.000Z",durationSeconds:10800},
+  payroll:{status:"READY",payableStartAt:"2026-12-17T10:30:00.000Z",payableEndAt:"2026-12-17T13:30:00.000Z",payableMinutes:180},
+ };
+ const janRow:TimekeepingSession={...decRow,id:"j1",workDate:"2027-01-02",payroll:{...decRow.payroll!,payableMinutes:60},effective:{...decRow.effective!,durationSeconds:3600}};
+ const decSummary=monthHoursSummary([decRow,janRow],"2026-12","2027-01-02");
+ assert.equal(decSummary.rows?.length,1);
+ assert.equal(decSummary.payableMinutes,180);
+ assert.equal(decSummary.actualMinutes,180);
+ const janSummary=monthHoursSummary([decRow,janRow],"2027-01","2027-01-02");
+ assert.equal(janSummary.rows?.length,1);
+ assert.equal(janSummary.payableMinutes,60);
+});
