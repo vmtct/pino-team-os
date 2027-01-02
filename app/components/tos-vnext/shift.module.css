@@ -72,5 +72,11 @@
  .hoursSubLine{display:block;font-size:var(--tos-text-caption);color:var(--tos-color-soft);margin-top:1px}
  .hoursExplain{margin:0;padding:var(--tos-space-2);border-radius:var(--tos-radius-control);background:var(--tos-color-warning-bg);color:var(--tos-color-warm);font-size:var(--tos-text-caption);line-height:1.45;overflow-wrap:anywhere}
  .hoursCardActions{display:flex;justify-content:flex-start;padding-top:var(--tos-space-1)}
+ .monthPickerWrap{display:flex;flex-direction:column;gap:var(--tos-space-2)}
+ .monthPicker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--tos-space-2)}
+ .monthChip{min-width:0;min-height:var(--tos-hit-min);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-control);background:var(--tos-color-surface);color:var(--tos-color-muted);font-size:var(--tos-text-caption);font-weight:var(--tos-weight-medium);padding:var(--tos-space-2) var(--tos-space-1);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .monthChipActive{background:var(--tos-color-success);color:var(--tos-color-surface);border-color:var(--tos-color-info-text);font-weight:var(--tos-weight-strong)}
+ .monthInputRow{display:flex;align-items:center;justify-content:space-between;gap:var(--tos-space-3);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-control);background:var(--tos-color-surface);padding:var(--tos-space-2) var(--tos-space-3);font-size:var(--tos-text-caption);color:var(--tos-color-muted)}
+ .monthInputRow input{min-height:var(--tos-hit-min);border:1px solid var(--tos-color-border);border-radius:var(--tos-radius-small);background:var(--tos-color-canvas);color:var(--tos-color-ink);padding:0 var(--tos-space-2);font:inherit;font-variant-numeric:tabular-nums}
  @media(max-width:359px){.hoursGrid{grid-template-columns:minmax(0,1fr);gap:2px}.hoursGrid dt{margin-top:var(--tos-space-1)}.hoursGrid dt:first-child{margin-top:0}}
 }

@@ -46,11 +46,30 @@ const payableStatusLabels={
  OUTSIDE_SHIFT_WINDOW:"Ngoài khung ca",
  UNAVAILABLE:"Chờ đồng bộ",
 } as const;
-export function monthToDateHoursSummary(rows:TimekeepingSession[]|null,localDate:string){
- const base=monthToDateHistory(rows,localDate);
- if(base.rows===null)return {rows:null,actualMinutes:null,payableMinutes:null,readyCount:0,openCount:0,pendingCount:0,hasPayableGap:false};
+/** PAP-3259: month-range helpers for the 3-item Giờ công month picker. */
+export function previousMonthKey(monthKey:string):string{
+ if(!/^\d{4}-\d{2}$/.test(monthKey))throw new Error("Invalid month key");
+ const year=Number(monthKey.slice(0,4)),month=Number(monthKey.slice(5,7));
+ if(month<1||month>12)throw new Error("Invalid month key");
+ const prevYear=month===1?year-1:year,prevMonth=month===1?12:month-1;
+ return `${String(prevYear).padStart(4,"0")}-${String(prevMonth).padStart(2,"0")}`;
+}
+export function shiftMonthRange(monthKey:string,localDate:string){
+ const currentMonth=localDate.slice(0,7);
+ const safeKey=/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)&&monthKey<=currentMonth?monthKey:currentMonth;
+ const year=Number(safeKey.slice(0,4)),month=Number(safeKey.slice(5,7));
+ const lastDay=new Date(Date.UTC(year,month,0)).getUTCDate();
+ const startDate=`${safeKey}-01`;
+ const endDate=safeKey===currentMonth?localDate:`${safeKey}-${String(lastDay).padStart(2,"0")}`;
+ const label=`Tháng ${String(month).padStart(2,"0")}/${year}`;
+ return {monthKey:safeKey,startDate,endDate,label,isCurrent:safeKey===currentMonth};
+}
+export function monthHoursSummary(rows:TimekeepingSession[]|null,monthKey:string,localDate:string){
+ const range=shiftMonthRange(monthKey,localDate);
+ if(rows===null)return {rows:null,actualMinutes:null,payableMinutes:null,readyCount:0,openCount:0,pendingCount:0,hasPayableGap:false,range};
+ const selected=rows.filter(row=>row.workDate>=range.startDate&&row.workDate<=range.endDate);
  let actualSum=0,hasActualGap=false,payableSum=0,readyCount=0,openCount=0,pendingCount=0,hasPayableGap=false;
- for(const row of base.rows){
+ for(const row of selected){
   const secs=effectiveHistorySeconds(row);
   if(secs===null)hasActualGap=true;else actualSum+=secs/60;
   if(row.status==="OPEN"){openCount++;hasPayableGap=true;continue}
@@ -64,14 +83,18 @@ export function monthToDateHoursSummary(rows:TimekeepingSession[]|null,localDate
   }
  }
  return {
-  rows:base.rows,
-  actualMinutes:hasActualGap&&base.rows.length>0&&actualSum===0?null:Math.round(actualSum),
-  payableMinutes:readyCount>0||(!hasPayableGap&&base.rows.length===0)?Math.round(payableSum):null,
+  rows:selected,
+  actualMinutes:hasActualGap&&selected.length>0&&actualSum===0?null:Math.round(actualSum),
+  payableMinutes:readyCount>0||(!hasPayableGap&&selected.length===0)?Math.round(payableSum):null,
   readyCount,
   openCount,
   pendingCount,
   hasPayableGap,
+  range,
  };
+}
+export function monthToDateHoursSummary(rows:TimekeepingSession[]|null,localDate:string){
+ return monthHoursSummary(rows,localDate.slice(0,7),localDate);
 }
 export function buildHoursSessionCard(row:TimekeepingSession,assignments:readonly Assignment[]){
  const matched=row.assignmentId?assignments.find(a=>a.id===row.assignmentId):undefined;

@@ -15,7 +15,7 @@ import {shiftActionGate} from "@/lib/tos-action-intent";
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthToDateHoursSummary,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthHoursSummary,previousMonthKey,shiftMonthRange,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import {UnscheduledCheckInSheet} from "./UnscheduledCheckInSheet";
 import styles from "./shift.module.css";
@@ -110,9 +110,35 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
  const currentAssignment=data.assignments.find(x=>x.id===current?.assignmentId)??(scopedCamera?uniqueCameraAssignment(data.assignments,centerId,localDate)??undefined:activeToday[0]);
  const latest=currentIncomePeriod(data.income?.data,localDate);
  const paidMinutes=data.income?.data[0]?.paidMinutes;
- const monthHistory=monthToDateHistory(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
- const hoursSummary=monthToDateHoursSummary(data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history,localDate);
- const hoursStatusMeta=[hoursSummary.readyCount?`${hoursSummary.readyCount} ca đã chốt`:null,hoursSummary.openCount?`${hoursSummary.openCount} đang mở`:null,hoursSummary.pendingCount?`${hoursSummary.pendingCount} chờ đối soát`:null].filter(Boolean).join(" · ")||"Từ đầu tháng đến nay";
+ const currentMonthKey=localDate.slice(0,7);
+ const prevMonthKey=previousMonthKey(currentMonthKey);
+ const [hoursMonthMode,setHoursMonthMode]=useState<"current"|"previous"|"custom">("current");
+ const [customMonthKey,setCustomMonthKey]=useState<string>(prevMonthKey);
+ const selectedMonthKey=hoursMonthMode==="current"?currentMonthKey:hoursMonthMode==="previous"?prevMonthKey:customMonthKey;
+ const selectedMonthRange=shiftMonthRange(selectedMonthKey,localDate);
+ const [hoursMonthResult,setHoursMonthResult]=useState<{centerId:string;monthKey:string;rows:TimekeepingSession[]}|null>(null);
+ const [hoursMonthError,setHoursMonthError]=useState<{centerId:string;monthKey:string;message:string}|null>(null);
+ const isCurrentHoursMonth=selectedMonthRange.isCurrent;
+ const hoursMonthReady=isCurrentHoursMonth||localCameraReview||(hoursMonthResult?.centerId===centerId&&hoursMonthResult.monthKey===selectedMonthRange.monthKey);
+ const hoursMonthFailed=!isCurrentHoursMonth&&hoursMonthError?.centerId===centerId&&hoursMonthError.monthKey===selectedMonthRange.monthKey;
+ const currentHistoryRows=data.history&&recentlyClosed?[recentlyClosed,...data.history.filter(row=>row.id!==recentlyClosed.id)]:data.history;
+ const activeHoursRows=isCurrentHoursMonth?currentHistoryRows:hoursMonthReady?(localCameraReview?currentHistoryRows:hoursMonthResult?.rows??[]):null;
+ const monthHistory=monthToDateHistory(currentHistoryRows,localDate);
+ const hoursSummary=monthHoursSummary(activeHoursRows,selectedMonthRange.monthKey,localDate);
+ const hoursStatusMeta=[hoursSummary.readyCount?`${hoursSummary.readyCount} ca đã chốt`:null,hoursSummary.openCount?`${hoursSummary.openCount} đang mở`:null,hoursSummary.pendingCount?`${hoursSummary.pendingCount} chờ đối soát`:null].filter(Boolean).join(" · ")||selectedMonthRange.label;
+ // PAP-3259: fetch past months from the Staff-authenticated Core history endpoint; fail-closed per Center/month.
+ useEffect(()=>{
+  if(tab!=="hours"||isCurrentHoursMonth||localCameraReview)return;
+  let live=true;
+  setHoursMonthResult(null);
+  setHoursMonthError(null);
+  void workforceApi.history({centerId,startDate:selectedMonthRange.startDate,endDate:selectedMonthRange.endDate}).then(result=>{
+   if(live)setHoursMonthResult({centerId,monthKey:selectedMonthRange.monthKey,rows:result.data});
+  }).catch(reason=>{
+   if(live){setHoursMonthResult(null);setHoursMonthError({centerId,monthKey:selectedMonthRange.monthKey,message:reason instanceof Error?reason.message:"Không thể tải lịch sử chấm công từ Core."})}
+  });
+  return()=>{live=false};
+ },[centerId,selectedMonthRange.monthKey,selectedMonthRange.startDate,selectedMonthRange.endDate,isCurrentHoursMonth,localCameraReview,tab]);
  function closeSheet(){if(!cameraLocked){setSheet(null);setCheckoutSession(null);setCheckinScope(null);if(checkinScope||checkoutSession)onInteractionChange?.(false)}}
  function finishMockClock(phase:"CHECK_IN"|"CHECK_OUT",outcome:ReviewCameraOutcome){
   if(!localCameraReview)return;
@@ -193,12 +219,23 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
    </>}
    {tab==="hours"&&<>
     <div className={styles.intro}><span>GIỜ CÔNG</span><h2>Lịch sử chấm công</h2><p>Đối chiếu ca phân công, giờ chấm công và giờ tính công đầu–đuôi theo giờ Việt Nam.</p></div>
-    <div className={styles.stats} aria-label="Tổng hợp giờ công tháng này">
-     <article><span>Tổng giờ tính công</span><strong>{formatDurationMinutesVi(hoursSummary.payableMinutes)}</strong><small className={styles.hoursSummarySub}>{hoursSummary.payableMinutes===null&&hoursSummary.rows&&hoursSummary.rows.length>0?"Chờ đồng bộ từ Core":hoursStatusMeta}</small></article>
-     <article><span>Thực tế chấm công</span><strong>{formatDurationMinutesVi(hoursSummary.actualMinutes)}</strong><small className={styles.hoursSummarySub}>Theo giờ check-in/out</small></article>
+    <div className={styles.monthPickerWrap} role="group" aria-label="Chọn tháng xem giờ công">
+     <div className={styles.monthPicker}>
+      <button type="button" aria-pressed={hoursMonthMode==="current"} className={hoursMonthMode==="current"?`${styles.monthChip} ${styles.monthChipActive}`:styles.monthChip} onClick={()=>setHoursMonthMode("current")}>Tháng này</button>
+      <button type="button" aria-pressed={hoursMonthMode==="previous"} className={hoursMonthMode==="previous"?`${styles.monthChip} ${styles.monthChipActive}`:styles.monthChip} onClick={()=>setHoursMonthMode("previous")}>Tháng trước</button>
+      <button type="button" aria-pressed={hoursMonthMode==="custom"} className={hoursMonthMode==="custom"?`${styles.monthChip} ${styles.monthChipActive}`:styles.monthChip} onClick={()=>setHoursMonthMode("custom")}>Tháng (chọn)</button>
+     </div>
+     {hoursMonthMode==="custom"&&<label className={styles.monthInputRow}><span>Chọn tháng</span><input type="month" max={currentMonthKey} value={customMonthKey} onChange={e=>{const val=e.target.value;if(/^\d{4}-(0[1-9]|1[0-2])$/.test(val)&&val<=currentMonthKey)setCustomMonthKey(val)}}/></label>}
     </div>
-    <AppCard className={styles.card}><h3>Ca gần đây</h3>{data.warnings.history&&<p role="alert">{data.warnings.history}</p>}
-     {hoursSummary.rows&&hoursSummary.rows.length>0&&<div className={styles.hoursList}>{hoursSummary.rows.map(row=>{
+    <div className={styles.stats} aria-label={`Tổng hợp giờ công ${selectedMonthRange.label}`}>
+     <article><span>Tổng giờ tính công</span><strong>{!hoursMonthReady?"—":formatDurationMinutesVi(hoursSummary.payableMinutes)}</strong><small className={styles.hoursSummarySub}>{!hoursMonthReady?(hoursMonthFailed?"Không tải được dữ liệu":"Đang tải…"):hoursSummary.payableMinutes===null&&hoursSummary.rows&&hoursSummary.rows.length>0?"Chờ đồng bộ từ Core":hoursStatusMeta}</small></article>
+     <article><span>Thực tế chấm công</span><strong>{!hoursMonthReady?"—":formatDurationMinutesVi(hoursSummary.actualMinutes)}</strong><small className={styles.hoursSummarySub}>{selectedMonthRange.label}</small></article>
+    </div>
+    <AppCard className={styles.card}><h3>Ca gần đây · {selectedMonthRange.label}</h3>
+     {isCurrentHoursMonth&&data.warnings.history&&<p role="alert">{data.warnings.history}</p>}
+     {hoursMonthFailed&&<p role="alert">{hoursMonthError.message}</p>}
+     {!hoursMonthReady&&!hoursMonthFailed&&<TosReadSkeleton label="Đang tải lịch sử chấm công" shape="list"/>}
+     {hoursMonthReady&&hoursSummary.rows&&hoursSummary.rows.length>0&&<div className={styles.hoursList}>{hoursSummary.rows.map(row=>{
       const card=buildHoursSessionCard(row,data.assignments);
       return <article key={row.id} className={styles.hoursCard} aria-label={`${card.dateLabel} · ${card.shiftLabel}`}>
        <div className={styles.hoursCardHead}>
@@ -227,7 +264,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
       </article>;
      })}</div>}
      {historyRecovery&&<section aria-label={"Bằng chứng Check-out "+historyRecovery.workDate}><TosShiftCameraRecovery key={historyRecovery.id+":CHECK_OUT"} session={historyRecovery} phase="CHECK_OUT" onLock={locked=>{onInteractionChange?.(locked);setLockedRecovery(locked?historyRecovery:null);setCameraLocked(locked)}}/></section>}
-     {hoursSummary.rows?.length===0&&<p>Chưa có phiên chấm công trong khoảng này.</p>}
+     {hoursMonthReady&&hoursSummary.rows?.length===0&&<p>Chưa có phiên chấm công trong {selectedMonthRange.label.toLowerCase()}.</p>}
     </AppCard><AppCard className={styles.card}><h3>Có sai lệch giờ công?</h3><button type="button" className={styles.secondary} onClick={()=>setSheet("adjust")}>Yêu cầu điều chỉnh</button></AppCard>
    </>}
    {tab==="pay"&&<>
@@ -253,7 +290,7 @@ function TosVNextShiftBody({authorizedCenters,data:inputData,localDate,centerId,
   {localCameraReview&&sheet==="checkout"&&mockSession?.status==="OPEN"&&<AppSheet title="Chụp bằng chứng Check-out" onClose={closeSheet}><TosShiftCameraClockReview phase="CHECK_OUT" onFinish={outcome=>finishMockClock("CHECK_OUT",outcome)}/></AppSheet>}
   {!localCameraReview&&sheet==="checkout"&&checkoutSession&&<AppSheet title={runtimeCameraAdmission?"Chụp bằng chứng Check-out":"Xác nhận Check-out"} onClose={closeSheet}><TosShiftCheckout key={checkoutSession.id} session={checkoutSession} cameraAdmission={runtimeCameraAdmission} onLock={setCameraLocked} onClosed={row=>{setVerifiedClosed(row);setVerifiedCurrent(null);setCheckoutSession(null);setCameraLocked(false);setSheet(null);onInteractionChange?.(false);}}/></AppSheet>}
   {sheet==="history"&&<AppSheet title="Thu nhập các kỳ trước" onClose={closeSheet}>{data.warnings.income&&<p role="alert">{data.warnings.income}</p>}<OwnIncomeHistoryRows key={centerId} initial={data.income} centerId={centerId} review={localCameraReview}/></AppSheet>}
-  {sheet==="adjust"&&<TimeReviewSheet key={centerId} centerId={centerId} rows={monthHistory.rows??[]} close={closeSheet}/>}
+  {sheet==="adjust"&&<TimeReviewSheet key={centerId+":"+selectedMonthRange.monthKey} centerId={centerId} rows={hoursSummary.rows??monthHistory.rows??[]} close={closeSheet}/>}
  </div></main>;
 }
 
