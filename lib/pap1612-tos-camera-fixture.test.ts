@@ -11,7 +11,7 @@ test("PAP-1612 review skips live week request, availability and extra-time navig
  const s=readFileSync("app/components/tos-vnext/TosVNextShift.tsx","utf8");
  assert.match(s,/if\(localCameraReview\)return;\s*void workforceApi.schedule/);
  assert.match(s,/localCameraReview\?<p role="status">Đăng ký ca/);
- assert.match(s,/label==="Làm thêm giờ"&&!localCameraReview/);
+ assert.match(s,/if\(tab!=="hours"\|\|localCameraReview\|\|inputData\.extraTimeHistory!=null\)return;/);
  assert.match(s,/localCameraReview\?<TosShiftCameraClockReview phase="CHECK_IN"[^\n]*?\/>:checkinScope\?<TosShiftCameraCheckin[^\n]*\/>:<ShiftVerificationRetry centerId=\{centerId\}\/>/);
  assert.match(s,/runtimeCameraAdmission\?:true/);
  assert.match(s,/export function TosCameraReviewContent/);

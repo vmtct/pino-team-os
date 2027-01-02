@@ -193,3 +193,115 @@ export function shiftRoleLabel(row:Assignment){
  const labels={FRONT_DESK:"Tiếp tân",TEACHER:"Giáo viên",TEACHING_ASSISTANT:"Trợ giảng",SHIFT_LEADER:"Trưởng ca"} as const;
  return [...new Set(row.roleAssignments?.map(role=>labels[role.roleType])??[])].join(" · ")||"Chưa có vai trò được phân công";
 }
+
+/** PAP-3263: compute strict pre/post-shift extra-time intervals outside effective assignment but inside effective closed attendance. */
+export type ExtraTimeCandidateKind="BEFORE_SHIFT"|"AFTER_SHIFT";
+export interface ExtraTimeCandidateInterval{
+ kind:ExtraTimeCandidateKind;
+ label:string;
+ startAt:string;
+ endAt:string;
+ startTime:string;
+ endTime:string;
+ durationMinutes:number;
+}
+export interface ExtraTimeEligibilityResult{
+ eligible:boolean;
+ reason:string|null;
+ intervals:ExtraTimeCandidateInterval[];
+}
+export function vnTimeToIso(workDate:string,hhmm:string):string|null{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(workDate)||!/^\d{2}:\d{2}$/.test(hhmm))return null;
+ const ms=Date.parse(`${workDate}T${hhmm}:00+07:00`);
+ return Number.isFinite(ms)?new Date(ms).toISOString():null;
+}
+export function extraTimeStatusMeta(req:{status:"PENDING"|"WITHDRAWN"|"APPROVED"|"REJECTED";startAt:string;endAt:string;review?:{approvedStartAt:string|null;approvedEndAt:string|null;reason:string}|null}){
+ if(req.status==="PENDING")return {label:"Chờ duyệt",tone:"warning" as const,range:`${formatVnTime(req.startAt)??"—"} – ${formatVnTime(req.endAt)??"—"}`};
+ if(req.status==="REJECTED")return {label:"Từ chối",tone:"muted" as const,range:`${formatVnTime(req.startAt)??"—"} – ${formatVnTime(req.endAt)??"—"}`};
+ if(req.status==="WITHDRAWN")return {label:"Đã rút",tone:"muted" as const,range:`${formatVnTime(req.startAt)??"—"} – ${formatVnTime(req.endAt)??"—"}`};
+ const reqStart=Date.parse(req.startAt),reqEnd=Date.parse(req.endAt);
+ const appStart=req.review?.approvedStartAt?Date.parse(req.review.approvedStartAt):reqStart;
+ const appEnd=req.review?.approvedEndAt?Date.parse(req.review.approvedEndAt):reqEnd;
+ const partial=Number.isFinite(appStart)&&Number.isFinite(appEnd)&&(appStart>reqStart+59_000||appEnd<reqEnd-59_000);
+ return {
+  label:partial?"Đã duyệt một phần":"Đã duyệt",
+  tone:"success" as const,
+  range:`${formatVnTime(new Date(appStart).toISOString())??"—"} – ${formatVnTime(new Date(appEnd).toISOString())??"—"}`,
+ };
+}
+function subtractIntervals(base:{start:number;end:number},cuts:ReadonlyArray<{start:number;end:number}>){
+ let segments=[{start:base.start,end:base.end}];
+ for(const cut of cuts){
+  const next:Array<{start:number;end:number}>=[];
+  for(const seg of segments){
+   if(cut.end<=seg.start||cut.start>=seg.end){next.push(seg);continue}
+   if(cut.start>seg.start)next.push({start:seg.start,end:cut.start});
+   if(cut.end<seg.end)next.push({start:cut.end,end:seg.end});
+  }
+  segments=next;
+ }
+ return segments.filter(s=>s.end-s.start>=60_000);
+}
+export function computeExtraTimeEligibility(
+ row:TimekeepingSession,
+ assignments:readonly Assignment[],
+ existingRequests:ReadonlyArray<{assignmentId:string;workDate:string;status:string;startAt:string;endAt:string}>=[],
+):ExtraTimeEligibilityResult{
+ if(row.status==="OPEN"||!row.checkOutAt){
+  return {eligible:false,reason:"Ca đang mở, cần check-out trước khi yêu cầu tính thêm giờ.",intervals:[]};
+ }
+ if(!row.assignmentId){
+  return {eligible:false,reason:"Phiên chấm công ngoài lịch phân công. Vui lòng dùng luồng đối soát hiện hữu.",intervals:[]};
+ }
+ const matched=assignments.find(a=>a.id===row.assignmentId);
+ const summary=row.assignmentSummary??null;
+ const clockShort=(v:string|null|undefined)=>{if(!v)return null;const m=v.match(/(?:T|^)(\d{2}:\d{2})(?::\d{2})?/);return m?.[1]??null};
+ const schedStartStr=clockShort(summary?.startLocalTime??matched?.effectiveStartLocal??matched?.shift?.startLocalTime);
+ const schedEndStr=clockShort(summary?.endLocalTime??matched?.effectiveEndLocal??matched?.shift?.endLocalTime);
+ if(!schedStartStr||!schedEndStr){
+  return {eligible:false,reason:"Chưa xác định được khung giờ ca phân công để tính chênh lệch.",intervals:[]};
+ }
+ const schedStartMs=Date.parse(`${row.workDate}T${schedStartStr}:00+07:00`);
+ const schedEndMs=Date.parse(`${row.workDate}T${schedEndStr}:00+07:00`);
+ const attStartRaw=Date.parse(row.effective?.checkInAt??row.checkInAt);
+ const attEndRaw=Date.parse(row.effective?.checkOutAt??row.checkOutAt);
+ if(![schedStartMs,schedEndMs,attStartRaw,attEndRaw].every(Number.isFinite)||schedEndMs<=schedStartMs||attEndRaw<=attStartRaw){
+  return {eligible:false,reason:"Biên giờ phân công hoặc chấm công chưa hợp lệ, cần đối soát trước.",intervals:[]};
+ }
+ // Align to whole representable minutes strictly inside effective attendance.
+ const attStart=Math.ceil(attStartRaw/60_000)*60_000;
+ const attEnd=Math.floor(attEndRaw/60_000)*60_000;
+ const rawCandidates:Array<{kind:ExtraTimeCandidateKind;start:number;end:number}>=[];
+ if(attStart<schedStartMs&&Math.min(attEnd,schedStartMs)-attStart>=60_000){
+  rawCandidates.push({kind:"BEFORE_SHIFT",start:attStart,end:Math.min(attEnd,schedStartMs)});
+ }
+ if(attEnd>schedEndMs&&attEnd-Math.max(attStart,schedEndMs)>=60_000){
+  rawCandidates.push({kind:"AFTER_SHIFT",start:Math.max(attStart,schedEndMs),end:attEnd});
+ }
+ if(!rawCandidates.length){
+  return {eligible:false,reason:"Giờ chấm công nằm trọn trong khung ca phân công, không có phần chênh lệch trước/sau ca.",intervals:[]};
+ }
+ const activeCuts=existingRequests
+  .filter(r=>r.assignmentId===row.assignmentId&&r.workDate===row.workDate&&(r.status==="PENDING"||r.status==="APPROVED"))
+  .map(r=>({start:Date.parse(r.startAt),end:Date.parse(r.endAt)}))
+  .filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start);
+ const intervals:ExtraTimeCandidateInterval[]=[];
+ for(const cand of rawCandidates){
+  for(const seg of subtractIntervals(cand,activeCuts)){
+   const startAt=new Date(seg.start).toISOString(),endAt=new Date(seg.end).toISOString();
+   intervals.push({
+    kind:cand.kind,
+    label:cand.kind==="BEFORE_SHIFT"?"Trước ca":"Sau ca",
+    startAt,
+    endAt,
+    startTime:formatVnTime(startAt)??"",
+    endTime:formatVnTime(endAt)??"",
+    durationMinutes:Math.round((seg.end-seg.start)/60_000),
+   });
+  }
+ }
+ if(!intervals.length){
+  return {eligible:false,reason:"Toàn bộ khoảng chênh lệch trước/sau ca này đã được gửi yêu cầu.",intervals:[]};
+ }
+ return {eligible:true,reason:null,intervals};
+}
