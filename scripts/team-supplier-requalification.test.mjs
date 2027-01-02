@@ -338,3 +338,40 @@ test('PAP-3181 Avatar delta requires the complete exact before/after transition 
  assert.throws(()=>attempt(current,base,contractEvidence(avatarSource,base.tree)));
  assert.throws(()=>attempt(current,base,{...proof,source:B}));
 });
+
+import {extraTimeSource,extraTimeTransition,projectReviewedExtraTimeTransition} from './team-reviewed-extra-time-transition.mjs';
+test('PAP-3182 Extra-Time delta requires the complete exact before/after transition and original receipt',()=>{
+ const row=(path,sha)=>({path,sha,mode:'100644',type:'blob'});
+ const avatarBefore=Object.entries(avatarTransition).filter(([,pair])=>pair[0]).map(([path,pair])=>row(path,pair[0]));
+ const avatarAfter=Object.entries(avatarTransition).map(([path,pair])=>row(path,pair[1]));
+ const extraBefore=Object.entries(extraTimeTransition).map(([path,pair])=>row(path,pair[0]));
+ const extraAfter=Object.entries(extraTimeTransition).map(([path,pair])=>row(path,pair[1]));
+ const stable=tree.tree.filter(x=>!Object.hasOwn(avatarTransition,x.path)&&!Object.hasOwn(extraTimeTransition,x.path));
+ const emitterFiles={
+  '.github/workflows/candidate-staging-deploy.yml':'a9f203365a4b9ffeca4c4767eb6ca6ed14bc9078',
+  'scripts/production-authority/core-cd-v2-integrated.node-test.mjs':'6c825b65070a57037c964b7736117e25e51af907',
+  'scripts/emit-supplier-contracts.mjs':'733a291484428b7a7259081c2e417353164d5dc6',
+  'scripts/supplier-contracts.mjs':'0f77bde8ffcf7e238d6327666648acf3a1199c60',
+  'scripts/supplier-contracts.node-test.mjs':'61396eb1a9d9cd300e5034b1785f146c8a40823e'
+ };
+ const emitted=Object.entries(emitterFiles).map(([path,sha])=>row(path,sha));
+ const base={truncated:false,tree:[...stable,...avatarBefore,...extraBefore]};
+ const current={truncated:false,tree:[...stable,...avatarAfter,...extraAfter,...emitted]};
+ const proof=contractEvidence(extraTimeSource,current.tree);
+ verifyContracts(extraTimeSource,proof,base,current);
+ verifyContracts(B,contractEvidence(B,current.tree),base,current);
+ assert.deepEqual(projectReviewedExtraTimeTransition(extraTimeSource,base.tree,current.tree).filter(x=>Object.hasOwn(extraTimeTransition,x.path)),extraBefore);
+ const attempt=(t,b=base,p=contractEvidence(extraTimeSource,t.tree))=>verifyContracts(extraTimeSource,p,b,t);
+ for(const x of extraAfter){
+   for(const replacement of [{...x,sha:B},{...x,mode:'100755'},undefined]){
+     const modified={...current,tree:current.tree.flatMap(y=>y.path===x.path?(replacement?[replacement]:[]):[y])};
+     assert.throws(()=>attempt(modified),x.path);
+   }
+ }
+ for(const x of extraBefore){
+   assert.throws(()=>attempt(current,{...base,tree:base.tree.map(y=>y.path===x.path?{...y,sha:B}:y)}));
+ }
+ assert.throws(()=>attempt({...current,tree:[...current.tree,extraAfter[0]]}));
+ assert.throws(()=>attempt(current,base,contractEvidence(extraTimeSource,base.tree)));
+ assert.throws(()=>attempt(current,base,{...proof,source:B}));
+});
