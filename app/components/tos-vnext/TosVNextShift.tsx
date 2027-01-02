@@ -15,7 +15,7 @@ import {shiftActionGate} from "@/lib/tos-action-intent";
 import {workforceApi,type Assignment,type TimekeepingSession} from "@/lib/workforce-api";
 import {loadRemainingOwnIncome,type OwnIncomePage,type OwnDailyIncomePage} from "@/lib/tos-own-income-api";
 import type {TosVNextShiftReadWarnings} from "./core-adapters";
-import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthHoursSummary,previousMonthKey,shiftMonthRange,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod,computeExtraTimeEligibility,extraTimeStatusMeta,vnTimeToIso} from "@/lib/tos-vnext-shift-view-model";
+import {shiftWeek,shiftWeekOffset,activeScheduleAssignments,assignmentHours,assignmentManagerNote,formatIncome,incomeBreakdown,shiftRoleLabel,monthToDateHistory,monthHoursSummary,previousMonthKey,shiftMonthRange,buildHoursSessionCard,formatDurationMinutesVi,dailyIncomeStatus,currentIncomePeriod,computeExtraTimeEligibility,extraTimeStatusMeta,formatExtraTimeErrorVi,vnTimeToIso} from "@/lib/tos-vnext-shift-view-model";
 import {TosVNextAvailability} from "./TosVNextAvailability";
 import {UnscheduledCheckInSheet} from "./UnscheduledCheckInSheet";
 import styles from "./shift.module.css";
@@ -369,7 +369,8 @@ function ExtraTimeCardSheet({session,assignments,existingRequests,centerId,cente
    onSubmitted(created.data);
    close();
   }catch(err){
-   setMsg(err instanceof Error?err.message:"Không thể gửi yêu cầu tính thêm giờ.");
+   const raw=err instanceof Error?err.message:"";
+   setMsg(formatExtraTimeErrorVi(raw||"Không thể gửi yêu cầu tính thêm giờ."));
   }finally{
    setBusy(false);
   }

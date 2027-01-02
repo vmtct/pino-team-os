@@ -183,4 +183,15 @@ test("PAP-3263 computes exact pre/post-shift extra-time intervals and blocks inv
  // Partial approval status label
  assert.equal(extraTimeStatusMeta({status:"APPROVED",startAt:"2026-12-17T14:00:00.000Z",endAt:"2026-12-17T14:25:00.000Z",review:{approvedStartAt:"2026-12-17T14:00:00.000Z",approvedEndAt:"2026-12-17T14:20:00.000Z",reason:"Duyệt 20p"}}).label,"Đã duyệt một phần");
  assert.equal(extraTimeStatusMeta({status:"APPROVED",startAt:"2026-12-17T14:00:00.000Z",endAt:"2026-12-17T14:25:00.000Z",review:{approvedStartAt:"2026-12-17T14:00:00.000Z",approvedEndAt:"2026-12-17T14:25:00.000Z",reason:"Duyệt đủ"}}).label,"Đã duyệt");
+ // Pending reconciliation (e.g. cancelled assignment) blocks upfront with clear Vietnamese reason
+ const recon=computeExtraTimeEligibility({...both,payroll:{status:"PENDING_RECONCILIATION",payableStartAt:null,payableEndAt:null,payableMinutes:null}},[asg],[]);
+ assert.equal(recon.eligible,false);
+ assert.match(recon.reason??"",/đối soát/);
+});
+
+import {formatExtraTimeErrorVi} from "./tos-vnext-shift-view-model";
+test("PAP-3263 translates Core extra-time conflict codes into plain Vietnamese",()=>{
+ assert.match(formatExtraTimeErrorVi("PAYROLL_EXTRA_ASSIGNMENT_INVALID"),/bị hủy|không còn hiệu lực/);
+ assert.match(formatExtraTimeErrorVi("PAYROLL_EXTRA_OVERLAPS_STANDARD_SHIFT"),/lấn vào giờ ca phân công/);
+ assert.equal(formatExtraTimeErrorVi("Lỗi mạng tạm thời"),"Lỗi mạng tạm thời");
 });

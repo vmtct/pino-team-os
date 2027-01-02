@@ -242,6 +242,21 @@ function subtractIntervals(base:{start:number;end:number},cuts:ReadonlyArray<{st
  }
  return segments.filter(s=>s.end-s.start>=60_000);
 }
+export function formatExtraTimeErrorVi(raw:string):string{
+ const map:Record<string,string>={
+  PAYROLL_EXTRA_ASSIGNMENT_INVALID:"Ca phân công đã bị hủy hoặc không còn hiệu lực. Vui lòng chờ quản lý đối soát trước khi yêu cầu tính thêm giờ.",
+  PAYROLL_EXTRA_RECONCILIATION_REQUIRED:"Ca làm có thay đổi lịch phân công, cần quản lý đối soát trước khi yêu cầu tính thêm giờ.",
+  PAYROLL_EXTRA_OVERLAPS_STANDARD_SHIFT:"Khoảng giờ bạn chọn đang lấn vào giờ ca phân công. Vui lòng chỉ chọn phần ngoài giờ ca.",
+  PAYROLL_EXTRA_ALREADY_PAID_STANDARD:"Khoảng giờ này đã nằm trong giờ tính công chuẩn, không thể gửi thêm giờ.",
+  PAYROLL_EXTRA_ATTENDANCE_MISSING:"Không tìm thấy bản ghi chấm công cho ca này.",
+  PAYROLL_EXTRA_ATTENDANCE_OPEN:"Ca đang mở, cần check-out trước khi yêu cầu tính thêm giờ.",
+  PAYROLL_EXTRA_OUTSIDE_ATTENDANCE:"Khoảng giờ yêu cầu phải nằm hoàn toàn trong giờ check-in/out thực tế.",
+  PAYROLL_EXTRA_REQUEST_OVERLAP:"Khoảng giờ này bị trùng với một yêu cầu tính thêm giờ khác đang chờ duyệt hoặc đã duyệt.",
+  PAYROLL_EXTRA_REQUEST_FINALIZED_LOCK:"Kỳ lương của ngày này đã được chốt, không thể gửi thêm yêu cầu.",
+  PAYROLL_EXTRA_TIME_IDEMPOTENCY_MISMATCH:"Yêu cầu trùng mã gửi nhưng khác nội dung. Vui lòng đóng và thử lại.",
+ };
+ return map[raw.trim()]??raw;
+}
 export function computeExtraTimeEligibility(
  row:TimekeepingSession,
  assignments:readonly Assignment[],
@@ -252,6 +267,9 @@ export function computeExtraTimeEligibility(
  }
  if(!row.assignmentId){
   return {eligible:false,reason:"Phiên chấm công ngoài lịch phân công. Vui lòng dùng luồng đối soát hiện hữu.",intervals:[]};
+ }
+ if(row.payroll?.status==="PENDING_RECONCILIATION"){
+  return {eligible:false,reason:"Ca phân công đã thay đổi hoặc bị hủy. Vui lòng chờ quản lý đối soát trước khi yêu cầu tính thêm giờ.",intervals:[]};
  }
  const matched=assignments.find(a=>a.id===row.assignmentId);
  const summary=row.assignmentSummary??null;
